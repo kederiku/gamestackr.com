@@ -19,9 +19,7 @@ class Playlist(TimeStampedModel):
 
     name = models.CharField(max_length=200)
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="playlists")
-    game = models.ForeignKey(
-        "catalogs.Game", on_delete=models.CASCADE, related_name="playlists"
-    )
+    game = models.ForeignKey("catalogs.Game", on_delete=models.CASCADE, related_name="playlists")
 
     class Meta:
         ordering = ("-created_at",)

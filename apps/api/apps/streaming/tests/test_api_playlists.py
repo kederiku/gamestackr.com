@@ -55,8 +55,7 @@ def test_filter_by_game_id(api_client, witcher_playlist, creator_bob, game_hades
 @pytest.mark.django_db
 def test_combined_creator_and_game_filter(api_client, witcher_playlist):
     response = api_client.get(
-        f"/api/playlists/?creator={witcher_playlist.creator.id}"
-        f"&game={witcher_playlist.game.id}",
+        f"/api/playlists/?creator={witcher_playlist.creator.id}&game={witcher_playlist.game.id}",
     )
     assert response.status_code == 200
     assert response.json()["count"] == 1
