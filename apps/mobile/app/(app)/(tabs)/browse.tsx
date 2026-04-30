@@ -1,3 +1,4 @@
+import { requireSlug, useDebounced } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { useLocalSearchParams } from "expo-router";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react-native";
@@ -19,13 +20,10 @@ import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toast";
+import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 import { COLORS } from "@/lib/theme";
-import { useDebounced } from "@/lib/useDebounced";
 
 type Ordering = "name" | "-created_at";
-
-const GRID_PADDING = 16;
-const GRID_GAP = 12;
 
 export default function BrowseScreen() {
   const params = useLocalSearchParams<{ genre?: string; franchise?: string }>();
@@ -156,7 +154,7 @@ export default function BrowseScreen() {
         numColumns={2}
         renderItem={({ item }) => (
           <GameCardGrid
-            slug={item.slug ?? ""}
+            slug={requireSlug(item)}
             name={item.name}
             assets={item.assets}
             width={cardWidth}

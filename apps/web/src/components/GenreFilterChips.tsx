@@ -1,3 +1,4 @@
+import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { Chip } from "./Chip";
 
@@ -12,12 +13,12 @@ interface GenreFilterChipsProps {
 export function GenreFilterChips({ genres, selectedSlugs, onToggle }: GenreFilterChipsProps) {
   return (
     <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 sm:px-6 lg:px-8">
-      {genres.map((genre) => (
+      {genres.filter(hasSlug).map((genre) => (
         <Chip
           key={genre.id}
           label={genre.name}
-          active={selectedSlugs.includes(genre.slug ?? "")}
-          onClick={() => genre.slug && onToggle(genre.slug)}
+          active={selectedSlugs.includes(genre.slug)}
+          onClick={() => onToggle(genre.slug)}
         />
       ))}
     </div>

@@ -1,15 +1,16 @@
+import { requireSlug } from "@gamestackr/api-client";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { formatRelative } from "@/lib/dates";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Carousel } from "@/components/Carousel";
 import { Chip } from "@/components/Chip";
 import { GameImage } from "@/components/GameImage";
 import { PlaylistsSection } from "@/components/PlaylistsSection";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { formatRelative } from "@/lib/dates";
 import { COLORS } from "@/lib/theme";
 
 export default function GameDetailScreen() {
@@ -58,7 +59,7 @@ export default function GameDetailScreen() {
         {/* Hero */}
         <View className="relative">
           <GameImage
-            slug={game.slug ?? ""}
+            slug={requireSlug(game)}
             name={game.name}
             assets={game.assets}
             preferredType="HERO"

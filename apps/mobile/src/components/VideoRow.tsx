@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { Image } from "expo-image";
 import { ChevronRight, Play } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
+import { THUMB_HEIGHT, THUMB_WIDTH } from "@/lib/dimensions";
 import { formatDuration } from "@/lib/duration";
 import { COLORS } from "@/lib/theme";
 
@@ -12,9 +13,6 @@ interface VideoRowProps {
   highlighted?: boolean;
   onPress?: () => void;
 }
-
-const THUMB_WIDTH = 96;
-const THUMB_HEIGHT = 54;
 
 export function VideoRow({ video, highlighted = false, onPress }: VideoRowProps) {
   const thumbUri =

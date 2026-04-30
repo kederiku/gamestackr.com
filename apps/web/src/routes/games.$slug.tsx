@@ -1,3 +1,4 @@
+import { requireSlug } from "@gamestackr/api-client";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Calendar, ChevronLeft, Hash, PackageX } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
@@ -7,10 +8,8 @@ import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { GameImage } from "@/components/GameImage";
 import { PlaylistsSection } from "@/components/PlaylistsSection";
-import { formatRelative } from "@/lib/dates";
+import { HERO_HEIGHT } from "@/lib/dimensions";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
-
-const HERO_HEIGHT = 360;
 
 export default function GameDetailRoute() {
   const { slug } = useParams<{ slug: string }>();
@@ -72,7 +71,7 @@ export default function GameDetailRoute() {
         <div className="relative overflow-hidden" style={{ height: HERO_HEIGHT }}>
           <motion.div style={{ scale: heroScale, y: heroY }} className="size-full">
             <GameImage
-              slug={game.slug ?? ""}
+              slug={requireSlug(game)}
               name={game.name}
               assets={game.assets}
               preferredType="HERO"

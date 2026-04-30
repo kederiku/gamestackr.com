@@ -12,7 +12,9 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@gamestackr/api-client": "workspace:*",
     "@gamestackr/api-types": "workspace:*",
+    "@gamestackr/constants": "workspace:*",
     "@tanstack/react-query": "^5.100.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",

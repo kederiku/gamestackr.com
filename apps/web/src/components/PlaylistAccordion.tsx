@@ -1,3 +1,4 @@
+import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
@@ -34,7 +35,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   const visual = isGameVariant ? (
     <div style={{ width: 40, height: 40 }} className="shrink-0">
       <GameImage
-        slug={playlist.game.slug ?? ""}
+        slug={requireSlug(playlist.game)}
         name={playlist.game.name}
         assets={playlist.game.assets}
         aspectRatio="square"

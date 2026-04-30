@@ -16,12 +16,12 @@ import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { PLAYER_RATIO } from "@/lib/dimensions";
 import { formatDurationLong } from "@/lib/duration";
 import { COLORS } from "@/lib/theme";
 
 type Video = components["schemas"]["Video"];
 
-const PLAYER_RATIO = 0.6; // 60% de la largeur écran pour le player
 const SIDE_PADDING = 16;
 
 export default function VideoPlayerScreen() {
