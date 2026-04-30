@@ -108,6 +108,26 @@ jobs:
   api:
     name: API (pytest)
     runs-on: ubuntu-latest
+    # Postgres aligné sur prod (image identique à docker-compose.yml). Évite
+    # qu'un bug postgres-spécifique passe sous le radar en CI.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: core
+          POSTGRES_USER: core
+          POSTGRES_PASSWORD: core
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U core -d core"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: core.settings.test
+      DJANGO_SECRET_KEY: ci-test-only-not-secret
+      DATABASE_URL: "postgres://core:core@localhost:5432/core"
     steps:
       - uses: actions/checkout@v4
 
@@ -125,21 +145,10 @@ jobs:
         working-directory: apps/api
         run: uv sync --frozen
 
-      # base.py lit DATABASE_URL inconditionnellement avant que test.py ne
-      # bascule sur sqlite in-memory. On fournit donc une URL factice — pytest
-      # utilise sqlite, jamais cette URL.
       - name: Run migrations check
         working-directory: apps/api
-        env:
-          DJANGO_SETTINGS_MODULE: core.settings.test
-          DJANGO_SECRET_KEY: ci-test-only-not-secret
-          DATABASE_URL: "sqlite:///:memory:"
         run: uv run python manage.py makemigrations --check --dry-run
 
       - name: Run pytest
         working-directory: apps/api
-        env:
-          DJANGO_SETTINGS_MODULE: core.settings.test
-          DJANGO_SECRET_KEY: ci-test-only-not-secret
-          DATABASE_URL: "sqlite:///:memory:"
         run: uv run pytest
