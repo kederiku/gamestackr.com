@@ -20,8 +20,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
+        # version pris depuis `packageManager` dans package.json (pnpm@10.33.0).
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -60,8 +59,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
+        # version pris depuis `packageManager` dans package.json (pnpm@10.33.0).
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -89,8 +87,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
+        # version pris depuis `packageManager` dans package.json (pnpm@10.33.0).
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -128,11 +125,15 @@ jobs:
         working-directory: apps/api
         run: uv sync --frozen
 
+      # base.py lit DATABASE_URL inconditionnellement avant que test.py ne
+      # bascule sur sqlite in-memory. On fournit donc une URL factice — pytest
+      # utilise sqlite, jamais cette URL.
       - name: Run migrations check
         working-directory: apps/api
         env:
           DJANGO_SETTINGS_MODULE: core.settings.test
           DJANGO_SECRET_KEY: ci-test-only-not-secret
+          DATABASE_URL: sqlite:///:memory:
         run: uv run python manage.py makemigrations --check --dry-run
 
       - name: Run pytest
@@ -140,4 +141,5 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: core.settings.test
           DJANGO_SECRET_KEY: ci-test-only-not-secret
+          DATABASE_URL: sqlite:///:memory:
         run: uv run pytest
