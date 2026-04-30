@@ -40,7 +40,7 @@ cPanel → *Bases de données → MySQL Databases* :
 ### 3. Setup Python App
 
 cPanel → *Logiciels → Setup Python App → Create Application* :
-- **Python version** : 3.13 (ou 3.12 fallback)
+- **Python version** : 3.11 (max disponible sur o2switch ; Django 5.2 LTS est compatible)
 - **Application root** : `/home/<USER>/apps/gamestackr-api`
 - **Application URL** : `api.gamestackr.com`
 - **Application startup file** : `core/wsgi.py`
@@ -48,7 +48,7 @@ cPanel → *Logiciels → Setup Python App → Create Application* :
 - **Passenger log file** : `/home/<USER>/logs/passenger.log`
 
 Cliquer *Create*. cPanel crée :
-- Un venv : `/home/<USER>/virtualenv/api.gamestackr.com/3.13/`
+- Un venv : `/home/<USER>/virtualenv/api.gamestackr.com/3.11/`
 - Un `passenger_wsgi.py` par défaut dans le doc root du sous-domaine
   (qu'on remplacera, cf. Phase 3).
 
@@ -133,7 +133,7 @@ ssh <USER>@<host> -p 2222
 
 # Activer le venv créé par cPanel (chemin exact affiché dans
 # Setup Python App → "Enter the virtual environment").
-source /home/<USER>/virtualenv/api.gamestackr.com/3.13/bin/activate
+source /home/<USER>/virtualenv/api.gamestackr.com/3.11/bin/activate
 cd ~/apps/gamestackr-api
 
 pip install --upgrade pip
@@ -250,7 +250,7 @@ Ouvrir `https://gamestackr.com` :
 ### Purge des tokens JWT expirés
 
 ```bash
-0 * * * *  /home/<USER>/virtualenv/api.gamestackr.com/3.13/bin/python /home/<USER>/apps/gamestackr-api/manage.py flushexpiredtokens
+0 * * * *  /home/<USER>/virtualenv/api.gamestackr.com/3.11/bin/python /home/<USER>/apps/gamestackr-api/manage.py flushexpiredtokens
 ```
 
 (Pré-requis : `DJANGO_SETTINGS_MODULE` doit être disponible — cPanel

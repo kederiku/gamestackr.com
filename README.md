@@ -22,7 +22,7 @@ L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/
 
 ```
 apps/
-├── api/              # Django 6 + DRF + MariaDB 11 (Docker)
+├── api/              # Django 5.2 LTS + DRF + MariaDB 11 (Docker)
 ├── mobile/           # Expo SDK 54 + Expo Router + NativeWind
 └── web/              # Vite + React 19 + Tailwind 4 + React Router 7
 packages/

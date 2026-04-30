@@ -2,9 +2,9 @@
 name = "gamestackr-core"
 version = "0.1.0"
 description = "Backend Django + DRF pour gamestackr.com"
-requires-python = ">=3.13"
+requires-python = ">=3.11,<3.12"
 dependencies = [
-    "django>=6.0,<6.1",
+    "django>=5.2,<5.3",
     "django-cleanup>=9.0.0",
     "django-cors-headers>=4.9.0",
     "django-environ>=0.13",
@@ -31,7 +31,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 extend-exclude = [".venv", "migrations", "staticfiles"]
 
 [tool.ruff.lint]

@@ -1,6 +1,6 @@
 """
 Settings communs à tous les environnements.
-Doc Django : https://docs.djangoproject.com/en/6.0/ref/settings/
+Doc Django : https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import sys

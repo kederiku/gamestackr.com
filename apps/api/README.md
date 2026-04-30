@@ -1,6 +1,6 @@
 # apps/api — backend Django
 
-API Django 6 + DRF + MariaDB 11, exposée sur `:8000`. Authentification JWT, OpenAPI auto-généré.
+API Django 5.2 LTS + DRF + MariaDB 11, exposée sur `:8000`. Authentification JWT, OpenAPI auto-généré.
 
 ## Démarrer
 
