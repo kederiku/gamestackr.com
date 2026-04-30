@@ -130,8 +130,22 @@ require_var O2SWITCH_VENV
 SSH_TARGET="$O2SWITCH_USER@$O2SWITCH_HOST"
 
 # Construction des commandes ssh / rsync
-SSH_OPTS=( -p "$O2SWITCH_PORT" -o StrictHostKeyChecking=accept-new )
-RSYNC_SSH=( ssh -p "$O2SWITCH_PORT" -o StrictHostKeyChecking=accept-new )
+# ServerAliveInterval=30 : envoie un keepalive toutes les 30s pour
+# détecter une connexion morte (sinon le script peut hang indéfiniment
+# si le serveur stalle au milieu d'une commande longue).
+SSH_OPTS=(
+    -p "$O2SWITCH_PORT"
+    -o StrictHostKeyChecking=accept-new
+    -o ServerAliveInterval=30
+    -o ServerAliveCountMax=3
+)
+RSYNC_SSH=(
+    ssh
+    -p "$O2SWITCH_PORT"
+    -o StrictHostKeyChecking=accept-new
+    -o ServerAliveInterval=30
+    -o ServerAliveCountMax=3
+)
 if [[ -n "${O2SWITCH_SSH_KEY:-}" ]]; then
     SSH_OPTS+=( -i "$O2SWITCH_SSH_KEY" )
     RSYNC_SSH+=( -i "$O2SWITCH_SSH_KEY" )
@@ -349,29 +363,54 @@ step_start
 REMOTE_SCRIPT=$(cat <<EOF
 set -e
 
-echo "→ Activation du venv : $O2SWITCH_VENV"
-source '$O2SWITCH_VENV/bin/activate'
+# On évite \`source venv/bin/activate\` car sur cPanel l'activate est
+# customisé et hang en SSH non-interactif (PS1, cd auto, etc.). On utilise
+# les binaires du venv directement, et on s'appuie sur \`bash --login\`
+# (cf. invocation côté local) pour charger les env vars cPanel via
+# ~/.bash_profile (DATABASE_URL, DJANGO_SECRET_KEY, etc., injectées par
+# Setup Python App au login).
+PYTHON='$O2SWITCH_VENV/bin/python'
+PIP='$O2SWITCH_VENV/bin/pip'
 
-echo "→ Python : \$(python --version) / pip : \$(pip --version | cut -d' ' -f1-2)"
+if [[ ! -x "\$PYTHON" ]]; then
+    echo "✗ Binaire Python introuvable : \$PYTHON" >&2
+    echo "  → Vérifie O2SWITCH_VENV dans .env.deploy (chemin affiché dans cPanel" >&2
+    echo "    Setup Python App, section 'Enter the virtual environment')." >&2
+    exit 1
+fi
+
+echo "→ Python : \$("\$PYTHON" --version)"
+echo "→ pip    : \$("\$PIP" --version | cut -d' ' -f1-2)"
+
+# Diagnostic env vars (DATABASE_URL masqué : on ne logue que la base+host).
+echo "→ DJANGO_SETTINGS_MODULE = \${DJANGO_SETTINGS_MODULE:-<non défini>}"
+if [[ -n "\${DATABASE_URL:-}" ]]; then
+    # mysql://user:pass@host:port/db → masque user:pass
+    echo "→ DATABASE_URL = \$(echo "\$DATABASE_URL" | sed 's|//[^@]*@|//<masked>@|')"
+else
+    echo "⚠ DATABASE_URL non défini dans l'environnement SSH."
+    echo "  → migrations/collectstatic vont utiliser le .env du dossier app si présent,"
+    echo "    sinon échouer. Cf. README pour configurer les env vars."
+fi
 
 cd '$O2SWITCH_PATH'
-echo "→ cwd : \$(pwd)"
+echo "→ cwd    : \$(pwd)"
 
 echo ""
 echo "──── pip install --upgrade pip ────"
-pip install --upgrade pip
+"\$PIP" install --upgrade pip
 
 echo ""
 echo "──── pip install -r requirements.txt ────"
-pip install -r requirements.txt
+"\$PIP" install -r requirements.txt
 
 echo ""
 echo "──── manage.py migrate --noinput ────"
-python manage.py migrate --noinput
+"\$PYTHON" manage.py migrate --noinput
 
 echo ""
 echo "──── manage.py collectstatic --noinput ────"
-python manage.py collectstatic --noinput --verbosity=1
+"\$PYTHON" manage.py collectstatic --noinput --verbosity=1
 
 echo ""
 echo "──── touch tmp/restart.txt (graceful Passenger restart) ────"
@@ -382,10 +421,13 @@ EOF
 )
 
 if [[ $DRY_RUN -eq 1 ]]; then
-    info "[dry-run] script qui serait exécuté en SSH :"
+    info "[dry-run] script qui serait exécuté en SSH (bash --login -s) :"
     printf '%s\n' "$REMOTE_SCRIPT" | indent_output
 else
-    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash -s <<<"$REMOTE_SCRIPT" 2>&1 | indent_output
+    # bash --login : charge ~/.bash_profile / ~/.bashrc, ce qui sur cPanel
+    # exporte les env vars de Setup Python App (DATABASE_URL, etc.) sans
+    # avoir à sourcer l'activate qui hang.
+    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash --login -s <<<"$REMOTE_SCRIPT" 2>&1 | indent_output
 fi
 
 step_end
