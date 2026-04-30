@@ -65,6 +65,7 @@ export default function ProfileScreen() {
 
         <View className="mt-auto pb-6">
           <Pressable
+            testID="logout-button"
             onPress={() => {
               tapMedium();
               logout();

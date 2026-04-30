@@ -11,10 +11,7 @@ export function Footer() {
             Fait avec <Heart size={12} fill="#a855f7" strokeWidth={0} /> en France
           </span>
         </div>
-        <a
-          href="/admin/"
-          className="flex items-center gap-1.5 transition-colors hover:text-text"
-        >
+        <a href="/admin/" className="flex items-center gap-1.5 transition-colors hover:text-text">
           <Github size={12} strokeWidth={2} />
           Admin
         </a>

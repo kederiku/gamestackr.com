@@ -1,7 +1,9 @@
+import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { CAROUSEL_SCROLL_AMOUNT } from "@/lib/dimensions";
 import { GameCard } from "./GameCard";
 import { SkeletonCard } from "./Skeleton";
 
@@ -11,9 +13,6 @@ interface CarouselProps {
   games: Game[];
   isLoading?: boolean;
 }
-
-const CARD_WIDTH = 160;
-const SCROLL_AMOUNT = CARD_WIDTH * 4;
 
 export function Carousel({ games, isLoading = false }: CarouselProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +49,7 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
       >
         {games.map((game) => (
           <div key={game.id} className="w-[140px] shrink-0 sm:w-[160px]">
-            <GameCard slug={game.slug ?? ""} name={game.name} assets={game.assets} />
+            <GameCard slug={requireSlug(game)} name={game.name} assets={game.assets} />
           </div>
         ))}
       </div>
@@ -58,7 +57,7 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
       {/* Flèches au hover (desktop md+) */}
       <button
         type="button"
-        onClick={() => scrollBy(-SCROLL_AMOUNT)}
+        onClick={() => scrollBy(-CAROUSEL_SCROLL_AMOUNT)}
         className={cn(
           "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           canScrollLeft ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0",
@@ -69,7 +68,7 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
       </button>
       <button
         type="button"
-        onClick={() => scrollBy(SCROLL_AMOUNT)}
+        onClick={() => scrollBy(CAROUSEL_SCROLL_AMOUNT)}
         className={cn(
           "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           canScrollRight ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0",

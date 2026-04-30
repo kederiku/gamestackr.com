@@ -50,9 +50,7 @@ class TestVideoUniqueness:
     def test_same_youtube_id_in_different_playlists_allowed(
         self, db, creator_alice, creator_bob, game_witcher
     ):
-        p1 = witcher = creator_alice.playlists.create(
-            name="P1", game=game_witcher
-        )
+        p1 = witcher = creator_alice.playlists.create(name="P1", game=game_witcher)
         p2 = creator_bob.playlists.create(name="P2", game=game_witcher)
         Video.objects.create(playlist=p1, youtube_id="shared00000", duration_seconds=10, title="A")
         Video.objects.create(playlist=p2, youtube_id="shared00000", duration_seconds=20, title="B")

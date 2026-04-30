@@ -7,11 +7,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      // Force une instance unique de React/ReactDOM, même quand des deps
-      // tierces ont hoisté leur propre copie au niveau du monorepo
-      // (mobile en 19.1 vs web en 19.2).
-      react: path.resolve(__dirname, "./node_modules/react"),
-      "react-dom": path.resolve(__dirname, "./node_modules/react-dom"),
     },
     dedupe: ["react", "react-dom"],
   },
@@ -40,6 +35,13 @@ export default defineConfig({
     css: true,
     alias: {
       "@": path.resolve(__dirname, "./src"),
+    },
+    deps: {
+      optimizer: {
+        web: {
+          include: ["@gamestackr/api-client"],
+        },
+      },
     },
   },
 });

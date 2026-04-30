@@ -1,9 +1,4 @@
-import {
-  type GestureResponderEvent,
-  Pressable,
-  type PressableProps,
-  Text,
-} from "react-native";
+import { type GestureResponderEvent, Pressable, type PressableProps, Text } from "react-native";
 import { tapLight } from "@/lib/haptics";
 
 interface ChipProps extends Omit<PressableProps, "children"> {

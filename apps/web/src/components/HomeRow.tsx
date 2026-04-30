@@ -1,8 +1,7 @@
+import { MAX_PER_ROW } from "@gamestackr/constants";
 import { useGamesByGenre, useRecentGames } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { Carousel } from "./Carousel";
-
-const MAX_PER_ROW = 10;
 
 interface HomeRowProps {
   row: HomeRowType;

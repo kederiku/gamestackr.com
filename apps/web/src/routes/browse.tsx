@@ -1,3 +1,4 @@
+import { requireSlug, useDebounced } from "@gamestackr/api-client";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -8,7 +9,6 @@ import { GameCardGrid } from "@/components/GameCardGrid";
 import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
-import { useDebounced } from "@/lib/useDebounced";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Ordering = "name" | "-created_at";
@@ -189,7 +189,7 @@ export default function BrowseRoute() {
               {games.map((game) => (
                 <GameCardGrid
                   key={game.id}
-                  slug={game.slug ?? ""}
+                  slug={requireSlug(game)}
                   name={game.name}
                   assets={game.assets}
                 />

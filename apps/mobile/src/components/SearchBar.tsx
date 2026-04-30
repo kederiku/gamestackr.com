@@ -12,6 +12,7 @@ export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: S
     <View className="flex-row items-center rounded-xl bg-bg-elevated px-3">
       <Search size={18} color="#a3a3a3" strokeWidth={2} />
       <TextInput
+        testID="search-input"
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

@@ -1,10 +1,10 @@
 import "./styles/globals.css";
 
+import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
-import { STALE_TIMES } from "./lib/staleTimes";
 import { router } from "./router";
 
 const queryClient = new QueryClient({

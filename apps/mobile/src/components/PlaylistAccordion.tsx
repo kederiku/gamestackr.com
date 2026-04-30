@@ -1,3 +1,4 @@
+import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { useRouter } from "expo-router";
 import { ChevronDown, ChevronRight } from "lucide-react-native";
@@ -46,7 +47,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           >
             <View style={{ width: 40, height: 40 }}>
               <GameImage
-                slug={playlist.game.slug ?? ""}
+                slug={requireSlug(playlist.game)}
                 name={playlist.game.name}
                 assets={playlist.game.assets}
                 aspectRatio="square"

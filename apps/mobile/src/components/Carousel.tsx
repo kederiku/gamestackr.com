@@ -1,12 +1,12 @@
+import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { FlatList, View } from "react-native";
+import { CARD_GAP, CARD_WIDTH } from "@/lib/dimensions";
 import { GameCard } from "./GameCard";
 import { SkeletonCard } from "./Skeleton";
 
 type Game = components["schemas"]["Game"];
 
-const CARD_WIDTH = 140;
-const CARD_GAP = 12;
 const ITEM_LENGTH = CARD_WIDTH + CARD_GAP;
 
 interface CarouselProps {
@@ -31,7 +31,12 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
       data={games}
       keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
-        <GameCard slug={item.slug ?? ""} name={item.name} assets={item.assets} width={CARD_WIDTH} />
+        <GameCard
+          slug={requireSlug(item)}
+          name={item.name}
+          assets={item.assets}
+          width={CARD_WIDTH}
+        />
       )}
       ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
       contentContainerStyle={{ paddingHorizontal: 16 }}
