@@ -161,11 +161,11 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Si `mysqlclient` ne se compile pas (compilateur absent en mutualisé),
-cPanel a normalement les wheels pré-compilés. Sinon :
-```bash
-pip install --only-binary=:all: mysqlclient
-```
+Le projet utilise **PyMySQL** (pure Python, pas de compilation requise)
+plutôt que `mysqlclient` — c'est volontaire car o2switch en mutualisé
+bloque l'exécution de `gcc`. Le shim `pymysql.install_as_MySQLdb()` dans
+`core/__init__.py` fait croire à Django qu'il s'agit de mysqlclient,
+zéro changement de configuration nécessaire côté Django.
 
 ### 3.4 — Préparer Django pour la prod
 
