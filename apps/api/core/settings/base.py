@@ -25,6 +25,10 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 
+# Clé API YouTube Data v3 utilisée par l'admin pour pré-générer les Video
+# d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
+YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
+
 DJANGO_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
