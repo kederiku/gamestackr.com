@@ -1,0 +1,97 @@
+import { useRouter } from "expo-router";
+import { Gamepad2 } from "lucide-react-native";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useLogin } from "@/api/queries";
+import { GradientButton } from "@/components/GradientButton";
+import { useToast } from "@/components/Toast";
+import { notifyError, notifySuccess } from "@/lib/haptics";
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const toast = useToast();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const login = useLogin();
+
+  const handleSubmit = () => {
+    login.mutate(
+      { username, password },
+      {
+        onSuccess: () => {
+          notifySuccess();
+          toast.show("Connecté", "success");
+          router.replace("/(app)/(tabs)");
+        },
+        onError: () => {
+          notifyError();
+          toast.show("Identifiants incorrects", "error");
+        },
+      },
+    );
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-bg">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        className="flex-1"
+      >
+        <View className="flex-1 justify-center px-6">
+          {/* Logo */}
+          <View className="mb-10 items-center">
+            <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated">
+              <Gamepad2 size={36} color="#a855f7" strokeWidth={2} />
+            </View>
+            <Text className="font-bold text-3xl text-text">Gamestackr</Text>
+            <Text className="mt-1 text-text-muted text-sm">Votre catalogue de jeux</Text>
+          </View>
+
+          {/* Form */}
+          <View className="mb-4">
+            <Text className="mb-2 font-medium text-sm text-text-muted">Nom d'utilisateur</Text>
+            <TextInput
+              testID="login-username"
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="admin"
+              placeholderTextColor="#525252"
+              className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+            />
+          </View>
+
+          <View>
+            <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
+            <TextInput
+              testID="login-password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              placeholder="••••••••"
+              placeholderTextColor="#525252"
+              className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+            />
+          </View>
+
+          {login.isError ? (
+            <Text className="mt-3 text-red-400 text-sm">
+              Échec de la connexion. Vérifiez vos identifiants.
+            </Text>
+          ) : null}
+
+          <View className="mt-8">
+            <GradientButton
+              testID="login-submit"
+              label="Se connecter"
+              loading={login.isPending}
+              onPress={handleSubmit}
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

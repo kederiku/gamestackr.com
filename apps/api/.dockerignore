@@ -1,0 +1,42 @@
+# Virtual environments
+.venv/
+venv/
+
+# Git
+.git/
+.gitignore
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Tests / coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Env (les vraies valeurs viennent de docker-compose env_file)
+.env
+.env.local
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Docs / divers
+README.md
+.dockerignore
+Dockerfile
+docker-compose.yml
+Makefile

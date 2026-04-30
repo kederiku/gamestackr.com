@@ -1,0 +1,85 @@
+import { Gamepad2 } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { Navigate, useNavigate } from "react-router";
+import { toast } from "sonner";
+import { useLogin, useMe } from "@/api/queries";
+import { GradientButton } from "@/components/GradientButton";
+
+export default function LoginRoute() {
+  const navigate = useNavigate();
+  const { data: user } = useMe();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const login = useLogin();
+
+  if (user) {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    login.mutate(
+      { username, password },
+      {
+        onSuccess: () => {
+          toast.success("Connecté");
+          navigate("/", { replace: true });
+        },
+        onError: () => toast.error("Identifiants incorrects"),
+      },
+    );
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-bg px-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm">
+        <div className="mb-10 flex flex-col items-center">
+          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
+            <Gamepad2 size={36} className="text-[#a855f7]" strokeWidth={2} />
+          </div>
+          <h1 className="font-bold text-3xl text-text">Gamestackr</h1>
+          <p className="mt-1 text-sm text-text-muted">Votre catalogue de jeux</p>
+        </div>
+
+        <label className="mb-4 block">
+          <span className="mb-2 block font-medium text-sm text-text-muted">Nom d'utilisateur</span>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="admin"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-[#a855f7]/40"
+          />
+        </label>
+
+        <label className="block">
+          <span className="mb-2 block font-medium text-sm text-text-muted">Mot de passe</span>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-[#a855f7]/40"
+          />
+        </label>
+
+        {login.isError ? (
+          <p className="mt-3 text-red-400 text-sm">
+            Échec de la connexion. Vérifiez vos identifiants.
+          </p>
+        ) : null}
+
+        <div className="mt-8">
+          <GradientButton
+            type="submit"
+            label="Se connecter"
+            loading={login.isPending}
+            disabled={!username || !password || login.isPending}
+          />
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,36 @@
+import { createBrowserRouter } from "react-router";
+import AppLayout from "@/routes/_layout";
+import ProtectedRoute from "@/routes/_protected";
+
+// Code-split : chaque route page est chargée à la demande pour réduire le bundle initial.
+// _layout, _protected et login restent eager (shell + entrée auth).
+const lazyDefault = (loader: () => Promise<{ default: React.ComponentType }>) => async () => ({
+  Component: (await loader()).default,
+});
+
+export const router = createBrowserRouter([
+  {
+    path: "/login",
+    lazy: lazyDefault(() => import("@/routes/login")),
+  },
+  {
+    Component: ProtectedRoute,
+    children: [
+      {
+        Component: AppLayout,
+        children: [
+          { index: true, lazy: lazyDefault(() => import("@/routes/home")) },
+          { path: "browse", lazy: lazyDefault(() => import("@/routes/browse")) },
+          { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
+          { path: "creators/:slug", lazy: lazyDefault(() => import("@/routes/creators.$slug")) },
+          {
+            path: "playlists/:id/videos/:youtubeId",
+            lazy: lazyDefault(() => import("@/routes/playlists.$id.videos.$youtubeId")),
+          },
+          { path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) },
+          { path: "*", lazy: lazyDefault(() => import("@/routes/not-found")) },
+        ],
+      },
+    ],
+  },
+]);

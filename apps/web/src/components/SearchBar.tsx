@@ -1,0 +1,43 @@
+import { Search, X } from "lucide-react";
+import { cn } from "@/lib/cn";
+
+interface SearchBarProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+}
+
+export function SearchBar({
+  value,
+  onChange,
+  placeholder = "Rechercher",
+  className,
+}: SearchBarProps) {
+  return (
+    <div className={cn("flex h-11 items-center rounded-xl bg-bg-elevated px-3", className)}>
+      <Search size={18} className="text-text-muted" strokeWidth={2} />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") onChange("");
+        }}
+        placeholder={placeholder}
+        className="ml-2 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim"
+      />
+      {value.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="ml-2 p-1 text-text-muted hover:text-text"
+          aria-label="Effacer"
+        >
+          <X size={16} strokeWidth={2} />
+        </button>
+      ) : null}
+    </div>
+  );
+}

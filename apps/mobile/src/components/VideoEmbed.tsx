@@ -1,0 +1,56 @@
+import { AlertTriangle } from "lucide-react-native";
+import { useState } from "react";
+import { Text, View } from "react-native";
+import YoutubeIframe from "react-native-youtube-iframe";
+import { COLORS } from "@/lib/theme";
+
+interface VideoEmbedProps {
+  youtubeId: string;
+  /** Largeur du player (en pixels). À calculer depuis useWindowDimensions. */
+  width: number;
+  /** Hauteur du player (en pixels). Idéalement width × 9/16 pour respecter le ratio 16:9. */
+  height: number;
+}
+
+/**
+ * Player YouTube intégré (autoplay direct). Utilisé sur la page Video Player.
+ * Pas de pattern thumbnail/lazy : le user a déjà cliqué pour arriver ici, donc
+ * on lance la lecture immédiatement.
+ *
+ * Affiche un fallback visuel si la vidéo est indisponible (ID invalide,
+ * embed bloqué, etc.) au lieu de laisser un écran noir indéfiniment.
+ */
+export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <View
+        style={{ width, height }}
+        className="items-center justify-center overflow-hidden rounded-xl bg-bg-elevated"
+      >
+        <AlertTriangle size={32} color={COLORS.textMuted} strokeWidth={1.5} />
+        <Text className="mt-2 px-4 text-center font-semibold text-text">Vidéo indisponible</Text>
+        <Text className="mt-1 px-4 text-center text-text-muted text-xs">
+          Cette vidéo ne peut pas être lue ici (lien invalide ou embed désactivé).
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ width, height }} className="overflow-hidden rounded-xl bg-black">
+      <YoutubeIframe
+        videoId={youtubeId}
+        width={width}
+        height={height}
+        play
+        onError={() => setHasError(true)}
+        webViewProps={{
+          allowsInlineMediaPlayback: true,
+          mediaPlaybackRequiresUserAction: false,
+        }}
+      />
+    </View>
+  );
+}

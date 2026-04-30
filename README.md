@@ -1,0 +1,62 @@
+# gamestackr
+
+Monorepo `gamestackr.com` — un backend Django + DRF, une app mobile Expo et une app web React (Vite). Toutes consomment la même API et partagent les types TypeScript via `@gamestackr/api-types`.
+
+## Démarrer
+
+```bash
+make install         # crée les .env, lance uv sync + pnpm install
+make api-up          # démarre Postgres + Django dans Docker
+make api-migrate
+make api-superuser   # un compte pour tester le login
+make api-seed        # 175 jeux + 28 genres + 90 franchises
+
+# au choix selon la cible :
+make mobile-start    # Expo dev server (i = iOS, a = Android)
+make web-start       # Vite dev server (http://localhost:5173)
+```
+
+L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/api/docs/>.
+
+## Architecture
+
+```
+apps/
+├── api/              # Django 6 + DRF + Postgres 17 (Docker)
+├── mobile/           # Expo SDK 54 + Expo Router + NativeWind
+└── web/              # Vite + React 19 + Tailwind 4 + React Router 7
+packages/
+└── api-types/        # types TS générés depuis l'OpenAPI
+```
+
+L'auth supporte deux mécanismes côté API :
+- **Mobile** : Bearer token (header `Authorization`) stocké en `expo-secure-store`
+- **Web** : cookie httpOnly + SameSite=Lax (set par Django, invisible au JS)
+
+## Workflow quotidien
+
+| Commande | Effet |
+|---|---|
+| `make help` | liste toutes les cibles, regroupées par section |
+| `make api-up` / `api-down` | start / stop des conteneurs |
+| `make api-migrate` / `api-test` | migrations / tests Django |
+| `make api-seed` | seed du catalogue (175 jeux) |
+| `make mobile-start` | dev server Expo |
+| `make web-start` | dev server Vite (`http://localhost:5173`) |
+| `make web-build` | build production web (`apps/web/dist/`) |
+| `make gen-types` | régénère `@gamestackr/api-types` depuis le backend |
+| `make lint` / `make format` | Biome (TS) + ruff (Python) |
+
+## Pièges connus
+
+- **Device physique mobile** : `localhost` ne fonctionne pas, mettre l'IP du Mac dans `apps/mobile/.env` (`EXPO_PUBLIC_API_URL`).
+- **Émulateur Android** : utiliser `http://10.0.2.2:8000`.
+- **Web cookies** : `CORS_ALLOWED_ORIGINS=*` est incompatible avec credentials. Lister explicitement l'origine (déjà fait : `http://localhost:5173` en dev).
+- **Après changement d'API** : `make gen-types` puis redémarrer le TS server de ton IDE.
+
+## Plus loin
+
+- [`apps/api/README.md`](apps/api/README.md) — backend Django
+- [`apps/mobile/README.md`](apps/mobile/README.md) — mobile Expo
+- [`apps/web/README.md`](apps/web/README.md) — web Vite
+- [`packages/api-types/README.md`](packages/api-types/README.md) — codegen

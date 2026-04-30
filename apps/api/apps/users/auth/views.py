@@ -1,0 +1,132 @@
+"""Endpoints d'authentification dédiés au client web (cookies httpOnly)."""
+
+import contextlib
+
+from django.conf import settings
+from django.contrib.auth import authenticate
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
+from rest_framework_simplejwt.tokens import RefreshToken
+from users.serializers import UserSerializer
+
+from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+
+
+def _cookie_kwargs(max_age: int) -> dict:
+    """Options de cookie communes : httpOnly + SameSite=Lax + Secure en prod."""
+    return {
+        "httponly": True,
+        "secure": not settings.DEBUG,
+        "samesite": "Lax",
+        "max_age": max_age,
+        "path": "/",
+    }
+
+
+class LoginInputSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+
+
+class WebLoginView(APIView):
+    """POST /api/auth/web/login/ — set cookies access+refresh, retourne le user."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    def post(self, request):
+        serializer = LoginInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = authenticate(
+            request,
+            username=serializer.validated_data["username"],
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            return Response(
+                {"detail": "Identifiants invalides."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        refresh = RefreshToken.for_user(user)
+        access = refresh.access_token
+
+        response = Response({"user": UserSerializer(user).data}, status=status.HTTP_200_OK)
+        response.set_cookie(
+            ACCESS_COOKIE_NAME,
+            str(access),
+            **_cookie_kwargs(int(access.lifetime.total_seconds())),
+        )
+        response.set_cookie(
+            REFRESH_COOKIE_NAME,
+            str(refresh),
+            **_cookie_kwargs(int(refresh.lifetime.total_seconds())),
+        )
+        return response
+
+
+class WebLogoutView(APIView):
+    """POST /api/auth/web/logout/ — blacklist refresh + clear les cookies."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        if refresh_token:
+            # Token déjà invalide → on continue (objectif = effacer les cookies).
+            with contextlib.suppress(TokenError):
+                RefreshToken(refresh_token).blacklist()
+
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
+        response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
+        return response
+
+
+class WebRefreshView(APIView):
+    """POST /api/auth/web/refresh/ — utilise le cookie refresh pour rafraîchir l'access."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+
+    def post(self, request):
+        refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        if not refresh_token:
+            return Response(
+                {"detail": "Refresh token manquant."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        try:
+            refresh = RefreshToken(refresh_token)
+        except TokenError as exc:
+            raise InvalidToken("Refresh token invalide ou expiré.") from exc
+
+        new_access = refresh.access_token
+        response = Response({"ok": True}, status=status.HTTP_200_OK)
+        response.set_cookie(
+            ACCESS_COOKIE_NAME,
+            str(new_access),
+            **_cookie_kwargs(int(new_access.lifetime.total_seconds())),
+        )
+
+        # Si rotation de refresh activée, on émet aussi un nouveau refresh
+        if jwt_settings.ROTATE_REFRESH_TOKENS:
+            if jwt_settings.BLACKLIST_AFTER_ROTATION:
+                with contextlib.suppress(AttributeError):
+                    refresh.blacklist()
+            refresh.set_jti()
+            refresh.set_exp()
+            refresh.set_iat()
+            response.set_cookie(
+                REFRESH_COOKIE_NAME,
+                str(refresh),
+                **_cookie_kwargs(int(refresh.lifetime.total_seconds())),
+            )
+
+        return response

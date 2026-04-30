@@ -1,0 +1,72 @@
+import { clearTokens, getAccessToken, getRefreshToken, setAccessToken } from "@/auth/storage";
+import { API_URL } from "@/lib/env";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public body: unknown,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+interface FetchOptions extends Omit<RequestInit, "headers"> {
+  headers?: Record<string, string>;
+  auth?: boolean;
+  _retried?: boolean;
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refresh = await getRefreshToken();
+  if (!refresh) return null;
+
+  const response = await fetch(`${API_URL}/api/auth/token/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh }),
+  });
+  if (!response.ok) return null;
+
+  const data = (await response.json()) as { access: string };
+  await setAccessToken(data.access);
+  return data.access;
+}
+
+export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
+  const { auth = true, headers = {}, _retried = false, ...rest } = options;
+
+  const finalHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...headers,
+  };
+
+  if (auth) {
+    const access = await getAccessToken();
+    if (access) finalHeaders.Authorization = `Bearer ${access}`;
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...rest,
+    headers: finalHeaders,
+  });
+
+  if (response.status === 401 && auth && !_retried) {
+    const newAccess = await refreshAccessToken();
+    if (!newAccess) {
+      await clearTokens();
+      throw new ApiError("Session expirée", 401, null);
+    }
+    return apiFetch<T>(path, { ...options, _retried: true });
+  }
+
+  const isJson = response.headers.get("content-type")?.includes("application/json");
+  const body = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    throw new ApiError(`Requête échouée: ${response.status}`, response.status, body);
+  }
+
+  return body as T;
+}
