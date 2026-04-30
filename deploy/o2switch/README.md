@@ -1,11 +1,32 @@
 # Déploiement o2switch — guide opérationnel
 
-Ce dossier contient les fichiers à copier sur l'hébergement o2switch + la
-checklist cPanel. La doc détaillée du plan complet est dans
-`/Users/cedric/.claude/plans/peut-tu-me-faire-declarative-newell.md`
-(workflow de migration et décisions).
+Ce dossier contient le script de déploiement automatisé (`deploy.sh`) +
+la checklist cPanel pour le setup initial.
 
 > Branche prod : `deploy/o2switch`. Tout part de là.
+
+---
+
+## TL;DR — déploiement quotidien
+
+Une fois le setup cPanel fait (Phase 2 ci-dessous, **une seule fois**) :
+
+```bash
+cp deploy/o2switch/.env.deploy.example deploy/o2switch/.env.deploy
+$EDITOR deploy/o2switch/.env.deploy        # remplir user / host / paths
+make api-requirements                       # exporte requirements.txt depuis uv.lock
+make deploy-api                             # rsync + ssh + migrate + collectstatic + restart
+
+# Validation à blanc avant le vrai deploy :
+make deploy-api ARGS=--dry-run
+```
+
+Le script ne touche **pas** aux secrets (`DJANGO_SECRET_KEY`,
+`DATABASE_URL`, etc.) : ils sont configurés une fois dans cPanel →
+Setup Python App → Environment Variables.
+
+Le script **ne lance pas le seed** ni `createsuperuser` : ces étapes
+restent manuelles (cf. § 3.4).
 
 ---
 

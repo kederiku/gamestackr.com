@@ -79,6 +79,9 @@ expo-env.d.ts
 .env.*.local
 !.env.example
 
+# ---- Deploy o2switch ----
+deploy/o2switch/.env.deploy
+
 # ---- IDE ----
 .idea/
 .vscode/
