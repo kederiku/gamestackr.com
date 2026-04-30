@@ -133,7 +133,7 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: core.settings.test
           DJANGO_SECRET_KEY: ci-test-only-not-secret
-          DATABASE_URL: sqlite:///:memory:
+          DATABASE_URL: "sqlite:///:memory:"
         run: uv run python manage.py makemigrations --check --dry-run
 
       - name: Run pytest
@@ -141,5 +141,5 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: core.settings.test
           DJANGO_SECRET_KEY: ci-test-only-not-secret
-          DATABASE_URL: sqlite:///:memory:
+          DATABASE_URL: "sqlite:///:memory:"
         run: uv run pytest
