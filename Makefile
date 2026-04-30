@@ -105,6 +105,10 @@ api-format: ## Ruff format
 api-check: ## manage.py check --deploy
 	$(EXEC_API) python manage.py check --deploy
 
+api-requirements: ## Exporte requirements.txt depuis uv.lock (pour o2switch)
+	cd apps/api && uv export --no-dev --no-emit-project --frozen > requirements.txt
+	@echo "✓ apps/api/requirements.txt généré ($$(wc -l < apps/api/requirements.txt) lignes)"
+
 # ---------- mobile Expo ----------
 
 mobile-start: ## Démarre Expo dev server
@@ -171,7 +175,7 @@ clean: ## Supprime conteneurs, volumes et caches
 .PHONY: help install \
         api-build api-up api-down api-restart api-logs api-ps api-shell api-bash \
         api-migrate api-makemigrations api-superuser api-seed api-seed-reset \
-        api-test api-test-cov api-lint api-format api-check \
+        api-test api-test-cov api-lint api-format api-check api-requirements \
         mobile-start mobile-ios mobile-android mobile-test mobile-e2e mobile-typecheck \
         web-start web-build web-preview web-test web-typecheck \
         gen-types lint format format-check clean

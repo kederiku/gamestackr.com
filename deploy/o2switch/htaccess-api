@@ -1,0 +1,30 @@
+# ============================================================================
+# .htaccess pour le sous-domaine api.gamestackr.com
+# Cible : ~/api.gamestackr.com/.htaccess (document root du sous-domaine)
+#
+# - Sert /static/ et /media/ directement par Apache (perf, contourne Python).
+# - Force HTTPS.
+# - Les règles Passenger (créées automatiquement par cPanel) doivent rester
+#   intactes — généralement en haut du fichier. Ajouter les directives
+#   ci-dessous SOUS le bloc `# BEGIN passenger_app` ... `# END passenger_app`.
+# ============================================================================
+
+# Force HTTPS (AutoSSL doit être activé sur api.gamestackr.com).
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Static : Django collectstatic dépose dans BASE_DIR/staticfiles/.
+# À adapter selon votre arborescence o2switch :
+Alias /static/ /home/<USER>/apps/gamestackr-api/staticfiles/
+Alias /media/  /home/<USER>/apps/gamestackr-api/media/
+
+<Directory /home/<USER>/apps/gamestackr-api/staticfiles>
+    Require all granted
+    Options -Indexes
+</Directory>
+
+<Directory /home/<USER>/apps/gamestackr-api/media>
+    Require all granted
+    Options -Indexes
+</Directory>
