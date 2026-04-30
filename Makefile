@@ -31,7 +31,7 @@ help: ## Affiche cette aide
 install: ## Installe toutes les deps (api + mobile + workspace)
 	@if [ ! -f .env ]; then \
 		cp .env.example .env; \
-		echo "✓ .env racine créé (credentials Postgres docker-compose)"; \
+		echo "✓ .env racine créé (credentials MariaDB docker-compose)"; \
 	fi
 	@if [ ! -f apps/api/.env ]; then \
 		cp apps/api/.env.example apps/api/.env; \

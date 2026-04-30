@@ -1,9 +1,9 @@
 """Settings dédiés aux tests pytest.
 
 DATABASES est hérité de `base.py` (DATABASE_URL) — on s'aligne sur le moteur
-réel (Postgres) pour ne pas masquer des bugs spécifiques au moteur prod.
-- Local : `make api-test` exécute pytest dans le conteneur web → postgres du compose.
-- CI : un service postgres:17-alpine est démarré dans le job (cf. .github/workflows/ci.yml).
+réel (MariaDB) pour ne pas masquer des bugs spécifiques au moteur prod.
+- Local : `make api-test` exécute pytest dans le conteneur web → mariadb du compose.
+- CI : un service mariadb:11 est démarré dans le job (cf. .github/workflows/ci.yml).
 """
 
 from .base import *
