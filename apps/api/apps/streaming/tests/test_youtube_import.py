@@ -305,6 +305,37 @@ def test_service_idempotent_skips_existing(witcher_playlist, yt_key):
     assert existing.title == "MON TITRE CUSTOM ADMIN"
 
 
+@respx.mock
+@pytest.mark.django_db
+def test_service_skips_repeated_video_in_same_youtube_playlist(witcher_playlist, yt_key):
+    """YouTube peut renvoyer le même videoId à plusieurs positions
+    (créateur qui réinsère sa vidéo dans sa propre playlist).
+    L'import doit créer 1 seule Video, pas crasher sur la contrainte unique.
+    Régression: PLSsgp_njThCE62Olqer-9PqF0cPxcKmW0 contient '1O_2TNhHWZM' 2x.
+    """
+    items = [
+        _make_item(video_id="repeat_xxx", position=0, title="1ère occurrence"),
+        _make_item(video_id="other_yyy", position=1, title="Autre vidéo"),
+        _make_item(video_id="repeat_xxx", position=2, title="2ème occurrence"),
+    ]
+    respx.get(PLAYLIST_ITEMS_URL).mock(
+        return_value=Response(200, json=_playlist_items_payload(items))
+    )
+    respx.get(VIDEOS_URL).mock(
+        return_value=Response(
+            200, json=_videos_payload({"repeat_xxx": "PT5M", "other_yyy": "PT3M"})
+        )
+    )
+
+    result = import_playlist_videos(witcher_playlist, "PL_test")
+
+    assert result.created == 2
+    assert result.skipped_duplicates == 1
+    repeat = witcher_playlist.videos.get(youtube_id="repeat_xxx")
+    assert repeat.order == 1
+    assert repeat.subtitle == "1ère occurrence"
+
+
 @pytest.mark.django_db
 def test_service_raises_when_api_key_missing(witcher_playlist, settings):
     settings.YOUTUBE_API_KEY = ""

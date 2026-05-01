@@ -35,24 +35,29 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
 
     Idempotent : si (playlist, youtube_id) existe déjà → skip silencieusement,
     ce qui préserve les éditions admin (titre éditorial, subtitle, etc).
+    Dédoublonne aussi au sein du fetch : YouTube peut renvoyer le même videoId
+    à plusieurs positions (créateur qui réinsère sa propre vidéo). Seule la
+    1ʳᵉ occurrence est créée, les suivantes comptent comme skipped_duplicates.
     """
     api_key = settings.YOUTUBE_API_KEY
     if not api_key:
         raise MissingAPIKeyError("YOUTUBE_API_KEY n'est pas configurée.")
 
     result = fetch_playlist_videos(youtube_playlist_id, api_key)
-    existing_ids = set(playlist.videos.values_list("youtube_id", flat=True))
+    seen_ids = set(playlist.videos.values_list("youtube_id", flat=True))
 
     to_create: list[Video] = []
     skipped_duplicates = 0
     for item in result["videos"]:
-        if item["youtube_id"] in existing_ids:
+        youtube_id = item["youtube_id"][: Video.YOUTUBE_ID_MAX_LENGTH]
+        if youtube_id in seen_ids:
             skipped_duplicates += 1
             continue
+        seen_ids.add(youtube_id)
         to_create.append(
             Video(
                 playlist=playlist,
-                youtube_id=item["youtube_id"][: Video.YOUTUBE_ID_MAX_LENGTH],
+                youtube_id=youtube_id,
                 title=f"Épisode {item['position']}"[:200],
                 subtitle=item["title_yt"][:300],
                 duration_seconds=item["duration_seconds"],
