@@ -1,4 +1,5 @@
-import { clearTokens, getAccessToken, getRefreshToken, setAccessToken } from "@/auth/storage";
+import { getAccessToken, getRefreshToken, setAccessToken } from "@/auth/storage";
+import { useAuthStore } from "@/auth/store";
 import { API_URL } from "@/lib/env";
 
 export class ApiError extends Error {
@@ -55,7 +56,11 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
   if (response.status === 401 && auth && !_retried) {
     const newAccess = await refreshAccessToken();
     if (!newAccess) {
-      await clearTokens();
+      // Le refresh token est rejeté : on clear les tokens et on bascule
+      // l'app en mode anonyme. Le toast est affiché par <SessionExpiredToast />
+      // dans le root layout. Pas de navigation forcée — l'utilisateur peut
+      // continuer à parcourir le catalogue public.
+      await useAuthStore.getState().markSessionExpired();
       throw new ApiError("Session expirée", 401, null);
     }
     return apiFetch<T>(path, { ...options, _retried: true });

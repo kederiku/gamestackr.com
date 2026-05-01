@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
-import { ToastProvider } from "@/components/Toast";
+import { ToastProvider, useToast } from "@/components/Toast";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +18,21 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function SessionExpiredToast() {
+  const toast = useToast();
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
+  const clearSessionExpired = useAuthStore((s) => s.clearSessionExpired);
+
+  useEffect(() => {
+    if (sessionExpired) {
+      toast.show("Session expirée", "info");
+      clearSessionExpired();
+    }
+  }, [sessionExpired, clearSessionExpired, toast]);
+
+  return null;
+}
 
 export default function RootLayout() {
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -38,6 +53,7 @@ export default function RootLayout() {
                 animation: "fade",
               }}
             />
+            <SessionExpiredToast />
             <StatusBar style="light" />
           </ToastProvider>
         </QueryClientProvider>
