@@ -6,7 +6,7 @@ Monorepo `gamestackr.com` — un backend Django + DRF, une app mobile Expo et un
 
 ```bash
 make install         # crée les .env, lance uv sync + pnpm install
-make api-up          # démarre Postgres + Django dans Docker
+make api-up          # démarre MariaDB + Django dans Docker
 make api-migrate
 make api-superuser   # un compte pour tester le login
 make api-seed        # 175 jeux + 28 genres + 90 franchises
@@ -22,7 +22,7 @@ L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/
 
 ```
 apps/
-├── api/              # Django 6 + DRF + Postgres 17 (Docker)
+├── api/              # Django 5.2 LTS + DRF + MariaDB 11 (Docker)
 ├── mobile/           # Expo SDK 54 + Expo Router + NativeWind
 └── web/              # Vite + React 19 + Tailwind 4 + React Router 7
 packages/

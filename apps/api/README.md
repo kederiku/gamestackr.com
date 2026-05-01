@@ -1,6 +1,6 @@
 # apps/api — backend Django
 
-API Django 6 + DRF + PostgreSQL 17, exposée sur `:8000`. Authentification JWT, OpenAPI auto-généré.
+API Django 5.2 LTS + DRF + MariaDB 11, exposée sur `:8000`. Authentification JWT, OpenAPI auto-généré.
 
 ## Démarrer
 
@@ -57,7 +57,7 @@ apps/
 ## Pièges connus
 
 - **`pytest: not found`** dans le conteneur : l'image est buildée `--no-dev`. Lancer `docker compose exec web uv sync --frozen` une fois.
-- **Port 5432 occupé** : un Postgres tourne déjà localement (`brew services stop postgresql`) ou changer le mapping dans `docker-compose.yml`.
+- **Port 3306 occupé** : un MySQL/MariaDB tourne déjà localement (`brew services stop mariadb` ou `mysql`) ou changer le mapping dans `docker-compose.yml`.
 - **Mise en prod** : la config est dev-only. Cf. `core/settings/production.py` — voir notes en haut du fichier avant déploiement.
 
 ## Variables d'env

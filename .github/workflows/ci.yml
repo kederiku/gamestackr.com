@@ -42,7 +42,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.11"
 
       - name: Ruff check (api)
         working-directory: apps/api
@@ -108,26 +108,27 @@ jobs:
   api:
     name: API (pytest)
     runs-on: ubuntu-latest
-    # Postgres aligné sur prod (image identique à docker-compose.yml). Évite
-    # qu'un bug postgres-spécifique passe sous le radar en CI.
+    # MariaDB aligné sur prod (image identique à docker-compose.yml). Évite
+    # qu'un bug MariaDB-spécifique passe sous le radar en CI.
     services:
-      postgres:
-        image: postgres:17-alpine
+      mariadb:
+        image: mariadb:11
         env:
-          POSTGRES_DB: core
-          POSTGRES_USER: core
-          POSTGRES_PASSWORD: core
+          MARIADB_DATABASE: core
+          MARIADB_USER: core
+          MARIADB_PASSWORD: core
+          MARIADB_ROOT_PASSWORD: root
         ports:
-          - 5432:5432
+          - 3306:3306
         options: >-
-          --health-cmd "pg_isready -U core -d core"
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: core.settings.test
       DJANGO_SECRET_KEY: ci-test-only-not-secret
-      DATABASE_URL: "postgres://core:core@localhost:5432/core"
+      DATABASE_URL: "mysql://core:core@127.0.0.1:3306/core"
     steps:
       - uses: actions/checkout@v4
 
@@ -139,11 +140,18 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.11"
 
       - name: Install Python deps
         working-directory: apps/api
         run: uv sync --frozen
+
+      # Le service GitHub Actions `mariadb` ne permet pas de monter
+      # docker-entrypoint-initdb.d/, donc on applique manuellement notre
+      # script de grants. Sans ça, pytest échoue à créer test_core
+      # (le user `core` n'a les droits que sur la base nommée `core`).
+      - name: Apply MariaDB grants for test_core
+        run: mysql -h 127.0.0.1 -P 3306 -u root -proot < infra/mariadb-init.sql
 
       - name: Run migrations check
         working-directory: apps/api

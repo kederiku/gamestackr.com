@@ -52,7 +52,7 @@ lerna-debug.log*
 coverage/
 
 # ---- Expo / React Native (apps/mobile) ----
-# Patterns Expo additionnels dans apps/mobile/.gitignore (/ios, /android, .kotlin/, etc.)
+# Patterns Expo additionnels dans apps/mobile/.gitignore (.kotlin/, etc.)
 .expo/
 .expo-shared/
 web-build/
@@ -67,6 +67,10 @@ expo-env.d.ts
 *.orig.*
 *.keystore
 !debug.keystore
+# Dossiers natifs générés par `expo prebuild` (managed workflow — régénérés
+# à chaque eas build, ne PAS commiter sinon ça écrase le prebuild côté EAS).
+apps/mobile/android/
+apps/mobile/ios/
 
 # ---- TypeScript / Biome / build artifacts ----
 .biomecache/
@@ -78,6 +82,9 @@ expo-env.d.ts
 .env.local
 .env.*.local
 !.env.example
+
+# ---- Deploy o2switch ----
+deploy/o2switch/.env.deploy
 
 # ---- IDE ----
 .idea/

@@ -1,0 +1,57 @@
+# =============================================================================
+# .easignore — fichiers/dossiers EXCLUS de l'archive uploadée à EAS Build
+# en plus de ceux déjà ignorés par .gitignore (que EAS lit aussi).
+#
+# Doc : https://docs.expo.dev/build/eas-json/#easignore
+#
+# But : réduire l'upload + le contexte du build pour qu'EAS ne traite que
+#       le strict nécessaire au build mobile (apps/mobile + ses workspace deps).
+# =============================================================================
+
+# ---- Backend Django ---------------------------------------------------------
+# Aucun rapport avec le build mobile. apps/api/ n'est pas dans pnpm-workspace.yaml,
+# donc safe à exclure entièrement.
+apps/api/
+
+# ---- Déploiement / infra serveur --------------------------------------------
+deploy/
+infra/
+docker-compose.yml
+Makefile
+.env
+.env.example
+
+# ---- CI / outillage qui ne participe pas au build natif ---------------------
+.github/
+.claude/
+.vscode/
+.idea/
+
+# ---- Docs racine (pas les READMEs internes qui peuvent servir au contexte) --
+README.md
+
+# ---- Caches dev qui auraient pu échapper au .gitignore ----------------------
+.biomecache/
+.turbo/
+.cache/
+
+# ---- Tests / coverage -------------------------------------------------------
+**/__tests__/__snapshots__/
+**/coverage/
+**/htmlcov/
+*.tsbuildinfo
+
+# ---- Fichiers temporaires / OS ----------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Note : node_modules/, dist/, .venv/, **/staticfiles/, **/media/, .env*.local,
+# .expo/, *.keystore, etc. sont DÉJÀ dans .gitignore — pas besoin de les répéter.
+# Note : apps/mobile/android/ et apps/mobile/ios/ sont aussi dans .gitignore
+# (régénérés par eas build via expo prebuild).
+# Note : apps/web/, packages/* RESTENT dans l'upload : pnpm-workspace.yaml en a
+# besoin pour résoudre les workspace:* du package.json mobile au moment du
+# pnpm install côté EAS. Le code est petit (~quelques 100 kB), pas un souci.
