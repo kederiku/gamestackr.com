@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useMe } from "@/api/queries";
 import { useAuthStore } from "@/auth/store";
 import { Button } from "@/components/Button";
+import { ThemeSegmented } from "@/components/ThemeSegmented";
 import { useToast } from "@/components/Toast";
 import { tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
@@ -110,6 +111,13 @@ export default function ProfileScreen() {
                   trackColor={{ false: COLORS.bgChip, true: COLORS.accentTo }}
                   thumbColor="#f5f5f5"
                 />
+              </View>
+              <View className="border-bg-divider border-t px-4 py-3.5">
+                <Text className="mb-2 font-medium text-base text-text">Thème</Text>
+                <ThemeSegmented />
+                <Text className="mt-2 text-text-muted text-xs">
+                  Auto suit le réglage de votre téléphone.
+                </Text>
               </View>
             </View>
           </View>

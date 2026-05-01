@@ -6,6 +6,7 @@ import { useLogout, useMe } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_LINKS = [
   { to: "/", label: "Accueil", end: true },
@@ -77,6 +78,7 @@ export function Header() {
 
         {/* Right side */}
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           {/* Avatar dropdown (desktop) */}
           {isUserLoading ? (
             <Skeleton className="hidden size-9 rounded-full md:block" />
