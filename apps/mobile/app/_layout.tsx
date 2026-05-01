@@ -2,7 +2,7 @@ import "../global.css";
 
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -35,6 +35,24 @@ function SessionExpiredToast() {
   return null;
 }
 
+function OnboardingGate() {
+  const router = useRouter();
+  const segments = useSegments();
+  const hydrated = usePreferencesStore((s) => s.hydrated);
+  const completed = usePreferencesStore((s) => s.onboardingCompleted);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (completed) return;
+    const onOnboarding = (segments[0] as string | undefined) === "onboarding";
+    if (!onOnboarding) {
+      router.replace("/onboarding" as Href);
+    }
+  }, [hydrated, completed, segments, router]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const hydrateAuth = useAuthStore((s) => s.hydrate);
   const hydratePreferences = usePreferencesStore((s) => s.hydrate);
@@ -56,6 +74,7 @@ export default function RootLayout() {
                 animation: "fade",
               }}
             />
+            <OnboardingGate />
             <SessionExpiredToast />
             <StatusBar style="light" />
           </ToastProvider>
