@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Gamepad2 } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLogin } from "@/api/queries";
@@ -11,6 +11,7 @@ import { notifyError, notifySuccess } from "@/lib/haptics";
 export default function LoginScreen() {
   const router = useRouter();
   const toast = useToast();
+  const passwordRef = useRef<TextInput>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const login = useLogin();
@@ -38,7 +39,7 @@ export default function LoginScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
-        <View className="flex-1 justify-center px-6">
+        <View className="flex-1 justify-center px-4">
           {/* Logo */}
           <View className="mb-10 items-center">
             <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated">
@@ -57,6 +58,12 @@ export default function LoginScreen() {
               onChangeText={setUsername}
               autoCapitalize="none"
               autoCorrect={false}
+              autoFocus
+              autoComplete="username"
+              textContentType="username"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => passwordRef.current?.focus()}
               placeholder="admin"
               placeholderTextColor="#525252"
               className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
@@ -66,21 +73,20 @@ export default function LoginScreen() {
           <View>
             <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
             <TextInput
+              ref={passwordRef}
               testID="login-password"
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              autoComplete="password"
+              textContentType="password"
+              returnKeyType="done"
+              onSubmitEditing={handleSubmit}
               placeholder="••••••••"
               placeholderTextColor="#525252"
               className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
             />
           </View>
-
-          {login.isError ? (
-            <Text className="mt-3 text-red-400 text-sm">
-              Échec de la connexion. Vérifiez vos identifiants.
-            </Text>
-          ) : null}
 
           <View className="mt-8">
             <GradientButton

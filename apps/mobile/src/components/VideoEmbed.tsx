@@ -1,7 +1,8 @@
 import { AlertTriangle } from "lucide-react-native";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import YoutubeIframe from "react-native-youtube-iframe";
+import { tapLight } from "@/lib/haptics";
 import { COLORS } from "@/lib/theme";
 
 interface VideoEmbedProps {
@@ -34,6 +35,17 @@ export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
         <Text className="mt-1 px-4 text-center text-text-muted text-xs">
           Cette vidéo ne peut pas être lue ici (lien invalide ou embed désactivé).
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Réessayer la lecture de la vidéo"
+          onPress={() => {
+            tapLight();
+            setHasError(false);
+          }}
+          className="mt-3 rounded-full bg-bg-chip px-4 py-2 active:opacity-70"
+        >
+          <Text className="font-semibold text-sm text-text">Réessayer</Text>
+        </Pressable>
       </View>
     );
   }

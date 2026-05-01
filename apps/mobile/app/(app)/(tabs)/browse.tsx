@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFranchises, useGamesInfinite, useGenres } from "@/api/queries";
+import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GenreFilterChips } from "@/components/GenreFilterChips";
@@ -188,6 +189,15 @@ export default function BrowseScreen() {
                 hasActiveFilters
                   ? "Essayez avec d'autres mots-clés ou retirez des filtres."
                   : "Le catalogue est vide pour l'instant."
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button
+                    label="Effacer les filtres"
+                    variant="secondary"
+                    onPress={clearAllFilters}
+                  />
+                ) : undefined
               }
             />
           )
