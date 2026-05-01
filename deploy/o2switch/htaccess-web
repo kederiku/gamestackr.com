@@ -1,6 +1,7 @@
 # ============================================================================
 # .htaccess pour gamestackr.com (SPA Vite/React)
-# Cible : ~/public_html/.htaccess
+# Cible : $O2SWITCH_WEB_PATH/.htaccess (ex. ~/sites/gamestackr.com/.htaccess)
+# Copié dans apps/web/dist/ par deploy-web.sh, puis transporté par rsync.
 #
 # - Force HTTPS.
 # - Fallback SPA : toute URL non-fichier → /index.html (sinon F5 sur une
