@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
@@ -28,6 +29,7 @@ export default function VideoPlayerScreen() {
   const { id, youtubeId } = useLocalSearchParams<{ id: string; youtubeId: string }>();
   const router = useRouter();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
 
@@ -82,7 +84,8 @@ export default function VideoPlayerScreen() {
       {/* Bouton retour absolu en haut-gauche */}
       <Pressable
         onPress={() => router.back()}
-        className="absolute top-4 left-4 z-20 size-10 items-center justify-center rounded-full bg-black/60 active:opacity-70"
+        style={{ top: insets.top + 16, left: insets.left + 16 }}
+        className="absolute z-20 size-10 items-center justify-center rounded-full bg-black/60 active:opacity-70"
       >
         <ChevronLeft size={22} color="white" strokeWidth={2.5} />
       </Pressable>
