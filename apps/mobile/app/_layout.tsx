@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
 import { ToastProvider, useToast } from "@/components/Toast";
+import { usePreferencesStore } from "@/lib/preferences";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,11 +36,13 @@ function SessionExpiredToast() {
 }
 
 export default function RootLayout() {
-  const hydrate = useAuthStore((s) => s.hydrate);
+  const hydrateAuth = useAuthStore((s) => s.hydrate);
+  const hydratePreferences = usePreferencesStore((s) => s.hydrate);
 
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    hydrateAuth();
+    hydratePreferences();
+  }, [hydrateAuth, hydratePreferences]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
