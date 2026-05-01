@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
-import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import { ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
 import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -102,9 +102,7 @@ export default function ProfileScreen() {
               <View className="flex-row items-center justify-between px-4 py-3.5">
                 <View className="flex-1 pr-3">
                   <Text className="font-medium text-base text-text">Retours haptiques</Text>
-                  <Text className="mt-0.5 text-text-muted text-xs">
-                    Vibrations légères au tap.
-                  </Text>
+                  <Text className="mt-0.5 text-text-muted text-xs">Vibrations légères au tap.</Text>
                 </View>
                 <Switch
                   value={hapticsEnabled}

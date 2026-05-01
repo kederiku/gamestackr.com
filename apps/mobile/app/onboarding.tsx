@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { Compass, Gamepad2, Sparkles } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
+import { Compass, Gamepad2, Sparkles } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
   FlatList,
@@ -28,7 +28,8 @@ const SLIDES: Slide[] = [
   {
     icon: Gamepad2,
     title: "Bienvenue sur Gamestackr",
-    description: "Votre Netflix de Let's Play : retrouvez des heures de gameplay sur vos jeux préférés.",
+    description:
+      "Votre Netflix de Let's Play : retrouvez des heures de gameplay sur vos jeux préférés.",
   },
   {
     icon: Compass,
