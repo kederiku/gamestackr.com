@@ -1,6 +1,29 @@
 @import "tailwindcss";
 
+/* Variant manuelle : applique les utilities `dark:` quand <html data-theme="dark">.
+   Permet de toggler le thème via JS sans dépendre du media query système. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Tokens de couleur. Light est le défaut ; dark est appliqué via [data-theme="dark"]. */
 @theme {
+  --color-bg: #ffffff;
+  --color-bg-elevated: #f4f4f5;
+  --color-bg-card: #fafafa;
+  --color-bg-chip: #e4e4e7;
+  --color-bg-chip-active: #d4d4d8;
+  --color-bg-divider: #e4e4e7;
+
+  --color-accent: #7c3aed;
+  --color-accent-from: #2563eb;
+  --color-accent-to: #9333ea;
+  --color-accent-muted: #ddd6fe;
+
+  --color-text: #18181b;
+  --color-text-muted: #52525b;
+  --color-text-dim: #a1a1aa;
+}
+
+[data-theme="dark"] {
   --color-bg: #0a0a0a;
   --color-bg-elevated: #161616;
   --color-bg-card: #1c1c1c;

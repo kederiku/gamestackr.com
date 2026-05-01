@@ -1,18 +1,53 @@
-/** Constantes de theme partagées (notamment pour les libs qui ne lisent pas Tailwind). */
+/**
+ * Constantes de theme partagées (libs qui ne lisent pas Tailwind, transitions JS, etc.).
+ *
+ * Chaque palette (light / dark) est dérivée pour rester cohérente entre :
+ *   - les classes Tailwind (via tailwind.config.js qui consomme les CSS vars)
+ *   - les usages JS-side (icons lucide-react-native, RefreshControl tintColor, etc.)
+ *
+ * Pour les usages JS-side, préférer `useColors()` qui retourne la palette active.
+ * `COLORS` reste exporté pour rétro-compatibilité et pointe vers la palette dark.
+ */
 
-export const GRADIENT_COLORS = ["#3b82f6", "#a855f7"] as const;
+export const GRADIENT_COLORS_LIGHT = ["#2563eb", "#9333ea"] as const;
+export const GRADIENT_COLORS_DARK = ["#3b82f6", "#a855f7"] as const;
+export const GRADIENT_COLORS = GRADIENT_COLORS_DARK;
 export const GRADIENT_START = { x: 0, y: 0 } as const;
 export const GRADIENT_END = { x: 1, y: 1 } as const;
 
-export const COLORS = {
+export const DARK_COLORS = {
   bg: "#0a0a0a",
   bgElevated: "#161616",
   bgCard: "#1c1c1c",
   bgChip: "#262626",
+  bgChipActive: "#3b3b3b",
+  bgDivider: "#2a2a2a",
   accent: "#7c3aed",
   accentFrom: "#3b82f6",
   accentTo: "#a855f7",
+  accentMuted: "#3730a3",
   text: "#f5f5f5",
   textMuted: "#a3a3a3",
   textDim: "#525252",
 } as const;
+
+export const LIGHT_COLORS = {
+  bg: "#ffffff",
+  bgElevated: "#f4f4f5", // zinc-100
+  bgCard: "#fafafa", // zinc-50
+  bgChip: "#e4e4e7", // zinc-200
+  bgChipActive: "#d4d4d8", // zinc-300
+  bgDivider: "#e4e4e7", // zinc-200
+  accent: "#7c3aed", // violet-600 (inchangé, contraste OK sur blanc)
+  accentFrom: "#2563eb", // blue-600 (plus dark pour contraste)
+  accentTo: "#9333ea", // purple-600 (plus dark)
+  accentMuted: "#ddd6fe", // violet-200
+  text: "#18181b", // zinc-900
+  textMuted: "#52525b", // zinc-600
+  textDim: "#a1a1aa", // zinc-400
+} as const;
+
+export type Palette = typeof DARK_COLORS;
+
+/** Rétro-compatibilité : pointe vers la palette dark. Préférer `useColors()`. */
+export const COLORS = DARK_COLORS;

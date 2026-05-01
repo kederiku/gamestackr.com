@@ -4,12 +4,17 @@ import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { colorScheme } from "nativewind";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { usePreferencesStore } from "@/lib/preferences";
+
+// Force le mode dark au boot pour préserver le rendu actuel.
+// Le commit suivant introduit la persistance + le mode "système".
+colorScheme.set("dark");
 
 const queryClient = new QueryClient({
   defaultOptions: {
