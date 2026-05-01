@@ -1,6 +1,7 @@
 # Déploiement o2switch — guide opérationnel
 
-Ce dossier contient le script de déploiement automatisé (`deploy.sh`) +
+Ce dossier contient les scripts de déploiement automatisés
+(`deploy.sh` pour l'API Django, `deploy-web.sh` pour la SPA Vite) +
 la checklist cPanel pour le setup initial.
 
 > Branche prod : `deploy/o2switch`. Tout part de là.
@@ -14,19 +15,30 @@ Une fois le setup cPanel fait (Phase 2 ci-dessous, **une seule fois**) :
 ```bash
 cp deploy/o2switch/.env.deploy.example deploy/o2switch/.env.deploy
 $EDITOR deploy/o2switch/.env.deploy        # remplir user / host / paths
+
+# API Django (api.gamestackr.com)
 make api-requirements                       # exporte requirements.txt depuis uv.lock
 make deploy-api                             # rsync + ssh + migrate + collectstatic + restart
 
-# Validation à blanc avant le vrai deploy :
+# Web SPA (gamestackr.com)
+make deploy-web                             # pnpm build + rsync vers $O2SWITCH_WEB_PATH
+
+# Validations à blanc :
 make deploy-api ARGS=--dry-run
+make deploy-web ARGS=--dry-run              # ou --skip-build pour skip pnpm build
 ```
 
-Le script ne touche **pas** aux secrets (`DJANGO_SECRET_KEY`,
+Le script API ne touche **pas** aux secrets (`DJANGO_SECRET_KEY`,
 `DATABASE_URL`, etc.) : ils sont configurés une fois dans cPanel →
 Setup Python App → Environment Variables.
 
-Le script **ne lance pas le seed** ni `createsuperuser` : ces étapes
+Le script API **ne lance pas le seed** ni `createsuperuser` : ces étapes
 restent manuelles (cf. § 3.4).
+
+Le script web rebuilde la SPA avec `VITE_API_URL=$O2SWITCH_WEB_API_URL`
+embarqué (par défaut `https://api.gamestackr.com`), copie le
+`htaccess-web` dans `dist/` puis rsync. Pas de SSH command côté serveur,
+juste du transfert de fichiers statiques.
 
 ---
 

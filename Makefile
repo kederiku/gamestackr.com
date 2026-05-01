@@ -24,6 +24,9 @@ help: ## Affiche cette aide
 	@printf "\n\033[1mQualité & types\033[0m\n"
 	@grep -E '^(lint|format|format-check|gen-types):.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
+	@printf "\n\033[1mDéploiement (o2switch)\033[0m\n"
+	@grep -E '^deploy-[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
 	@printf "\n"
 
 # ---------- bootstrap ----------
@@ -112,6 +115,9 @@ api-requirements: ## Exporte requirements.txt depuis uv.lock (pour o2switch)
 deploy-api: ## Déploie apps/api sur o2switch (cf. deploy/o2switch/.env.deploy)
 	@bash deploy/o2switch/deploy.sh $(ARGS)
 
+deploy-web: ## Déploie apps/web (SPA Vite) sur o2switch
+	@bash deploy/o2switch/deploy-web.sh $(ARGS)
+
 # ---------- mobile Expo ----------
 
 mobile-start: ## Démarre Expo dev server
@@ -178,7 +184,7 @@ clean: ## Supprime conteneurs, volumes et caches
 .PHONY: help install \
         api-build api-up api-down api-restart api-logs api-ps api-shell api-bash \
         api-migrate api-makemigrations api-superuser api-seed api-seed-reset \
-        api-test api-test-cov api-lint api-format api-check api-requirements deploy-api \
+        api-test api-test-cov api-lint api-format api-check api-requirements deploy-api deploy-web \
         mobile-start mobile-ios mobile-android mobile-test mobile-e2e mobile-typecheck \
         web-start web-build web-preview web-test web-typecheck \
         gen-types lint format format-check clean
