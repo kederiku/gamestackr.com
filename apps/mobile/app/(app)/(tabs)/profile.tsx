@@ -1,83 +1,166 @@
+import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { LogOut, Mail, Shield } from "lucide-react-native";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
+import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMe } from "@/api/queries";
 import { useAuthStore } from "@/auth/store";
+import { Button } from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import { tapMedium } from "@/lib/haptics";
+import { usePreferencesStore } from "@/lib/preferences";
 import { COLORS, GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 
+const APP_VERSION = Constants.expoConfig?.version ?? "—";
+const PRIVACY_URL = "https://gamestackr.com/privacy";
+
 export default function ProfileScreen() {
+  const router = useRouter();
+  const status = useAuthStore((s) => s.status);
   const logout = useAuthStore((s) => s.logout);
   const toast = useToast();
   const { data: user, isLoading } = useMe();
+  const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
+  const setHapticsEnabled = usePreferencesStore((s) => s.setHapticsEnabled);
+
+  const isAnonymous = status === "unauthenticated";
+
+  const handleLogin = () => {
+    router.push({ pathname: "/login", params: { next: "/(app)/(tabs)/profile" } });
+  };
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
-      <View className="flex-1 px-4 pt-4">
-        <Text className="font-bold text-2xl text-text">Profil</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <View className="px-4 pt-4">
+          <Text className="font-bold text-2xl text-text">Profil</Text>
 
-        {isLoading ? (
-          <View className="mt-12 items-center">
-            <ActivityIndicator color={COLORS.accentTo} />
-          </View>
-        ) : user ? (
-          <Animated.View entering={FadeIn.duration(400)} className="mt-8 items-center">
-            {/* Avatar with gradient ring */}
-            <LinearGradient
-              colors={[...GRADIENT_COLORS]}
-              start={GRADIENT_START}
-              end={GRADIENT_END}
-              style={{
-                width: 96,
-                height: 96,
-                borderRadius: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+          {/* Section compte */}
+          {isAnonymous ? (
+            <Animated.View
+              entering={FadeIn.duration(300)}
+              className="mt-8 items-center rounded-2xl border border-bg-divider bg-bg-elevated px-6 py-8"
             >
-              <View className="h-[88px] w-[88px] items-center justify-center rounded-full bg-bg-elevated">
-                <Text className="font-bold text-4xl text-text">
-                  {user.username.slice(0, 1).toUpperCase()}
-                </Text>
+              <View className="mb-3 size-14 items-center justify-center rounded-full bg-bg-chip">
+                <UserRound size={28} color={COLORS.textMuted} strokeWidth={1.8} />
               </View>
-            </LinearGradient>
+              <Text className="font-bold text-lg text-text">Vous n'êtes pas connecté</Text>
+              <Text className="mt-1 text-center text-sm text-text-muted">
+                Connectez-vous pour retrouver votre profil et vos préférences.
+              </Text>
+              <View className="mt-5 w-full">
+                <Button label="Se connecter" onPress={handleLogin} />
+              </View>
+            </Animated.View>
+          ) : isLoading ? null : user ? (
+            <Animated.View entering={FadeIn.duration(400)} className="mt-8 items-center">
+              <LinearGradient
+                colors={[...GRADIENT_COLORS]}
+                start={GRADIENT_START}
+                end={GRADIENT_END}
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <View className="h-[88px] w-[88px] items-center justify-center rounded-full bg-bg-elevated">
+                  <Text className="font-bold text-4xl text-text">
+                    {user.username.slice(0, 1).toUpperCase()}
+                  </Text>
+                </View>
+              </LinearGradient>
 
-            <Text className="mt-4 font-bold text-2xl text-text">{user.username}</Text>
-            {user.email ? (
-              <View className="mt-1 flex-row items-center gap-1.5">
-                <Mail size={12} color={COLORS.textMuted} strokeWidth={2} />
-                <Text className="text-sm text-text-muted">{user.email}</Text>
-              </View>
-            ) : null}
-            {user.is_staff ? (
-              <View className="mt-3 flex-row items-center gap-1.5 rounded-full bg-accent-muted/30 px-3 py-1">
-                <Shield size={12} color={COLORS.accentTo} strokeWidth={2.5} />
-                <Text className="font-semibold text-accent text-xs uppercase tracking-wider">
-                  Admin
-                </Text>
-              </View>
-            ) : null}
-          </Animated.View>
-        ) : null}
+              <Text className="mt-4 font-bold text-2xl text-text">{user.username}</Text>
+              {user.email ? (
+                <View className="mt-1 flex-row items-center gap-1.5">
+                  <Mail size={12} color={COLORS.textMuted} strokeWidth={2} />
+                  <Text className="text-sm text-text-muted">{user.email}</Text>
+                </View>
+              ) : null}
+              {user.is_staff ? (
+                <View className="mt-3 flex-row items-center gap-1.5 rounded-full bg-accent-muted/30 px-3 py-1">
+                  <Shield size={12} color={COLORS.accentTo} strokeWidth={2.5} />
+                  <Text className="font-semibold text-accent text-xs uppercase tracking-wider">
+                    Admin
+                  </Text>
+                </View>
+              ) : null}
+            </Animated.View>
+          ) : null}
 
-        <View className="mt-auto pb-6">
-          <Pressable
-            testID="logout-button"
-            onPress={() => {
-              tapMedium();
-              logout();
-              toast.show("Déconnecté", "success");
-            }}
-            className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
-          >
-            <LogOut size={18} color={COLORS.text} strokeWidth={2} />
-            <Text className="font-semibold text-base text-text">Se déconnecter</Text>
-          </Pressable>
+          {/* Section paramètres */}
+          <View className="mt-10">
+            <Text className="mb-3 font-semibold text-sm text-text-muted uppercase tracking-wider">
+              Paramètres
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated">
+              <View className="flex-row items-center justify-between px-4 py-3.5">
+                <View className="flex-1 pr-3">
+                  <Text className="font-medium text-base text-text">Retours haptiques</Text>
+                  <Text className="mt-0.5 text-text-muted text-xs">
+                    Vibrations légères au tap.
+                  </Text>
+                </View>
+                <Switch
+                  value={hapticsEnabled}
+                  onValueChange={(v) => void setHapticsEnabled(v)}
+                  trackColor={{ false: COLORS.bgChip, true: COLORS.accentTo }}
+                  thumbColor="#f5f5f5"
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* Section à propos */}
+          <View className="mt-8">
+            <Text className="mb-3 font-semibold text-sm text-text-muted uppercase tracking-wider">
+              À propos
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated">
+              <View className="flex-row items-center justify-between border-bg-divider border-b px-4 py-3.5">
+                <Text className="font-medium text-base text-text">Version</Text>
+                <Text className="text-sm text-text-muted">{APP_VERSION}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Politique de confidentialité"
+                onPress={() => void Linking.openURL(PRIVACY_URL)}
+                className="flex-row items-center justify-between px-4 py-3.5 active:bg-bg-chip"
+              >
+                <Text className="font-medium text-base text-text">
+                  Politique de confidentialité
+                </Text>
+                <ChevronRight size={18} color={COLORS.textMuted} strokeWidth={2} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Logout (uniquement si connecté) */}
+          {!isAnonymous && user ? (
+            <View className="mt-8">
+              <Pressable
+                testID="logout-button"
+                accessibilityRole="button"
+                accessibilityLabel="Se déconnecter"
+                onPress={() => {
+                  tapMedium();
+                  void logout();
+                  toast.show("Déconnecté", "success");
+                }}
+                className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
+              >
+                <LogOut size={18} color={COLORS.text} strokeWidth={2} />
+                <Text className="font-semibold text-base text-text">Se déconnecter</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
