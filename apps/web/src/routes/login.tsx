@@ -46,7 +46,7 @@ export default function LoginRoute() {
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
         <div className="mb-10 flex flex-col items-center">
           <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <Gamepad2 size={36} className="text-[#a855f7]" strokeWidth={2} />
+            <Gamepad2 size={36} className="text-accent-to" strokeWidth={2} />
           </div>
           <h1 className="font-bold text-3xl text-text">Gamestackr</h1>
           <p className="mt-1 text-sm text-text-muted">Votre catalogue de jeux</p>
@@ -61,7 +61,7 @@ export default function LoginRoute() {
             autoCapitalize="off"
             autoCorrect="off"
             placeholder="admin"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-[#a855f7]/40"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
           />
         </label>
 
@@ -72,7 +72,7 @@ export default function LoginRoute() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-[#a855f7]/40"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
           />
         </label>
 

@@ -39,7 +39,7 @@ export function VideoRow({ video, highlighted = false, onClick }: VideoRowProps)
         <p className="mt-0.5 text-text-dim text-xs">{formatDuration(video.duration_seconds)}</p>
       </div>
       {highlighted ? (
-        <Play size={16} className="shrink-0 text-[#a855f7]" fill="#a855f7" strokeWidth={0} />
+        <Play size={16} className="shrink-0 text-accent-to" fill="currentColor" strokeWidth={0} />
       ) : (
         <ChevronRight size={16} className="shrink-0 text-text-muted" strokeWidth={2} />
       )}

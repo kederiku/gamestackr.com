@@ -8,7 +8,7 @@ export function Footer() {
           <span>© {new Date().getFullYear()} Gamestackr</span>
           <span aria-hidden="true">·</span>
           <span className="flex items-center gap-1">
-            Fait avec <Heart size={12} fill="#a855f7" strokeWidth={0} /> en France
+            Fait avec <Heart size={12} fill="currentColor" strokeWidth={0} /> en France
           </span>
         </div>
         <a href="/admin/" className="flex items-center gap-1.5 transition-colors hover:text-text">

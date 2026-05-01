@@ -140,7 +140,7 @@ export default function BrowseRoute() {
               onClick={() => setFranchiseSlug(undefined)}
               className="inline-flex items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
             >
-              <span className="font-semibold text-[#a855f7] text-xs uppercase tracking-wider">
+              <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
                 Franchise
               </span>
               <span className="font-medium text-text">{franchiseName}</span>
@@ -198,7 +198,7 @@ export default function BrowseRoute() {
             <div ref={sentinelRef} className="h-1" />
             {isFetchingNextPage ? (
               <div className="flex justify-center py-8">
-                <div className="size-6 animate-spin rounded-full border-2 border-[#a855f7] border-t-transparent" />
+                <div className="size-6 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
               </div>
             ) : null}
           </>
