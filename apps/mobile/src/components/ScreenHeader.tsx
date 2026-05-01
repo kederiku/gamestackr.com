@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tapLight } from "@/lib/haptics";
 
 interface ScreenHeaderProps {
@@ -11,12 +12,23 @@ interface ScreenHeaderProps {
 
 export function ScreenHeader({ title, showBack = false, transparent = false }: ScreenHeaderProps) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   return (
     <View
-      className={`flex-row items-center px-4 py-3 ${transparent ? "" : "bg-bg"}`}
+      className={`flex-row items-center px-4 ${transparent ? "" : "bg-bg"}`}
       style={
-        transparent ? { position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 } : undefined
+        transparent
+          ? {
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              zIndex: 10,
+              paddingTop: insets.top + 12,
+              paddingBottom: 12,
+            }
+          : { paddingTop: insets.top + 12, paddingBottom: 12 }
       }
     >
       {showBack ? (
