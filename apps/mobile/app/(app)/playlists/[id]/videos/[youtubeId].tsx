@@ -83,6 +83,8 @@ export default function VideoPlayerScreen() {
     <View className="flex-1 flex-row bg-bg">
       {/* Bouton retour absolu en haut-gauche */}
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Retour"
         onPress={() => router.back()}
         style={{ top: insets.top + 16, left: insets.left + 16 }}
         className="absolute z-20 size-10 items-center justify-center rounded-full bg-black/60 active:opacity-70"

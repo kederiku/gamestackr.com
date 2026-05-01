@@ -33,6 +33,8 @@ export function ScreenHeader({ title, showBack = false, transparent = false }: S
     >
       {showBack ? (
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
           onPress={() => {
             tapLight();
             router.back();

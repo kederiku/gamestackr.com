@@ -13,6 +13,9 @@ export function Chip({ label, active = false, disabled, onPress, ...rest }: Chip
   };
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled, selected: active }}
       disabled={disabled}
       onPress={handlePress}
       className={`rounded-full px-3 py-1.5 ${active ? "bg-accent" : "bg-bg-chip"} ${
