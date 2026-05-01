@@ -1,5 +1,5 @@
-import { Monitor, Moon, Sun } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
+import { Monitor, Moon, Sun } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { tapLight } from "@/lib/haptics";
 import { type ThemeMode, usePreferencesStore } from "@/lib/preferences";
@@ -24,10 +24,7 @@ export function ThemeSegmented() {
   const isDark = scheme === "dark";
 
   return (
-    <View
-      accessibilityRole="radiogroup"
-      className="flex-row rounded-xl bg-bg-chip p-1"
-    >
+    <View accessibilityRole="radiogroup" className="flex-row rounded-xl bg-bg-chip p-1">
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = themeMode === opt.value;
@@ -47,20 +44,10 @@ export function ThemeSegmented() {
           >
             <Icon
               size={14}
-              color={
-                active
-                  ? isDark
-                    ? "#f5f5f5"
-                    : "#18181b"
-                  : isDark
-                    ? "#a3a3a3"
-                    : "#52525b"
-              }
+              color={active ? (isDark ? "#f5f5f5" : "#18181b") : isDark ? "#a3a3a3" : "#52525b"}
               strokeWidth={2}
             />
-            <Text
-              className={`font-medium text-sm ${active ? "text-text" : "text-text-muted"}`}
-            >
+            <Text className={`font-medium text-sm ${active ? "text-text" : "text-text-muted"}`}>
               {opt.label}
             </Text>
           </Pressable>

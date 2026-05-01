@@ -47,7 +47,8 @@ export const LIGHT_COLORS = {
   textDim: "#a1a1aa", // zinc-400
 } as const;
 
-export type Palette = typeof DARK_COLORS;
+/** Palette générique : mêmes clés mais valeurs string (pas hex literal). */
+export type Palette = { readonly [K in keyof typeof DARK_COLORS]: string };
 
 /** Rétro-compatibilité : pointe vers la palette dark. Préférer `useColors()`. */
 export const COLORS = DARK_COLORS;

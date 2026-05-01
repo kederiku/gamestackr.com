@@ -19,9 +19,7 @@ function writeMode(value: ThemeMode) {
 }
 
 function systemPrefersDark(): boolean {
-  return (
-    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
-  );
+  return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 function effectiveFor(mode: ThemeMode): EffectiveTheme {

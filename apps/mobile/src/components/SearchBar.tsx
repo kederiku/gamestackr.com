@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react-native";
 import { Pressable, TextInput, View } from "react-native";
+import { useColors } from "@/lib/useThemeSync";
 
 interface SearchBarProps {
   value: string;
@@ -8,15 +9,16 @@ interface SearchBarProps {
 }
 
 export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: SearchBarProps) {
+  const colors = useColors();
   return (
     <View className="flex-row items-center rounded-xl bg-bg-elevated px-3">
-      <Search size={18} color="#a3a3a3" strokeWidth={2} />
+      <Search size={18} color={colors.textMuted} strokeWidth={2} />
       <TextInput
         testID="search-input"
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#525252"
+        placeholderTextColor={colors.textDim}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
@@ -24,7 +26,7 @@ export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: S
       />
       {value.length > 0 ? (
         <Pressable onPress={() => onChangeText("")} className="ml-2 p-1 active:opacity-60">
-          <X size={16} color="#a3a3a3" strokeWidth={2} />
+          <X size={16} color={colors.textMuted} strokeWidth={2} />
         </Pressable>
       ) : null}
     </View>

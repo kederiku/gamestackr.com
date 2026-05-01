@@ -7,10 +7,11 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 export default function CreatorScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const colors = useColors();
   const { data: creator, isLoading, isError } = useCreator(slug);
   const { data: playlistsData, isError: isPlaylistsError } = usePlaylistsByCreator(creator?.id);
 
@@ -47,7 +48,7 @@ export default function CreatorScreen() {
               onPress={() => Linking.openURL(creator.channel_url)}
               className="mt-3 flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
             >
-              <ExternalLink size={14} color={COLORS.text} strokeWidth={2} />
+              <ExternalLink size={14} color={colors.text} strokeWidth={2} />
               <Text className="font-medium text-sm text-text">Voir sur YouTube</Text>
             </Pressable>
           ) : null}

@@ -2,10 +2,11 @@ import { Tabs } from "expo-router";
 import { Compass, Home, User } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tapLight } from "@/lib/haptics";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const colors = useColors();
 
   return (
     <Tabs
@@ -15,8 +16,8 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: COLORS.bgElevated,
-          borderTopColor: COLORS.bgChip,
+          backgroundColor: colors.bgElevated,
+          borderTopColor: colors.bgChip,
           height: 64 + insets.bottom,
           paddingTop: 6,
           paddingBottom: insets.bottom,
@@ -25,8 +26,8 @@ export default function TabsLayout() {
           fontSize: 11,
           fontWeight: "500",
         },
-        tabBarActiveTintColor: COLORS.accentTo,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarActiveTintColor: colors.accentTo,
+        tabBarInactiveTintColor: colors.textMuted,
       }}
     >
       <Tabs.Screen

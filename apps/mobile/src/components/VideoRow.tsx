@@ -4,7 +4,7 @@ import { ChevronRight, Play } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "@/lib/dimensions";
 import { formatDuration } from "@/lib/duration";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 type Video = components["schemas"]["Video"];
 
@@ -15,6 +15,7 @@ interface VideoRowProps {
 }
 
 export function VideoRow({ video, highlighted = false, onPress }: VideoRowProps) {
+  const colors = useColors();
   const thumbUri =
     video.thumbnail_url || `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`;
 
@@ -46,9 +47,9 @@ export function VideoRow({ video, highlighted = false, onPress }: VideoRowProps)
         </Text>
       </View>
       {highlighted ? (
-        <Play size={16} color={COLORS.accentTo} fill={COLORS.accentTo} strokeWidth={0} />
+        <Play size={16} color={colors.accentTo} fill={colors.accentTo} strokeWidth={0} />
       ) : (
-        <ChevronRight size={16} color={COLORS.textMuted} strokeWidth={2} />
+        <ChevronRight size={16} color={colors.textMuted} strokeWidth={2} />
       )}
     </Pressable>
   );

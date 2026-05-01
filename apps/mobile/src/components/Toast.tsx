@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useRef, useStat
 import { Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 type ToastVariant = "success" | "error" | "info";
 
@@ -19,18 +19,19 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const VARIANT_CONFIG: Record<ToastVariant, { icon: typeof CheckCircle2; color: string }> = {
-  success: { icon: CheckCircle2, color: "#22c55e" },
-  error: { icon: XCircle, color: "#ef4444" },
-  info: { icon: Info, color: COLORS.accentTo },
-};
-
 const TOAST_DURATION_MS = 2500;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
   const insets = useSafeAreaInsets();
+  const colors = useColors();
+
+  const variantConfig: Record<ToastVariant, { icon: typeof CheckCircle2; color: string }> = {
+    success: { icon: CheckCircle2, color: "#22c55e" },
+    error: { icon: XCircle, color: "#ef4444" },
+    info: { icon: Info, color: colors.accentTo },
+  };
 
   const show = useCallback((message: string, variant: ToastVariant = "info") => {
     const id = ++idRef.current;
@@ -55,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         }}
       >
         {toasts.map((t) => {
-          const { icon: Icon, color } = VARIANT_CONFIG[t.variant];
+          const { icon: Icon, color } = variantConfig[t.variant];
           return (
             <Animated.View
               key={t.id}

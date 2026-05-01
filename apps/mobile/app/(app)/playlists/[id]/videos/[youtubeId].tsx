@@ -19,7 +19,7 @@ import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { PLAYER_RATIO } from "@/lib/dimensions";
 import { formatDurationLong } from "@/lib/duration";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 type Video = components["schemas"]["Video"];
 
@@ -30,6 +30,7 @@ export default function VideoPlayerScreen() {
   const router = useRouter();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const colors = useColors();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
 
@@ -51,7 +52,7 @@ export default function VideoPlayerScreen() {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
-        <ActivityIndicator color={COLORS.accentTo} />
+        <ActivityIndicator color={colors.accentTo} />
       </View>
     );
   }

@@ -12,7 +12,8 @@ import { ThemeSegmented } from "@/components/ThemeSegmented";
 import { useToast } from "@/components/Toast";
 import { tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
-import { COLORS, GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
+import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "—";
 const PRIVACY_URL = "https://gamestackr.com/privacy";
@@ -25,6 +26,7 @@ export default function ProfileScreen() {
   const { data: user, isLoading } = useMe();
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = usePreferencesStore((s) => s.setHapticsEnabled);
+  const colors = useColors();
 
   const isAnonymous = status === "unauthenticated";
 
@@ -45,7 +47,7 @@ export default function ProfileScreen() {
               className="mt-8 items-center rounded-2xl border border-bg-divider bg-bg-elevated px-6 py-8"
             >
               <View className="mb-3 size-14 items-center justify-center rounded-full bg-bg-chip">
-                <UserRound size={28} color={COLORS.textMuted} strokeWidth={1.8} />
+                <UserRound size={28} color={colors.textMuted} strokeWidth={1.8} />
               </View>
               <Text className="font-bold text-lg text-text">Vous n'êtes pas connecté</Text>
               <Text className="mt-1 text-center text-sm text-text-muted">
@@ -79,13 +81,13 @@ export default function ProfileScreen() {
               <Text className="mt-4 font-bold text-2xl text-text">{user.username}</Text>
               {user.email ? (
                 <View className="mt-1 flex-row items-center gap-1.5">
-                  <Mail size={12} color={COLORS.textMuted} strokeWidth={2} />
+                  <Mail size={12} color={colors.textMuted} strokeWidth={2} />
                   <Text className="text-sm text-text-muted">{user.email}</Text>
                 </View>
               ) : null}
               {user.is_staff ? (
                 <View className="mt-3 flex-row items-center gap-1.5 rounded-full bg-accent-muted/30 px-3 py-1">
-                  <Shield size={12} color={COLORS.accentTo} strokeWidth={2.5} />
+                  <Shield size={12} color={colors.accentTo} strokeWidth={2.5} />
                   <Text className="font-semibold text-accent text-xs uppercase tracking-wider">
                     Admin
                   </Text>
@@ -108,7 +110,7 @@ export default function ProfileScreen() {
                 <Switch
                   value={hapticsEnabled}
                   onValueChange={(v) => void setHapticsEnabled(v)}
-                  trackColor={{ false: COLORS.bgChip, true: COLORS.accentTo }}
+                  trackColor={{ false: colors.bgChip, true: colors.accentTo }}
                   thumbColor="#f5f5f5"
                 />
               </View>
@@ -141,7 +143,7 @@ export default function ProfileScreen() {
                 <Text className="font-medium text-base text-text">
                   Politique de confidentialité
                 </Text>
-                <ChevronRight size={18} color={COLORS.textMuted} strokeWidth={2} />
+                <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
               </Pressable>
             </View>
           </View>
@@ -160,7 +162,7 @@ export default function ProfileScreen() {
                 }}
                 className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
               >
-                <LogOut size={18} color={COLORS.text} strokeWidth={2} />
+                <LogOut size={18} color={colors.text} strokeWidth={2} />
                 <Text className="font-semibold text-base text-text">Se déconnecter</Text>
               </Pressable>
             </View>

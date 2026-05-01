@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { formatDurationLong } from "@/lib/duration";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";
@@ -22,6 +22,7 @@ interface PlaylistAccordionProps {
 
 export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAccordionProps) {
   const router = useRouter();
+  const colors = useColors();
   const [open, setOpen] = useState(false);
 
   const totalSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
@@ -78,9 +79,9 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         </Pressable>
         <Pressable onPress={() => setOpen((v) => !v)} className="p-2 active:opacity-70">
           {open ? (
-            <ChevronDown size={20} color={COLORS.textMuted} strokeWidth={2} />
+            <ChevronDown size={20} color={colors.textMuted} strokeWidth={2} />
           ) : (
-            <ChevronRight size={20} color={COLORS.textMuted} strokeWidth={2} />
+            <ChevronRight size={20} color={colors.textMuted} strokeWidth={2} />
           )}
         </Pressable>
       </View>

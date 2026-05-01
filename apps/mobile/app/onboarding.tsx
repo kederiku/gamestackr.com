@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GradientButton } from "@/components/GradientButton";
 import { tapLight } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 interface Slide {
   icon: LucideIcon;
@@ -48,6 +48,7 @@ const SLIDES: Slide[] = [
 export default function OnboardingScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const colors = useColors();
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList<Slide>>(null);
   const setOnboardingCompleted = usePreferencesStore((s) => s.setOnboardingCompleted);
@@ -115,7 +116,7 @@ export default function OnboardingScreen() {
                 }}
               >
                 <View className="size-[108px] items-center justify-center rounded-full bg-bg">
-                  <Icon size={48} color={COLORS.accentTo} strokeWidth={1.8} />
+                  <Icon size={48} color={colors.accentTo} strokeWidth={1.8} />
                 </View>
               </LinearGradient>
               <Text className="text-center font-bold text-3xl text-text">{item.title}</Text>

@@ -7,7 +7,7 @@ import { HomeRow } from "@/components/HomeRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { getGreeting } from "@/lib/greeting";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 export default function HomeScreen() {
   const { data: user } = useMe();
@@ -17,6 +17,7 @@ export default function HomeScreen() {
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
   const reset = useHomeStore((s) => s.reset);
+  const colors = useColors();
 
   // Persist middleware hydrate de manière asynchrone : on attend la rehydratation
   // avant d'auto-générer pour ne pas écraser un ordre persisté.
@@ -61,8 +62,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={false}
             onRefresh={onRefresh}
-            tintColor={COLORS.accentTo}
-            colors={[COLORS.accentTo]}
+            tintColor={colors.accentTo}
+            colors={[colors.accentTo]}
           />
         }
         showsVerticalScrollIndicator={false}

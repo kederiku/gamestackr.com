@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text, View } from "react-native";
-import { COLORS, GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
+import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 interface CreatorAvatarProps {
   name: string;
@@ -10,6 +11,8 @@ interface CreatorAvatarProps {
 }
 
 export function CreatorAvatar({ name, avatarUrl, size = 40 }: CreatorAvatarProps) {
+  const colors = useColors();
+
   if (avatarUrl) {
     return (
       <Image
@@ -46,10 +49,10 @@ export function CreatorAvatar({ name, avatarUrl, size = 40 }: CreatorAvatarProps
           borderRadius: innerSize / 2,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: COLORS.bgElevated,
+          backgroundColor: colors.bgElevated,
         }}
       >
-        <Text style={{ color: COLORS.text, fontWeight: "700", fontSize: size * 0.42 }}>
+        <Text style={{ color: colors.text, fontWeight: "700", fontSize: size * 0.42 }}>
           {initial}
         </Text>
       </View>
