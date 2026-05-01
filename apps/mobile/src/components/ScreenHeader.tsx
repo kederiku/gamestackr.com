@@ -37,7 +37,14 @@ export function ScreenHeader({ title, showBack = false, transparent = false }: S
           accessibilityLabel="Retour"
           onPress={() => {
             tapLight();
-            router.back();
+            // Si l'écran est entré directement (deep link, restauration
+            // d'état nav, /login en root…), router.back() throw
+            // « GO_BACK was not handled ». On retombe sur la home.
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace("/(app)/(tabs)");
+            }
           }}
           className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-black/50 active:opacity-70"
         >

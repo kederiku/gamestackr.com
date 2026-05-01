@@ -1,7 +1,8 @@
-import { Navigate, Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "@/api/queries";
 
 export default function ProtectedRoute() {
+  const location = useLocation();
   const { data: user, isLoading, isError } = useMe();
 
   if (isLoading) {
@@ -13,7 +14,8 @@ export default function ProtectedRoute() {
   }
 
   if (isError || !user) {
-    return <Navigate to="/login" replace />;
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
 
   return <Outlet />;

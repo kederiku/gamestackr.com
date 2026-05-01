@@ -1,15 +1,17 @@
-import { useRouter } from "expo-router";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLogin } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess } from "@/lib/haptics";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const toast = useToast();
   const passwordRef = useRef<TextInput>(null);
   const [username, setUsername] = useState("");
@@ -23,7 +25,8 @@ export default function LoginScreen() {
         onSuccess: () => {
           notifySuccess();
           toast.show("Connecté", "success");
-          router.replace("/(app)/(tabs)");
+          const target = (next ?? "/(app)/(tabs)") as Href;
+          router.replace(target);
         },
         onError: () => {
           notifyError();
@@ -34,7 +37,8 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg">
+    <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
+      <ScreenHeader showBack />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"

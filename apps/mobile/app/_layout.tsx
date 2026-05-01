@@ -2,13 +2,14 @@ import "../global.css";
 
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
-import { ToastProvider } from "@/components/Toast";
+import { ToastProvider, useToast } from "@/components/Toast";
+import { usePreferencesStore } from "@/lib/preferences";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,12 +20,47 @@ const queryClient = new QueryClient({
   },
 });
 
-export default function RootLayout() {
-  const hydrate = useAuthStore((s) => s.hydrate);
+function SessionExpiredToast() {
+  const toast = useToast();
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
+  const clearSessionExpired = useAuthStore((s) => s.clearSessionExpired);
 
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    if (sessionExpired) {
+      toast.show("Session expirée", "info");
+      clearSessionExpired();
+    }
+  }, [sessionExpired, clearSessionExpired, toast]);
+
+  return null;
+}
+
+function OnboardingGate() {
+  const router = useRouter();
+  const segments = useSegments();
+  const hydrated = usePreferencesStore((s) => s.hydrated);
+  const completed = usePreferencesStore((s) => s.onboardingCompleted);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (completed) return;
+    const onOnboarding = (segments[0] as string | undefined) === "onboarding";
+    if (!onOnboarding) {
+      router.replace("/onboarding" as Href);
+    }
+  }, [hydrated, completed, segments, router]);
+
+  return null;
+}
+
+export default function RootLayout() {
+  const hydrateAuth = useAuthStore((s) => s.hydrate);
+  const hydratePreferences = usePreferencesStore((s) => s.hydrate);
+
+  useEffect(() => {
+    hydrateAuth();
+    hydratePreferences();
+  }, [hydrateAuth, hydratePreferences]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -38,6 +74,8 @@ export default function RootLayout() {
                 animation: "fade",
               }}
             />
+            <OnboardingGate />
+            <SessionExpiredToast />
             <StatusBar style="light" />
           </ToastProvider>
         </QueryClientProvider>
