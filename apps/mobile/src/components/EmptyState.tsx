@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
+import { useColors } from "@/lib/useThemeSync";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -10,10 +11,11 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
+  const colors = useColors();
   return (
     <View className="items-center justify-center px-8 py-16">
       <View className="mb-4 h-20 w-20 items-center justify-center rounded-full bg-bg-elevated">
-        <Icon size={36} color="#a3a3a3" strokeWidth={1.5} />
+        <Icon size={36} color={colors.textMuted} strokeWidth={1.5} />
       </View>
       <Text className="text-center font-semibold text-lg text-text">{title}</Text>
       {description ? (

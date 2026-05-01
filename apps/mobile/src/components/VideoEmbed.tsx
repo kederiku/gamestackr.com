@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import YoutubeIframe from "react-native-youtube-iframe";
 import { tapLight } from "@/lib/haptics";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 interface VideoEmbedProps {
   youtubeId: string;
@@ -22,6 +22,7 @@ interface VideoEmbedProps {
  * embed bloqué, etc.) au lieu de laisser un écran noir indéfiniment.
  */
 export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
+  const colors = useColors();
   const [hasError, setHasError] = useState(false);
 
   if (hasError) {
@@ -30,7 +31,7 @@ export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
         style={{ width, height }}
         className="items-center justify-center overflow-hidden rounded-xl bg-bg-elevated"
       >
-        <AlertTriangle size={32} color={COLORS.textMuted} strokeWidth={1.5} />
+        <AlertTriangle size={32} color={colors.textMuted} strokeWidth={1.5} />
         <Text className="mt-2 px-4 text-center font-semibold text-text">Vidéo indisponible</Text>
         <Text className="mt-1 px-4 text-center text-text-muted text-xs">
           Cette vidéo ne peut pas être lue ici (lien invalide ou embed désactivé).

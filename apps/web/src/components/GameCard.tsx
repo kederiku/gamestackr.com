@@ -26,7 +26,7 @@ export function GameCard({ slug, name, assets, className }: GameCardProps) {
         className,
       )}
     >
-      <div className="overflow-hidden rounded-lg ring-bg-divider/0 ring-offset-2 ring-offset-bg transition-shadow duration-200 group-hover:shadow-2xl group-hover:shadow-[#a855f7]/20 group-hover:ring-2 group-hover:ring-[#a855f7]/40">
+      <div className="overflow-hidden rounded-lg ring-bg-divider/0 ring-offset-2 ring-offset-bg transition-shadow duration-200 group-hover:shadow-2xl group-hover:shadow-accent-to/20 group-hover:ring-2 group-hover:ring-accent-to/40">
         <GameImage slug={slug} name={name} assets={assets} aspectRatio="portrait" />
       </div>
       <p className="mt-2 truncate font-medium text-sm text-text">{name}</p>

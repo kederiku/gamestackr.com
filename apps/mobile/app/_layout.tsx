@@ -4,12 +4,20 @@ import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { colorScheme } from "nativewind";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
+import { ThemeBoundary } from "@/components/ThemeBoundary";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { usePreferencesStore } from "@/lib/preferences";
+import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
+
+// Bootstrap : applique dark immédiatement (avant hydration des prefs) pour
+// éviter un flash light. useThemeSync prend ensuite le relais selon le réglage
+// utilisateur persisté.
+colorScheme.set("dark");
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -53,6 +61,25 @@ function OnboardingGate() {
   return null;
 }
 
+function ThemedStatusBarAndStack() {
+  useThemeSync();
+  const scheme = useEffectiveColorScheme();
+  return (
+    <ThemeBoundary>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: {
+            backgroundColor: scheme === "dark" ? "#0a0a0a" : "#ffffff",
+          },
+          animation: "fade",
+        }}
+      />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+    </ThemeBoundary>
+  );
+}
+
 export default function RootLayout() {
   const hydrateAuth = useAuthStore((s) => s.hydrate);
   const hydratePreferences = usePreferencesStore((s) => s.hydrate);
@@ -67,16 +94,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: "#0a0a0a" },
-                animation: "fade",
-              }}
-            />
+            <ThemedStatusBarAndStack />
             <OnboardingGate />
             <SessionExpiredToast />
-            <StatusBar style="light" />
           </ToastProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

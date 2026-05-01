@@ -29,7 +29,7 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   if (isLoading) {
     return (
       <div className="mt-7 flex justify-center">
-        <div className="size-6 animate-spin rounded-full border-2 border-[#a855f7] border-t-transparent" />
+        <div className="size-6 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
       </div>
     );
   }

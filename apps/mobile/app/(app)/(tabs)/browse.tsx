@@ -22,13 +22,14 @@ import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toast";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 type Ordering = "name" | "-created_at";
 
 export default function BrowseScreen() {
   const params = useLocalSearchParams<{ genre?: string; franchise?: string }>();
   const toast = useToast();
+  const colors = useColors();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
 
@@ -112,9 +113,9 @@ export default function BrowseScreen() {
             className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
           >
             {ordering === "-created_at" ? (
-              <Clock size={14} color={COLORS.text} strokeWidth={2} />
+              <Clock size={14} color={colors.text} strokeWidth={2} />
             ) : (
-              <ArrowDownAZ size={14} color={COLORS.text} strokeWidth={2} />
+              <ArrowDownAZ size={14} color={colors.text} strokeWidth={2} />
             )}
             <Text className="font-medium text-sm text-text">
               {ordering === "-created_at" ? "Récents" : "A → Z"}
@@ -131,7 +132,7 @@ export default function BrowseScreen() {
                 Franchise
               </Text>
               <Text className="font-medium text-sm text-text">{franchiseName}</Text>
-              <X size={14} color={COLORS.text} strokeWidth={2.5} />
+              <X size={14} color={colors.text} strokeWidth={2.5} />
             </Pressable>
           ) : null}
           {hasActiveFilters ? (
@@ -174,8 +175,8 @@ export default function BrowseScreen() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={refetch}
-            tintColor={COLORS.accentTo}
-            colors={[COLORS.accentTo]}
+            tintColor={colors.accentTo}
+            colors={[colors.accentTo]}
           />
         }
         ListEmptyComponent={
@@ -205,7 +206,7 @@ export default function BrowseScreen() {
         ListFooterComponent={
           isFetchingNextPage ? (
             <View className="py-4">
-              <ActivityIndicator color={COLORS.accentTo} />
+              <ActivityIndicator color={colors.accentTo} />
             </View>
           ) : null
         }

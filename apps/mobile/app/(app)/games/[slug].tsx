@@ -13,11 +13,12 @@ import { PlaylistsSection } from "@/components/PlaylistsSection";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { formatRelative } from "@/lib/dates";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 export default function GameDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
+  const colors = useColors();
   const { data: game, isLoading, isError, refetch, isRefetching } = useGame(slug);
 
   // Franchise principale (s'il y en a) pour le carrousel "Plus de cette franchise"
@@ -66,8 +67,8 @@ export default function GameDetailScreen() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={refetch}
-            tintColor={COLORS.accentTo}
-            colors={[COLORS.accentTo]}
+            tintColor={colors.accentTo}
+            colors={[colors.accentTo]}
           />
         }
       >

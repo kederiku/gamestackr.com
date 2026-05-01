@@ -8,7 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 
 interface SkeletonProps {
   className?: string;
@@ -20,6 +20,7 @@ interface SkeletonProps {
  * Mesure sa largeur au layout pour caler la translation du gradient.
  */
 export function Skeleton({ className, style }: SkeletonProps) {
+  const colors = useColors();
   const [width, setWidth] = useState(0);
   const translateX = useSharedValue(-1);
 
@@ -40,7 +41,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
   return (
     <View
       onLayout={onLayout}
-      style={[{ backgroundColor: COLORS.bgChip, overflow: "hidden" }, style]}
+      style={[{ backgroundColor: colors.bgChip, overflow: "hidden" }, style]}
       className={`rounded-lg ${className ?? ""}`}
     >
       {width > 0 ? (

@@ -6,6 +6,7 @@ import { useLogout, useMe } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_LINKS = [
   { to: "/", label: "Accueil", end: true },
@@ -50,8 +51,8 @@ export function Header() {
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <NavLink to="/" className="flex items-center gap-2">
-          <Gamepad2 size={22} className="text-[#a855f7]" strokeWidth={2.2} />
-          <span className="bg-gradient-to-r from-[#3b82f6] to-[#a855f7] bg-clip-text font-bold text-lg text-transparent">
+          <Gamepad2 size={22} className="text-accent-to" strokeWidth={2.2} />
+          <span className="bg-gradient-to-r from-accent-from to-accent-to bg-clip-text font-bold text-lg text-transparent">
             Gamestackr
           </span>
         </NavLink>
@@ -77,6 +78,7 @@ export function Header() {
 
         {/* Right side */}
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           {/* Avatar dropdown (desktop) */}
           {isUserLoading ? (
             <Skeleton className="hidden size-9 rounded-full md:block" />

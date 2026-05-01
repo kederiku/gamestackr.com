@@ -20,7 +20,7 @@ export default function ProfileRoute() {
 
       {isLoading ? (
         <div className="mt-12 flex justify-center">
-          <div className="size-8 animate-spin rounded-full border-2 border-[#a855f7] border-t-transparent" />
+          <div className="size-8 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
         </div>
       ) : user ? (
         <div className="mt-8 flex flex-col items-center">
@@ -34,8 +34,8 @@ export default function ProfileRoute() {
           ) : null}
           {user.is_staff ? (
             <div className="mt-3 flex items-center gap-1.5 rounded-full bg-accent-muted/30 px-3 py-1">
-              <Shield size={12} className="text-[#a855f7]" strokeWidth={2.5} />
-              <span className="font-semibold text-[#a855f7] text-xs uppercase tracking-wider">
+              <Shield size={12} className="text-accent-to" strokeWidth={2.5} />
+              <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
                 Admin
               </span>
             </div>

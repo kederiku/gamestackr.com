@@ -21,7 +21,7 @@ export function GradientButton({
       disabled={isDisabled}
       className={cn(
         "h-12 w-full rounded-xl px-4 font-semibold text-base text-white",
-        "bg-gradient-to-br from-[#3b82f6] to-[#a855f7]",
+        "bg-gradient-to-br from-accent-from to-accent-to",
         "transition-opacity",
         isDisabled ? "opacity-50" : "hover:opacity-90 active:opacity-80",
         className,

@@ -3,7 +3,7 @@ import { ArrowDownAZ, Clock } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { usePlaylistsByGame } from "@/api/queries";
-import { COLORS } from "@/lib/theme";
+import { useColors } from "@/lib/useThemeSync";
 import { PlaylistAccordion } from "./PlaylistAccordion";
 import { Skeleton } from "./Skeleton";
 
@@ -15,6 +15,7 @@ interface PlaylistsSectionProps {
 }
 
 export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
+  const colors = useColors();
   const [sort, setSort] = useState<SortKey>("recent");
   const { data, isLoading } = usePlaylistsByGame(gameId);
 
@@ -50,9 +51,9 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
           className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
         >
           {sort === "recent" ? (
-            <Clock size={14} color={COLORS.text} strokeWidth={2} />
+            <Clock size={14} color={colors.text} strokeWidth={2} />
           ) : (
-            <ArrowDownAZ size={14} color={COLORS.text} strokeWidth={2} />
+            <ArrowDownAZ size={14} color={colors.text} strokeWidth={2} />
           )}
           <Text className="font-medium text-sm text-text">
             {sort === "recent" ? "Récents" : "A → Z"}

@@ -37,7 +37,7 @@ export default function GameDetailRoute() {
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="size-10 animate-spin rounded-full border-2 border-[#a855f7] border-t-transparent" />
+        <div className="size-10 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
       </div>
     );
   }

@@ -2,27 +2,31 @@
 module.exports = {
   content: ["./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
+  darkMode: "class",
   theme: {
     extend: {
+      // Les valeurs des CSS vars sont injectées au runtime par <ThemeBoundary />
+      // (cf src/components/ThemeBoundary.tsx) qui utilise nativewind/vars().
+      // Les noms doivent correspondre à ceux émis par paletteToVars().
       colors: {
         bg: {
-          DEFAULT: "#0a0a0a",
-          elevated: "#161616",
-          card: "#1c1c1c",
-          chip: "#262626",
-          chipActive: "#3b3b3b",
-          divider: "#2a2a2a",
+          DEFAULT: "rgb(var(--color-bg) / <alpha-value>)",
+          elevated: "rgb(var(--color-bg-elevated) / <alpha-value>)",
+          card: "rgb(var(--color-bg-card) / <alpha-value>)",
+          chip: "rgb(var(--color-bg-chip) / <alpha-value>)",
+          chipActive: "rgb(var(--color-bg-chip-active) / <alpha-value>)",
+          divider: "rgb(var(--color-bg-divider) / <alpha-value>)",
         },
         accent: {
-          from: "#3b82f6", // blue-500
-          to: "#a855f7", // purple-500
-          DEFAULT: "#7c3aed", // violet-600 (couleur unie pour API qui ne supportent pas gradient)
-          muted: "#3730a3", // indigo-800
+          from: "rgb(var(--color-accent-from) / <alpha-value>)",
+          to: "rgb(var(--color-accent-to) / <alpha-value>)",
+          DEFAULT: "rgb(var(--color-accent) / <alpha-value>)",
+          muted: "rgb(var(--color-accent-muted) / <alpha-value>)",
         },
         text: {
-          DEFAULT: "#f5f5f5",
-          muted: "#a3a3a3",
-          dim: "#525252",
+          DEFAULT: "rgb(var(--color-text) / <alpha-value>)",
+          muted: "rgb(var(--color-text-muted) / <alpha-value>)",
+          dim: "rgb(var(--color-text-dim) / <alpha-value>)",
         },
       },
     },
