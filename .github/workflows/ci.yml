@@ -146,6 +146,13 @@ jobs:
         working-directory: apps/api
         run: uv sync --frozen
 
+      # Le service GitHub Actions `mariadb` ne permet pas de monter
+      # docker-entrypoint-initdb.d/, donc on applique manuellement notre
+      # script de grants. Sans ça, pytest échoue à créer test_core
+      # (le user `core` n'a les droits que sur la base nommée `core`).
+      - name: Apply MariaDB grants for test_core
+        run: mysql -h 127.0.0.1 -P 3306 -u root -proot < infra/mariadb-init.sql
+
       - name: Run migrations check
         working-directory: apps/api
         run: uv run python manage.py makemigrations --check --dry-run
