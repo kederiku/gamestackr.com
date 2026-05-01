@@ -80,7 +80,7 @@ function HomeHeader({ username }: { username?: string }) {
   return (
     <Animated.View entering={FadeIn.duration(400)} className="px-4 pt-2 pb-6">
       <Text className="font-medium text-text-muted text-sm">{getGreeting()},</Text>
-      <Text className="font-bold text-2xl text-text">{username ?? "joueur"}</Text>
+      <Text className="font-bold text-2xl text-text">{username ?? "Anonyme"}</Text>
       <Text className="mt-3 font-bold text-3xl text-text">À découvrir</Text>
     </Animated.View>
   );
