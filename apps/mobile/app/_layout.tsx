@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
+import { ThemeBoundary } from "@/components/ThemeBoundary";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { usePreferencesStore } from "@/lib/preferences";
 import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
@@ -64,7 +65,7 @@ function ThemedStatusBarAndStack() {
   useThemeSync();
   const scheme = useEffectiveColorScheme();
   return (
-    <>
+    <ThemeBoundary>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -75,7 +76,7 @@ function ThemedStatusBarAndStack() {
         }}
       />
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-    </>
+    </ThemeBoundary>
   );
 }
 
