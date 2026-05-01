@@ -12,7 +12,6 @@
 
 set -euo pipefail
 
-# ----- Localisation du repo --------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 API_DIR="$REPO_ROOT/apps/api"
@@ -43,39 +42,33 @@ step() {
     local n="$1"; shift
     local title="$*"
     local width=72
-    local prefix
-    prefix=$(printf '\n%s[%d/%d]%s %s%s%s ' \
-        "$MAGENTA" "$n" "$TOTAL_STEPS" "$RESET" "$BOLD" "$title" "$RESET")
-    # Calcul de la longueur visible du préfixe pour pad avec ─
     local visible="[${n}/${TOTAL_STEPS}] ${title} "
     local pad=$(( width - ${#visible} ))
     [[ $pad -lt 3 ]] && pad=3
-    printf '%b%s%s%s\n' "$prefix" "$DIM" "$(printf '─%.0s' $(seq 1 $pad))" "$RESET"
+    printf '\n%s[%d/%d]%s %s%s%s %s%s%s\n' \
+        "$MAGENTA" "$n" "$TOTAL_STEPS" "$RESET" \
+        "$BOLD" "$title" "$RESET" \
+        "$DIM" "$(printf '─%.0s' $(seq 1 $pad))" "$RESET"
 }
 
-# Sub-actions à l'intérieur d'un step.
 sub()  { printf '  %s→%s %s\n' "$BLUE" "$RESET" "$*"; }
 ok()   { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
 warn() { printf '  %s⚠%s %s\n' "$YELLOW" "$RESET" "$*"; }
 err()  { printf '  %s✗%s %s\n' "$RED" "$RESET" "$*" >&2; }
 info() { printf '  %s%s%s\n' "$DIM" "$*" "$RESET"; }
 
-# Préfixe la sortie d'une commande pour la rendre lisible visuellement.
-indent_output() {
-    sed "s/^/    ${DIM}│${RESET} /"
-}
+indent_output() { sed "s/^/    ${DIM}│${RESET} /"; }
 
-# Timer per-step (utilise bash $SECONDS).
 step_start() { STEP_START=$SECONDS; }
 step_end()   { printf '  %s✓%s terminé en %s%ds%s\n' \
     "$GREEN" "$RESET" "$DIM" $((SECONDS - STEP_START)) "$RESET"; }
 
-# Trap d'erreur global pour info au lieu d'un dump bash.
+CURRENT_STEP="init"
 on_err() {
     local rc=$?
     printf '\n%s════ ÉCHEC ════%s\n' "$RED$BOLD" "$RESET"
     err "Le script a échoué (code $rc) ligne $1."
-    err "Étape en cours : ${CURRENT_STEP:-init}"
+    err "Étape en cours : $CURRENT_STEP"
     exit "$rc"
 }
 trap 'on_err $LINENO' ERR
@@ -97,11 +90,9 @@ for arg in "$@"; do
     esac
 done
 
-# ----- Banner + config recap -------------------------------------------------
-CURRENT_STEP="init"
 banner "Déploiement o2switch — gamestackr-api"
 
-# Charger .env.deploy
+# ----- Charger .env.deploy ---------------------------------------------------
 ENV_FILE="$SCRIPT_DIR/.env.deploy"
 if [[ ! -f "$ENV_FILE" ]]; then
     err "Fichier de config absent : $ENV_FILE"
@@ -113,7 +104,6 @@ set -a
 source "$ENV_FILE"
 set +a
 
-# Vérifs des vars requises
 require_var() {
     local name=$1
     if [[ -z "${!name:-}" ]]; then
@@ -129,29 +119,60 @@ require_var O2SWITCH_VENV
 
 SSH_TARGET="$O2SWITCH_USER@$O2SWITCH_HOST"
 
-# Construction des commandes ssh / rsync
-# ServerAliveInterval=30 : envoie un keepalive toutes les 30s pour
-# détecter une connexion morte (sinon le script peut hang indéfiniment
-# si le serveur stalle au milieu d'une commande longue).
-SSH_OPTS=(
-    -p "$O2SWITCH_PORT"
-    -o StrictHostKeyChecking=accept-new
-    -o ServerAliveInterval=30
-    -o ServerAliveCountMax=3
-)
-RSYNC_SSH=(
+# ----- Helpers SSH -----------------------------------------------------------
+# SSH_BASE : port + clé + ControlMaster (multiplexage).
+#
+# ControlMaster=auto + ControlPath + ControlPersist : toutes les
+# invocations ssh/rsync du script passent par UNE SEULE connexion TCP.
+# Premier appel = ouvre le master, suivants = réutilisent le socket.
+# Avantages :
+#   - 1 seule auth (rapide).
+#   - Pas de rate-limit côté o2switch sur les connexions successives
+#     (l'utilisateur a observé que ssh devient instable après plusieurs
+#     connexions rapides).
+#   - Plus de "Connection closed by remote host" entre 2 ssh calls.
+#
+# On garde PAS d'options "exotiques" (ServerAliveInterval,
+# StrictHostKeyChecking=accept-new) : observé que o2switch ferme la
+# connexion avec, marche sans.
+CONTROL_PATH="${TMPDIR:-/tmp}/gamestackr-deploy-ssh-$$"
+SSH_BASE=(
     ssh
     -p "$O2SWITCH_PORT"
-    -o StrictHostKeyChecking=accept-new
-    -o ServerAliveInterval=30
-    -o ServerAliveCountMax=3
+    -o ControlMaster=auto
+    -o "ControlPath=$CONTROL_PATH"
+    -o ControlPersist=60
 )
 if [[ -n "${O2SWITCH_SSH_KEY:-}" ]]; then
-    SSH_OPTS+=( -i "$O2SWITCH_SSH_KEY" )
-    RSYNC_SSH+=( -i "$O2SWITCH_SSH_KEY" )
+    SSH_BASE+=( -i "$O2SWITCH_SSH_KEY" )
 fi
 
-# Affiche la config
+# Nettoyage propre du socket master à la fin du script (sinon il traîne
+# 60s puis se purge tout seul, mais on préfère être explicite).
+cleanup_ssh_control() {
+    if [[ -S "$CONTROL_PATH" ]]; then
+        ssh -O exit -o "ControlPath=$CONTROL_PATH" \
+            "$O2SWITCH_USER@$O2SWITCH_HOST" 2>/dev/null || true
+    fi
+}
+trap cleanup_ssh_control EXIT
+
+# ssh_simple : SSH non-interactif, pour file uploads / sed / cat.
+# N'a pas besoin des env vars cPanel donc pas de TTY (sortie propre).
+ssh_simple() {
+    "${SSH_BASE[@]}" "$SSH_TARGET" "$@"
+}
+
+# ssh_tty : SSH avec pseudo-TTY (-t). Déclenche le comportement interactif
+# côté serveur, donc .bashrc / .bash_profile sont lus comme dans une session
+# manuelle, ce qui auto-active le venv et expose les env vars cPanel
+# (DATABASE_URL, DJANGO_SECRET_KEY...). C'est exactement ce qui se passe
+# quand l'utilisateur tape ces commandes lui-même en SSH.
+ssh_tty() {
+    "${SSH_BASE[@]}" -t "$SSH_TARGET" "$@"
+}
+
+# ----- Affichage de la config ------------------------------------------------
 MODE_LABEL=$([[ $DRY_RUN -eq 1 ]] && echo "${YELLOW}DRY-RUN${RESET} (aucune modification distante)" || echo "${GREEN}DEPLOY${RESET}")
 printf '\n  %sMode      :%s %b\n'  "$BOLD" "$RESET" "$MODE_LABEL"
 printf '  %sCible SSH :%s %s@%s%s%s:%s\n' \
@@ -177,10 +198,11 @@ if [[ "$API_DIR/uv.lock" -nt "$API_DIR/requirements.txt" ]]; then
     warn "uv.lock plus récent que requirements.txt — pense à : ${BOLD}make api-requirements${RESET}"
 fi
 
-# Vérifie qu'on peut joindre le serveur (skip si dry-run pour éviter d'attendre).
 if [[ $DRY_RUN -eq 0 ]]; then
     sub "Test de connexion SSH..."
-    if ssh "${SSH_OPTS[@]}" -o ConnectTimeout=10 -o BatchMode=yes "$SSH_TARGET" 'echo ok' 2>&1 | indent_output; then
+    # Note : les `-o` doivent être AVANT la cible, donc on bypass ssh_simple
+    # ici (qui placerait la cible avant les options passées en arg).
+    if "${SSH_BASE[@]}" -o ConnectTimeout=10 -o BatchMode=yes "$SSH_TARGET" 'echo ok' >/dev/null 2>&1; then
         ok "SSH OK ($SSH_TARGET)"
     else
         err "SSH indisponible. Vérifie host/port/clé dans $ENV_FILE."
@@ -205,26 +227,31 @@ RSYNC_OPTS=(
     --exclude=.mypy_cache/
     --exclude=media/
     --exclude=staticfiles/
+    --exclude=tmp/
     --exclude=.env
     --exclude=htmlcov/
     --exclude=.coverage
     --exclude=Dockerfile
     --exclude=.dockerignore
     --exclude=.python-version
+    # Fichiers managés par les steps 2/3 — surtout NE PAS les laisser
+    # rsync --delete les supprimer (sinon le bloc cPanel passenger_app
+    # du .htaccess saute, et l'app casse jusqu'au prochain step 3).
+    --exclude=passenger_wsgi.py
+    --exclude=.htaccess
 )
+[[ $DRY_RUN -eq 1 ]] && RSYNC_OPTS+=( -n )
+
 if [[ $DRY_RUN -eq 1 ]]; then
-    RSYNC_OPTS+=( -n )
     sub "rsync ${BOLD}--dry-run${RESET} (aucun fichier ne sera transféré)"
 else
-    sub "Synchronisation des fichiers (les changements détectés sont listés)"
+    sub "Synchronisation des fichiers"
 fi
-
 info "Exclusions : .venv, __pycache__, *.pyc, .pytest_cache, .ruff_cache,"
 info "             media/, staticfiles/, .env, htmlcov/, Dockerfile, ..."
 
-# Sortie rsync indentée pour rester visuellement dans le bloc step.
 rsync "${RSYNC_OPTS[@]}" \
-    -e "${RSYNC_SSH[*]}" \
+    -e "${SSH_BASE[*]}" \
     "$API_DIR/" \
     "$SSH_TARGET:$O2SWITCH_PATH/" 2>&1 | indent_output
 
@@ -237,23 +264,20 @@ CURRENT_STEP="passenger_wsgi"
 step 2 "Génération de passenger_wsgi.py"
 step_start
 
-sub "APP_DIR = $O2SWITCH_PATH"
-sub "DJANGO_SETTINGS_MODULE = core.settings.production"
-
-PASSENGER_WSGI=$(cat <<EOF
-import os
+PASSENGER_WSGI="import os
 import sys
 
-APP_DIR = "$O2SWITCH_PATH"
+APP_DIR = \"$O2SWITCH_PATH\"
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings.production")
+os.environ.setdefault(\"DJANGO_SETTINGS_MODULE\", \"core.settings.production\")
 
-from core.wsgi import application  # noqa: E402, F401
-EOF
-)
-WSGI_BYTES=$(printf '%s' "$PASSENGER_WSGI" | wc -c | tr -d ' ')
+from core.wsgi import application  # noqa: E402, F401"
+
+WSGI_BYTES=${#PASSENGER_WSGI}
+sub "APP_DIR = $O2SWITCH_PATH"
+sub "DJANGO_SETTINGS_MODULE = core.settings.production"
 sub "Taille générée : ${WSGI_BYTES} octets"
 
 if [[ $DRY_RUN -eq 1 ]]; then
@@ -261,25 +285,20 @@ if [[ $DRY_RUN -eq 1 ]]; then
     printf '%s\n' "$PASSENGER_WSGI" | indent_output
 else
     sub "Upload via SSH..."
-    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" \
-        "cat > '$O2SWITCH_PATH/passenger_wsgi.py' && \
-         echo '   wsgi:size=$(stat -c%s "$O2SWITCH_PATH/passenger_wsgi.py" 2>/dev/null || \
-                              stat -f%z "$O2SWITCH_PATH/passenger_wsgi.py" 2>/dev/null || echo ?)'" \
-        <<<"$PASSENGER_WSGI" 2>&1 | indent_output
-    ok "passenger_wsgi.py écrit (${WSGI_BYTES} octets)"
+    printf '%s\n' "$PASSENGER_WSGI" | ssh_simple "cat > '$O2SWITCH_PATH/passenger_wsgi.py'"
+    ok "passenger_wsgi.py écrit"
 fi
 
 step_end
 
 # =============================================================================
-# Étape 3 — bloc géré dans .htaccess
+# Étape 3 — bloc managé dans .htaccess
 # =============================================================================
 CURRENT_STEP="htaccess"
 step 3 "Mise à jour du .htaccess (bloc gamestackr-deploy)"
 step_start
 
-HTACCESS_BLOCK=$(cat <<'EOF'
-# BEGIN gamestackr-deploy
+HTACCESS_BLOCK="# BEGIN gamestackr-deploy
 RewriteEngine On
 
 # Force HTTPS (AutoSSL doit être actif sur api.gamestackr.com).
@@ -289,145 +308,87 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # /static/ et /media/ servis directement par Apache (Django collectstatic
 # dépose dans staticfiles/). RewriteRule plutôt qu'Alias car Alias n'est pas
 # autorisé en .htaccess sur shared hosting.
-RewriteRule ^static/(.*)$ staticfiles/$1 [L]
-RewriteRule ^media/(.*)$  media/$1       [L]
+RewriteRule ^static/(.*)\$ staticfiles/\$1 [L]
+RewriteRule ^media/(.*)\$  media/\$1       [L]
 
-# Defense in depth : interdit l'accès direct au code source / configs /
-# secrets, même si Passenger devait défaillir.
-<FilesMatch "\.(py|pyc|toml|lock|md|sqlite3?)$">
+# Defense in depth : interdit l'accès direct au code source / configs.
+<FilesMatch \"\\.(py|pyc|toml|lock|md|sqlite3?)\$\">
     Require all denied
 </FilesMatch>
-<Files ".env">
+<Files \".env\">
     Require all denied
 </Files>
-# END gamestackr-deploy
-EOF
-)
-
-# Heredoc qui :
-# 1. crée .htaccess si absent
-# 2. détecte le bloc cPanel passenger_app et le bloc gamestackr-deploy existants
-# 3. supprime notre ancien bloc managed
-# 4. append le bloc à jour
-HTACCESS_INSTALL=$(cat <<EOF
-set -e
-HT='$O2SWITCH_PATH/.htaccess'
-
-if [[ -f "\$HT" ]]; then
-    echo "→ .htaccess existe déjà (\$(wc -c < "\$HT" | tr -d ' ') octets)"
-else
-    echo "→ .htaccess n'existe pas, création"
-    touch "\$HT"
-fi
-
-if grep -q '^# BEGIN passenger_app' "\$HT" 2>/dev/null; then
-    echo "→ Bloc cPanel passenger_app détecté : préservé"
-else
-    echo "→ Aucun bloc passenger_app trouvé (cPanel l'ajoutera lors du restart de l'app)"
-fi
-
-if grep -q '^# BEGIN gamestackr-deploy' "\$HT" 2>/dev/null; then
-    echo "→ Ancien bloc gamestackr-deploy : remplacé"
-else
-    echo "→ Premier ajout du bloc gamestackr-deploy"
-fi
-
-# Strip ancien bloc managed (no-op si absent)
-sed -i '/^# BEGIN gamestackr-deploy\$/,/^# END gamestackr-deploy\$/d' "\$HT"
-
-# Append le bloc à jour
-cat >> "\$HT" <<'GAMESTACKR_BLOCK_EOF'
-$HTACCESS_BLOCK
-GAMESTACKR_BLOCK_EOF
-
-echo "→ Taille finale : \$(wc -c < "\$HT" | tr -d ' ') octets, \$(wc -l < "\$HT" | tr -d ' ') lignes"
-EOF
-)
+# END gamestackr-deploy"
 
 if [[ $DRY_RUN -eq 1 ]]; then
     info "[dry-run] bloc qui serait injecté dans $O2SWITCH_PATH/.htaccess :"
     printf '%s\n' "$HTACCESS_BLOCK" | indent_output
 else
-    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash -s <<<"$HTACCESS_INSTALL" 2>&1 | indent_output
+    # UNE SEULE invocation ssh : touch + sed cleanup + cat >> + report.
+    # Évite de multiplier les connexions (o2switch refuse parfois les
+    # connexions SSH rapides successives).
+    #
+    # Le heredoc outer (<<EOF_SHELL non-quoté) interpole $O2SWITCH_PATH
+    # et $HTACCESS_BLOCK ; on échappe \$HT, \$(...) etc. pour qu'ils
+    # restent intacts pour le bash distant. Le heredoc inner
+    # (<<'EOF_BLOCK' quoté) est passé tel quel au bash distant qui le
+    # parse : son contenu (HTACCESS_BLOCK déjà interpolé localement)
+    # est inséré littéralement dans le .htaccess, sans nouvelle expansion.
+    sub "Cleanup ancien bloc + append du bloc à jour (1 seule connexion SSH)"
+    ssh_simple bash 2>&1 <<EOF_SHELL | indent_output
+set -e
+HT='$O2SWITCH_PATH/.htaccess'
+touch "\$HT"
+sed -i '/^# BEGIN gamestackr-deploy\$/,/^# END gamestackr-deploy\$/d' "\$HT"
+cat >> "\$HT" <<'EOF_BLOCK'
+$HTACCESS_BLOCK
+EOF_BLOCK
+echo "→ Taille finale : \$(wc -c < "\$HT" | tr -d ' ') octets, \$(wc -l < "\$HT" | tr -d ' ') lignes"
+EOF_SHELL
 fi
 
 step_end
 
 # =============================================================================
-# Étape 4 — install deps + migrate + collectstatic + restart Passenger
+# Étape 4 — pip install + migrate + collectstatic + restart Passenger
+#
+# Une seule invocation ssh_tty (avec pseudo-TTY) qui chaîne toutes les
+# commandes. Le -t fait que le shell remote charge .bash_profile / .bashrc
+# comme dans une session interactive normale → auto-activate du venv,
+# env vars cPanel exportées (DATABASE_URL, DJANGO_SECRET_KEY...). Aucun
+# besoin de sourcer l'activate explicitement (il est sourcé par .bashrc),
+# aucun besoin d'extraire les env vars (elles sont là).
 # =============================================================================
 CURRENT_STEP="remote-build"
 step 4 "Install pip + migrate + collectstatic + restart"
 step_start
 
-REMOTE_SCRIPT=$(cat <<EOF
-set -e
-
-# On évite \`source venv/bin/activate\` car sur cPanel l'activate est
-# customisé et hang en SSH non-interactif (PS1, cd auto, etc.). On utilise
-# les binaires du venv directement, et on s'appuie sur \`bash --login\`
-# (cf. invocation côté local) pour charger les env vars cPanel via
-# ~/.bash_profile (DATABASE_URL, DJANGO_SECRET_KEY, etc., injectées par
-# Setup Python App au login).
-PYTHON='$O2SWITCH_VENV/bin/python'
-PIP='$O2SWITCH_VENV/bin/pip'
-
-if [[ ! -x "\$PYTHON" ]]; then
-    echo "✗ Binaire Python introuvable : \$PYTHON" >&2
-    echo "  → Vérifie O2SWITCH_VENV dans .env.deploy (chemin affiché dans cPanel" >&2
-    echo "    Setup Python App, section 'Enter the virtual environment')." >&2
-    exit 1
-fi
-
-echo "→ Python : \$("\$PYTHON" --version)"
-echo "→ pip    : \$("\$PIP" --version | cut -d' ' -f1-2)"
-
-# Diagnostic env vars (DATABASE_URL masqué : on ne logue que la base+host).
-echo "→ DJANGO_SETTINGS_MODULE = \${DJANGO_SETTINGS_MODULE:-<non défini>}"
-if [[ -n "\${DATABASE_URL:-}" ]]; then
-    # mysql://user:pass@host:port/db → masque user:pass
-    echo "→ DATABASE_URL = \$(echo "\$DATABASE_URL" | sed 's|//[^@]*@|//<masked>@|')"
-else
-    echo "⚠ DATABASE_URL non défini dans l'environnement SSH."
-    echo "  → migrations/collectstatic vont utiliser le .env du dossier app si présent,"
-    echo "    sinon échouer. Cf. README pour configurer les env vars."
-fi
-
+REMOTE_CMD="set -e
 cd '$O2SWITCH_PATH'
-echo "→ cwd    : \$(pwd)"
-
-echo ""
-echo "──── pip install --upgrade pip ────"
-"\$PIP" install --upgrade pip
-
-echo ""
-echo "──── pip install -r requirements.txt ────"
-"\$PIP" install -r requirements.txt
-
-echo ""
-echo "──── manage.py migrate --noinput ────"
-"\$PYTHON" manage.py migrate --noinput
-
-echo ""
-echo "──── manage.py collectstatic --noinput ────"
-"\$PYTHON" manage.py collectstatic --noinput --verbosity=1
-
-echo ""
-echo "──── touch tmp/restart.txt (graceful Passenger restart) ────"
-mkdir -p tmp
-touch tmp/restart.txt
-echo "→ tmp/restart.txt mis à jour : \$(stat -c '%y' tmp/restart.txt 2>/dev/null || stat -f '%Sm' tmp/restart.txt)"
-EOF
-)
+echo '→ cwd: '\$(pwd)
+echo '→ Python: '\$('$O2SWITCH_VENV/bin/python' --version)
+echo
+echo '──── pip install --upgrade pip ────'
+'$O2SWITCH_VENV/bin/pip' install --upgrade pip
+echo
+echo '──── pip install -r requirements.txt ────'
+'$O2SWITCH_VENV/bin/pip' install -r requirements.txt
+echo
+echo '──── manage.py migrate --noinput ────'
+'$O2SWITCH_VENV/bin/python' manage.py migrate --noinput
+echo
+echo '──── manage.py collectstatic --noinput ────'
+'$O2SWITCH_VENV/bin/python' manage.py collectstatic --noinput --verbosity=1
+echo
+echo '──── touch tmp/restart.txt ────'
+mkdir -p tmp && touch tmp/restart.txt
+echo '→ tmp/restart.txt mis à jour'"
 
 if [[ $DRY_RUN -eq 1 ]]; then
-    info "[dry-run] script qui serait exécuté en SSH (bash --login -s) :"
-    printf '%s\n' "$REMOTE_SCRIPT" | indent_output
+    info "[dry-run] commande ssh -t qui serait exécutée :"
+    printf '%s\n' "$REMOTE_CMD" | indent_output
 else
-    # bash --login : charge ~/.bash_profile / ~/.bashrc, ce qui sur cPanel
-    # exporte les env vars de Setup Python App (DATABASE_URL, etc.) sans
-    # avoir à sourcer l'activate qui hang.
-    ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash --login -s <<<"$REMOTE_SCRIPT" 2>&1 | indent_output
+    ssh_tty "$REMOTE_CMD" 2>&1 | indent_output
 fi
 
 step_end
@@ -443,11 +404,10 @@ SMOKE_URL="${O2SWITCH_SMOKE_URL:-https://api.gamestackr.com/api/schema/}"
 sub "URL testée : $SMOKE_URL"
 
 if [[ $DRY_RUN -eq 0 ]]; then
-    sub "Pause de 5s pour laisser Passenger redémarrer..."
+    sub "Pause 5s pour laisser Passenger redémarrer..."
     sleep 5
 fi
 
-# curl -w extrait : code HTTP, latence totale, taille du body, type MIME.
 CURL_OUT=$(curl -fsS -L -m 15 \
     -o /dev/null \
     -w 'http_code=%{http_code}\nlatency_ms=%{time_total}\nsize_bytes=%{size_download}\ncontent_type=%{content_type}\nfinal_url=%{url_effective}\n' \
@@ -455,31 +415,23 @@ CURL_OUT=$(curl -fsS -L -m 15 \
 latency_ms=0
 size_bytes=0
 content_type=
-final_url=$SMOKE_URL
-error=$CURL_OUT"
+final_url=$SMOKE_URL"
 
-# Affiche la réponse curl indentée.
 printf '%s\n' "$CURL_OUT" | indent_output
 
 HTTP_CODE=$(printf '%s' "$CURL_OUT" | grep -E '^http_code=' | head -1 | cut -d= -f2)
 
 case "$HTTP_CODE" in
-    200|301|302)
-        ok "Smoke test : HTTP $HTTP_CODE"
-        ;;
+    200|301|302) ok "Smoke test : HTTP $HTTP_CODE" ;;
     *)
         warn "Smoke test : HTTP ${HTTP_CODE:-?} (attendu 200/301/302)"
-        warn "Logs Passenger : ssh ${SSH_OPTS[*]} $SSH_TARGET 'tail -50 ~/logs/passenger.log'"
-        # Pas un exit 1 — si le DNS n'est pas encore propagé ou que c'est
-        # un dry-run, le smoke test peut faillir sans que le deploy soit foutu.
+        warn "Logs Passenger : ssh $SSH_TARGET 'tail -50 ~/logs/passenger.log'"
         ;;
 esac
 
 step_end
 
-# =============================================================================
-# Récap final
-# =============================================================================
+# ----- Récap final -----------------------------------------------------------
 TOTAL_ELAPSED=$((SECONDS - START_EPOCH))
 printf '\n'
 banner "Déploiement terminé en ${TOTAL_ELAPSED}s"
