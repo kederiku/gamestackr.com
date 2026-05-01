@@ -1,4 +1,7 @@
 import "./styles/globals.css";
+// Initialise le thème (lit localStorage + applique data-theme="dark|light")
+// avant le 1er render pour éviter un flash.
+import "./lib/theme-store";
 
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

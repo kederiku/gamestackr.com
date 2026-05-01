@@ -11,9 +11,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { usePreferencesStore } from "@/lib/preferences";
+import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
 
-// Force le mode dark au boot pour préserver le rendu actuel.
-// Le commit suivant introduit la persistance + le mode "système".
+// Bootstrap : applique dark immédiatement (avant hydration des prefs) pour
+// éviter un flash light. useThemeSync prend ensuite le relais selon le réglage
+// utilisateur persisté.
 colorScheme.set("dark");
 
 const queryClient = new QueryClient({
@@ -58,6 +60,25 @@ function OnboardingGate() {
   return null;
 }
 
+function ThemedStatusBarAndStack() {
+  useThemeSync();
+  const scheme = useEffectiveColorScheme();
+  return (
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: {
+            backgroundColor: scheme === "dark" ? "#0a0a0a" : "#ffffff",
+          },
+          animation: "fade",
+        }}
+      />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+    </>
+  );
+}
+
 export default function RootLayout() {
   const hydrateAuth = useAuthStore((s) => s.hydrate);
   const hydratePreferences = usePreferencesStore((s) => s.hydrate);
@@ -72,16 +93,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: "#0a0a0a" },
-                animation: "fade",
-              }}
-            />
+            <ThemedStatusBarAndStack />
             <OnboardingGate />
             <SessionExpiredToast />
-            <StatusBar style="light" />
           </ToastProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
