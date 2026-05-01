@@ -10,7 +10,8 @@ export default function ProfileRoute() {
 
   const handleLogout = async () => {
     await logout.mutateAsync();
-    navigate("/login", { replace: true });
+    // Mode anonyme : on revient à la home plutôt que de forcer /login.
+    navigate("/", { replace: true });
   };
 
   return (

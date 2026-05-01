@@ -1,6 +1,6 @@
 import { Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useLogout, useMe } from "@/api/queries";
 import { cn } from "@/lib/cn";
@@ -16,9 +16,12 @@ export function Header() {
   const { data: user, isLoading: isUserLoading } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const loginHref = `/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -36,7 +39,10 @@ export function Header() {
     await logout.mutateAsync();
     setDropdownOpen(false);
     toast.success("Déconnecté");
-    navigate("/login", { replace: true });
+    // Mode anonyme : on reste sur place plutôt que de forcer /login.
+    // Si l'utilisateur était sur /profile (auth-only), ProtectedRoute
+    // le redirigera de lui-même.
+    navigate("/", { replace: true });
   };
 
   return (
@@ -105,7 +111,14 @@ export function Header() {
                 </div>
               ) : null}
             </div>
-          ) : null}
+          ) : (
+            <NavLink
+              to={loginHref}
+              className="hidden rounded-lg border border-bg-divider bg-bg-elevated px-4 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip md:inline-block"
+            >
+              Se connecter
+            </NavLink>
+          )}
 
           {/* Mobile burger */}
           <button
@@ -166,7 +179,16 @@ export function Header() {
                   Se déconnecter
                 </button>
               </>
-            ) : null}
+            ) : (
+              <NavLink
+                to={loginHref}
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm text-text"
+              >
+                <UserIcon size={16} strokeWidth={2} />
+                Se connecter
+              </NavLink>
+            )}
           </nav>
         </div>
       ) : null}

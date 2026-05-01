@@ -1,19 +1,30 @@
 import { Gamepad2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useLogin, useMe } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 
+function safeNext(raw: string | null): string {
+  // Refuser les redirections externes ou vides — on accepte uniquement
+  // un chemin interne commençant par "/" et différent de "/login".
+  if (!raw) return "/";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (raw.startsWith("/login")) return "/";
+  return raw;
+}
+
 export default function LoginRoute() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
   const { data: user } = useMe();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const login = useLogin();
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={next} replace />;
   }
 
   const handleSubmit = (e: FormEvent) => {
@@ -23,7 +34,7 @@ export default function LoginRoute() {
       {
         onSuccess: () => {
           toast.success("Connecté");
-          navigate("/", { replace: true });
+          navigate(next, { replace: true });
         },
         onError: () => toast.error("Identifiants incorrects"),
       },

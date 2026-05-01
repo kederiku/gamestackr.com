@@ -14,23 +14,23 @@ export const router = createBrowserRouter([
     lazy: lazyDefault(() => import("@/routes/login")),
   },
   {
-    Component: ProtectedRoute,
+    Component: AppLayout,
     children: [
+      // Routes publiques : navigation libre sans login
+      { index: true, lazy: lazyDefault(() => import("@/routes/home")) },
+      { path: "browse", lazy: lazyDefault(() => import("@/routes/browse")) },
+      { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
+      { path: "creators/:slug", lazy: lazyDefault(() => import("@/routes/creators.$slug")) },
       {
-        Component: AppLayout,
-        children: [
-          { index: true, lazy: lazyDefault(() => import("@/routes/home")) },
-          { path: "browse", lazy: lazyDefault(() => import("@/routes/browse")) },
-          { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
-          { path: "creators/:slug", lazy: lazyDefault(() => import("@/routes/creators.$slug")) },
-          {
-            path: "playlists/:id/videos/:youtubeId",
-            lazy: lazyDefault(() => import("@/routes/playlists.$id.videos.$youtubeId")),
-          },
-          { path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) },
-          { path: "*", lazy: lazyDefault(() => import("@/routes/not-found")) },
-        ],
+        path: "playlists/:id/videos/:youtubeId",
+        lazy: lazyDefault(() => import("@/routes/playlists.$id.videos.$youtubeId")),
       },
+      // Routes auth-only : redirigent vers /login?next=… via ProtectedRoute
+      {
+        Component: ProtectedRoute,
+        children: [{ path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) }],
+      },
+      { path: "*", lazy: lazyDefault(() => import("@/routes/not-found")) },
     ],
   },
 ]);
