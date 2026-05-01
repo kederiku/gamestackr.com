@@ -1,4 +1,11 @@
-import { ActivityIndicator, Pressable, type PressableProps, Text } from "react-native";
+import {
+  ActivityIndicator,
+  type GestureResponderEvent,
+  Pressable,
+  type PressableProps,
+  Text,
+} from "react-native";
+import { tapLight } from "@/lib/haptics";
 
 interface ButtonProps extends Omit<PressableProps, "children"> {
   label: string;
@@ -6,7 +13,14 @@ interface ButtonProps extends Omit<PressableProps, "children"> {
   variant?: "primary" | "secondary";
 }
 
-export function Button({ label, loading, variant = "primary", disabled, ...rest }: ButtonProps) {
+export function Button({
+  label,
+  loading,
+  variant = "primary",
+  disabled,
+  onPress,
+  ...rest
+}: ButtonProps) {
   const isDisabled = disabled || loading;
   const base = "h-12 items-center justify-center rounded-xl px-4 active:opacity-80";
   const styles =
@@ -16,8 +30,21 @@ export function Button({ label, loading, variant = "primary", disabled, ...rest 
   const labelClass =
     variant === "primary" ? "font-semibold text-white" : "font-semibold text-gray-900";
 
+  const handlePress = (e: GestureResponderEvent) => {
+    tapLight();
+    onPress?.(e);
+  };
+
   return (
-    <Pressable className={styles} disabled={isDisabled} {...rest}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: !!loading }}
+      className={styles}
+      disabled={isDisabled}
+      onPress={handlePress}
+      {...rest}
+    >
       {loading ? (
         <ActivityIndicator color={variant === "primary" ? "white" : "black"} />
       ) : (

@@ -2,14 +2,16 @@ import { requireSlug } from "@gamestackr/api-client";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGame, useGamesByFranchise } from "@/api/queries";
+import { Button } from "@/components/Button";
 import { Carousel } from "@/components/Carousel";
 import { Chip } from "@/components/Chip";
 import { GameImage } from "@/components/GameImage";
 import { PlaylistsSection } from "@/components/PlaylistsSection";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { formatRelative } from "@/lib/dates";
 import { COLORS } from "@/lib/theme";
 
@@ -24,16 +26,29 @@ export default function GameDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-bg">
-        <ActivityIndicator color="#e50914" />
-      </SafeAreaView>
+      <View className="flex-1 bg-bg">
+        <Skeleton className="aspect-video rounded-none" />
+        <View className="px-4 pt-5">
+          <Skeleton style={{ height: 28, width: "70%", borderRadius: 6 }} />
+          <Skeleton style={{ marginTop: 16, height: 14, borderRadius: 4 }} />
+          <Skeleton style={{ marginTop: 8, height: 14, borderRadius: 4 }} />
+          <Skeleton style={{ marginTop: 8, height: 14, width: "85%", borderRadius: 4 }} />
+        </View>
+      </View>
     );
   }
 
   if (isError || !game) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-bg">
-        <Text className="text-text-muted">Jeu introuvable.</Text>
+      <SafeAreaView className="flex-1 items-center justify-center bg-bg px-8">
+        <Text className="text-center font-semibold text-lg text-text">Jeu introuvable</Text>
+        <Text className="mt-2 text-center text-sm text-text-muted">
+          Le contenu n'a pas pu être chargé.
+        </Text>
+        <View className="mt-6 w-full max-w-xs gap-3">
+          <Button label="Réessayer" onPress={() => refetch()} />
+          <Button label="Retour à l'accueil" variant="secondary" onPress={() => router.back()} />
+        </View>
       </SafeAreaView>
     );
   }

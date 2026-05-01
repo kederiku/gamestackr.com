@@ -8,6 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { COLORS } from "@/lib/theme";
 
 interface SkeletonProps {
   className?: string;
@@ -39,7 +40,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
   return (
     <View
       onLayout={onLayout}
-      style={[{ backgroundColor: "#262626", overflow: "hidden" }, style]}
+      style={[{ backgroundColor: COLORS.bgChip, overflow: "hidden" }, style]}
       className={`rounded-lg ${className ?? ""}`}
     >
       {width > 0 ? (

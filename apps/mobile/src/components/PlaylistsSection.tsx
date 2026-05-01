@@ -1,10 +1,11 @@
 import type { components } from "@gamestackr/api-types";
 import { ArrowDownAZ, Clock } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { usePlaylistsByGame } from "@/api/queries";
 import { COLORS } from "@/lib/theme";
 import { PlaylistAccordion } from "./PlaylistAccordion";
+import { Skeleton } from "./Skeleton";
 
 type Playlist = components["schemas"]["Playlist"];
 type SortKey = "recent" | "alpha";
@@ -30,8 +31,10 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
 
   if (isLoading) {
     return (
-      <View className="mt-7 px-4">
-        <ActivityIndicator color={COLORS.accentTo} />
+      <View className="mt-7 gap-3 px-4">
+        <Skeleton style={{ height: 24, width: "40%", borderRadius: 6 }} />
+        <Skeleton style={{ height: 64, borderRadius: 12 }} />
+        <Skeleton style={{ height: 64, borderRadius: 12 }} />
       </View>
     );
   }

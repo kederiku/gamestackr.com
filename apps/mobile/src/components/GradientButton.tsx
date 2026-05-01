@@ -30,6 +30,9 @@ export function GradientButton({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: !!loading }}
       disabled={isDisabled}
       onPress={handlePress}
       className={`overflow-hidden rounded-xl ${isDisabled ? "opacity-50" : "active:opacity-80"}`}

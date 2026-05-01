@@ -16,7 +16,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
-      <View className="flex-1 px-6 pt-4">
+      <View className="flex-1 px-4 pt-4">
         <Text className="font-bold text-2xl text-text">Profil</Text>
 
         {isLoading ? (
