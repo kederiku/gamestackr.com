@@ -120,7 +120,10 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
+# Slash initial obligatoire : sans, `obj.image.url` renvoie un path relatif
+# (`media/...`) que `request.build_absolute_uri` résout par rapport à la requête
+# (`/v1/games/.../`) au lieu de la racine — les URLs deviennent cassées.
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
