@@ -7,6 +7,7 @@ réel (MariaDB) pour ne pas masquer des bugs spécifiques au moteur prod.
 """
 
 from .base import *
+from .base import REST_FRAMEWORK
 
 DEBUG = False
 
@@ -14,3 +15,12 @@ DEBUG = False
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# Throttling désactivé par défaut en tests (sinon flaky sur les suites qui font
+# beaucoup d'appels). Les tests qui *valident* le throttling le réactivent
+# explicitement via `@override_settings`.
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_CLASSES": (),
+    "DEFAULT_THROTTLE_RATES": {},
+}
