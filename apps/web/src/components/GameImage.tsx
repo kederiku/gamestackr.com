@@ -1,11 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import {
-  type AspectRatio,
-  buildVariantSrcset,
-  DEFAULT_SIZES,
-} from "@/lib/imageVariants";
+import { type AspectRatio, buildVariantSrcset, DEFAULT_SIZES } from "@/lib/imageVariants";
 import { BlurhashBackground } from "./BlurhashBackground";
 import { PlaceholderImage } from "./PlaceholderImage";
 
@@ -69,12 +65,8 @@ export function GameImage({
           décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
           pour les très vieux navigateurs (Safari < 14, IE). */}
       <picture>
-        {avifSrcset && (
-          <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />
-        )}
-        {webpSrcset && (
-          <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />
-        )}
+        {avifSrcset && <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />}
+        {webpSrcset && <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />}
         <img
           src={asset.image}
           alt={asset.alt_text || name}

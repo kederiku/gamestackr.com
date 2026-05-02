@@ -2,7 +2,7 @@ import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
-import { FlatList, type ViewToken, View } from "react-native";
+import { FlatList, View, type ViewToken } from "react-native";
 import { CARD_GAP, CARD_WIDTH } from "@/lib/dimensions";
 import { pickAssetSource } from "@/lib/imageVariants";
 import { GameCard } from "./GameCard";
@@ -35,28 +35,23 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
     gamesRef.current = games;
   }, [games]);
 
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-      const last = viewableItems[viewableItems.length - 1];
-      if (!last) return;
-      const lastVisible = last.index ?? 0;
-      const upcoming = gamesRef.current.slice(
-        lastVisible + 1,
-        lastVisible + 1 + PREFETCH_AHEAD,
-      );
-      const urls: string[] = [];
-      for (const game of upcoming) {
-        const asset = pickLibraryAsset(game.assets);
-        if (!asset) continue;
-        const url = pickAssetSource(asset, CARD_WIDTH);
-        if (!prefetched.current.has(url)) {
-          prefetched.current.add(url);
-          urls.push(url);
-        }
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const last = viewableItems[viewableItems.length - 1];
+    if (!last) return;
+    const lastVisible = last.index ?? 0;
+    const upcoming = gamesRef.current.slice(lastVisible + 1, lastVisible + 1 + PREFETCH_AHEAD);
+    const urls: string[] = [];
+    for (const game of upcoming) {
+      const asset = pickLibraryAsset(game.assets);
+      if (!asset) continue;
+      const url = pickAssetSource(asset, CARD_WIDTH);
+      if (!prefetched.current.has(url)) {
+        prefetched.current.add(url);
+        urls.push(url);
       }
-      if (urls.length > 0) Image.prefetch(urls);
-    },
-  ).current;
+    }
+    if (urls.length > 0) Image.prefetch(urls);
+  }).current;
 
   if (isLoading && games.length === 0) {
     return (
