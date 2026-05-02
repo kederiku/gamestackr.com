@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.2.0...api-v0.3.0) (2026-05-02)
+
+
+### Features
+
+* ajout du concept de tag sur games ([#20](https://github.com/kederiku/gamestackr.com/issues/20)) ([5205599](https://github.com/kederiku/gamestackr.com/commit/5205599bfab5eca211c13c99edbbfe8542471844))
+
 ## [0.2.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.1.0...api-v0.2.0) (2026-05-02)
 
 
