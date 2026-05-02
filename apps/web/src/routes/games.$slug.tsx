@@ -144,6 +144,19 @@ export default function GameDetailRoute() {
           </section>
         ) : null}
 
+        {game.tags && game.tags.length > 0 ? (
+          <section className="mt-5">
+            <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
+              Tags
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {game.tags.map((t) => (
+                <Chip key={t.id} label={t.name} onClick={() => navigate(`/browse?tag=${t.slug}`)} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         <div className="mt-7 flex gap-4 rounded-xl bg-bg-elevated p-4">
           <div className="flex items-center gap-1.5 text-text-dim text-xs">
             <Hash size={12} strokeWidth={2} />

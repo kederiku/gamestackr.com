@@ -15,13 +15,12 @@ import type {
   Genre,
   InfiniteFilters,
   LoginInput,
-  PaginatedFranchises,
   PaginatedGames,
-  PaginatedGenres,
   PaginatedPlaylists,
   Playlist,
+  Tag,
 } from "./types";
-import { extractPageFromUrl, extractRelativePath } from "./utils";
+import { extractPageFromUrl, fetchAllPages } from "./utils";
 
 interface CreateApiHooksOptions {
   fetcher: ApiFetch;
@@ -100,19 +99,22 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  function useGamesByTag(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["games", "by-tag", slug],
+      queryFn: () =>
+        fetcher<PaginatedGames>(
+          `/api/games/?tag=${encodeURIComponent(slug ?? "")}&ordering=-created_at`,
+        ),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function useGenres() {
     return useQuery({
       queryKey: ["genres", "all"],
-      queryFn: async () => {
-        const all: Genre[] = [];
-        let url: string | null = "/api/genres/?ordering=name";
-        while (url) {
-          const page: PaginatedGenres = await fetcher<PaginatedGenres>(url);
-          all.push(...page.results);
-          url = page.next ? extractRelativePath(page.next) : null;
-        }
-        return all;
-      },
+      queryFn: () => fetchAllPages<Genre>(fetcher, "/api/genres/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -120,16 +122,15 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useFranchises() {
     return useQuery({
       queryKey: ["franchises", "all"],
-      queryFn: async () => {
-        const all: Franchise[] = [];
-        let url: string | null = "/api/franchises/?ordering=name";
-        while (url) {
-          const page: PaginatedFranchises = await fetcher<PaginatedFranchises>(url);
-          all.push(...page.results);
-          url = page.next ? extractRelativePath(page.next) : null;
-        }
-        return all;
-      },
+      queryFn: () => fetchAllPages<Franchise>(fetcher, "/api/franchises/?ordering=name"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useTags() {
+    return useQuery({
+      queryKey: ["tags", "all"],
+      queryFn: () => fetchAllPages<Tag>(fetcher, "/api/tags/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -217,8 +218,10 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useRecentGames,
     useGamesByGenre,
     useGamesByFranchise,
+    useGamesByTag,
     useGenres,
     useFranchises,
+    useTags,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,
@@ -236,6 +239,9 @@ function buildQueryString(filters: InfiniteFilters): string {
   if (filters.franchise) params.set("franchise", filters.franchise);
   if (filters.genres) {
     for (const slug of filters.genres) params.append("genre", slug);
+  }
+  if (filters.tags) {
+    for (const slug of filters.tags) params.append("tag", slug);
   }
   return params.toString();
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useGenres, useMe } from "@/api/queries";
+import { useMe, useTags } from "@/api/queries";
 import { HomeRow } from "@/components/HomeRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
@@ -7,22 +7,23 @@ import { getGreeting } from "@/lib/greeting";
 
 export default function HomeRoute() {
   const { data: user } = useMe();
-  const { data: genres } = useGenres();
+  const { data: tags } = useTags();
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Génère la queue dès qu'on a les genres et qu'elle n'existe pas
+  // Génère la queue dès que les tags sont chargés (même tableau vide :
+  // on seede au moins la row "Récents" pour ne pas bloquer sur le skeleton).
   useEffect(() => {
-    if (!rowOrder && genres && genres.length > 0) {
-      const valid = genres
-        .filter((g): g is typeof g & { slug: string } => Boolean(g.slug))
-        .map((g) => ({ slug: g.slug, name: g.name }));
-      if (valid.length > 0) generate(valid);
+    if (!rowOrder && tags) {
+      const valid = tags
+        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
+        .map((t) => ({ slug: t.slug, name: t.name }));
+      generate(valid);
     }
-  }, [rowOrder, genres, generate]);
+  }, [rowOrder, tags, generate]);
 
   // Intersection Observer pour charger plus de lignes
   useEffect(() => {

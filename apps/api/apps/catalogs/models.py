@@ -71,6 +71,15 @@ class Franchise(_SluggedModel):
         ordering = ("name",)
 
 
+class Tag(_SluggedModel):
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=120, unique=True, blank=True)
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("name",)
+
+
 class Game(_SluggedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
@@ -78,6 +87,7 @@ class Game(_SluggedModel):
 
     genres = models.ManyToManyField(Genre, related_name="games", blank=True)
     franchises = models.ManyToManyField(Franchise, related_name="games", blank=True)
+    tags = models.ManyToManyField(Tag, related_name="games", blank=True)
 
     class Meta:
         ordering = ("name",)

@@ -5,9 +5,9 @@ import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "recent"; key: "recent" }
-  | { kind: "genre"; slug: string; title: string; key: string };
+  | { kind: "tag"; slug: string; title: string; key: string };
 
-interface GenreLike {
+interface TagLike {
   slug: string;
   name: string;
 }
@@ -18,7 +18,7 @@ const LOAD_MORE_INCREMENT = 4;
 interface HomeState {
   rowOrder: HomeRow[] | null;
   visibleCount: number;
-  generate: (genres: GenreLike[]) => void;
+  generate: (tags: TagLike[]) => void;
   loadMore: () => void;
   reset: () => void;
   hasMore: () => boolean;
@@ -29,16 +29,16 @@ export const useHomeStore = create<HomeState>()(
     (set, get) => ({
       rowOrder: null,
       visibleCount: INITIAL_VISIBLE,
-      generate: (genres) => {
-        const shuffled = shuffle(genres);
+      generate: (tags) => {
+        const shuffled = shuffle(tags);
         const rows: HomeRow[] = [
           { kind: "recent", key: "recent" },
           ...shuffled.map(
-            (g): HomeRow => ({
-              kind: "genre",
-              slug: g.slug,
-              title: g.name,
-              key: `genre:${g.slug}`,
+            (t): HomeRow => ({
+              kind: "tag",
+              slug: t.slug,
+              title: t.name,
+              key: `tag:${t.slug}`,
             }),
           ),
         ];
@@ -57,6 +57,16 @@ export const useHomeStore = create<HomeState>()(
     }),
     {
       name: "gamestackr.home",
+      // v2 : invalide l'ancien cache qui contenait `HomeRow.kind: "genre"`.
+      // Pas de bump du `name` (sinon l'ancienne entrée v1 reste orpheline
+      // dans AsyncStorage à jamais) — `version` + `migrate` fait le job proprement.
+      version: 2,
+      migrate: (_persisted, version) => {
+        if (version < 2) {
+          return { rowOrder: null, visibleCount: INITIAL_VISIBLE };
+        }
+        return _persisted as Partial<HomeState>;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ rowOrder: state.rowOrder, visibleCount: state.visibleCount }),
     },

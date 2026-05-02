@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Asset, Franchise, Game, Genre
+from .models import Asset, Franchise, Game, Genre, Tag
 
 
 class AssetInline(admin.TabularInline):
@@ -13,9 +13,16 @@ class AssetInline(admin.TabularInline):
 class GameAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "updated_at")
     search_fields = ("name", "slug")
-    list_filter = ("genres", "franchises")
+    # `RelatedOnlyFieldListFilter` n'affiche que les valeurs effectivement
+    # liées à un Game, donc le sidebar scale avec l'usage et non avec la
+    # taille des tables (utile pour `tags` qui peut grandir).
+    list_filter = (
+        ("genres", admin.RelatedOnlyFieldListFilter),
+        ("franchises", admin.RelatedOnlyFieldListFilter),
+        ("tags", admin.RelatedOnlyFieldListFilter),
+    )
     prepopulated_fields = {"slug": ("name",)}
-    filter_horizontal = ("genres", "franchises")
+    filter_horizontal = ("genres", "franchises", "tags")
     inlines = (AssetInline,)
 
 
@@ -28,6 +35,13 @@ class GenreAdmin(admin.ModelAdmin):
 
 @admin.register(Franchise)
 class FranchiseAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug")
+    search_fields = ("name",)
+    prepopulated_fields = {"slug": ("name",)}
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
     list_display = ("name", "slug")
     search_fields = ("name",)
     prepopulated_fields = {"slug": ("name",)}

@@ -34,3 +34,25 @@ export function extractRelativePath(url: string): string {
     return url;
   }
 }
+
+interface PaginatedShape<T> {
+  results: T[];
+  next: string | null;
+}
+
+type Fetcher = <R>(path: string) => Promise<R>;
+
+/**
+ * Walk DRF pagination en suivant `next` jusqu'au bout et concatène les `results`.
+ * Utilisé pour les taxonomies (genres, franchises, tags) qu'on consomme en intégralité côté client.
+ */
+export async function fetchAllPages<T>(fetcher: Fetcher, initialPath: string): Promise<T[]> {
+  const all: T[] = [];
+  let url: string | null = initialPath;
+  while (url) {
+    const page: PaginatedShape<T> = await fetcher<PaginatedShape<T>>(url);
+    all.push(...page.results);
+    url = page.next ? extractRelativePath(page.next) : null;
+  }
+  return all;
+}

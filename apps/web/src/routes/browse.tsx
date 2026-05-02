@@ -3,12 +3,13 @@ import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useFranchises, useGamesInfinite, useGenres } from "@/api/queries";
+import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
+import { TagFilterChips } from "@/components/TagFilterChips";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Ordering = "name" | "-created_at";
@@ -17,6 +18,7 @@ export default function BrowseRoute() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialGenre = searchParams.get("genre");
   const initialFranchise = searchParams.get("franchise");
+  const initialTag = searchParams.get("tag");
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 500);
@@ -24,6 +26,7 @@ export default function BrowseRoute() {
   const [franchiseSlug, setFranchiseSlug] = useState<string | undefined>(
     initialFranchise ?? undefined,
   );
+  const [tagSlugs, setTagSlugs] = useState<string[]>(initialTag ? [initialTag] : []);
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,28 +46,37 @@ export default function BrowseRoute() {
     if (initialFranchise) setFranchiseSlug(initialFranchise);
   }, [initialFranchise]);
 
+  useEffect(() => {
+    if (initialTag && !tagSlugs.includes(initialTag)) {
+      setTagSlugs([initialTag]);
+    }
+  }, [initialTag, tagSlugs]);
+
   // Strip params from URL once consumed (so back button doesn't reapply)
   // biome-ignore lint/correctness/useExhaustiveDependencies: only run on mount
   useEffect(() => {
-    if (initialGenre || initialFranchise) {
+    if (initialGenre || initialFranchise || initialTag) {
       const next = new URLSearchParams(searchParams);
       next.delete("genre");
       next.delete("franchise");
+      next.delete("tag");
       setSearchParams(next, { replace: true });
     }
   }, []);
 
   const { data: genres } = useGenres();
   const { data: franchises } = useFranchises();
+  const { data: tags } = useTags();
 
   const filters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
       genres: genreSlugs.length > 0 ? genreSlugs : undefined,
       franchise: franchiseSlug,
+      tags: tagSlugs.length > 0 ? tagSlugs : undefined,
       ordering,
     }),
-    [debouncedSearch, genreSlugs, franchiseSlug, ordering],
+    [debouncedSearch, genreSlugs, franchiseSlug, tagSlugs, ordering],
   );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
@@ -100,16 +112,23 @@ export default function BrowseRoute() {
       current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
     );
 
+  const toggleTag = (slug: string) =>
+    setTagSlugs((current) =>
+      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+    );
+
   const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
 
   const clearAllFilters = () => {
     setSearch("");
     setGenreSlugs([]);
     setFranchiseSlug(undefined);
+    setTagSlugs([]);
     toast.success("Filtres effacés");
   };
 
-  const hasActiveFilters = search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug);
+  const hasActiveFilters =
+    search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug) || tagSlugs.length > 0;
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
@@ -162,6 +181,12 @@ export default function BrowseRoute() {
       {genres && genres.length > 0 ? (
         <div className="mb-4">
           <GenreFilterChips genres={genres} selectedSlugs={genreSlugs} onToggle={toggleGenre} />
+        </div>
+      ) : null}
+
+      {tags && tags.length > 0 ? (
+        <div className="mb-4">
+          <TagFilterChips tags={tags} selectedSlugs={tagSlugs} onToggle={toggleTag} />
         </div>
       ) : null}
 

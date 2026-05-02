@@ -15,6 +15,7 @@ const fakeGames = [
     description: "Metroidvania de Team Cherry.",
     genres: [{ id: 1, name: "Metroidvania", slug: "metroidvania" }],
     franchises: [{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }],
+    tags: [{ id: 1, name: "Indie", slug: "indie" }],
     assets: [],
     created_at: "2026-01-15T10:00:00Z",
   },
@@ -25,6 +26,7 @@ const fakeGames = [
     description: "Plateformer de Maddy Makes Games.",
     genres: [{ id: 2, name: "Platformer", slug: "platformer" }],
     franchises: [],
+    tags: [{ id: 1, name: "Indie", slug: "indie" }],
     assets: [],
     created_at: "2026-02-01T10:00:00Z",
   },
@@ -36,7 +38,7 @@ function paginated<T>(results: T[]) {
 
 /**
  * Handlers MSW pour les tests d'intégration.
- * Couvre les endpoints lus par les flows critiques : login, /me, /games, /genres, /franchises.
+ * Couvre les endpoints lus par les flows critiques : login, /me, /games, /genres, /franchises, /tags.
  */
 export const handlers = [
   // Auth
@@ -76,6 +78,9 @@ export const handlers = [
   ),
   http.get("*/api/franchises/", () =>
     HttpResponse.json(paginated([{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }])),
+  ),
+  http.get("*/api/tags/", () =>
+    HttpResponse.json(paginated([{ id: 1, name: "Indie", slug: "indie" }])),
   ),
   http.get("*/api/playlists/", () => HttpResponse.json(paginated([]))),
 ];
