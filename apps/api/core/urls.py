@@ -29,25 +29,37 @@ def _serve_media_with_cache(request, path):
     return response
 
 
+class _ThrottledTokenObtainPairView(TokenObtainPairView):
+    throttle_scope = "auth"
+
+
+class _ThrottledTokenRefreshView(TokenRefreshView):
+    throttle_scope = "auth"
+
+
+class _ThrottledTokenVerifyView(TokenVerifyView):
+    throttle_scope = "auth"
+
+
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
-    path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    path("api/auth/token/verify/", TokenVerifyView.as_view(), name="token_verify"),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("v1/auth/token/", _ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("v1/auth/token/refresh/", _ThrottledTokenRefreshView.as_view(), name="token_refresh"),
+    path("v1/auth/token/verify/", _ThrottledTokenVerifyView.as_view(), name="token_verify"),
+    path("v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "api/docs/",
+        "v1/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
     path(
-        "api/redoc/",
+        "v1/redoc/",
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
-    path("api/", include("users.urls")),
-    path("api/", include("catalogs.urls")),
-    path("api/", include("streaming.urls")),
+    path("v1/", include("users.urls")),
+    path("v1/", include("catalogs.urls")),
+    path("v1/", include("streaming.urls")),
 ]
 
 if settings.DEBUG:
