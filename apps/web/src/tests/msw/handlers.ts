@@ -42,19 +42,19 @@ function paginated<T>(results: T[]) {
  */
 export const handlers = [
   // Auth
-  http.get("*/api/me/", () => HttpResponse.json(baseUser)),
-  http.post("*/api/auth/web/login/", async ({ request }) => {
+  http.get("*/v1/me/", () => HttpResponse.json(baseUser)),
+  http.post("*/v1/auth/web/login/", async ({ request }) => {
     const body = (await request.json()) as { username: string; password: string };
     if (body.password === "wrong") {
       return HttpResponse.json({ detail: "Identifiants invalides" }, { status: 401 });
     }
     return HttpResponse.json({ user: baseUser });
   }),
-  http.post("*/api/auth/web/logout/", () => HttpResponse.json({})),
-  http.post("*/api/auth/web/refresh/", () => HttpResponse.json({})),
+  http.post("*/v1/auth/web/logout/", () => HttpResponse.json({})),
+  http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({})),
 
   // Catalogs
-  http.get("*/api/games/", ({ request }) => {
+  http.get("*/v1/games/", ({ request }) => {
     const url = new URL(request.url);
     const search = url.searchParams.get("search");
     const filtered = search
@@ -62,13 +62,13 @@ export const handlers = [
       : fakeGames;
     return HttpResponse.json(paginated(filtered));
   }),
-  http.get("*/api/games/:slug/", ({ params }) => {
+  http.get("*/v1/games/:slug/", ({ params }) => {
     const game = fakeGames.find((g) => g.slug === params.slug);
     return game
       ? HttpResponse.json(game)
       : HttpResponse.json({ detail: "Not found" }, { status: 404 });
   }),
-  http.get("*/api/genres/", () =>
+  http.get("*/v1/genres/", () =>
     HttpResponse.json(
       paginated([
         { id: 1, name: "Metroidvania", slug: "metroidvania" },
@@ -76,11 +76,11 @@ export const handlers = [
       ]),
     ),
   ),
-  http.get("*/api/franchises/", () =>
+  http.get("*/v1/franchises/", () =>
     HttpResponse.json(paginated([{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }])),
   ),
-  http.get("*/api/tags/", () =>
+  http.get("*/v1/tags/", () =>
     HttpResponse.json(paginated([{ id: 1, name: "Indie", slug: "indie" }])),
   ),
-  http.get("*/api/playlists/", () => HttpResponse.json(paginated([]))),
+  http.get("*/v1/playlists/", () => HttpResponse.json(paginated([]))),
 ];

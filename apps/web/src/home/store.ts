@@ -3,10 +3,10 @@ import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "recent"; key: "recent" }
-  | { kind: "tag"; slug: string; title: string; key: string };
+  | { kind: "tag"; id: number; title: string; key: string };
 
 interface TagLike {
-  slug: string;
+  id: number;
   name: string;
 }
 
@@ -31,9 +31,9 @@ export const useHomeStore = create<HomeState>((set, get) => ({
       ...shuffled.map(
         (t): HomeRow => ({
           kind: "tag",
-          slug: t.slug,
+          id: t.id,
           title: t.name,
-          key: `tag:${t.slug}`,
+          key: `tag:${t.id}`,
         }),
       ),
     ];

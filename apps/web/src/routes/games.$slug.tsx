@@ -17,7 +17,7 @@ export default function GameDetailRoute() {
   const { data: game, isLoading, isError } = useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
-  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.slug);
+  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
 
   const heroAsset = game?.assets?.find((a) => a.type === "HERO") ?? game?.assets?.[0];
   useDocumentMeta({
@@ -117,11 +117,7 @@ export default function GameDetailRoute() {
             </h2>
             <div className="flex flex-wrap gap-2">
               {game.genres.map((g) => (
-                <Chip
-                  key={g.id}
-                  label={g.name}
-                  onClick={() => navigate(`/browse?genre=${g.slug}`)}
-                />
+                <Chip key={g.id} label={g.name} onClick={() => navigate(`/browse?genre=${g.id}`)} />
               ))}
             </div>
           </section>
@@ -137,7 +133,7 @@ export default function GameDetailRoute() {
                 <Chip
                   key={f.id}
                   label={f.name}
-                  onClick={() => navigate(`/browse?franchise=${f.slug}`)}
+                  onClick={() => navigate(`/browse?franchise=${f.id}`)}
                 />
               ))}
             </div>
@@ -151,7 +147,7 @@ export default function GameDetailRoute() {
             </h2>
             <div className="flex flex-wrap gap-2">
               {game.tags.map((t) => (
-                <Chip key={t.id} label={t.name} onClick={() => navigate(`/browse?tag=${t.slug}`)} />
+                <Chip key={t.id} label={t.name} onClick={() => navigate(`/browse?tag=${t.id}`)} />
               ))}
             </div>
           </section>

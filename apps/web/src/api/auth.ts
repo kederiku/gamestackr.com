@@ -9,16 +9,16 @@ export interface LoginInput {
 }
 
 export async function loginRequest(input: LoginInput): Promise<{ user: User }> {
-  return apiFetch<{ user: User }>("/api/auth/web/login/", {
+  return apiFetch<{ user: User }>("/v1/auth/web/login/", {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
 export async function logoutRequest(): Promise<void> {
-  await apiFetch("/api/auth/web/logout/", { method: "POST" });
+  await apiFetch("/v1/auth/web/logout/", { method: "POST" });
 }
 
 export async function fetchCurrentUser(): Promise<User> {
-  return apiFetch<User>("/api/me/");
+  return apiFetch<User>("/v1/me/");
 }

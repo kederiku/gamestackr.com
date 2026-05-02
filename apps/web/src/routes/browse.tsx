@@ -14,19 +14,25 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Ordering = "name" | "-created_at";
 
+function parseIdParam(raw: string | null): number | undefined {
+  if (!raw) return undefined;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 export default function BrowseRoute() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialGenre = searchParams.get("genre");
-  const initialFranchise = searchParams.get("franchise");
-  const initialTag = searchParams.get("tag");
+  const initialGenre = parseIdParam(searchParams.get("genre"));
+  const initialFranchise = parseIdParam(searchParams.get("franchise"));
+  const initialTag = parseIdParam(searchParams.get("tag"));
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 500);
-  const [genreSlugs, setGenreSlugs] = useState<string[]>(initialGenre ? [initialGenre] : []);
-  const [franchiseSlug, setFranchiseSlug] = useState<string | undefined>(
-    initialFranchise ?? undefined,
+  const [genreIds, setGenreIds] = useState<number[]>(
+    initialGenre !== undefined ? [initialGenre] : [],
   );
-  const [tagSlugs, setTagSlugs] = useState<string[]>(initialTag ? [initialTag] : []);
+  const [franchiseId, setFranchiseId] = useState<number | undefined>(initialFranchise);
+  const [tagIds, setTagIds] = useState<number[]>(initialTag !== undefined ? [initialTag] : []);
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -37,25 +43,25 @@ export default function BrowseRoute() {
 
   // Hydrate when navigation params change (Detail chips)
   useEffect(() => {
-    if (initialGenre && !genreSlugs.includes(initialGenre)) {
-      setGenreSlugs([initialGenre]);
+    if (initialGenre !== undefined && !genreIds.includes(initialGenre)) {
+      setGenreIds([initialGenre]);
     }
-  }, [initialGenre, genreSlugs]);
+  }, [initialGenre, genreIds]);
 
   useEffect(() => {
-    if (initialFranchise) setFranchiseSlug(initialFranchise);
+    if (initialFranchise !== undefined) setFranchiseId(initialFranchise);
   }, [initialFranchise]);
 
   useEffect(() => {
-    if (initialTag && !tagSlugs.includes(initialTag)) {
-      setTagSlugs([initialTag]);
+    if (initialTag !== undefined && !tagIds.includes(initialTag)) {
+      setTagIds([initialTag]);
     }
-  }, [initialTag, tagSlugs]);
+  }, [initialTag, tagIds]);
 
   // Strip params from URL once consumed (so back button doesn't reapply)
   // biome-ignore lint/correctness/useExhaustiveDependencies: only run on mount
   useEffect(() => {
-    if (initialGenre || initialFranchise || initialTag) {
+    if (searchParams.has("genre") || searchParams.has("franchise") || searchParams.has("tag")) {
       const next = new URLSearchParams(searchParams);
       next.delete("genre");
       next.delete("franchise");
@@ -71,12 +77,12 @@ export default function BrowseRoute() {
   const filters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
-      genres: genreSlugs.length > 0 ? genreSlugs : undefined,
-      franchise: franchiseSlug,
-      tags: tagSlugs.length > 0 ? tagSlugs : undefined,
+      genres: genreIds.length > 0 ? genreIds : undefined,
+      franchise: franchiseId,
+      tags: tagIds.length > 0 ? tagIds : undefined,
       ordering,
     }),
-    [debouncedSearch, genreSlugs, franchiseSlug, tagSlugs, ordering],
+    [debouncedSearch, genreIds, franchiseId, tagIds, ordering],
   );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
@@ -101,34 +107,33 @@ export default function BrowseRoute() {
     return () => observer.disconnect();
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
-  const totalCount = data?.pages[0]?.count ?? 0;
   const franchiseName = useMemo(
-    () => franchises?.find((f) => f.slug === franchiseSlug)?.name ?? franchiseSlug,
-    [franchises, franchiseSlug],
+    () => franchises?.find((f) => f.id === franchiseId)?.name,
+    [franchises, franchiseId],
   );
 
-  const toggleGenre = (slug: string) =>
-    setGenreSlugs((current) =>
-      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+  const toggleGenre = (id: number) =>
+    setGenreIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
 
-  const toggleTag = (slug: string) =>
-    setTagSlugs((current) =>
-      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+  const toggleTag = (id: number) =>
+    setTagIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
 
   const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
 
   const clearAllFilters = () => {
     setSearch("");
-    setGenreSlugs([]);
-    setFranchiseSlug(undefined);
-    setTagSlugs([]);
+    setGenreIds([]);
+    setFranchiseId(undefined);
+    setTagIds([]);
     toast.success("Filtres effacés");
   };
 
   const hasActiveFilters =
-    search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug) || tagSlugs.length > 0;
+    search.length > 0 || genreIds.length > 0 || franchiseId !== undefined || tagIds.length > 0;
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
@@ -137,7 +142,8 @@ export default function BrowseRoute() {
         <SearchBar value={search} onChange={setSearch} placeholder="Rechercher un jeu" />
         <div className="mt-3 flex items-center justify-between">
           <p className="text-sm text-text-muted">
-            {totalCount} jeu{totalCount > 1 ? "x" : ""}
+            {games.length} jeu{games.length > 1 ? "x" : ""}
+            {hasNextPage ? "+" : ""}
           </p>
           <button
             type="button"
@@ -153,16 +159,16 @@ export default function BrowseRoute() {
           </button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {franchiseSlug ? (
+          {franchiseId !== undefined ? (
             <button
               type="button"
-              onClick={() => setFranchiseSlug(undefined)}
+              onClick={() => setFranchiseId(undefined)}
               className="inline-flex items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
             >
               <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
                 Franchise
               </span>
-              <span className="font-medium text-text">{franchiseName}</span>
+              <span className="font-medium text-text">{franchiseName ?? franchiseId}</span>
               <X size={14} className="text-text" strokeWidth={2.5} />
             </button>
           ) : null}
@@ -180,13 +186,13 @@ export default function BrowseRoute() {
 
       {genres && genres.length > 0 ? (
         <div className="mb-4">
-          <GenreFilterChips genres={genres} selectedSlugs={genreSlugs} onToggle={toggleGenre} />
+          <GenreFilterChips genres={genres} selectedIds={genreIds} onToggle={toggleGenre} />
         </div>
       ) : null}
 
       {tags && tags.length > 0 ? (
         <div className="mb-4">
-          <TagFilterChips tags={tags} selectedSlugs={tagSlugs} onToggle={toggleTag} />
+          <TagFilterChips tags={tags} selectedIds={tagIds} onToggle={toggleTag} />
         </div>
       ) : null}
 

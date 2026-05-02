@@ -9,9 +9,9 @@ import { server } from "./msw/server";
 import { renderRoute } from "./utils";
 
 describe("Login flow", () => {
-  it("appelle /api/auth/web/login/ et hydrate ['me'] avec le user au succès", async () => {
+  it("appelle /v1/auth/web/login/ et hydrate ['me'] avec le user au succès", async () => {
     const user = userEvent.setup();
-    server.use(http.get("*/api/me/", () => HttpResponse.json(null, { status: 401 })));
+    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
     const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
       initialEntries: ["/login"],
@@ -34,7 +34,7 @@ describe("Login flow", () => {
 
   it("affiche une erreur quand les identifiants sont invalides", async () => {
     const user = userEvent.setup();
-    server.use(http.get("*/api/me/", () => HttpResponse.json(null, { status: 401 })));
+    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
     renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
 
