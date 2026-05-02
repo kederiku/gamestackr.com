@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/kederiku/gamestackr.com/compare/api-v0.4.0...api-v0.4.1) (2026-05-02)
+
+
+### Bug Fixes
+
+* **api:** images bloquées sur le blurhash — URLs absolues + variantes vérifiées ([#25](https://github.com/kederiku/gamestackr.com/issues/25)) ([3a07217](https://github.com/kederiku/gamestackr.com/commit/3a07217bbb817f74220c8c4aa0fb5470b174c1ca))
+
 ## [0.4.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.3.0...api-v0.4.0) (2026-05-02)
 
 
