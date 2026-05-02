@@ -15,15 +15,12 @@ import type {
   Genre,
   InfiniteFilters,
   LoginInput,
-  PaginatedFranchises,
   PaginatedGames,
-  PaginatedGenres,
   PaginatedPlaylists,
-  PaginatedTags,
   Playlist,
   Tag,
 } from "./types";
-import { extractPageFromUrl, extractRelativePath } from "./utils";
+import { extractPageFromUrl, fetchAllPages } from "./utils";
 
 interface CreateApiHooksOptions {
   fetcher: ApiFetch;
@@ -117,16 +114,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useGenres() {
     return useQuery({
       queryKey: ["genres", "all"],
-      queryFn: async () => {
-        const all: Genre[] = [];
-        let url: string | null = "/api/genres/?ordering=name";
-        while (url) {
-          const page: PaginatedGenres = await fetcher<PaginatedGenres>(url);
-          all.push(...page.results);
-          url = page.next ? extractRelativePath(page.next) : null;
-        }
-        return all;
-      },
+      queryFn: () => fetchAllPages<Genre>(fetcher, "/api/genres/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -134,16 +122,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useFranchises() {
     return useQuery({
       queryKey: ["franchises", "all"],
-      queryFn: async () => {
-        const all: Franchise[] = [];
-        let url: string | null = "/api/franchises/?ordering=name";
-        while (url) {
-          const page: PaginatedFranchises = await fetcher<PaginatedFranchises>(url);
-          all.push(...page.results);
-          url = page.next ? extractRelativePath(page.next) : null;
-        }
-        return all;
-      },
+      queryFn: () => fetchAllPages<Franchise>(fetcher, "/api/franchises/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -151,16 +130,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useTags() {
     return useQuery({
       queryKey: ["tags", "all"],
-      queryFn: async () => {
-        const all: Tag[] = [];
-        let url: string | null = "/api/tags/?ordering=name";
-        while (url) {
-          const page: PaginatedTags = await fetcher<PaginatedTags>(url);
-          all.push(...page.results);
-          url = page.next ? extractRelativePath(page.next) : null;
-        }
-        return all;
-      },
+      queryFn: () => fetchAllPages<Tag>(fetcher, "/api/tags/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }

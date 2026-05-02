@@ -13,7 +13,14 @@ class AssetInline(admin.TabularInline):
 class GameAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "updated_at")
     search_fields = ("name", "slug")
-    list_filter = ("genres", "franchises", "tags")
+    # `RelatedOnlyFieldListFilter` n'affiche que les valeurs effectivement
+    # liées à un Game, donc le sidebar scale avec l'usage et non avec la
+    # taille des tables (utile pour `tags` qui peut grandir).
+    list_filter = (
+        ("genres", admin.RelatedOnlyFieldListFilter),
+        ("franchises", admin.RelatedOnlyFieldListFilter),
+        ("tags", admin.RelatedOnlyFieldListFilter),
+    )
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ("genres", "franchises", "tags")
     inlines = (AssetInline,)
