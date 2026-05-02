@@ -56,13 +56,62 @@ src/
 
 Auth flow : login → tokens persistés en secure-store → `/v1/me/` → store Zustand. Sur 401, `apiFetch` retry après refresh JWT auto.
 
+## Build preview EAS (lien de téléchargement)
+
+Pour partager un build installable (interne) sans passer par les stores. Le profil `preview` (cf. [`eas.json`](eas.json)) cible le canal `preview` et pointe sur `https://api.gamestackr.com` au build.
+
+### Pré-requis (une fois)
+
+1. Compte Expo (gratuit) sur <https://expo.dev>. Le projet est lié à `owner: kederiku` / `projectId: 1f6424a4-…` (cf. `app.json`).
+2. CLI EAS — pas besoin d'installer en global, le repo l'utilise via `pnpm dlx` :
+   ```bash
+   pnpm dlx eas-cli@latest login
+   ```
+
+### Android (APK, gratuit)
+
+```bash
+cd apps/mobile
+pnpm dlx eas-cli@latest build --profile preview --platform android
+```
+
+À la fin (≈ 10–15 min), la CLI affiche :
+- une **URL de build** sur `expo.dev/.../builds/<id>` qui sert l'`.apk` directement (à partager) ;
+- un **QR code** pointant sur cette URL.
+
+L'utilisateur ouvre le lien sur son Android, télécharge l'APK et l'installe (autoriser les sources inconnues une fois).
+
+### iOS (TestFlight ou device ad-hoc)
+
+```bash
+pnpm dlx eas-cli@latest build --profile preview --platform ios
+```
+
+Nécessite un compte **Apple Developer payant** (99 $/an). Deux options :
+- **TestFlight** (recommandé) : EAS pousse le build, Apple le distribue par email/lien.
+- **Ad-hoc** : enregistrer les UDIDs des devices testeurs avec `eas device:create`, puis le build ne tourne que sur ces devices.
+
+Sans compte payant, partager via Expo Go (`make mobile-start` → QR) reste l'option la plus simple en dev.
+
+### OTA updates (entre deux builds)
+
+Pour pousser un fix JS-only sans rebuild :
+```bash
+pnpm dlx eas-cli@latest update --channel preview --message "fix lib X"
+```
+Les apps preview déjà installées récupèrent l'update au prochain démarrage (cf. `app.json` → `runtimeVersion.policy: appVersion`).
+
+### Voir / gérer les builds
+
+Tous les builds sont listés sur <https://expo.dev/accounts/kederiku/projects/gamestackr-mobile/builds>.
+
 ## Pièges connus
 
 - **Device physique → `localhost` ne marche pas** : utiliser l'IP LAN du Mac.
 - **Tests cassent avec `react-test-renderer 19.2`** : `pnpm.overrides` à la racine force `19.1.0`. Si erreur persiste : `rm -rf node_modules && pnpm install`.
 - **Expo Go fige** : shake → Reload, ou tuer l'app et relancer.
+- **`eas build` échoue avec "Project not configured"** : exécuter `eas init` une fois — devrait juste vérifier que le `projectId` du `app.json` est bon.
 
 ## Plus loin
 
-- Builds production : `eas.json` est un placeholder, configurer un compte EAS pour builder réellement.
-- [Documentation Expo Router](https://docs.expo.dev/router/introduction/) · [NativeWind](https://www.nativewind.dev/)
+- [Documentation Expo Router](https://docs.expo.dev/router/introduction/) · [NativeWind](https://www.nativewind.dev/) · [EAS Build](https://docs.expo.dev/build/introduction/)
