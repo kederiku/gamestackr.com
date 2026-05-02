@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
             model_name='game',
             index=models.Index(
                 fields=['-created_at', '-id'],
-                name='catalogs_game_created_idx',
+                name='catalogs_ga_created_dbf33f_idx',
             ),
         ),
     ]
