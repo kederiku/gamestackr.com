@@ -1,6 +1,6 @@
 import django_filters
 
-from .models import Franchise, Game, Genre
+from .models import Franchise, Game, Genre, Tag
 
 
 class GameFilter(django_filters.FilterSet):
@@ -16,7 +16,13 @@ class GameFilter(django_filters.FilterSet):
         queryset=Franchise.objects.all(),
         conjoined=False,
     )
+    tag = django_filters.ModelMultipleChoiceFilter(
+        field_name="tags__slug",
+        to_field_name="slug",
+        queryset=Tag.objects.all(),
+        conjoined=False,
+    )
 
     class Meta:
         model = Game
-        fields = ("genre", "franchise")
+        fields = ("genre", "franchise", "tag")

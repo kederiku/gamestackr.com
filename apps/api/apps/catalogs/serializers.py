@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .image_processing import ASSET_VARIANT_FORMATS, ASSET_VARIANT_WIDTHS, variant_path
-from .models import Asset, Franchise, Game, Genre, asset_storage
+from .models import Asset, Franchise, Game, Genre, Tag, asset_storage
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -13,6 +13,12 @@ class GenreSerializer(serializers.ModelSerializer):
 class FranchiseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Franchise
+        fields = ("id", "name", "slug", "description")
+
+
+class TagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
         fields = ("id", "name", "slug", "description")
 
 
@@ -57,6 +63,7 @@ class AssetSerializer(serializers.ModelSerializer):
 class GameSerializer(serializers.ModelSerializer):
     genres = GenreSerializer(many=True, read_only=True)
     franchises = FranchiseSerializer(many=True, read_only=True)
+    tags = TagSerializer(many=True, read_only=True)
     assets = AssetSerializer(many=True, read_only=True)
 
     class Meta:
@@ -68,6 +75,7 @@ class GameSerializer(serializers.ModelSerializer):
             "description",
             "genres",
             "franchises",
+            "tags",
             "assets",
             "created_at",
             "updated_at",

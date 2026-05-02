@@ -13,13 +13,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFranchises, useGamesInfinite, useGenres } from "@/api/queries";
+import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
+import { TagFilterChips } from "@/components/TagFilterChips";
 import { useToast } from "@/components/Toast";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
@@ -27,7 +28,7 @@ import { useColors } from "@/lib/useThemeSync";
 type Ordering = "name" | "-created_at";
 
 export default function BrowseScreen() {
-  const params = useLocalSearchParams<{ genre?: string; franchise?: string }>();
+  const params = useLocalSearchParams<{ genre?: string; franchise?: string; tag?: string }>();
   const toast = useToast();
   const colors = useColors();
   const { width: windowWidth } = useWindowDimensions();
@@ -37,6 +38,7 @@ export default function BrowseScreen() {
   const debouncedSearch = useDebounced(search, 500);
   const [genreSlugs, setGenreSlugs] = useState<string[]>([]);
   const [franchiseSlug, setFranchiseSlug] = useState<string | undefined>(undefined);
+  const [tagSlugs, setTagSlugs] = useState<string[]>([]);
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const listRef = useRef<FlatList<components["schemas"]["Game"]>>(null);
 
@@ -58,17 +60,26 @@ export default function BrowseScreen() {
     }
   }, [params.franchise]);
 
+  useEffect(() => {
+    if (params.tag) {
+      setTagSlugs([params.tag]);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+  }, [params.tag]);
+
   const { data: genres } = useGenres();
   const { data: franchises } = useFranchises();
+  const { data: tags } = useTags();
 
   const filters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
       genres: genreSlugs.length > 0 ? genreSlugs : undefined,
       franchise: franchiseSlug,
+      tags: tagSlugs.length > 0 ? tagSlugs : undefined,
       ordering,
     }),
-    [debouncedSearch, genreSlugs, franchiseSlug, ordering],
+    [debouncedSearch, genreSlugs, franchiseSlug, tagSlugs, ordering],
   );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, refetch, isRefetching } =
@@ -81,6 +92,11 @@ export default function BrowseScreen() {
       current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
     );
 
+  const toggleTag = (slug: string) =>
+    setTagSlugs((current) =>
+      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+    );
+
   const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
 
   const totalCount = data?.pages[0]?.count ?? 0;
@@ -90,12 +106,14 @@ export default function BrowseScreen() {
     [franchises, franchiseSlug],
   );
 
-  const hasActiveFilters = search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug);
+  const hasActiveFilters =
+    search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug) || tagSlugs.length > 0;
 
   const clearAllFilters = () => {
     setSearch("");
     setGenreSlugs([]);
     setFranchiseSlug(undefined);
+    setTagSlugs([]);
     toast.show("Filtres effacés", "success");
   };
 
@@ -147,6 +165,11 @@ export default function BrowseScreen() {
       {genres && genres.length > 0 ? (
         <View className="mb-2">
           <GenreFilterChips genres={genres} selectedSlugs={genreSlugs} onToggle={toggleGenre} />
+        </View>
+      ) : null}
+      {tags && tags.length > 0 ? (
+        <View className="mb-2">
+          <TagFilterChips tags={tags} selectedSlugs={tagSlugs} onToggle={toggleTag} />
         </View>
       ) : null}
       <FlatList

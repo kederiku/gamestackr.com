@@ -1,7 +1,7 @@
 import io
 
 import pytest
-from catalogs.models import Asset, Franchise, Game, Genre
+from catalogs.models import Asset, Franchise, Game, Genre, Tag
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from rest_framework.test import APIClient
@@ -35,6 +35,11 @@ def genre_action(db) -> Genre:
 @pytest.fixture
 def franchise_witcher(db) -> Franchise:
     return Franchise.objects.create(name="The Witcher")
+
+
+@pytest.fixture
+def tag_indie(db) -> Tag:
+    return Tag.objects.create(name="Test Indie")
 
 
 @pytest.fixture

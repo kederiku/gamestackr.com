@@ -135,6 +135,22 @@ export default function GameDetailScreen() {
             </View>
           ) : null}
 
+          {/* Tags */}
+          {game.tags && game.tags.length > 0 ? (
+            <View className="mt-5">
+              <Text className="mb-2 text-sm text-text-muted">Tags</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {game.tags.map((t) => (
+                  <Chip
+                    key={t.id}
+                    label={t.name}
+                    onPress={() => router.push({ pathname: "/browse", params: { tag: t.slug } })}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           {/* Metadata */}
           <View className="mt-6 rounded-xl bg-bg-elevated p-3">
             <Text className="text-text-dim text-xs">ID #{game.id}</Text>

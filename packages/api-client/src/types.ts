@@ -3,6 +3,7 @@ import type { components } from "@gamestackr/api-types";
 export type Game = components["schemas"]["Game"];
 export type Genre = components["schemas"]["Genre"];
 export type Franchise = components["schemas"]["Franchise"];
+export type Tag = components["schemas"]["Tag"];
 export type Creator = components["schemas"]["Creator"];
 export type Playlist = components["schemas"]["Playlist"];
 export type Video = components["schemas"]["Video"];
@@ -12,6 +13,7 @@ export type Asset = components["schemas"]["Asset"];
 export type PaginatedGames = components["schemas"]["PaginatedGameList"];
 export type PaginatedGenres = components["schemas"]["PaginatedGenreList"];
 export type PaginatedFranchises = components["schemas"]["PaginatedFranchiseList"];
+export type PaginatedTags = components["schemas"]["PaginatedTagList"];
 export type PaginatedPlaylists = components["schemas"]["PaginatedPlaylistList"];
 
 /**
@@ -28,6 +30,7 @@ export interface InfiniteFilters {
   search?: string;
   genres?: string[];
   franchise?: string;
+  tags?: string[];
   ordering?: string;
 }
 

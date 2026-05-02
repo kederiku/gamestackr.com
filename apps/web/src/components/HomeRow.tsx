@@ -1,5 +1,5 @@
 import { MAX_PER_ROW } from "@gamestackr/constants";
-import { useGamesByGenre, useRecentGames } from "@/api/queries";
+import { useGamesByTag, useRecentGames } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { Carousel } from "./Carousel";
 
@@ -9,7 +9,7 @@ interface HomeRowProps {
 
 export function HomeRow({ row }: HomeRowProps) {
   if (row.kind === "recent") return <RecentRow />;
-  return <GenreRow slug={row.slug} title={row.title} />;
+  return <TagRow slug={row.slug} title={row.title} />;
 }
 
 function RecentRow() {
@@ -27,8 +27,8 @@ function RecentRow() {
   );
 }
 
-function GenreRow({ slug, title }: { slug: string; title: string }) {
-  const { data, isLoading } = useGamesByGenre(slug);
+function TagRow({ slug, title }: { slug: string; title: string }) {
+  const { data, isLoading } = useGamesByTag(slug);
   const games = data?.results.slice(0, MAX_PER_ROW) ?? [];
 
   if (!isLoading && games.length === 0) return null;

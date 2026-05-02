@@ -19,7 +19,9 @@ import type {
   PaginatedGames,
   PaginatedGenres,
   PaginatedPlaylists,
+  PaginatedTags,
   Playlist,
+  Tag,
 } from "./types";
 import { extractPageFromUrl, extractRelativePath } from "./utils";
 
@@ -100,6 +102,18 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  function useGamesByTag(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["games", "by-tag", slug],
+      queryFn: () =>
+        fetcher<PaginatedGames>(
+          `/api/games/?tag=${encodeURIComponent(slug ?? "")}&ordering=-created_at`,
+        ),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function useGenres() {
     return useQuery({
       queryKey: ["genres", "all"],
@@ -125,6 +139,23 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
         let url: string | null = "/api/franchises/?ordering=name";
         while (url) {
           const page: PaginatedFranchises = await fetcher<PaginatedFranchises>(url);
+          all.push(...page.results);
+          url = page.next ? extractRelativePath(page.next) : null;
+        }
+        return all;
+      },
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useTags() {
+    return useQuery({
+      queryKey: ["tags", "all"],
+      queryFn: async () => {
+        const all: Tag[] = [];
+        let url: string | null = "/api/tags/?ordering=name";
+        while (url) {
+          const page: PaginatedTags = await fetcher<PaginatedTags>(url);
           all.push(...page.results);
           url = page.next ? extractRelativePath(page.next) : null;
         }
@@ -217,8 +248,10 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useRecentGames,
     useGamesByGenre,
     useGamesByFranchise,
+    useGamesByTag,
     useGenres,
     useFranchises,
+    useTags,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,
@@ -236,6 +269,9 @@ function buildQueryString(filters: InfiniteFilters): string {
   if (filters.franchise) params.set("franchise", filters.franchise);
   if (filters.genres) {
     for (const slug of filters.genres) params.append("genre", slug);
+  }
+  if (filters.tags) {
+    for (const slug of filters.tags) params.append("tag", slug);
   }
   return params.toString();
 }

@@ -116,6 +116,32 @@ def test_ordering_by_name_desc(api_client, game_witcher_3, game_hades):
 def test_list_uses_prefetch_related_to_avoid_n_plus_1(
     django_assert_num_queries, api_client, game_witcher_3, game_hades
 ):
-    # 1 count (paginator) + 1 select games + 3 prefetch (genres, franchises, assets) = 5
-    with django_assert_num_queries(5):
+    # 1 count (paginator) + 1 select games + 4 prefetch (genres, franchises, tags, assets) = 6
+    with django_assert_num_queries(6):
         api_client.get("/api/games/")
+
+
+@pytest.mark.django_db
+def test_filter_by_tag(api_client, game_witcher_3, game_hades, tag_indie):
+    game_hades.tags.add(tag_indie)
+    response = api_client.get("/api/games/?tag=test-indie")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["results"][0]["slug"] == "hades"
+
+
+@pytest.mark.django_db
+def test_combining_filters_does_not_duplicate(
+    api_client, game_witcher_3, genre_action, tag_indie
+):
+    # The Witcher 3 a déjà genre `test-rpg`. Lui ajouter un 2e genre + un tag.
+    game_witcher_3.genres.add(genre_action)
+    game_witcher_3.tags.add(tag_indie)
+    # Sans `.distinct()` sur le viewset, ce filtre OR sur deux genres + un tag
+    # ferait ressortir le jeu plusieurs fois (multiplication des JOINs M2M).
+    response = api_client.get("/api/games/?genre=test-rpg&genre=test-action&tag=test-indie")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert [g["slug"] for g in body["results"]] == ["the-witcher-3"]

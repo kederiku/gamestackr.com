@@ -3,9 +3,9 @@ import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "recent"; key: "recent" }
-  | { kind: "genre"; slug: string; title: string; key: string };
+  | { kind: "tag"; slug: string; title: string; key: string };
 
-interface GenreLike {
+interface TagLike {
   slug: string;
   name: string;
 }
@@ -16,7 +16,7 @@ const LOAD_MORE_INCREMENT = 4;
 interface HomeState {
   rowOrder: HomeRow[] | null;
   visibleCount: number;
-  generate: (genres: GenreLike[]) => void;
+  generate: (tags: TagLike[]) => void;
   loadMore: () => void;
   reset: () => void;
 }
@@ -24,16 +24,16 @@ interface HomeState {
 export const useHomeStore = create<HomeState>((set, get) => ({
   rowOrder: null,
   visibleCount: INITIAL_VISIBLE,
-  generate: (genres) => {
-    const shuffled = shuffle(genres);
+  generate: (tags) => {
+    const shuffled = shuffle(tags);
     const rows: HomeRow[] = [
       { kind: "recent", key: "recent" },
       ...shuffled.map(
-        (g): HomeRow => ({
-          kind: "genre",
-          slug: g.slug,
-          title: g.name,
-          key: `genre:${g.slug}`,
+        (t): HomeRow => ({
+          kind: "tag",
+          slug: t.slug,
+          title: t.name,
+          key: `tag:${t.slug}`,
         }),
       ),
     ];

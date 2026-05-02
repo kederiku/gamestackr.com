@@ -13,7 +13,9 @@ export type {
   PaginatedGames,
   PaginatedGenres,
   PaginatedPlaylists,
+  PaginatedTags,
   Playlist,
+  Tag,
   User,
   Video,
 } from "./types";

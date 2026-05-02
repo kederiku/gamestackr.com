@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGenres, useMe } from "@/api/queries";
+import { useMe, useTags } from "@/api/queries";
 import { HomeRow } from "@/components/HomeRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
@@ -11,7 +11,7 @@ import { useColors } from "@/lib/useThemeSync";
 
 export default function HomeScreen() {
   const { data: user } = useMe();
-  const { data: genres } = useGenres();
+  const { data: tags } = useTags();
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
@@ -28,23 +28,25 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    if (hydrated && !rowOrder && genres && genres.length > 0) {
-      const valid = genres
-        .filter((g): g is typeof g & { slug: string } => Boolean(g.slug))
-        .map((g) => ({ slug: g.slug, name: g.name }));
-      if (valid.length > 0) generate(valid);
+    if (hydrated && !rowOrder && tags) {
+      const valid = tags
+        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
+        .map((t) => ({ slug: t.slug, name: t.name }));
+      // generate([]) produit quand même la row "Récents" — évite le skeleton infini
+      // quand la table Tag est vide.
+      generate(valid);
     }
-  }, [hydrated, rowOrder, genres, generate]);
+  }, [hydrated, rowOrder, tags, generate]);
 
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
   const onRefresh = () => {
     reset();
-    if (genres) {
-      const valid = genres
-        .filter((g): g is typeof g & { slug: string } => Boolean(g.slug))
-        .map((g) => ({ slug: g.slug, name: g.name }));
-      if (valid.length > 0) generate(valid);
+    if (tags) {
+      const valid = tags
+        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
+        .map((t) => ({ slug: t.slug, name: t.name }));
+      generate(valid);
     }
   };
 
