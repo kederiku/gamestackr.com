@@ -18,8 +18,8 @@ export type PaginatedPlaylists = components["schemas"]["PaginatedPlaylistList"];
 
 /**
  * Signature du `apiFetch` injecté par chaque app pour les lectures (GET).
- * Web : cookies + auto-refresh via /api/auth/web/refresh/
- * Mobile : Bearer token + auto-refresh via /api/auth/token/refresh/
+ * Web : cookies + auto-refresh via /v1/auth/web/refresh/
+ * Mobile : Bearer token + auto-refresh via /v1/auth/token/refresh/
  *
  * Les mutations (POST login/logout) restent côté app via l'`AuthAdapter` car
  * leurs options diffèrent par plateforme (credentials, headers, body).
@@ -28,9 +28,12 @@ export type ApiFetch = <T = unknown>(path: string) => Promise<T>;
 
 export interface InfiniteFilters {
   search?: string;
-  genres?: string[];
-  franchise?: string;
-  tags?: string[];
+  /** IDs de genres (résolus depuis les slugs côté front via useGenres()). */
+  genres?: number[];
+  /** ID de franchise (résolu depuis le slug côté front via useFranchises()). */
+  franchise?: number;
+  /** IDs de tags (résolus depuis les slugs côté front via useTags()). */
+  tags?: number[];
   ordering?: string;
 }
 

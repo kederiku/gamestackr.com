@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-API_URL="${API_URL:-http://localhost:8000/api/schema/}"
+API_URL="${API_URL:-http://localhost:8000/v1/schema/}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$SCRIPT_DIR/../src/openapi.ts"
 
