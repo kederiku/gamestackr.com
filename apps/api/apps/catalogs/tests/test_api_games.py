@@ -18,6 +18,8 @@ def test_detail_returns_nested_relations(api_client, game_witcher_3):
     assert data["name"] == "The Witcher 3"
     assert [g["slug"] for g in data["genres"]] == ["test-rpg"]
     assert [f["slug"] for f in data["franchises"]] == ["the-witcher"]
+    # Tags exposés dans le payload même quand la liste est vide (cohérence client).
+    assert data["tags"] == []
     assert len(data["assets"]) == 1
     asset = data["assets"][0]
     assert asset["type"] == "HERO"
@@ -132,9 +134,18 @@ def test_filter_by_tag(api_client, game_witcher_3, game_hades, tag_indie):
 
 
 @pytest.mark.django_db
-def test_combining_filters_does_not_duplicate(
-    api_client, game_witcher_3, genre_action, tag_indie
-):
+def test_filter_by_multiple_tags_is_or(api_client, game_witcher_3, game_hades, tag_indie):
+    other_tag = type(tag_indie).objects.create(name="Test Multi")
+    game_witcher_3.tags.add(other_tag)
+    game_hades.tags.add(tag_indie)
+    response = api_client.get("/api/games/?tag=test-indie&tag=test-multi")
+    assert response.status_code == 200
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert slugs == {"the-witcher-3", "hades"}
+
+
+@pytest.mark.django_db
+def test_combining_filters_does_not_duplicate(api_client, game_witcher_3, genre_action, tag_indie):
     # The Witcher 3 a déjà genre `test-rpg`. Lui ajouter un 2e genre + un tag.
     game_witcher_3.genres.add(genre_action)
     game_witcher_3.tags.add(tag_indie)
