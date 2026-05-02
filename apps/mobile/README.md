@@ -63,16 +63,15 @@ Pour partager un build installable (interne) sans passer par les stores. Le prof
 ### Pré-requis (une fois)
 
 1. Compte Expo (gratuit) sur <https://expo.dev>. Le projet est lié à `owner: kederiku` / `projectId: 1f6424a4-…` (cf. `app.json`).
-2. CLI EAS — pas besoin d'installer en global, le repo l'utilise via `pnpm dlx` :
+2. Login interactif à la CLI EAS (la CLI est appelée via `pnpm dlx`, pas besoin d'install globale) :
    ```bash
-   pnpm dlx eas-cli@latest login
+   make mobile-eas-login
    ```
 
 ### Android (APK, gratuit)
 
 ```bash
-cd apps/mobile
-pnpm dlx eas-cli@latest build --profile preview --platform android
+make mobile-preview
 ```
 
 À la fin (≈ 10–15 min), la CLI affiche :
@@ -84,7 +83,7 @@ L'utilisateur ouvre le lien sur son Android, télécharge l'APK et l'installe (a
 ### iOS (TestFlight ou device ad-hoc)
 
 ```bash
-pnpm dlx eas-cli@latest build --profile preview --platform ios
+make mobile-preview-ios
 ```
 
 Nécessite un compte **Apple Developer payant** (99 $/an). Deux options :
@@ -97,20 +96,23 @@ Sans compte payant, partager via Expo Go (`make mobile-start` → QR) reste l'op
 
 Pour pousser un fix JS-only sans rebuild :
 ```bash
-pnpm dlx eas-cli@latest update --channel preview --message "fix lib X"
+make mobile-update MSG="fix lib X"
 ```
 Les apps preview déjà installées récupèrent l'update au prochain démarrage (cf. `app.json` → `runtimeVersion.policy: appVersion`).
 
 ### Voir / gérer les builds
 
-Tous les builds sont listés sur <https://expo.dev/accounts/kederiku/projects/gamestackr-mobile/builds>.
+```bash
+make mobile-builds   # liste les 10 derniers builds (CLI)
+```
+Ou via le dashboard : <https://expo.dev/accounts/kederiku/projects/gamestackr-mobile/builds>.
 
 ## Pièges connus
 
 - **Device physique → `localhost` ne marche pas** : utiliser l'IP LAN du Mac.
 - **Tests cassent avec `react-test-renderer 19.2`** : `pnpm.overrides` à la racine force `19.1.0`. Si erreur persiste : `rm -rf node_modules && pnpm install`.
 - **Expo Go fige** : shake → Reload, ou tuer l'app et relancer.
-- **`eas build` échoue avec "Project not configured"** : exécuter `eas init` une fois — devrait juste vérifier que le `projectId` du `app.json` est bon.
+- **`make mobile-preview` échoue avec "Project not configured"** : exécuter `cd apps/mobile && pnpm dlx eas-cli@latest init` une fois — devrait juste vérifier que le `projectId` du `app.json` est bon.
 
 ## Plus loin
 

@@ -4,6 +4,7 @@ COMPOSE := docker compose
 EXEC_API := $(COMPOSE) exec web
 PNPM := pnpm
 MAESTRO := maestro
+EAS := pnpm dlx eas-cli@latest
 
 # ---------- meta ----------
 
@@ -138,6 +139,22 @@ mobile-e2e: ## Tests E2E Maestro (simulateur ou device requis)
 mobile-typecheck: ## tsc --noEmit
 	cd apps/mobile && pnpm exec tsc --noEmit
 
+mobile-eas-login: ## Connecte la CLI EAS au compte Expo (interactif, une fois)
+	cd apps/mobile && $(EAS) login
+
+mobile-preview: ## Build preview Android (APK, ~10 min) — affiche le lien de download à la fin
+	cd apps/mobile && $(EAS) build --profile preview --platform android
+
+mobile-preview-ios: ## Build preview iOS (TestFlight ou ad-hoc — Apple Dev requis)
+	cd apps/mobile && $(EAS) build --profile preview --platform ios
+
+mobile-update: ## OTA update sur le canal preview — usage : make mobile-update MSG="fix lib X"
+	@if [ -z "$(MSG)" ]; then echo "Usage: make mobile-update MSG=\"description du change\""; exit 1; fi
+	cd apps/mobile && $(EAS) update --channel preview --message "$(MSG)"
+
+mobile-builds: ## Liste les derniers builds EAS (preview + production)
+	cd apps/mobile && $(EAS) build:list --limit 10
+
 # ---------- web Vite ----------
 
 web-start: ## Démarre Vite dev server (http://localhost:5173)
@@ -186,5 +203,6 @@ clean: ## Supprime conteneurs, volumes et caches
         api-migrate api-makemigrations api-superuser api-seed api-seed-reset \
         api-test api-test-cov api-lint api-format api-check api-requirements deploy-api deploy-web \
         mobile-start mobile-ios mobile-android mobile-test mobile-e2e mobile-typecheck \
+        mobile-eas-login mobile-preview mobile-preview-ios mobile-update mobile-builds \
         web-start web-build web-preview web-test web-typecheck \
         gen-types lint format format-check clean
