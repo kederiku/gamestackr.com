@@ -301,10 +301,23 @@ export interface components {
             type: components["schemas"]["TypeEnum"];
             /** Format: uri */
             image: string;
+            /**
+             * @description Variantes structurées par format puis par largeur :
+             *     `{"avif": {"320": url, "640": url, ...}, "webp": {...}}`.
+             *
+             *     On déduit la liste depuis `obj.width` plutôt que via `storage.exists()`
+             *     pour éviter N appels filesystem par asset (N+1 sur les listes paginées) :
+             *     la règle est cohérente avec `image_processing.generate_variants`
+             *     (no-upscale = variante créée ssi width_cible < width_originale).
+             */
             readonly variants: {
-                [key: string]: string;
+                [key: string]: {
+                    [key: string]: string;
+                };
             };
+            /** Format: int64 */
             width?: number;
+            /** Format: int64 */
             height?: number;
             blurhash?: string;
             alt_text?: string;
@@ -489,7 +502,10 @@ export interface components {
         Video: {
             readonly id: number;
             youtube_id: string;
-            /** @description Durée totale de la vidéo */
+            /**
+             * Format: int64
+             * @description Durée totale de la vidéo
+             */
             duration_seconds: number;
             title: string;
             subtitle?: string;
