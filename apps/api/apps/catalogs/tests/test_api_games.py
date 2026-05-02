@@ -29,8 +29,10 @@ def test_detail_returns_nested_relations(api_client, game_witcher_3):
     assert asset["width"] == 4
     assert asset["height"] == 4
     assert asset["blurhash"]
-    # Pas de variantes : original 4x4 < toutes les largeurs cibles (no-upscale).
-    assert asset["variants"] == {}
+    # Original 4x4 < toutes les largeurs cibles (no-upscale) → chaque format
+    # est exposé mais avec un dict vide. Le client peut alors retomber sur
+    # `image` (l'original) sans branche conditionnelle.
+    assert asset["variants"] == {"avif": {}, "webp": {}}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -47,10 +49,12 @@ def test_detail_exposes_variants_for_large_image(api_client, game_hades, make_im
     asset = response.json()["assets"][0]
     assert asset["width"] == 1600
     assert asset["height"] == 900
-    # Toutes les largeurs cibles sont < 1600 → toutes générées.
-    assert set(asset["variants"].keys()) == {"320", "640", "1280"}
-    for url in asset["variants"].values():
-        assert url.endswith(".webp")
+    # Structure : un dict par format, chacun contenant les largeurs disponibles.
+    assert set(asset["variants"].keys()) == {"avif", "webp"}
+    for fmt in ("avif", "webp"):
+        assert set(asset["variants"][fmt].keys()) == {"320", "640", "1280"}
+        for url in asset["variants"][fmt].values():
+            assert url.endswith(f".{fmt}")
 
 
 @pytest.mark.django_db
