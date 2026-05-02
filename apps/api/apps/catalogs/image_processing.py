@@ -114,10 +114,7 @@ def compute_blurhash(pil_image: Image.Image) -> str:
     img.thumbnail((BLURHASH_DOWNSCALE, BLURHASH_DOWNSCALE), Image.Resampling.LANCZOS)
     width, _ = img.size
     flat = list(img.getdata())
-    rows = [
-        [list(px) for px in flat[y * width : (y + 1) * width]]
-        for y in range(img.size[1])
-    ]
+    rows = [[list(px) for px in flat[y * width : (y + 1) * width]] for y in range(img.size[1])]
     return blurhash.encode(rows, BLURHASH_X_COMPONENTS, BLURHASH_Y_COMPONENTS)
 
 

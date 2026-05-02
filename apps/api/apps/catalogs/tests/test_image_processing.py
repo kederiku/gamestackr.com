@@ -66,9 +66,7 @@ class TestVariantGeneration:
         )
         webp_size = asset_storage.size(variant_path(asset.image.name, 1280, "webp"))
         avif_size = asset_storage.size(variant_path(asset.image.name, 1280, "avif"))
-        assert avif_size < webp_size, (
-            f"AVIF ({avif_size}) devrait être < WebP ({webp_size})"
-        )
+        assert avif_size < webp_size, f"AVIF ({avif_size}) devrait être < WebP ({webp_size})"
 
     def test_dimensions_and_blurhash_persisted(self, game_hades, make_image):
         asset = Asset.objects.create(
