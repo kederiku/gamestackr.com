@@ -47,7 +47,8 @@ export function GameImage({
     );
   }
 
-  const webpSrcset = buildVariantSrcset(asset);
+  const avifSrcset = buildVariantSrcset(asset, "avif");
+  const webpSrcset = buildVariantSrcset(asset, "webp");
   const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
 
   return (
@@ -64,7 +65,13 @@ export function GameImage({
           className="absolute inset-0 size-full object-cover"
         />
       )}
+      {/* Ordre important : le navigateur prend la première <source> qu'il sait
+          décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
+          pour les très vieux navigateurs (Safari < 14, IE). */}
       <picture>
+        {avifSrcset && (
+          <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />
+        )}
         {webpSrcset && (
           <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />
         )}

@@ -3,16 +3,19 @@ import type { components } from "@gamestackr/api-types";
 type Asset = components["schemas"]["Asset"];
 
 /**
- * Construit l'attribut srcset pour `<source>` à partir des variantes WebP.
+ * Construit l'attribut srcset pour un format donné à partir de `asset.variants`.
  * Format : "<url> <width>w, <url> <width>w, ..."
  *
- * Retourne `undefined` si l'asset n'a pas de variantes (image trop petite
+ * Retourne `undefined` si le format n'a pas de variantes (image trop petite
  * pour bénéficier du redimensionnement, ou asset legacy non rétro-converti).
  */
-export function buildVariantSrcset(asset: Pick<Asset, "variants">): string | undefined {
-  const entries = Object.entries(asset.variants ?? {});
-  if (entries.length === 0) return undefined;
-  return entries
+export function buildVariantSrcset(
+  asset: Pick<Asset, "variants">,
+  format: string,
+): string | undefined {
+  const widths = asset.variants?.[format];
+  if (!widths || Object.keys(widths).length === 0) return undefined;
+  return Object.entries(widths)
     .map(([w, url]) => `${url} ${w}w`)
     .sort()
     .join(", ");
