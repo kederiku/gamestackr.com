@@ -301,6 +301,12 @@ export interface components {
             type: components["schemas"]["TypeEnum"];
             /** Format: uri */
             image: string;
+            readonly variants: {
+                [key: string]: string;
+            };
+            width?: number;
+            height?: number;
+            blurhash?: string;
             alt_text?: string;
             order?: number;
         };
