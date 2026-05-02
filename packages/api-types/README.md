@@ -10,7 +10,7 @@ make api-up
 make gen-types
 ```
 
-Le script appelle `http://localhost:8000/api/schema/` et écrit `src/openapi.ts`. Ce fichier est **versionné** (commité), il fait partie du contrat.
+Le script appelle `http://localhost:8000/v1/schema/` et écrit `src/openapi.ts`. Ce fichier est **versionné** (commité), il fait partie du contrat.
 
 ## Quand régénérer
 
@@ -32,18 +32,18 @@ type User = components["schemas"]["User"];
 
 // Forme exacte d'une réponse
 type MeResponse =
-  paths["/api/me/"]["get"]["responses"]["200"]["content"]["application/json"];
+  paths["/v1/me/"]["get"]["responses"]["200"]["content"]["application/json"];
 
 // Forme exacte d'un body de requête
 type LoginBody =
-  paths["/api/auth/token/"]["post"]["requestBody"]["content"]["application/json"];
+  paths["/v1/auth/token/"]["post"]["requestBody"]["content"]["application/json"];
 ```
 
 ## Pièges connus
 
 - **`Module not found: @gamestackr/api-types`** : `pnpm install` à la racine pour relier le workspace.
 - **Types "any" partout** : `src/openapi.ts` n'a pas été généré — lancer `make gen-types`.
-- **Backend non joignable** : le script échoue avec un message clair si `localhost:8000/api/schema/` ne répond pas.
+- **Backend non joignable** : le script échoue avec un message clair si `localhost:8000/v1/schema/` ne répond pas.
 
 ## Structure
 

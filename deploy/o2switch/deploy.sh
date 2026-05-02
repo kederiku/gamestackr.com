@@ -400,7 +400,7 @@ CURRENT_STEP="smoke-test"
 step 5 "Smoke test HTTP"
 step_start
 
-SMOKE_URL="${O2SWITCH_SMOKE_URL:-https://api.gamestackr.com/api/schema/}"
+SMOKE_URL="${O2SWITCH_SMOKE_URL:-https://api.gamestackr.com/v1/schema/}"
 sub "URL testée : $SMOKE_URL"
 
 if [[ $DRY_RUN -eq 0 ]]; then
@@ -441,6 +441,6 @@ if [[ $DRY_RUN -eq 1 ]]; then
 else
     printf '  %sNext :%s tester manuellement\n' "$BOLD" "$RESET"
     printf '         curl -I %s\n' "$SMOKE_URL"
-    printf '         curl -I https://api.gamestackr.com/api/docs/\n'
+    printf '         curl -I https://api.gamestackr.com/v1/docs/\n'
 fi
 printf '\n'
