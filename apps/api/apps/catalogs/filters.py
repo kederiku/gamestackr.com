@@ -5,20 +5,17 @@ from .models import Franchise, Game, Genre, Tag
 
 class GameFilter(django_filters.FilterSet):
     genre = django_filters.ModelMultipleChoiceFilter(
-        field_name="genres__slug",
-        to_field_name="slug",
+        field_name="genres",
         queryset=Genre.objects.all(),
         conjoined=False,  # OR : matche si au moins un des genres correspond
     )
     franchise = django_filters.ModelMultipleChoiceFilter(
-        field_name="franchises__slug",
-        to_field_name="slug",
+        field_name="franchises",
         queryset=Franchise.objects.all(),
         conjoined=False,
     )
     tag = django_filters.ModelMultipleChoiceFilter(
-        field_name="tags__slug",
-        to_field_name="slug",
+        field_name="tags",
         queryset=Tag.objects.all(),
         conjoined=False,
     )
