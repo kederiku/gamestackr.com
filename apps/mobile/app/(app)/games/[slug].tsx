@@ -23,7 +23,7 @@ export default function GameDetailScreen() {
 
   // Franchise principale (s'il y en a) pour le carrousel "Plus de cette franchise"
   const primaryFranchise = game?.franchises?.[0];
-  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.slug);
+  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
 
   if (isLoading) {
     return (
@@ -110,7 +110,7 @@ export default function GameDetailScreen() {
                   <Chip
                     key={g.id}
                     label={g.name}
-                    onPress={() => router.push({ pathname: "/browse", params: { genre: g.slug } })}
+                    onPress={() => router.push({ pathname: "/browse", params: { genre: g.id } })}
                   />
                 ))}
               </View>
@@ -127,7 +127,7 @@ export default function GameDetailScreen() {
                     key={f.id}
                     label={f.name}
                     onPress={() =>
-                      router.push({ pathname: "/browse", params: { franchise: f.slug } })
+                      router.push({ pathname: "/browse", params: { franchise: f.id } })
                     }
                   />
                 ))}
@@ -144,7 +144,7 @@ export default function GameDetailScreen() {
                   <Chip
                     key={t.id}
                     label={t.name}
-                    onPress={() => router.push({ pathname: "/browse", params: { tag: t.slug } })}
+                    onPress={() => router.push({ pathname: "/browse", params: { tag: t.id } })}
                   />
                 ))}
               </View>

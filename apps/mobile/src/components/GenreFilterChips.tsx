@@ -1,4 +1,3 @@
-import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ScrollView, View } from "react-native";
 import { Chip } from "./Chip";
@@ -7,23 +6,23 @@ type Genre = components["schemas"]["Genre"];
 
 interface GenreFilterChipsProps {
   genres: Genre[];
-  selectedSlugs: string[];
-  onToggle: (slug: string) => void;
+  selectedIds: number[];
+  onToggle: (id: number) => void;
 }
 
-export function GenreFilterChips({ genres, selectedSlugs, onToggle }: GenreFilterChipsProps) {
+export function GenreFilterChips({ genres, selectedIds, onToggle }: GenreFilterChipsProps) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
     >
-      {genres.filter(hasSlug).map((genre) => (
+      {genres.map((genre) => (
         <View key={genre.id}>
           <Chip
             label={genre.name}
-            active={selectedSlugs.includes(genre.slug)}
-            onPress={() => onToggle(genre.slug)}
+            active={selectedIds.includes(genre.id)}
+            onPress={() => onToggle(genre.id)}
           />
         </View>
       ))}

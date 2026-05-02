@@ -23,7 +23,7 @@ async function refreshAccessToken(): Promise<string | null> {
   const refresh = await getRefreshToken();
   if (!refresh) return null;
 
-  const response = await fetch(`${API_URL}/api/auth/token/refresh/`, {
+  const response = await fetch(`${API_URL}/v1/auth/token/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh }),

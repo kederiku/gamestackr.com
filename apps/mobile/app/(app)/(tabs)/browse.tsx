@@ -27,6 +27,12 @@ import { useColors } from "@/lib/useThemeSync";
 
 type Ordering = "name" | "-created_at";
 
+function parseIdParam(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 export default function BrowseScreen() {
   const params = useLocalSearchParams<{ genre?: string; franchise?: string; tag?: string }>();
   const toast = useToast();
@@ -36,9 +42,9 @@ export default function BrowseScreen() {
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 500);
-  const [genreSlugs, setGenreSlugs] = useState<string[]>([]);
-  const [franchiseSlug, setFranchiseSlug] = useState<string | undefined>(undefined);
-  const [tagSlugs, setTagSlugs] = useState<string[]>([]);
+  const [genreIds, setGenreIds] = useState<number[]>([]);
+  const [franchiseId, setFranchiseId] = useState<number | undefined>(undefined);
+  const [tagIds, setTagIds] = useState<number[]>([]);
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const listRef = useRef<FlatList<components["schemas"]["Game"]>>(null);
 
@@ -47,22 +53,25 @@ export default function BrowseScreen() {
   // Scroll-to-top à chaque changement de params pour ne pas rester au milieu
   // d'une grille déjà scrollée.
   useEffect(() => {
-    if (params.genre) {
-      setGenreSlugs([params.genre]);
+    const id = parseIdParam(params.genre);
+    if (id !== undefined) {
+      setGenreIds([id]);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
   }, [params.genre]);
 
   useEffect(() => {
-    if (params.franchise) {
-      setFranchiseSlug(params.franchise);
+    const id = parseIdParam(params.franchise);
+    if (id !== undefined) {
+      setFranchiseId(id);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
   }, [params.franchise]);
 
   useEffect(() => {
-    if (params.tag) {
-      setTagSlugs([params.tag]);
+    const id = parseIdParam(params.tag);
+    if (id !== undefined) {
+      setTagIds([id]);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
   }, [params.tag]);
@@ -74,12 +83,12 @@ export default function BrowseScreen() {
   const filters = useMemo(
     () => ({
       search: debouncedSearch || undefined,
-      genres: genreSlugs.length > 0 ? genreSlugs : undefined,
-      franchise: franchiseSlug,
-      tags: tagSlugs.length > 0 ? tagSlugs : undefined,
+      genres: genreIds.length > 0 ? genreIds : undefined,
+      franchise: franchiseId,
+      tags: tagIds.length > 0 ? tagIds : undefined,
       ordering,
     }),
-    [debouncedSearch, genreSlugs, franchiseSlug, tagSlugs, ordering],
+    [debouncedSearch, genreIds, franchiseId, tagIds, ordering],
   );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, refetch, isRefetching } =
@@ -87,33 +96,31 @@ export default function BrowseScreen() {
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
-  const toggleGenre = (slug: string) =>
-    setGenreSlugs((current) =>
-      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+  const toggleGenre = (id: number) =>
+    setGenreIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
 
-  const toggleTag = (slug: string) =>
-    setTagSlugs((current) =>
-      current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+  const toggleTag = (id: number) =>
+    setTagIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
     );
 
   const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
 
-  const totalCount = data?.pages[0]?.count ?? 0;
-
   const franchiseName = useMemo(
-    () => franchises?.find((f) => f.slug === franchiseSlug)?.name ?? franchiseSlug,
-    [franchises, franchiseSlug],
+    () => franchises?.find((f) => f.id === franchiseId)?.name,
+    [franchises, franchiseId],
   );
 
   const hasActiveFilters =
-    search.length > 0 || genreSlugs.length > 0 || Boolean(franchiseSlug) || tagSlugs.length > 0;
+    search.length > 0 || genreIds.length > 0 || franchiseId !== undefined || tagIds.length > 0;
 
   const clearAllFilters = () => {
     setSearch("");
-    setGenreSlugs([]);
-    setFranchiseSlug(undefined);
-    setTagSlugs([]);
+    setGenreIds([]);
+    setFranchiseId(undefined);
+    setTagIds([]);
     toast.show("Filtres effacés", "success");
   };
 
@@ -124,7 +131,8 @@ export default function BrowseScreen() {
         <SearchBar value={search} onChangeText={setSearch} placeholder="Rechercher un jeu" />
         <View className="mt-3 flex-row items-center justify-between">
           <Text className="text-sm text-text-muted">
-            {totalCount} jeu{totalCount > 1 ? "x" : ""}
+            {games.length} jeu{games.length > 1 ? "x" : ""}
+            {hasNextPage ? "+" : ""}
           </Text>
           <Pressable
             onPress={toggleOrdering}
@@ -141,15 +149,15 @@ export default function BrowseScreen() {
           </Pressable>
         </View>
         <View className="mt-3 flex-row flex-wrap items-center gap-2">
-          {franchiseSlug ? (
+          {franchiseId !== undefined ? (
             <Pressable
-              onPress={() => setFranchiseSlug(undefined)}
+              onPress={() => setFranchiseId(undefined)}
               className="flex-row items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 active:opacity-70"
             >
               <Text className="font-semibold text-accent text-xs uppercase tracking-wider">
                 Franchise
               </Text>
-              <Text className="font-medium text-sm text-text">{franchiseName}</Text>
+              <Text className="font-medium text-sm text-text">{franchiseName ?? franchiseId}</Text>
               <X size={14} color={colors.text} strokeWidth={2.5} />
             </Pressable>
           ) : null}
@@ -164,12 +172,12 @@ export default function BrowseScreen() {
       </View>
       {genres && genres.length > 0 ? (
         <View className="mb-2">
-          <GenreFilterChips genres={genres} selectedSlugs={genreSlugs} onToggle={toggleGenre} />
+          <GenreFilterChips genres={genres} selectedIds={genreIds} onToggle={toggleGenre} />
         </View>
       ) : null}
       {tags && tags.length > 0 ? (
         <View className="mb-2">
-          <TagFilterChips tags={tags} selectedSlugs={tagSlugs} onToggle={toggleTag} />
+          <TagFilterChips tags={tags} selectedIds={tagIds} onToggle={toggleTag} />
         </View>
       ) : null}
       <FlatList

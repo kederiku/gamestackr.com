@@ -1,4 +1,3 @@
-import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ScrollView, View } from "react-native";
 import { Chip } from "./Chip";
@@ -7,23 +6,23 @@ type Tag = components["schemas"]["Tag"];
 
 interface TagFilterChipsProps {
   tags: Tag[];
-  selectedSlugs: string[];
-  onToggle: (slug: string) => void;
+  selectedIds: number[];
+  onToggle: (id: number) => void;
 }
 
-export function TagFilterChips({ tags, selectedSlugs, onToggle }: TagFilterChipsProps) {
+export function TagFilterChips({ tags, selectedIds, onToggle }: TagFilterChipsProps) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
     >
-      {tags.filter(hasSlug).map((tag) => (
+      {tags.map((tag) => (
         <View key={tag.id}>
           <Chip
             label={tag.name}
-            active={selectedSlugs.includes(tag.slug)}
-            onPress={() => onToggle(tag.slug)}
+            active={selectedIds.includes(tag.id)}
+            onPress={() => onToggle(tag.id)}
           />
         </View>
       ))}

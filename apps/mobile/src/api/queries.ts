@@ -9,17 +9,17 @@ interface TokenPair {
 }
 
 const auth: AuthAdapter = {
-  fetchCurrentUser: () => apiFetch<User>("/api/me/"),
+  fetchCurrentUser: () => apiFetch<User>("/v1/me/"),
 
   login: async ({ username, password }) => {
-    const tokens = await apiFetch<TokenPair>("/api/auth/token/", {
+    const tokens = await apiFetch<TokenPair>("/v1/auth/token/", {
       method: "POST",
       body: JSON.stringify({ username, password }),
       auth: false,
     });
     // setTokens en storage d'abord, puis /me/ avec le bearer désormais disponible.
     await setTokens(tokens.access, tokens.refresh);
-    const user = await apiFetch<User>("/api/me/");
+    const user = await apiFetch<User>("/v1/me/");
     await useAuthStore.getState().setSession(tokens.access, tokens.refresh, user);
     return { user };
   },
