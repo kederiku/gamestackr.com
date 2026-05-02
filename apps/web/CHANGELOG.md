@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.3.0...web-v0.4.0) (2026-05-02)
+
+
+### Features
+
+* refactor API en /v1/ — filtres par id, throttling, cursor pagination, ETag ([#22](https://github.com/kederiku/gamestackr.com/issues/22)) ([d9eb1f0](https://github.com/kederiku/gamestackr.com/commit/d9eb1f0ad0bad27d71d5b40baa4e8462e12c5705))
+
 ## [0.3.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.2.0...web-v0.3.0) (2026-05-02)
 
 
