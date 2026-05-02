@@ -4,7 +4,16 @@ import { PixelRatio } from "react-native";
 type Asset = components["schemas"]["Asset"];
 
 /**
- * Choisit la variante WebP la plus adaptée à la dimension cible affichée.
+ * Format préféré sur mobile. WebP est supporté par expo-image sur toutes les
+ * versions iOS/Android visées (iOS 14+, Android 4.0+). AVIF nécessite
+ * iOS 16+ / Android 12+ — pas généralisé assez en 2026 pour basculer côté
+ * client mobile. On expose AVIF côté API pour le web où `<picture>` négocie
+ * le format ; côté mobile, on consomme uniquement les variantes WebP.
+ */
+const MOBILE_FORMAT = "webp";
+
+/**
+ * Choisit la variante la plus adaptée à la dimension cible affichée.
  *
  * Multiplie `targetWidth` par le `PixelRatio` du device pour cibler la bonne
  * résolution (retina @2x/@3x). Prend la plus petite variante ≥ besoin réel.
@@ -17,7 +26,7 @@ export function pickAssetSource(
   targetWidth: number,
   density: number = PixelRatio.get(),
 ): string {
-  const variants = asset.variants ?? {};
+  const variants = asset.variants?.[MOBILE_FORMAT] ?? {};
   const targetPx = targetWidth * density;
 
   const widths = Object.keys(variants)
