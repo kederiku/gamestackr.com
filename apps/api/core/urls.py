@@ -1,9 +1,9 @@
 """URL configuration for core project."""
 
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
@@ -14,6 +14,20 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
     TokenVerifyView,
 )
+
+
+def _serve_media_with_cache(request, path):
+    """Sert les médias en dev avec un Cache-Control long.
+
+    En prod, /media/ est servi par nginx/whitenoise — la config nginx doit
+    aussi appliquer `expires 1y; add_header Cache-Control "public, immutable";`
+    pour bénéficier du cache navigateur (les paths sont déterministes et les
+    rééuploads écrasent au même chemin, donc immutable est sûr).
+    """
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -37,4 +51,6 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += [
+        re_path(r"^media/(?P<path>.*)$", _serve_media_with_cache),
+    ]
