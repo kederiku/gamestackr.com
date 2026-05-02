@@ -40,6 +40,31 @@ def test_detail_returns_nested_relations(api_client, game_witcher_3):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_asset_urls_are_absolute(api_client, game_hades, make_image):
+    """Régression : les URLs des variantes (et de l'`image`) doivent être absolues
+    (avec scheme + host), sinon mobile et web cross-origin ne peuvent pas les
+    fetcher → seul le blurhash s'affiche.
+    """
+    from catalogs.models import Asset
+
+    Asset.objects.create(
+        game=game_hades,
+        type=Asset.Type.HERO,
+        image=make_image("zag.png", size=(1600, 900)),
+    )
+    response = api_client.get("/v1/games/hades/")
+    asset = response.json()["assets"][0]
+
+    assert asset["image"].startswith(("http://", "https://"))
+    assert "/media/" in asset["image"]
+    for fmt_urls in asset["variants"].values():
+        assert fmt_urls, "variantes attendues pour un original 1600x900"
+        for url in fmt_urls.values():
+            assert url.startswith(("http://", "https://"))
+            assert "/media/" in url
+
+
+@pytest.mark.django_db(transaction=True)
 def test_detail_exposes_variants_for_large_image(api_client, game_hades, make_image):
     from catalogs.models import Asset
 

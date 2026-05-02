@@ -15,11 +15,17 @@ from django.db.models import Max
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date, quote_etag
 
+# Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
+# clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
+# uniquement sur `MAX(updated_at)` et renverraient 304 sur des payloads obsolètes).
+_CACHE_VERSION = 2
+
 
 def _etag_from_parts(*parts: object) -> str:
     """ETag stable depuis des parties hétérogènes (datetimes, pk, query string).
 
     Hash SHA-256 tronqué (16 hex) — collision improbable pour notre volume.
+    `_CACHE_VERSION` est inclus implicitement par les appelants (cf. ETagMixin).
     """
     raw = "|".join("" if p is None else str(p) for p in parts).encode("utf-8")
     return quote_etag(hashlib.sha256(raw).hexdigest()[:16])
@@ -53,7 +59,7 @@ class ETagMixin:
         queryset = self.filter_queryset(self.get_queryset())
         last_updated = self._list_last_updated(queryset)
         query_part = request.META.get("QUERY_STRING", "") if self.etag_include_query else ""
-        etag = _etag_from_parts(self.__class__.__name__, last_updated, query_part)
+        etag = _etag_from_parts(self.__class__.__name__, _CACHE_VERSION, last_updated, query_part)
         last_modified_epoch = int(last_updated.timestamp()) if last_updated else None
 
         not_modified = get_conditional_response(
@@ -72,7 +78,9 @@ class ETagMixin:
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        etag = _etag_from_parts(self.__class__.__name__, instance.pk, instance.updated_at)
+        etag = _etag_from_parts(
+            self.__class__.__name__, _CACHE_VERSION, instance.pk, instance.updated_at
+        )
         last_modified_epoch = int(instance.updated_at.timestamp())
 
         not_modified = get_conditional_response(

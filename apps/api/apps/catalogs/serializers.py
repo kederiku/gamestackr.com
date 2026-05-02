@@ -43,18 +43,32 @@ class AssetSerializer(serializers.ModelSerializer):
         """Variantes structurées par format puis par largeur :
         `{"avif": {"320": url, "640": url, ...}, "webp": {...}}`.
 
-        On déduit la liste depuis `obj.width` plutôt que via `storage.exists()`
-        pour éviter N appels filesystem par asset (N+1 sur les listes paginées) :
-        la règle est cohérente avec `image_processing.generate_variants`
-        (no-upscale = variante créée ssi width_cible < width_originale).
+        On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès
+        qu'une variante est manquante (asset créé avant qu'un format soit
+        activé, généra­tion partielle, etc.), le `<picture>` côté web pioche le
+        premier `<source>` annoncé, fait un 404, et **ne retombe pas** sur le
+        format suivant (spec HTML) — l'image reste bloquée sur le blurhash.
+        Le coût (~N stats par asset) est négligeable face à des images cassées.
+
+        URLs préfixées via `request.build_absolute_uri` pour cohérence avec le
+        champ `image` (que DRF rend déjà absolu) — un client mobile a besoin de
+        l'origine, et un client web cross-origin pareil (api.* vs gamestackr.*).
         """
         if not obj.image or not obj.width:
             return {fmt: {} for fmt in ASSET_VARIANT_FORMATS}
+
+        request = self.context.get("request")
+
+        def absolute(path: str) -> str:
+            url = asset_storage.url(path)
+            return request.build_absolute_uri(url) if request else url
+
         return {
             fmt: {
-                str(w): asset_storage.url(variant_path(obj.image.name, w, fmt))
+                str(w): absolute(path)
                 for w in ASSET_VARIANT_WIDTHS
                 if w < obj.width
+                and asset_storage.exists(path := variant_path(obj.image.name, w, fmt))
             }
             for fmt in ASSET_VARIANT_FORMATS
         }
