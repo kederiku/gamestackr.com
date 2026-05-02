@@ -1,0 +1,67 @@
+"""Vérifie ETag + Cache-Control sur les endpoints catalog.
+
+`ConditionalGetMiddleware` est dans le pipeline → on doit voir un 304 lorsqu'on
+renvoie l'ETag dans `If-None-Match`.
+"""
+
+import pytest
+
+
+@pytest.mark.django_db
+def test_taxonomies_set_etag_and_cache_control(api_client, genre_rpg, genre_action):
+    response = api_client.get("/v1/genres/")
+    assert response.status_code == 200
+    etag = response["ETag"]
+    assert etag, "ETag manquant sur la liste taxonomies"
+    cache_control = response["Cache-Control"]
+    assert "max-age=300" in cache_control
+    assert "stale-while-revalidate=3600" in cache_control
+
+
+@pytest.mark.django_db
+def test_taxonomies_returns_304_when_if_none_match(api_client, genre_rpg, genre_action):
+    first = api_client.get("/v1/genres/")
+    etag = first["ETag"]
+
+    second = api_client.get("/v1/genres/", HTTP_IF_NONE_MATCH=etag)
+    assert second.status_code == 304
+    # Body vide sur 304.
+    assert second.content == b""
+
+
+@pytest.mark.django_db
+def test_taxonomy_etag_changes_when_data_changes(api_client, genre_rpg):
+    from catalogs.models import Genre
+
+    first = api_client.get("/v1/genres/")
+    first_etag = first["ETag"]
+
+    Genre.objects.create(name="Brand New Genre")
+
+    second = api_client.get("/v1/genres/")
+    assert second["ETag"] != first_etag
+
+
+@pytest.mark.django_db
+def test_game_detail_sets_etag(api_client, game_witcher_3):
+    response = api_client.get("/v1/games/the-witcher-3/")
+    assert response.status_code == 200
+    assert response["ETag"]
+    assert "max-age=60" in response["Cache-Control"]
+
+
+@pytest.mark.django_db
+def test_game_detail_returns_304_when_unchanged(api_client, game_witcher_3):
+    first = api_client.get("/v1/games/the-witcher-3/")
+    etag = first["ETag"]
+
+    second = api_client.get("/v1/games/the-witcher-3/", HTTP_IF_NONE_MATCH=etag)
+    assert second.status_code == 304
+
+
+@pytest.mark.django_db
+def test_games_list_etag_includes_query(api_client, game_witcher_3, game_hades, genre_rpg):
+    # Sans filtre vs avec filtre → ETag doit différer (etag_include_query=True).
+    no_filter = api_client.get("/v1/games/")
+    with_filter = api_client.get(f"/v1/games/?genre={genre_rpg.id}")
+    assert no_filter["ETag"] != with_filter["ETag"]
