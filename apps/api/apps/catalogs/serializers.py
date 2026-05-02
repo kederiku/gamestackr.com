@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from .models import Asset, Franchise, Game, Genre
+from .image_processing import ASSET_VARIANT_FORMATS, ASSET_VARIANT_WIDTHS, variant_path
+from .models import Asset, Franchise, Game, Genre, asset_storage
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -16,9 +17,41 @@ class FranchiseSerializer(serializers.ModelSerializer):
 
 
 class AssetSerializer(serializers.ModelSerializer):
+    variants = serializers.SerializerMethodField()
+
     class Meta:
         model = Asset
-        fields = ("id", "type", "image", "alt_text", "order")
+        fields = (
+            "id",
+            "type",
+            "image",
+            "variants",
+            "width",
+            "height",
+            "blurhash",
+            "alt_text",
+            "order",
+        )
+
+    def get_variants(self, obj: Asset) -> dict[str, dict[str, str]]:
+        """Variantes structurées par format puis par largeur :
+        `{"avif": {"320": url, "640": url, ...}, "webp": {...}}`.
+
+        On déduit la liste depuis `obj.width` plutôt que via `storage.exists()`
+        pour éviter N appels filesystem par asset (N+1 sur les listes paginées) :
+        la règle est cohérente avec `image_processing.generate_variants`
+        (no-upscale = variante créée ssi width_cible < width_originale).
+        """
+        if not obj.image or not obj.width:
+            return {fmt: {} for fmt in ASSET_VARIANT_FORMATS}
+        return {
+            fmt: {
+                str(w): asset_storage.url(variant_path(obj.image.name, w, fmt))
+                for w in ASSET_VARIANT_WIDTHS
+                if w < obj.width
+            }
+            for fmt in ASSET_VARIANT_FORMATS
+        }
 
 
 class GameSerializer(serializers.ModelSerializer):

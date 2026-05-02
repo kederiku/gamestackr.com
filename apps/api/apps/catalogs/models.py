@@ -1,8 +1,11 @@
 from pathlib import Path
 
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
+from PIL import Image as PILImage
 
+from . import image_processing
 from .storage import OverwriteStorage
 
 asset_storage = OverwriteStorage()
@@ -95,6 +98,10 @@ class Asset(TimeStampedModel):
     image = models.ImageField(upload_to=asset_upload_to, storage=asset_storage)
     alt_text = models.CharField(max_length=200, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    blurhash = models.CharField(max_length=40, blank=True)
+    variants_generated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("type", "order")
@@ -104,9 +111,9 @@ class Asset(TimeStampedModel):
         return f"{self.game.name} — {self.get_type_display()} ({self.order})"
 
     def save(self, *args, **kwargs):
-        # Si type ou order change sans réupload, on déplace le fichier physique
-        # pour garder le path aligné avec le métier. django-cleanup supprime
-        # automatiquement l'ancien fichier après le save (image.name a changé).
+        # Garde le path du fichier aligné avec le métier (type/order). django-cleanup
+        # supprime automatiquement l'ancien fichier après le save (image.name a changé).
+        old_name: str | None = None
         if self.pk and self.image:
             old_name = type(self).objects.filter(pk=self.pk).values_list("image", flat=True).first()
             if old_name and old_name == self.image.name:
@@ -116,4 +123,37 @@ class Asset(TimeStampedModel):
                     with asset_storage.open(old_name, "rb") as src:
                         asset_storage.save(new_name, src)
                     self.image.name = new_name
+
         super().save(*args, **kwargs)
+
+        # Régénère les variantes WebP + blurhash si :
+        # - première sauvegarde avec une image (rien encore traité)
+        # - le path de l'original a changé (rename ou ré-upload) → variantes obsolètes
+        if self.image and self._needs_variants(old_name):
+            self._regenerate_derivatives(old_name)
+
+    def _needs_variants(self, old_name: str | None) -> bool:
+        if not self.variants_generated_at:
+            return True
+        return old_name is not None and old_name != self.image.name
+
+    def _regenerate_derivatives(self, old_name: str | None) -> None:
+        # Nettoie les anciennes variantes (rename : leur path ne correspond plus).
+        if old_name and old_name != self.image.name:
+            image_processing.delete_variants_for(old_name, asset_storage)
+
+        with (
+            asset_storage.open(self.image.name, "rb") as fp,
+            PILImage.open(fp) as pil,
+        ):
+            pil.load()
+            self.width, self.height = pil.size
+            image_processing.generate_variants(pil, self.image.name, asset_storage)
+            self.blurhash = image_processing.compute_blurhash(pil)
+        self.variants_generated_at = timezone.now()
+        type(self).objects.filter(pk=self.pk).update(
+            width=self.width,
+            height=self.height,
+            blurhash=self.blurhash,
+            variants_generated_at=self.variants_generated_at,
+        )

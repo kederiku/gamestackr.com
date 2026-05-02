@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Backend Django + DRF pour gamestackr.com"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "blurhash>=1.1.4",
     "django>=5.2,<5.3",
     "django-cleanup>=9.0.0",
     "django-cors-headers>=4.9.0",
@@ -15,6 +16,7 @@ dependencies = [
     "gunicorn>=25.3.0",
     "httpx>=0.27",
     "pillow>=12.2.0",
+    "pillow-avif-plugin>=1.5.2",
     "pymysql>=1.1.0",
 ]
 

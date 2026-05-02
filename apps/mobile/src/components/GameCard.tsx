@@ -26,7 +26,13 @@ function GameCardComponent({ slug, name, assets, width = 140 }: GameCardProps) {
       style={{ width }}
       className="active:opacity-70"
     >
-      <GameImage slug={slug} name={name} assets={assets} aspectRatio="portrait" />
+      <GameImage
+        slug={slug}
+        name={name}
+        assets={assets}
+        aspectRatio="portrait"
+        targetWidth={width}
+      />
       <View className="mt-2">
         <Text numberOfLines={1} className="font-medium text-sm text-text">
           {name}

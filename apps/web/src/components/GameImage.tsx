@@ -1,10 +1,12 @@
 import type { components } from "@gamestackr/api-types";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { type AspectRatio, buildVariantSrcset, DEFAULT_SIZES } from "@/lib/imageVariants";
+import { BlurhashBackground } from "./BlurhashBackground";
 import { PlaceholderImage } from "./PlaceholderImage";
 
 type Asset = components["schemas"]["Asset"];
 type AssetType = components["schemas"]["TypeEnum"];
-type AspectRatio = "portrait" | "landscape" | "square";
 
 interface GameImageProps {
   slug: string;
@@ -12,6 +14,8 @@ interface GameImageProps {
   assets?: Asset[];
   preferredType?: AssetType;
   aspectRatio?: AspectRatio;
+  /** Override l'attribut `sizes` (média queries → largeur rendue). */
+  sizes?: string;
   className?: string;
 }
 
@@ -27,9 +31,11 @@ export function GameImage({
   assets,
   preferredType = "LIBRARY",
   aspectRatio = "portrait",
+  sizes,
   className,
 }: GameImageProps) {
   const asset = assets?.find((a) => a.type === preferredType);
+  const [loaded, setLoaded] = useState(false);
 
   if (!asset) {
     return (
@@ -37,20 +43,42 @@ export function GameImage({
     );
   }
 
+  const avifSrcset = buildVariantSrcset(asset, "avif");
+  const webpSrcset = buildVariantSrcset(asset, "webp");
+  const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
+
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg bg-bg-elevated",
+        "relative overflow-hidden rounded-lg bg-bg-elevated",
         ASPECT_CLASSES[aspectRatio],
         className,
       )}
     >
-      <img
-        src={asset.image}
-        alt={asset.alt_text || name}
-        loading="lazy"
-        className="size-full object-cover"
-      />
+      {asset.blurhash && !loaded && (
+        <BlurhashBackground
+          hash={asset.blurhash}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+      {/* Ordre important : le navigateur prend la première <source> qu'il sait
+          décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
+          pour les très vieux navigateurs (Safari < 14, IE). */}
+      <picture>
+        {avifSrcset && <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />}
+        {webpSrcset && <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />}
+        <img
+          src={asset.image}
+          alt={asset.alt_text || name}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className={cn(
+            "relative size-full object-cover transition-opacity duration-200",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
+        />
+      </picture>
     </div>
   );
 }
