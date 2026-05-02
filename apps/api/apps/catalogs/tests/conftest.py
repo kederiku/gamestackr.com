@@ -7,9 +7,13 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 
-def _make_image_file(name: str = "test.png", color: str = "red") -> SimpleUploadedFile:
+def _make_image_file(
+    name: str = "test.png",
+    color: str = "red",
+    size: tuple[int, int] = (4, 4),
+) -> SimpleUploadedFile:
     buf = io.BytesIO()
-    Image.new("RGB", (4, 4), color=color).save(buf, format="PNG")
+    Image.new("RGB", size, color=color).save(buf, format="PNG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
