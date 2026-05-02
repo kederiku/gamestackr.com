@@ -20,9 +20,4 @@ export type {
   Video,
 } from "./types";
 export { useDebounced } from "./useDebounced";
-export {
-  extractPageFromUrl,
-  extractRelativePath,
-  hasSlug,
-  requireSlug,
-} from "./utils";
+export { extractRelativePath, hasSlug, requireSlug } from "./utils";

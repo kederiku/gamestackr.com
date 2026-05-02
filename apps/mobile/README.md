@@ -46,7 +46,7 @@ app/                  # Expo Router (file-based)
 ├── login.tsx
 └── (app)/            # routes protégées
     ├── _layout.tsx   # garde d'auth
-    └── index.tsx     # appel /api/me/
+    └── index.tsx     # appel /v1/me/
 
 src/
 ├── api/{client,queries}.ts     # apiFetch + hooks TanStack Query
@@ -54,7 +54,7 @@ src/
 └── components/Button.tsx       # NativeWind
 ```
 
-Auth flow : login → tokens persistés en secure-store → `/api/me/` → store Zustand. Sur 401, `apiFetch` retry après refresh JWT auto.
+Auth flow : login → tokens persistés en secure-store → `/v1/me/` → store Zustand. Sur 401, `apiFetch` retry après refresh JWT auto.
 
 ## Pièges connus
 

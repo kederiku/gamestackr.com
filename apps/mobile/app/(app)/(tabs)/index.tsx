@@ -29,12 +29,9 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (hydrated && !rowOrder && tags) {
-      const valid = tags
-        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
-        .map((t) => ({ slug: t.slug, name: t.name }));
       // generate([]) produit quand même la row "Récents" — évite le skeleton infini
       // quand la table Tag est vide.
-      generate(valid);
+      generate(tags.map((t) => ({ id: t.id, name: t.name })));
     }
   }, [hydrated, rowOrder, tags, generate]);
 
@@ -43,10 +40,7 @@ export default function HomeScreen() {
   const onRefresh = () => {
     reset();
     if (tags) {
-      const valid = tags
-        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
-        .map((t) => ({ slug: t.slug, name: t.name }));
-      generate(valid);
+      generate(tags.map((t) => ({ id: t.id, name: t.name })));
     }
   };
 

@@ -91,6 +91,8 @@ class Game(_SluggedModel):
 
     class Meta:
         ordering = ("name",)
+        # Indispensable pour la cursor pagination (-created_at, -pk) à grande échelle.
+        indexes = (models.Index(fields=["-created_at", "-id"]),)
 
 
 class Asset(TimeStampedModel):

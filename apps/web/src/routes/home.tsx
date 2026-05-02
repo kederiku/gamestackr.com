@@ -18,9 +18,7 @@ export default function HomeRoute() {
   // on seede au moins la row "Récents" pour ne pas bloquer sur le skeleton).
   useEffect(() => {
     if (!rowOrder && tags) {
-      const valid = tags
-        .filter((t): t is typeof t & { slug: string } => Boolean(t.slug))
-        .map((t) => ({ slug: t.slug, name: t.name }));
+      const valid = tags.map((t) => ({ id: t.id, name: t.name }));
       generate(valid);
     }
   }, [rowOrder, tags, generate]);

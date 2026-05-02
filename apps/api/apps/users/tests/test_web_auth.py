@@ -20,12 +20,12 @@ def user(db):
     )
 
 
-# ---------- /api/auth/web/login/ ----------
+# ---------- /v1/auth/web/login/ ----------
 
 
 def test_web_login_sets_http_only_cookies(api_client, user):
     response = api_client.post(
-        "/api/auth/web/login/",
+        "/v1/auth/web/login/",
         {"username": "alice", "password": "testpass123"},
         format="json",
     )
@@ -40,7 +40,7 @@ def test_web_login_sets_http_only_cookies(api_client, user):
 
 def test_web_login_with_bad_credentials_returns_401(api_client, user):
     response = api_client.post(
-        "/api/auth/web/login/",
+        "/v1/auth/web/login/",
         {"username": "alice", "password": "wrong"},
         format="json",
     )
@@ -48,17 +48,17 @@ def test_web_login_with_bad_credentials_returns_401(api_client, user):
     assert ACCESS_COOKIE_NAME not in response.cookies
 
 
-# ---------- /api/auth/web/logout/ ----------
+# ---------- /v1/auth/web/logout/ ----------
 
 
 def test_web_logout_clears_cookies(api_client, user):
     # Login first
     api_client.post(
-        "/api/auth/web/login/",
+        "/v1/auth/web/login/",
         {"username": "alice", "password": "testpass123"},
         format="json",
     )
-    response = api_client.post("/api/auth/web/logout/")
+    response = api_client.post("/v1/auth/web/logout/")
     assert response.status_code == 204
     # Set-Cookie avec Max-Age=0 = suppression
     assert response.cookies[ACCESS_COOKIE_NAME]["max-age"] == 0
@@ -66,20 +66,20 @@ def test_web_logout_clears_cookies(api_client, user):
 
 
 def test_web_logout_unauthenticated_returns_401(api_client):
-    response = api_client.post("/api/auth/web/logout/")
+    response = api_client.post("/v1/auth/web/logout/")
     assert response.status_code == 401
 
 
-# ---------- /api/auth/web/refresh/ ----------
+# ---------- /v1/auth/web/refresh/ ----------
 
 
 def test_web_refresh_with_valid_cookie_renews_access(api_client, user):
     api_client.post(
-        "/api/auth/web/login/",
+        "/v1/auth/web/login/",
         {"username": "alice", "password": "testpass123"},
         format="json",
     )
-    response = api_client.post("/api/auth/web/refresh/")
+    response = api_client.post("/v1/auth/web/refresh/")
     assert response.status_code == 200
     new_access = response.cookies[ACCESS_COOKIE_NAME].value
     assert new_access  # Présent
@@ -87,7 +87,7 @@ def test_web_refresh_with_valid_cookie_renews_access(api_client, user):
 
 
 def test_web_refresh_without_cookie_returns_401(api_client):
-    response = api_client.post("/api/auth/web/refresh/")
+    response = api_client.post("/v1/auth/web/refresh/")
     assert response.status_code == 401
 
 
@@ -95,13 +95,13 @@ def test_web_refresh_without_cookie_returns_401(api_client):
 
 
 def test_protected_endpoint_works_with_cookie_auth(api_client, user):
-    """Vérifie que JWTCookieAuthentication permet d'appeler /api/me/ avec le cookie."""
+    """Vérifie que JWTCookieAuthentication permet d'appeler /v1/me/ avec le cookie."""
     api_client.post(
-        "/api/auth/web/login/",
+        "/v1/auth/web/login/",
         {"username": "alice", "password": "testpass123"},
         format="json",
     )
-    response = api_client.get("/api/me/")
+    response = api_client.get("/v1/me/")
     assert response.status_code == 200
     assert response.json()["username"] == "alice"
 
@@ -109,10 +109,10 @@ def test_protected_endpoint_works_with_cookie_auth(api_client, user):
 def test_protected_endpoint_works_with_bearer_header(api_client, user):
     """Vérifie que l'auth Bearer (mobile) continue de fonctionner."""
     token_response = api_client.post(
-        "/api/auth/token/",
+        "/v1/auth/token/",
         {"username": "alice", "password": "testpass123"},
         format="json",
     )
     access = token_response.json()["access"]
-    response = api_client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
+    response = api_client.get("/v1/me/", HTTP_AUTHORIZATION=f"Bearer {access}")
     assert response.status_code == 200

@@ -3,16 +3,18 @@ import pytest
 
 @pytest.mark.django_db
 def test_list_is_public_and_paginated(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/")
+    response = api_client.get("/v1/games/")
     assert response.status_code == 200
     body = response.json()
-    assert body["count"] == 2
+    # CursorPagination ne renvoie pas de `count` (perf O(log N) vs O(N)).
     assert {g["slug"] for g in body["results"]} == {"the-witcher-3", "hades"}
+    assert "next" in body
+    assert "previous" in body
 
 
 @pytest.mark.django_db
 def test_detail_returns_nested_relations(api_client, game_witcher_3):
-    response = api_client.get("/api/games/the-witcher-3/")
+    response = api_client.get("/v1/games/the-witcher-3/")
     assert response.status_code == 200
     data = response.json()
     assert data["name"] == "The Witcher 3"
@@ -46,7 +48,7 @@ def test_detail_exposes_variants_for_large_image(api_client, game_hades, make_im
         type=Asset.Type.HERO,
         image=make_image("zag.png", size=(1600, 900)),
     )
-    response = api_client.get("/api/games/hades/")
+    response = api_client.get("/v1/games/hades/")
     assert response.status_code == 200
     asset = response.json()["assets"][0]
     assert asset["width"] == 1600
@@ -61,37 +63,46 @@ def test_detail_exposes_variants_for_large_image(api_client, game_hades, make_im
 
 @pytest.mark.django_db
 def test_detail_unknown_slug_returns_404(api_client):
-    response = api_client.get("/api/games/does-not-exist/")
+    response = api_client.get("/v1/games/does-not-exist/")
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
-def test_filter_by_single_genre(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?genre=test-rpg")
+def test_filter_by_single_genre_id(api_client, game_witcher_3, game_hades, genre_rpg):
+    response = api_client.get(f"/v1/games/?genre={genre_rpg.id}")
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3"}
 
 
 @pytest.mark.django_db
-def test_filter_by_multiple_genres_is_or(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?genre=test-rpg&genre=test-action")
+def test_filter_by_multiple_genre_ids_is_or(
+    api_client, game_witcher_3, game_hades, genre_rpg, genre_action
+):
+    response = api_client.get(f"/v1/games/?genre={genre_rpg.id}&genre={genre_action.id}")
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3", "hades"}
 
 
 @pytest.mark.django_db
-def test_filter_by_franchise(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?franchise=the-witcher")
+def test_filter_by_franchise_id(api_client, game_witcher_3, game_hades, franchise_witcher):
+    response = api_client.get(f"/v1/games/?franchise={franchise_witcher.id}")
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3"}
 
 
 @pytest.mark.django_db
+def test_filter_by_unknown_genre_id_returns_empty(api_client, game_witcher_3):
+    response = api_client.get("/v1/games/?genre=999999")
+    # Filtre invalide → 400 (django-filter rejette les FK inexistantes).
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
 def test_search_on_name(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?search=witcher")
+    response = api_client.get("/v1/games/?search=witcher")
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3"}
@@ -99,7 +110,7 @@ def test_search_on_name(api_client, game_witcher_3, game_hades):
 
 @pytest.mark.django_db
 def test_ordering_by_name(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?ordering=name")
+    response = api_client.get("/v1/games/?ordering=name")
     assert response.status_code == 200
     slugs = [g["slug"] for g in response.json()["results"]]
     # Tri alphabétique par name : "Hades" avant "The Witcher 3"
@@ -108,7 +119,7 @@ def test_ordering_by_name(api_client, game_witcher_3, game_hades):
 
 @pytest.mark.django_db
 def test_ordering_by_name_desc(api_client, game_witcher_3, game_hades):
-    response = api_client.get("/api/games/?ordering=-name")
+    response = api_client.get("/v1/games/?ordering=-name")
     assert response.status_code == 200
     slugs = [g["slug"] for g in response.json()["results"]]
     assert slugs == ["the-witcher-3", "hades"]
@@ -118,41 +129,46 @@ def test_ordering_by_name_desc(api_client, game_witcher_3, game_hades):
 def test_list_uses_prefetch_related_to_avoid_n_plus_1(
     django_assert_num_queries, api_client, game_witcher_3, game_hades
 ):
-    # 1 count (paginator) + 1 select games + 4 prefetch (genres, franchises, tags, assets) = 6
+    # 1 aggregate ETag (MAX updated_at) + 1 select games + 4 prefetch = 6
+    # (cursor pagination ne fait pas de COUNT query)
     with django_assert_num_queries(6):
-        api_client.get("/api/games/")
+        api_client.get("/v1/games/")
 
 
 @pytest.mark.django_db
-def test_filter_by_tag(api_client, game_witcher_3, game_hades, tag_indie):
+def test_filter_by_tag_id(api_client, game_witcher_3, game_hades, tag_indie):
     game_hades.tags.add(tag_indie)
-    response = api_client.get("/api/games/?tag=test-indie")
+    response = api_client.get(f"/v1/games/?tag={tag_indie.id}")
     assert response.status_code == 200
     body = response.json()
-    assert body["count"] == 1
+    assert len(body["results"]) == 1
     assert body["results"][0]["slug"] == "hades"
 
 
 @pytest.mark.django_db
-def test_filter_by_multiple_tags_is_or(api_client, game_witcher_3, game_hades, tag_indie):
+def test_filter_by_multiple_tag_ids_is_or(api_client, game_witcher_3, game_hades, tag_indie):
     other_tag = type(tag_indie).objects.create(name="Test Multi")
     game_witcher_3.tags.add(other_tag)
     game_hades.tags.add(tag_indie)
-    response = api_client.get("/api/games/?tag=test-indie&tag=test-multi")
+    response = api_client.get(f"/v1/games/?tag={tag_indie.id}&tag={other_tag.id}")
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3", "hades"}
 
 
 @pytest.mark.django_db
-def test_combining_filters_does_not_duplicate(api_client, game_witcher_3, genre_action, tag_indie):
+def test_combining_filters_does_not_duplicate(
+    api_client, game_witcher_3, genre_rpg, genre_action, tag_indie
+):
     # The Witcher 3 a déjà genre `test-rpg`. Lui ajouter un 2e genre + un tag.
     game_witcher_3.genres.add(genre_action)
     game_witcher_3.tags.add(tag_indie)
     # Sans `.distinct()` sur le viewset, ce filtre OR sur deux genres + un tag
     # ferait ressortir le jeu plusieurs fois (multiplication des JOINs M2M).
-    response = api_client.get("/api/games/?genre=test-rpg&genre=test-action&tag=test-indie")
+    response = api_client.get(
+        f"/v1/games/?genre={genre_rpg.id}&genre={genre_action.id}&tag={tag_indie.id}"
+    )
     assert response.status_code == 200
     body = response.json()
-    assert body["count"] == 1
+    assert len(body["results"]) == 1
     assert [g["slug"] for g in body["results"]] == ["the-witcher-3"]

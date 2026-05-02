@@ -20,7 +20,7 @@ import type {
   Playlist,
   Tag,
 } from "./types";
-import { extractPageFromUrl, fetchAllPages } from "./utils";
+import { extractRelativePath, fetchAllPages } from "./utils";
 
 interface CreateApiHooksOptions {
   fetcher: ApiFetch;
@@ -30,8 +30,8 @@ interface CreateApiHooksOptions {
 /**
  * Crée le set de hooks React Query pour une app donnée. Le `fetcher` (apiFetch)
  * et l'`auth` adapter portent la stratégie spécifique à la plateforme :
- * - web : cookies httpOnly, refresh /api/auth/web/refresh/
- * - mobile : Bearer token AsyncStorage, refresh /api/auth/token/refresh/
+ * - web : cookies httpOnly, refresh /v1/auth/web/refresh/
+ * - mobile : Bearer token AsyncStorage, refresh /v1/auth/token/refresh/
  */
 export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   // ---------- Auth ----------
@@ -72,41 +72,34 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useRecentGames() {
     return useQuery({
       queryKey: ["games", "recent"],
-      queryFn: () => fetcher<PaginatedGames>("/api/games/?ordering=-created_at"),
+      queryFn: () => fetcher<PaginatedGames>("/v1/games/?ordering=-created_at"),
       staleTime: STALE_TIMES.catalog,
     });
   }
 
-  function useGamesByGenre(slug: string | undefined) {
+  function useGamesByGenre(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-genre", slug],
-      queryFn: () =>
-        fetcher<PaginatedGames>(
-          `/api/games/?genre=${encodeURIComponent(slug ?? "")}&ordering=-created_at`,
-        ),
-      enabled: Boolean(slug),
+      queryKey: ["games", "by-genre", id],
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?genre=${id}&ordering=-created_at`),
+      enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });
   }
 
-  function useGamesByFranchise(slug: string | undefined) {
+  function useGamesByFranchise(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-franchise", slug],
-      queryFn: () =>
-        fetcher<PaginatedGames>(`/api/games/?franchise=${encodeURIComponent(slug ?? "")}`),
-      enabled: Boolean(slug),
+      queryKey: ["games", "by-franchise", id],
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}`),
+      enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });
   }
 
-  function useGamesByTag(slug: string | undefined) {
+  function useGamesByTag(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-tag", slug],
-      queryFn: () =>
-        fetcher<PaginatedGames>(
-          `/api/games/?tag=${encodeURIComponent(slug ?? "")}&ordering=-created_at`,
-        ),
-      enabled: Boolean(slug),
+      queryKey: ["games", "by-tag", id],
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?tag=${id}&ordering=-created_at`),
+      enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -114,7 +107,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useGenres() {
     return useQuery({
       queryKey: ["genres", "all"],
-      queryFn: () => fetchAllPages<Genre>(fetcher, "/api/genres/?ordering=name"),
+      queryFn: () => fetchAllPages<Genre>(fetcher, "/v1/genres/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -122,7 +115,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useFranchises() {
     return useQuery({
       queryKey: ["franchises", "all"],
-      queryFn: () => fetchAllPages<Franchise>(fetcher, "/api/franchises/?ordering=name"),
+      queryFn: () => fetchAllPages<Franchise>(fetcher, "/v1/franchises/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -130,7 +123,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useTags() {
     return useQuery({
       queryKey: ["tags", "all"],
-      queryFn: () => fetchAllPages<Tag>(fetcher, "/api/tags/?ordering=name"),
+      queryFn: () => fetchAllPages<Tag>(fetcher, "/v1/tags/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -138,7 +131,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useGame(slug: string | undefined) {
     return useQuery({
       queryKey: ["games", "detail", slug],
-      queryFn: () => fetcher<Game>(`/api/games/${encodeURIComponent(slug ?? "")}/`),
+      queryFn: () => fetcher<Game>(`/v1/games/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -150,7 +143,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
       if (!slug) return;
       queryClient.prefetchQuery({
         queryKey: ["games", "detail", slug],
-        queryFn: () => fetcher<Game>(`/api/games/${encodeURIComponent(slug)}/`),
+        queryFn: () => fetcher<Game>(`/v1/games/${encodeURIComponent(slug)}/`),
         staleTime: STALE_TIMES.catalog,
       });
     };
@@ -161,7 +154,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function usePlaylistsByGame(gameId: number | undefined) {
     return useQuery({
       queryKey: ["playlists", "by-game", gameId],
-      queryFn: () => fetcher<PaginatedPlaylists>(`/api/playlists/?game=${gameId}`),
+      queryFn: () => fetcher<PaginatedPlaylists>(`/v1/playlists/?game=${gameId}`),
       enabled: Boolean(gameId),
       staleTime: STALE_TIMES.catalog,
     });
@@ -170,7 +163,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function usePlaylistsByCreator(creatorId: number | undefined) {
     return useQuery({
       queryKey: ["playlists", "by-creator", creatorId],
-      queryFn: () => fetcher<PaginatedPlaylists>(`/api/playlists/?creator=${creatorId}`),
+      queryFn: () => fetcher<PaginatedPlaylists>(`/v1/playlists/?creator=${creatorId}`),
       enabled: Boolean(creatorId),
       staleTime: STALE_TIMES.catalog,
     });
@@ -179,7 +172,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useCreator(slug: string | undefined) {
     return useQuery({
       queryKey: ["creators", "detail", slug],
-      queryFn: () => fetcher<Creator>(`/api/creators/${encodeURIComponent(slug ?? "")}/`),
+      queryFn: () => fetcher<Creator>(`/v1/creators/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -188,7 +181,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function usePlaylist(id: number | undefined) {
     return useQuery({
       queryKey: ["playlists", "detail", id],
-      queryFn: () => fetcher<Playlist>(`/api/playlists/${id}/`),
+      queryFn: () => fetcher<Playlist>(`/v1/playlists/${id}/`),
       enabled: Boolean(id),
       staleTime: STALE_TIMES.catalog,
     });
@@ -200,12 +193,14 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     const queryString = buildQueryString(filters);
     return useInfiniteQuery({
       queryKey: ["games", "infinite", filters],
-      queryFn: ({ pageParam = 1 }) => {
-        const sep = queryString ? "&" : "";
-        return fetcher<PaginatedGames>(`/api/games/?page=${pageParam}${sep}${queryString}`);
+      queryFn: ({ pageParam }: { pageParam?: string }) => {
+        // Cursor pagination : le serveur renvoie `next` avec le cursor encodé,
+        // on suit cette URL telle quelle (et on retombe sur l'origin courant).
+        const url = pageParam ? extractRelativePath(pageParam) : `/v1/games/?${queryString}`;
+        return fetcher<PaginatedGames>(url);
       },
-      initialPageParam: 1,
-      getNextPageParam: (lastPage) => extractPageFromUrl(lastPage.next),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       staleTime: STALE_TIMES.catalog,
       placeholderData: keepPreviousData,
     });
@@ -236,12 +231,12 @@ function buildQueryString(filters: InfiniteFilters): string {
   const params = new URLSearchParams();
   if (filters.search) params.set("search", filters.search);
   if (filters.ordering) params.set("ordering", filters.ordering);
-  if (filters.franchise) params.set("franchise", filters.franchise);
+  if (filters.franchise !== undefined) params.set("franchise", String(filters.franchise));
   if (filters.genres) {
-    for (const slug of filters.genres) params.append("genre", slug);
+    for (const id of filters.genres) params.append("genre", String(id));
   }
   if (filters.tags) {
-    for (const slug of filters.tags) params.append("tag", slug);
+    for (const id of filters.tags) params.append("tag", String(id));
   }
   return params.toString();
 }

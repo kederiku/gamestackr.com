@@ -15,7 +15,7 @@ make api-superuser
 Test rapide :
 
 ```bash
-curl http://localhost:8000/api/auth/token/ \
+curl http://localhost:8000/v1/auth/token/ \
   -X POST -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"<mdp>"}'
 ```
@@ -23,9 +23,9 @@ curl http://localhost:8000/api/auth/token/ \
 ## Endpoints clés
 
 - `/admin/` — admin Django
-- `/api/docs/` — Swagger UI · `/api/redoc/` · `/api/schema/` (JSON)
-- `/api/auth/token/` · `/api/auth/token/refresh/` · `/api/auth/token/verify/`
-- `/api/me/` — utilisateur courant (protégé, exemple d'app DRF)
+- `/v1/docs/` — Swagger UI · `/v1/redoc/` · `/v1/schema/` (JSON)
+- `/v1/auth/token/` · `/v1/auth/token/refresh/` · `/v1/auth/token/verify/`
+- `/v1/me/` — utilisateur courant (protégé, exemple d'app DRF)
 
 ## Workflow Django
 
@@ -47,7 +47,7 @@ core/
 ├── settings/{base,development,production,test}.py
 └── urls.py
 apps/
-└── users/                              # exemple : /api/me/
+└── users/                              # exemple : /v1/me/
     ├── serializers.py · views.py · urls.py
     └── tests/test_me.py
 ```

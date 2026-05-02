@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/api/auth/token/": {
+    "/v1/auth/token/": {
         parameters: {
             query?: never;
             header?: never;
@@ -24,7 +24,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/token/refresh/": {
+    "/v1/auth/token/refresh/": {
         parameters: {
             query?: never;
             header?: never;
@@ -44,7 +44,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/token/verify/": {
+    "/v1/auth/token/verify/": {
         parameters: {
             query?: never;
             header?: never;
@@ -64,7 +64,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/web/login/": {
+    "/v1/auth/web/login/": {
         parameters: {
             query?: never;
             header?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description POST /api/auth/web/login/ — set cookies access+refresh, retourne le user. */
+        /** @description POST /v1/auth/web/login/ — set cookies access+refresh, retourne le user. */
         post: operations["auth_web_login_create"];
         delete?: never;
         options?: never;
@@ -81,7 +81,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/web/logout/": {
+    "/v1/auth/web/logout/": {
         parameters: {
             query?: never;
             header?: never;
@@ -90,7 +90,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description POST /api/auth/web/logout/ — blacklist refresh + clear les cookies. */
+        /** @description POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies. */
         post: operations["auth_web_logout_create"];
         delete?: never;
         options?: never;
@@ -98,7 +98,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/web/refresh/": {
+    "/v1/auth/web/refresh/": {
         parameters: {
             query?: never;
             header?: never;
@@ -107,7 +107,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description POST /api/auth/web/refresh/ — utilise le cookie refresh pour rafraîchir l'access. */
+        /** @description POST /v1/auth/web/refresh/ — utilise le cookie refresh pour rafraîchir l'access. */
         post: operations["auth_web_refresh_create"];
         delete?: never;
         options?: never;
@@ -115,7 +115,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/creators/": {
+    "/v1/creators/": {
         parameters: {
             query?: never;
             header?: never;
@@ -131,7 +131,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/creators/{slug}/": {
+    "/v1/creators/{slug}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -147,13 +147,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/franchises/": {
+    "/v1/franchises/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["franchises_list"];
         put?: never;
         post?: never;
@@ -163,13 +164,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/franchises/{slug}/": {
+    "/v1/franchises/{slug}/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["franchises_retrieve"];
         put?: never;
         post?: never;
@@ -179,13 +181,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/games/": {
+    "/v1/games/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Pose ETag/Last-Modified/Cache-Control sur list() et retrieve().
+         *
+         *     Sous-classes :
+         *     - `cache_max_age` (sec) : durée du cache "dur" navigateur.
+         *     - `cache_swr` (sec, optionnel) : stale-while-revalidate.
+         *     - `etag_include_query` (bool) : inclut la query string dans l'ETag (utile quand
+         *       les filtres modifient la liste — ex: /v1/games/?genre=12).
+         */
         get: operations["games_list"];
         put?: never;
         post?: never;
@@ -195,13 +206,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/games/{slug}/": {
+    "/v1/games/{slug}/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Pose ETag/Last-Modified/Cache-Control sur list() et retrieve().
+         *
+         *     Sous-classes :
+         *     - `cache_max_age` (sec) : durée du cache "dur" navigateur.
+         *     - `cache_swr` (sec, optionnel) : stale-while-revalidate.
+         *     - `etag_include_query` (bool) : inclut la query string dans l'ETag (utile quand
+         *       les filtres modifient la liste — ex: /v1/games/?genre=12).
+         */
         get: operations["games_retrieve"];
         put?: never;
         post?: never;
@@ -211,13 +231,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/genres/": {
+    "/v1/genres/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["genres_list"];
         put?: never;
         post?: never;
@@ -227,13 +248,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/genres/{slug}/": {
+    "/v1/genres/{slug}/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["genres_retrieve"];
         put?: never;
         post?: never;
@@ -243,7 +265,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/": {
+    "/v1/me/": {
         parameters: {
             query?: never;
             header?: never;
@@ -260,7 +282,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/playlists/": {
+    "/v1/playlists/": {
         parameters: {
             query?: never;
             header?: never;
@@ -276,7 +298,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/playlists/{id}/": {
+    "/v1/playlists/{id}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -292,13 +314,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tags/": {
+    "/v1/tags/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["tags_list"];
         put?: never;
         post?: never;
@@ -308,13 +331,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tags/{slug}/": {
+    "/v1/tags/{slug}/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
         get: operations["tags_retrieve"];
         put?: never;
         post?: never;
@@ -421,16 +445,14 @@ export interface components {
             results: components["schemas"]["Franchise"][];
         };
         PaginatedGameList: {
-            /** @example 123 */
-            count: number;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?page=4
+             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
              */
             next?: string | null;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?page=2
+             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
              */
             previous?: string | null;
             results: components["schemas"]["Game"][];
@@ -797,15 +819,15 @@ export interface operations {
     games_list: {
         parameters: {
             query?: {
-                franchise?: string[];
-                genre?: string[];
+                /** @description La valeur du curseur de pagination. */
+                cursor?: string;
+                franchise?: number[];
+                genre?: number[];
                 /** @description Quel champ utiliser pour classer les résultats. */
                 ordering?: string;
-                /** @description Un numéro de page de l'ensemble des résultats. */
-                page?: number;
                 /** @description Un terme de recherche. */
                 search?: string;
-                tag?: string[];
+                tag?: number[];
             };
             header?: never;
             path?: never;

@@ -16,7 +16,7 @@ make mobile-start    # Expo dev server (i = iOS, a = Android)
 make web-start       # Vite dev server (http://localhost:5173)
 ```
 
-L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/api/docs/>.
+L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/v1/docs/>.
 
 ## Architecture
 

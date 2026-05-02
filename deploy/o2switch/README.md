@@ -133,7 +133,7 @@ Le script (`deploy/o2switch/deploy.sh`) fait :
 4. **`pip install` + `migrate` + `collectstatic`** via `ssh -t` (pseudo-TTY
    pour que `.bashrc` auto-active le venv et expose les env vars cPanel).
 5. **`touch tmp/restart.txt`** → restart Passenger gracieux.
-6. **smoke test** : `curl https://api.gamestackr.com/api/schema/`.
+6. **smoke test** : `curl https://api.gamestackr.com/v1/schema/`.
 
 ### 3.1 — Premier déploiement uniquement
 
@@ -206,9 +206,9 @@ injecte les env vars Setup Python App pour les crons sur la même app.)
 
 - [ ] `https://gamestackr.com` → SPA charge.
 - [ ] Refresh sur route profonde → SPA, pas 404.
-- [ ] `https://api.gamestackr.com/api/docs/` → Swagger.
+- [ ] `https://api.gamestackr.com/v1/docs/` → Swagger.
 - [ ] `https://api.gamestackr.com/static/admin/css/base.css` → 200.
-- [ ] Login web → cookie posé → `/api/auth/me/` 200.
+- [ ] Login web → cookie posé → `/v1/me/` 200.
 - [ ] Pas d'erreur CORS dans la console navigateur.
 - [ ] `~/logs/passenger.log` sans tracebacks.
 - [ ] Backup cron a tourné au moins une fois (vérifier `~/backups/`).

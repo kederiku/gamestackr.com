@@ -13,7 +13,7 @@ def some_tags(db) -> list[Tag]:
 
 @pytest.mark.django_db
 def test_list_returns_existing_tags(api_client, some_tags):
-    response = api_client.get("/api/tags/")
+    response = api_client.get("/v1/tags/")
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 3
@@ -23,19 +23,19 @@ def test_list_returns_existing_tags(api_client, some_tags):
 
 @pytest.mark.django_db
 def test_list_is_empty_without_tags(api_client):
-    response = api_client.get("/api/tags/")
+    response = api_client.get("/v1/tags/")
     assert response.status_code == 200
     assert response.json()["count"] == 0
 
 
 @pytest.mark.django_db
 def test_detail_by_slug(api_client, some_tags):
-    response = api_client.get("/api/tags/indie/")
+    response = api_client.get("/v1/tags/indie/")
     assert response.status_code == 200
     assert response.json()["name"] == "Indie"
 
 
 @pytest.mark.django_db
 def test_detail_unknown_slug_returns_404(api_client):
-    response = api_client.get("/api/tags/does-not-exist/")
+    response = api_client.get("/v1/tags/does-not-exist/")
     assert response.status_code == 404

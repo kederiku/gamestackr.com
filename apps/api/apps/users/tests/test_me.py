@@ -21,13 +21,13 @@ def user(db):
 
 
 def test_me_unauthenticated_returns_401(api_client):
-    response = api_client.get("/api/me/")
+    response = api_client.get("/v1/me/")
     assert response.status_code == 401
 
 
 def test_me_authenticated_returns_user(api_client, user):
     api_client.force_authenticate(user=user)
-    response = api_client.get("/api/me/")
+    response = api_client.get("/v1/me/")
     assert response.status_code == 200
     data = response.json()
     assert data["username"] == "alice"

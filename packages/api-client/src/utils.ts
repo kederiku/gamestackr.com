@@ -18,13 +18,6 @@ export function requireSlug<T extends { slug?: string }>(item: T): string {
   return item.slug;
 }
 
-/** Extrait `?page=N` d'une URL DRF de pagination. */
-export function extractPageFromUrl(url: string | null | undefined): number | null {
-  if (!url) return null;
-  const match = url.match(/[?&]page=(\d+)/);
-  return match?.[1] ? Number.parseInt(match[1], 10) : null;
-}
-
 /** Convertit une URL absolue DRF en chemin relatif (pour rester sur le proxy/origin courant). */
 export function extractRelativePath(url: string): string {
   try {

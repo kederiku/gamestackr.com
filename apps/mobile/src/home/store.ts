@@ -5,10 +5,10 @@ import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "recent"; key: "recent" }
-  | { kind: "tag"; slug: string; title: string; key: string };
+  | { kind: "tag"; id: number; title: string; key: string };
 
 interface TagLike {
-  slug: string;
+  id: number;
   name: string;
 }
 
@@ -36,9 +36,9 @@ export const useHomeStore = create<HomeState>()(
           ...shuffled.map(
             (t): HomeRow => ({
               kind: "tag",
-              slug: t.slug,
+              id: t.id,
               title: t.name,
-              key: `tag:${t.slug}`,
+              key: `tag:${t.id}`,
             }),
           ),
         ];
@@ -57,12 +57,11 @@ export const useHomeStore = create<HomeState>()(
     }),
     {
       name: "gamestackr.home",
-      // v2 : invalide l'ancien cache qui contenait `HomeRow.kind: "genre"`.
-      // Pas de bump du `name` (sinon l'ancienne entrée v1 reste orpheline
-      // dans AsyncStorage à jamais) — `version` + `migrate` fait le job proprement.
-      version: 2,
+      // v3 : la row "tag" stocke maintenant l'`id` au lieu du `slug` (filtres API
+      // /v1/games/?tag={id}). On invalide l'ancien cache qui aurait des slugs.
+      version: 3,
       migrate: (_persisted, version) => {
-        if (version < 2) {
+        if (version < 3) {
           return { rowOrder: null, visibleCount: INITIAL_VISIBLE };
         }
         return _persisted as Partial<HomeState>;

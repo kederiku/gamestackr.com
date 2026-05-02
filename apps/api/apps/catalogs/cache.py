@@ -1,0 +1,89 @@
+"""Mixin DRF pour ajouter ETag + Cache-Control aux endpoints catalog.
+
+Le navigateur (et un éventuel reverse-proxy) gardent la réponse en cache pendant
+`max-age` secondes. Au-delà, le client revalide avec `If-None-Match` : on
+court-circuite avec 304 (body vide) AVANT de sérialiser, via
+`django.utils.cache.get_conditional_response`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import ClassVar
+
+from django.db.models import Max
+from django.utils.cache import get_conditional_response
+from django.utils.http import http_date, quote_etag
+
+
+def _etag_from_parts(*parts: object) -> str:
+    """ETag stable depuis des parties hétérogènes (datetimes, pk, query string).
+
+    Hash SHA-256 tronqué (16 hex) — collision improbable pour notre volume.
+    """
+    raw = "|".join("" if p is None else str(p) for p in parts).encode("utf-8")
+    return quote_etag(hashlib.sha256(raw).hexdigest()[:16])
+
+
+class ETagMixin:
+    """Pose ETag/Last-Modified/Cache-Control sur list() et retrieve().
+
+    Sous-classes :
+    - `cache_max_age` (sec) : durée du cache "dur" navigateur.
+    - `cache_swr` (sec, optionnel) : stale-while-revalidate.
+    - `etag_include_query` (bool) : inclut la query string dans l'ETag (utile quand
+      les filtres modifient la liste — ex: /v1/games/?genre=12).
+    """
+
+    cache_max_age: ClassVar[int] = 0
+    cache_swr: ClassVar[int | None] = None
+    etag_include_query: ClassVar[bool] = False
+
+    def _cache_control_header(self) -> str:
+        parts = [f"public, max-age={self.cache_max_age}"]
+        if self.cache_swr:
+            parts.append(f"stale-while-revalidate={self.cache_swr}")
+        return ", ".join(parts)
+
+    def _list_last_updated(self, queryset):
+        # Aggregate cheap : 1 SELECT MAX(updated_at) sur la table filtrée
+        return queryset.aggregate(m=Max("updated_at"))["m"]
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        last_updated = self._list_last_updated(queryset)
+        query_part = request.META.get("QUERY_STRING", "") if self.etag_include_query else ""
+        etag = _etag_from_parts(self.__class__.__name__, last_updated, query_part)
+        last_modified_epoch = int(last_updated.timestamp()) if last_updated else None
+
+        not_modified = get_conditional_response(
+            request, etag=etag, last_modified=last_modified_epoch
+        )
+        if not_modified is not None:
+            not_modified["Cache-Control"] = self._cache_control_header()
+            return not_modified
+
+        response = super().list(request, *args, **kwargs)
+        response["ETag"] = etag
+        if last_updated:
+            response["Last-Modified"] = http_date(last_updated.timestamp())
+        response["Cache-Control"] = self._cache_control_header()
+        return response
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        etag = _etag_from_parts(self.__class__.__name__, instance.pk, instance.updated_at)
+        last_modified_epoch = int(instance.updated_at.timestamp())
+
+        not_modified = get_conditional_response(
+            request, etag=etag, last_modified=last_modified_epoch
+        )
+        if not_modified is not None:
+            not_modified["Cache-Control"] = self._cache_control_header()
+            return not_modified
+
+        response = super().retrieve(request, *args, **kwargs)
+        response["ETag"] = etag
+        response["Last-Modified"] = http_date(instance.updated_at.timestamp())
+        response["Cache-Control"] = self._cache_control_header()
+        return response

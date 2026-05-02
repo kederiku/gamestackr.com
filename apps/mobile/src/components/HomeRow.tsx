@@ -12,7 +12,7 @@ interface HomeRowProps {
 
 function HomeRowComponent({ row }: HomeRowProps) {
   if (row.kind === "recent") return <RecentRow />;
-  return <TagRow slug={row.slug} title={row.title} />;
+  return <TagRow id={row.id} title={row.title} />;
 }
 
 function RecentRow() {
@@ -30,8 +30,8 @@ function RecentRow() {
   );
 }
 
-function TagRow({ slug, title }: { slug: string; title: string }) {
-  const { data, isLoading } = useGamesByTag(slug);
+function TagRow({ id, title }: { id: number; title: string }) {
+  const { data, isLoading } = useGamesByTag(id);
   const games = data?.results.slice(0, MAX_PER_ROW) ?? [];
 
   if (!isLoading && games.length === 0) return null;
@@ -40,9 +40,7 @@ function TagRow({ slug, title }: { slug: string; title: string }) {
     <Animated.View entering={FadeIn.duration(300)} className="mb-7">
       <View className="mb-3 flex-row items-baseline justify-between px-4">
         <Text className="font-bold text-lg text-text">{title}</Text>
-        <Text className="font-medium text-text-dim text-xs">
-          {data?.count ? `${data.count}` : ""}
-        </Text>
+        <Text className="font-medium text-text-dim text-xs">{games.length || ""}</Text>
       </View>
       <Carousel games={games} isLoading={isLoading} />
     </Animated.View>

@@ -33,10 +33,11 @@ class LoginInputSerializer(serializers.Serializer):
 
 
 class WebLoginView(APIView):
-    """POST /api/auth/web/login/ — set cookies access+refresh, retourne le user."""
+    """POST /v1/auth/web/login/ — set cookies access+refresh, retourne le user."""
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = LoginInputSerializer(data=request.data)
@@ -71,9 +72,10 @@ class WebLoginView(APIView):
 
 
 class WebLogoutView(APIView):
-    """POST /api/auth/web/logout/ — blacklist refresh + clear les cookies."""
+    """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies."""
 
     permission_classes = (IsAuthenticated,)
+    throttle_scope = "auth"
 
     def post(self, request):
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
@@ -89,10 +91,11 @@ class WebLogoutView(APIView):
 
 
 class WebRefreshView(APIView):
-    """POST /api/auth/web/refresh/ — utilise le cookie refresh pour rafraîchir l'access."""
+    """POST /v1/auth/web/refresh/ — utilise le cookie refresh pour rafraîchir l'access."""
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
+    throttle_scope = "auth"
 
     def post(self, request):
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)

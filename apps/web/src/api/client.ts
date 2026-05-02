@@ -2,7 +2,7 @@
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
 
-// En dev, valeur vide acceptée : le proxy /api de vite.config.ts redirige vers Django.
+// En dev, valeur vide acceptée : le proxy /v1 de vite.config.ts redirige vers Django.
 // En build prod, VITE_API_URL doit être définie explicitement au moment du build.
 if (import.meta.env.PROD && !rawApiUrl) {
   throw new Error(
@@ -34,7 +34,7 @@ async function refreshAccessToken(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_URL}/api/auth/web/refresh/`, {
+      const response = await fetch(`${API_URL}/v1/auth/web/refresh/`, {
         method: "POST",
         credentials: "include",
       });
@@ -60,7 +60,7 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     },
   });
 
-  if (response.status === 401 && !_retried && !path.startsWith("/api/auth/web/")) {
+  if (response.status === 401 && !_retried && !path.startsWith("/v1/auth/web/")) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       return apiFetch<T>(path, { ...options, _retried: true });

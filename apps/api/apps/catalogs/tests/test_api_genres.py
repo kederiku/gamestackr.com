@@ -13,7 +13,7 @@ def some_genres(db) -> list[Genre]:
 
 @pytest.mark.django_db
 def test_list_returns_existing_genres(api_client, some_genres):
-    response = api_client.get("/api/genres/")
+    response = api_client.get("/v1/genres/")
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 3
@@ -23,19 +23,19 @@ def test_list_returns_existing_genres(api_client, some_genres):
 
 @pytest.mark.django_db
 def test_list_is_empty_without_genres(api_client):
-    response = api_client.get("/api/genres/")
+    response = api_client.get("/v1/genres/")
     assert response.status_code == 200
     assert response.json()["count"] == 0
 
 
 @pytest.mark.django_db
 def test_detail_by_slug(api_client, some_genres):
-    response = api_client.get("/api/genres/rpg/")
+    response = api_client.get("/v1/genres/rpg/")
     assert response.status_code == 200
     assert response.json()["name"] == "RPG"
 
 
 @pytest.mark.django_db
 def test_detail_unknown_slug_returns_404(api_client):
-    response = api_client.get("/api/genres/does-not-exist/")
+    response = api_client.get("/v1/genres/does-not-exist/")
     assert response.status_code == 404
