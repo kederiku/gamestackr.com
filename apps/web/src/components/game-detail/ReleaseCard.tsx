@@ -38,7 +38,7 @@ export function ReleaseCard({
   const year = release.release_date ? new Date(release.release_date).getFullYear() : null;
 
   return (
-    <div className="rounded-xl bg-bg-elevated/60 ring-1 ring-bg-divider/40">
+    <div className="rounded-card bg-bg-elevated/60 ring-1 ring-bg-divider/40">
       <div className="flex items-start gap-4 p-4">
         {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
          * les covers de cette release (back/slipcase/disc accessibles via

@@ -33,6 +33,15 @@
      adapté à chaque thème — donnent l'utility `shadow-card` / `shadow-popover`. */
   --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-popover: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Radius tokens nommés sémantiquement. Tailwind v4 expose
+     automatiquement les utility classes `rounded-{name}` à partir des
+     variables `--radius-{name}` du @theme block. Aligne web ↔ mobile et
+     facilite les ajustements globaux du design system. */
+  --radius-button: 0.5rem; /* 8px — boutons, badges */
+  --radius-card: 0.75rem; /* 12px — cards, surfaces élevées */
+  --radius-modal: 1rem; /* 16px — modals, sheets, accordions */
+  --radius-pill: 9999px; /* chips, avatars, indicateurs ronds */
 }
 
 [data-theme="dark"] {

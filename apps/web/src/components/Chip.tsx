@@ -24,7 +24,7 @@ interface ChipLinkProps extends BaseChipProps {
 export type ChipProps = ChipButtonProps | ChipLinkProps;
 
 const CHIP_CLASS =
-  "flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-medium text-sm transition-colors";
+  "flex items-center gap-1.5 whitespace-nowrap rounded-pill px-3 py-1.5 font-medium text-sm transition-colors";
 
 function chipClass(active: boolean | undefined, extra?: string): string {
   return cn(
