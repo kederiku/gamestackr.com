@@ -24,6 +24,7 @@ export default function GameDetailRoute() {
     title: game?.name,
     description: game?.description ?? undefined,
     ogImage: heroAsset?.image,
+    ogType: "article",
   });
 
   if (isLoading) {

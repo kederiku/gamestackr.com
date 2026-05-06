@@ -17,6 +17,7 @@ export default function CreatorRoute() {
     title: creator?.name,
     description: creator ? `Walkthroughs et vidéos de ${creator.name}.` : undefined,
     ogImage: creator?.avatar_url,
+    ogType: "article",
   });
 
   if (isLoading) {

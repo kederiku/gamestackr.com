@@ -22,6 +22,8 @@ export default function VideoPlayerRoute() {
   useDocumentMeta({
     title: currentVideoMeta?.title ?? playlist?.game.name,
     description: playlist ? `${playlist.creator.name} · ${playlist.game.name}` : undefined,
+    ogImage: currentVideoMeta?.thumbnail_url,
+    ogType: "video.other",
   });
 
   const handleSwitch = (video: Video) => {
