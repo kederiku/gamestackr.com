@@ -1,3 +1,4 @@
+import type { components } from "@gamestackr/api-types";
 import { STALE_TIMES } from "@gamestackr/constants";
 import {
   keepPreviousData,
@@ -10,6 +11,7 @@ import { useMemo } from "react";
 import type {
   ApiFetch,
   AuthAdapter,
+  Company,
   Country,
   Creator,
   Franchise,
@@ -17,12 +19,17 @@ import type {
   Genre,
   InfiniteFilters,
   LoginInput,
+  PaginatedCompanies,
   PaginatedGames,
   PaginatedPlaylists,
+  Platform,
   Playlist,
   Tag,
 } from "./types";
+import { useDebounced } from "./useDebounced";
 import { extractRelativePath, fetchAllPages } from "./utils";
+
+export type GameYearRange = components["schemas"]["GameYearRange"];
 
 interface CreateApiHooksOptions {
   fetcher: ApiFetch;
@@ -141,6 +148,66 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     return useQuery({
       queryKey: ["countries", "all"],
       queryFn: () => fetchAllPages<Country>(fetcher, "/v1/countries/?ordering=name"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function usePlatforms() {
+    // Toutes les plateformes (PS5, Switch, etc.) pour la section Platform du
+    // browse. Stable, page size large via TaxonomyPagination.
+    return useQuery({
+      queryKey: ["platforms", "all"],
+      queryFn: () => fetchAllPages<Platform>(fetcher, "/v1/platforms/?ordering=name"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useGameYearRange() {
+    // Bornes globales [min, max] de first_release_year. Cache long côté HTTP
+    // (3600s) ; staleTime catalog évite les refetch redondants entre routes.
+    return useQuery({
+      queryKey: ["games", "year-range"],
+      queryFn: () => fetcher<GameYearRange>("/v1/games/year-range/"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  /** Autocomplete studio/éditeur : recherche debouncée (300ms) sur /v1/companies/?search=…
+   *  - query trim() : tout whitespace est ignoré.
+   *  - Retourne `[]` tant que la query est trop courte (<2 chars), pour éviter
+   *    de spammer l'API au moindre caractère tapé. */
+  function useCompaniesSearch(query: string) {
+    const trimmed = query.trim();
+    const debounced = useDebounced(trimmed, 300);
+    const enabled = debounced.length >= 2;
+    return useQuery({
+      queryKey: ["companies", "search", debounced],
+      queryFn: () =>
+        fetcher<PaginatedCompanies>(
+          `/v1/companies/?search=${encodeURIComponent(debounced)}&ordering=name`,
+        ),
+      enabled,
+      staleTime: STALE_TIMES.catalog,
+      placeholderData: keepPreviousData,
+    });
+  }
+
+  /** Charge ponctuellement un sous-ensemble de companies par IDs — utile pour
+   *  ré-hydrater les chips déjà sélectionnés depuis l'URL au refresh. */
+  function useCompaniesByIds(ids: number[] | undefined) {
+    const sorted = useMemo(() => (ids ? [...ids].sort((a, b) => a - b) : []), [ids]);
+    return useQuery({
+      queryKey: ["companies", "by-ids", sorted],
+      queryFn: async () => {
+        if (sorted.length === 0) return [] as Company[];
+        // /v1/companies/ ne supporte pas filter par ids → fetch parallèle par id.
+        // Volume attendu très faible (rarement plus de 5 chips actifs).
+        const results = await Promise.all(
+          sorted.map((id) => fetcher<Company>(`/v1/companies/${id}/`).catch(() => null)),
+        );
+        return results.filter((c): c is Company => c !== null);
+      },
+      enabled: sorted.length > 0,
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -264,6 +331,10 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useFranchises,
     useTags,
     useCountries,
+    usePlatforms,
+    useGameYearRange,
+    useCompaniesSearch,
+    useCompaniesByIds,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,
@@ -281,6 +352,8 @@ function buildQueryString(filters: InfiniteFilters): string {
   if (filters.ordering) params.set("ordering", filters.ordering);
   if (filters.franchise !== undefined) params.set("franchise", String(filters.franchise));
   if (filters.year !== undefined) params.set("year", String(filters.year));
+  if (filters.year_min !== undefined) params.set("year_min", String(filters.year_min));
+  if (filters.year_max !== undefined) params.set("year_max", String(filters.year_max));
   if (filters.category) params.set("category", filters.category);
   if (filters.macroRegion) params.set("macro_region", filters.macroRegion);
   if (filters.worldwide !== undefined) params.set("worldwide", String(filters.worldwide));

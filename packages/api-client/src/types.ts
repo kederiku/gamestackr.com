@@ -54,8 +54,12 @@ export interface InfiniteFilters {
   platforms?: number[];
   /** IDs de companies (developer ou publisher confondus). */
   companies?: number[];
-  /** Année de sortie (first_release_year). */
+  /** Année de sortie (first_release_year). Filtre exact (deprecated, préférer year_min/year_max). */
   year?: number;
+  /** Borne basse de l'année de sortie (gte). */
+  year_min?: number;
+  /** Borne haute de l'année de sortie (lte). */
+  year_max?: number;
   /** Catégorie : MAIN_GAME | DLC | EXPANSION | REMAKE. */
   category?: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE";
   /** Codes ISO de pays (PL, DE, ...). Multi-valeurs OR. Inclut aussi les releases mondiales. */
