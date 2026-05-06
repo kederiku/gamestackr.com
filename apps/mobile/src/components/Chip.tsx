@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { type GestureResponderEvent, Pressable, type PressableProps, Text } from "react-native";
 import { tapLight } from "@/lib/haptics";
-import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
+import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START, RADIUS } from "@/lib/theme";
 
 interface ChipProps extends Omit<PressableProps, "children"> {
   label: string;
@@ -24,7 +24,7 @@ export function Chip({ label, active = false, disabled, onPress, ...rest }: Chip
         colors={[...GRADIENT_COLORS]}
         start={GRADIENT_START}
         end={GRADIENT_END}
-        style={{ borderRadius: 9999 }}
+        style={{ borderRadius: RADIUS.pill }}
       >
         <Pressable
           accessibilityRole="button"

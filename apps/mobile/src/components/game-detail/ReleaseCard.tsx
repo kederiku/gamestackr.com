@@ -3,6 +3,7 @@ import type { components } from "@gamestackr/api-types";
 import { RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { Image } from "expo-image";
 import { Pressable, Text, View } from "react-native";
+import { RADIUS } from "@/lib/theme";
 import { useColors, useShadow } from "@/lib/useThemeSync";
 import type { LightboxCover } from "../CoverLightbox";
 
@@ -63,7 +64,7 @@ export function ReleaseCard({
           style={{
             width: COVER_W,
             height: COVER_H,
-            borderRadius: 6,
+            borderRadius: RADIUS.button,
             overflow: "hidden",
             backgroundColor: colors.bg,
             // Ombre theme-aware via useShadow("card") : alpha doux en light

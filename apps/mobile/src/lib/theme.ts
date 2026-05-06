@@ -15,6 +15,28 @@ export const GRADIENT_COLORS = GRADIENT_COLORS_DARK;
 export const GRADIENT_START = { x: 0, y: 0 } as const;
 export const GRADIENT_END = { x: 1, y: 1 } as const;
 
+/** Radius tokens nommés sémantiquement (parité avec les --radius-* CSS web).
+ * Centraliser ces valeurs élimine les magic numbers dans les `borderRadius:
+ * N` inline et permet d'ajuster globalement le design system.
+ *
+ * Pour les classes NativeWind (`rounded-xl` etc.) on garde Tailwind par
+ * défaut — RADIUS s'applique aux styles inline RN qui ne passent pas par
+ * NativeWind (Image, LinearGradient, Pressable cover, etc.). */
+export const RADIUS = {
+  /** Petit grain : drapeaux pays, mini-icônes (1-2px). */
+  micro: 2,
+  /** Thumbnails, age rating logos (4px). */
+  small: 4,
+  /** Boutons, covers vidéo, skeletons (6-8px). */
+  button: 8,
+  /** Cards, surfaces élevées (12px). */
+  card: 12,
+  /** Modals, sheets (16px). */
+  modal: 16,
+  /** Pill / cercle parfait (chips, avatars). */
+  pill: 9999,
+} as const;
+
 /** Durées d'animation centralisées (ms). Évite l'inconsistance entre les
  * `FadeIn.duration(300)`, `withTiming({ duration: 1200 })`, etc. dispersés.
  * Échelle inspirée des Material Design motion guidelines :
