@@ -16,3 +16,35 @@ export const MAX_PER_ROW = 10;
 
 /** Délai (ms) du debounce sur la SearchBar pour éviter de spammer l'API. */
 export const SEARCH_DEBOUNCE_MS = 500;
+
+/** Libellés FR pour les types de cover (ReleaseAsset.type). Utilisés
+ * web + mobile pour l'affichage des jaquettes. */
+export const COVER_TYPE_LABELS: Record<string, string> = {
+  COVER_FRONT: "Recto",
+  COVER_BACK: "Verso",
+  COVER_SLIPCASE: "Étui",
+  COVER_DISC: "Disque",
+};
+
+/** Libellés FR pour les statuts de release (GameRelease.status / Game.status). */
+export const RELEASE_STATUS_LABELS: Record<string, string> = {
+  RELEASED: "Sortie",
+  EARLY_ACCESS: "Accès anticipé",
+  TBA: "À venir",
+  CANCELLED: "Annulé",
+  BETA: "Bêta",
+  ALPHA: "Alpha",
+  RUMORED: "Rumeur",
+};
+
+/** Classes Tailwind par statut de release pour l'affichage de badges
+ * (utilisé sur le web — sur mobile NativeWind résout les mêmes classes). */
+export const RELEASE_STATUS_COLORS: Record<string, string> = {
+  RELEASED: "bg-green-500/15 text-green-400",
+  EARLY_ACCESS: "bg-amber-500/15 text-amber-400",
+  TBA: "bg-blue-500/15 text-blue-400",
+  CANCELLED: "bg-red-500/15 text-red-400",
+  BETA: "bg-purple-500/15 text-purple-400",
+  ALPHA: "bg-purple-500/15 text-purple-400",
+  RUMORED: "bg-zinc-500/15 text-zinc-400",
+};
