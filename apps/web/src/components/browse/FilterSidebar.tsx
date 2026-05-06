@@ -1,8 +1,9 @@
-import { useGenres, usePlatforms, useTags } from "@/api/queries";
+import { useGenres, usePlatforms } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
 import { StudioSection } from "./sections/StudioSection";
+import { TagAutocompleteSection } from "./sections/TagAutocompleteSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -18,7 +19,6 @@ interface FilterSidebarProps {
  *  Hébergé par <FilterSidebarLayout> qui ajoute le footer fixe. */
 export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
   const { data: genres } = useGenres();
-  const { data: tags } = useTags();
   const { data: platforms } = usePlatforms();
 
   const handleApply = () => {
@@ -41,9 +41,7 @@ export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
           selectedIds={filters.pending.platformIds}
           onToggle={filters.togglePendingPlatform}
         />
-        <ChipMultiSelectSection
-          title="Tag"
-          items={tags}
+        <TagAutocompleteSection
           selectedIds={filters.pending.tagIds}
           onToggle={filters.togglePendingTag}
         />

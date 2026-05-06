@@ -1,13 +1,14 @@
 import { X } from "lucide-react-native";
 import { useEffect } from "react";
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useGenres, usePlatforms, useTags } from "@/api/queries";
+import { useGenres, usePlatforms } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { RADIUS } from "@/lib/theme";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors, useShadow } from "@/lib/useThemeSync";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
 import { StudioSection } from "./sections/StudioSection";
+import { TagAutocompleteSection } from "./sections/TagAutocompleteSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -29,7 +30,6 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   const { height } = useWindowDimensions();
 
   const { data: genres } = useGenres();
-  const { data: tags } = useTags();
   const { data: platforms } = usePlatforms();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback identity not guaranteed
@@ -98,9 +98,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
               selectedIds={filters.pending.platformIds}
               onToggle={filters.togglePendingPlatform}
             />
-            <ChipMultiSelectSection
-              title="Tag"
-              items={tags}
+            <TagAutocompleteSection
               selectedIds={filters.pending.tagIds}
               onToggle={filters.togglePendingTag}
             />
