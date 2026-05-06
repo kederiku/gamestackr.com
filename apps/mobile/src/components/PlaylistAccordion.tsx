@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { formatDurationLong } from "@/lib/duration";
+import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
@@ -45,7 +46,10 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Voir la fiche de ${playlist.game.name}`}
-            onPress={() => playlist.game.slug && router.push(`/games/${playlist.game.slug}`)}
+            onPress={() => {
+              tapLight();
+              if (playlist.game.slug) router.push(`/games/${playlist.game.slug}`);
+            }}
             className="active:opacity-70"
           >
             <View style={{ width: 40, height: 40 }}>
@@ -61,9 +65,10 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Voir le profil de ${playlist.creator.name}`}
-            onPress={() =>
-              playlist.creator.slug && router.push(`/creators/${playlist.creator.slug}`)
-            }
+            onPress={() => {
+              tapLight();
+              if (playlist.creator.slug) router.push(`/creators/${playlist.creator.slug}`);
+            }}
             className="active:opacity-70"
           >
             <CreatorAvatar
@@ -77,7 +82,10 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           accessibilityRole="button"
           accessibilityLabel={`${headerTitle}, ${videoCount} vidéo${videoCount > 1 ? "s" : ""}`}
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen((v) => !v)}
+          onPress={() => {
+            tapLight();
+            setOpen((v) => !v);
+          }}
           className="flex-1 active:opacity-70"
         >
           <Text className="font-bold text-base text-text" numberOfLines={1}>
@@ -91,7 +99,11 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           accessibilityRole="button"
           accessibilityLabel={open ? "Replier la playlist" : "Déplier la playlist"}
           accessibilityState={{ expanded: open }}
-          onPress={() => setOpen((v) => !v)}
+          hitSlop={8}
+          onPress={() => {
+            tapLight();
+            setOpen((v) => !v);
+          }}
           className="p-2 active:opacity-70"
         >
           {open ? (
