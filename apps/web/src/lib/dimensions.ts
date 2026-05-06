@@ -3,8 +3,9 @@
  * numbers dispersés et faciliter les ajustements globaux (responsive, design).
  */
 
-/** Hauteur du hero parallax sur la page Detail. */
-export const HERO_HEIGHT = 360;
+/** Hauteur du hero parallax sur la page Detail. Allégé (vs 360 historique)
+ * pour rapprocher le contenu utile (tabs + playlists) du fold. */
+export const HERO_HEIGHT = 280;
 
 /** Largeur d'une card dans le Carousel horizontal Home. */
 export const CARD_WIDTH = 160;

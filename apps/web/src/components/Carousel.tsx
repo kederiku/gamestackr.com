@@ -52,10 +52,7 @@ export function Carousel({
   // Triple-buffer partagé avec le Carousel mobile (data prep mémoïsé).
   // Le loop ne s'active que si la prop `loop` est true ET la pagination est
   // épuisée (`!hasNextPage`).
-  const { renderedItems: renderedGames, isLooping } = useTripleBuffer(
-    games,
-    loop && !hasNextPage,
-  );
+  const { renderedItems: renderedGames, isLooping } = useTripleBuffer(games, loop && !hasNextPage);
 
   // Position scrollLeft initiale en mode loop : début du 2e bloc.
   // useLayoutEffect pour éviter un flash visuel : on positionne avant le paint.
