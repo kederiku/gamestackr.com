@@ -1,15 +1,17 @@
 import { requireSlug } from "@gamestackr/api-client";
-import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { SearchX, SlidersHorizontal } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
+import { useGamesInfinite, useGenres, useTags } from "@/api/queries";
+import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
+import { FilterSheet } from "@/components/browse/FilterSheet";
+import { FilterSidebar } from "@/components/browse/FilterSidebar";
+import { SortMenu } from "@/components/browse/SortMenu";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
-import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
-import { TagFilterChips } from "@/components/TagFilterChips";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
@@ -20,28 +22,17 @@ export default function BrowseRoute() {
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
   });
 
-  const {
-    search,
-    setSearch,
-    genreIds,
-    toggleGenre,
-    franchiseId,
-    setFranchiseId,
-    tagIds,
-    toggleTag,
-    ordering,
-    toggleOrdering,
-    clearAllFilters,
-    filters,
-    hasActiveFilters,
-  } = useBrowseFilters();
+  const filters = useBrowseFilters();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
+  // Listes pour le footer SEO crawlable. Le sidebar lui-même fetch ses
+  // propres données via les hooks → pas besoin de les passer en props.
   const { data: genres } = useGenres();
-  const { data: franchises } = useFranchises();
   const { data: tags } = useTags();
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
-    useGamesInfinite(filters);
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
+    filters.filters,
+  );
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
@@ -52,13 +43,6 @@ export default function BrowseRoute() {
     enabled: hasNextPage && !isFetchingNextPage,
   });
 
-  const franchiseName = useMemo(
-    () => franchises?.find((f) => f.id === franchiseId)?.name,
-    [franchises, franchiseId],
-  );
-
-  // Rend la zone résultats : pattern early-return uniforme avec les autres
-  // routes (games.\$slug, video player) plutôt qu'un ternaire imbriqué.
   function renderResults() {
     if (isLoading) {
       return (
@@ -76,7 +60,7 @@ export default function BrowseRoute() {
           icon={SearchX}
           title="Aucun jeu trouvé"
           description={
-            hasActiveFilters
+            filters.hasActiveFilters
               ? "Essayez avec d'autres mots-clés ou retirez des filtres."
               : "Le catalogue est vide pour l'instant."
           }
@@ -95,8 +79,6 @@ export default function BrowseRoute() {
             />
           ))}
         </div>
-        {/* role="status" + aria-live : annonce le chargement de la page
-            suivante aux screen readers. */}
         <div
           ref={sentinelRef}
           role="status"
@@ -117,72 +99,57 @@ export default function BrowseRoute() {
     <div className="mx-auto max-w-7xl pb-8">
       <div className="px-4 pt-6 pb-3 sm:px-6 lg:px-8">
         <h1 className="mb-3 font-bold text-2xl text-text sm:text-3xl">Explorer</h1>
-        <SearchBar value={search} onChange={setSearch} placeholder="Rechercher un jeu" />
-        <div className="mt-3 flex items-center justify-between">
+        <SearchBar
+          value={filters.search}
+          onChange={filters.setSearch}
+          placeholder="Rechercher un jeu"
+        />
+
+        <div className="mt-3 flex items-center justify-between gap-2">
           <p className="text-sm text-text-muted">
             {games.length} jeu{games.length > 1 ? "x" : ""}
             {hasNextPage ? "+" : ""}
           </p>
-          <button
-            type="button"
-            onClick={toggleOrdering}
-            className="flex items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-          >
-            {ordering === "-created_at" ? (
-              <Clock size={14} strokeWidth={2} />
-            ) : (
-              <ArrowDownAZ size={14} strokeWidth={2} />
-            )}
-            {ordering === "-created_at" ? "Récents" : "A → Z"}
-          </button>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {franchiseId !== undefined ? (
+          <div className="flex items-center gap-2">
+            {/* Bouton "Filtres" : visible UNIQUEMENT mobile/tablet (lg:hidden).
+                Sur desktop, la sidebar est toujours visible à gauche. */}
             <button
               type="button"
-              onClick={() => setFranchiseId(undefined)}
-              className="inline-flex items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
+              onClick={() => setSheetOpen(true)}
+              className="flex items-center gap-1.5 rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
             >
-              <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
-                Franchise
-              </span>
-              <span className="font-medium text-text">{franchiseName ?? franchiseId}</span>
-              <X size={14} className="text-text" strokeWidth={2.5} />
+              <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+              Filtres
             </button>
-          ) : null}
-          {hasActiveFilters ? (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="font-medium text-sm text-text-muted underline-offset-2 transition-colors hover:text-text hover:underline"
-            >
-              Effacer tous les filtres
-            </button>
-          ) : null}
+            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+          </div>
         </div>
+
+        {filters.hasActiveFilters ? (
+          <div className="mt-3">
+            <ActiveFiltersBar filters={filters} />
+          </div>
+        ) : null}
       </div>
 
-      {genres && genres.length > 0 ? (
-        <div className="mb-4">
-          <GenreFilterChips genres={genres} selectedIds={genreIds} onToggle={toggleGenre} />
-        </div>
-      ) : null}
+      {/* Layout desktop : sidebar permanente à gauche + grille à droite.
+          Mobile/tablet : grille pleine largeur, sidebar masquée (s'ouvre
+          via FilterSheet). */}
+      <div className="flex gap-6 px-4 sm:px-6 lg:px-8">
+        <aside
+          aria-label="Filtres"
+          className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-20 lg:block"
+        >
+          <FilterSidebar filters={filters} />
+        </aside>
+        <div className="min-w-0 flex-1">{renderResults()}</div>
+      </div>
 
-      {tags && tags.length > 0 ? (
-        <div className="mb-4">
-          <TagFilterChips tags={tags} selectedIds={tagIds} onToggle={toggleTag} />
-        </div>
-      ) : null}
+      {/* Bottom-sheet mobile (s'auto-cache sur lg+). */}
+      <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
 
-      <div className="px-4 sm:px-6 lg:px-8">{renderResults()}</div>
-
-      {/* SEO : index complet des genres/tags rendu en HTML initial (les bots
-          qui crawl /browse trouvent les <a href> de chaque variante filtrée
-          et indexent les sous-pages thématiques) MAIS replié dans un
-          <details> par défaut → l'utilisateur garde une UI propre, scalable
-          à 100+ catégories. Le contenu interne reste dans le DOM même
-          quand le widget est fermé : Googlebot, Bingbot, etc. l'indexent.
-          Cf. https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics */}
+      {/* SEO : index complet des genres/tags rendu en HTML initial pour
+          l'indexation des sous-pages thématiques par Googlebot. */}
       {(genres && genres.length > 0) || (tags && tags.length > 0) ? (
         <details className="mx-auto mt-12 max-w-7xl px-4 sm:px-6 lg:px-8">
           <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full bg-bg-chip px-4 py-2 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active">

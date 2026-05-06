@@ -63,20 +63,6 @@ interface UseBrowseFiltersReturn {
   /** Live : reset complet (depuis ActiveFiltersBar ou drawer footer). */
   clearAll: () => void;
 
-  // ---- Compat legacy (transitional, supprimé une fois la nouvelle UI active) ----
-  /** Alias `clearAll` — supprimé une fois le composant FilterDrawer en place. */
-  clearAllFilters: () => void;
-  genreIds: number[];
-  tagIds: number[];
-  franchiseId: number | undefined;
-  ordering: Ordering;
-  /** Toggle live (sans buffer) — utilisé par les chips legacy avant C7. */
-  toggleGenre: (id: number) => void;
-  toggleTag: (id: number) => void;
-  setFranchiseId: (id: number | undefined) => void;
-  /** Bascule binaire récents↔A→Z. À remplacer par <SortMenu> en C6. */
-  toggleOrdering: () => void;
-
   // ---- PENDING (édité dans le drawer, bufferisé) ----
   pending: FilterState;
   togglePendingGenre: (id: number) => void;
@@ -310,42 +296,6 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
 
   const hasPendingChanges = !statesEqual(pending, applied);
 
-  // ---- Compat legacy (live, sans buffer) — supprimé en C7 ----
-  const toggleGenre = useCallback(
-    (id: number) => {
-      setSearchParams((current) => {
-        const state = readApplied(current);
-        return writeApplied({ ...state, genreIds: toggleId(state.genreIds, id) });
-      });
-    },
-    [setSearchParams],
-  );
-  const toggleTag = useCallback(
-    (id: number) => {
-      setSearchParams((current) => {
-        const state = readApplied(current);
-        return writeApplied({ ...state, tagIds: toggleId(state.tagIds, id) });
-      });
-    },
-    [setSearchParams],
-  );
-  const setFranchiseId = useCallback(
-    (id: number | undefined) => {
-      setSearchParams((current) => {
-        const state = readApplied(current);
-        return writeApplied({ ...state, franchiseId: id });
-      });
-    },
-    [setSearchParams],
-  );
-  const toggleOrdering = useCallback(() => {
-    setSearchParams((current) => {
-      const state = readApplied(current);
-      const next: Ordering = state.ordering === "-created_at" ? "name" : "-created_at";
-      return writeApplied({ ...state, ordering: next });
-    });
-  }, [setSearchParams]);
-
   return {
     applied,
     filters,
@@ -365,16 +315,5 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
     syncPendingFromApplied,
     apply,
     hasPendingChanges,
-
-    // Compat legacy
-    clearAllFilters: clearAll,
-    genreIds: applied.genreIds,
-    tagIds: applied.tagIds,
-    franchiseId: applied.franchiseId,
-    ordering: applied.ordering,
-    toggleGenre,
-    toggleTag,
-    setFranchiseId,
-    toggleOrdering,
   };
 }

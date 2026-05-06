@@ -72,10 +72,11 @@ export function StudioSection({ selectedIds, onToggle }: StudioSectionProps) {
           aria-hidden="true"
         />
         <input
-          type="search"
+          type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Chercher un studio ou éditeur"
+          aria-label="Rechercher un studio ou éditeur"
           className="w-full rounded-pill bg-bg-chip py-2 pr-3 pl-9 text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-to/40"
         />
       </div>
