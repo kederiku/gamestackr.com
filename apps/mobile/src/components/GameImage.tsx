@@ -5,7 +5,7 @@ import { pickAssetSource } from "@/lib/imageVariants";
 import { PlaceholderImage } from "./PlaceholderImage";
 
 type Asset = components["schemas"]["Asset"];
-type AssetType = components["schemas"]["TypeEnum"];
+type AssetType = components["schemas"]["AssetTypeEnum"];
 
 interface GameImageProps {
   slug: string;
