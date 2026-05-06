@@ -1,0 +1,98 @@
+import { requireSlug } from "@gamestackr/api-client";
+import type { components } from "@gamestackr/api-types";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { ChevronLeft } from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { useColors } from "@/lib/useThemeSync";
+import { GameImage } from "./GameImage";
+import { MetaBadges } from "./MetaBadges";
+
+type GameDetail = components["schemas"]["GameDetail"];
+
+interface GameHeroProps {
+  game: GameDetail;
+}
+
+const DESCRIPTION_LINES = 3;
+
+/** Hero compact + titre + ligne meta + description tronquée (3 lignes par
+ * défaut, "Voir plus" déplie en place). Mirror du composant web. */
+export function GameHero({ game }: GameHeroProps) {
+  const router = useRouter();
+  const colors = useColors();
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+
+  const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
+  const primaryStudio = developers[0]?.company.name;
+
+  const parentLabel =
+    game.category === "DLC" || game.category === "EXPANSION"
+      ? `DLC de ${game.parent_game?.name ?? ""}`
+      : game.category === "REMAKE"
+        ? `Remake de ${game.parent_game?.name ?? ""}`
+        : null;
+
+  return (
+    <>
+      <View className="relative">
+        <GameImage
+          slug={requireSlug(game)}
+          name={game.name}
+          assets={game.assets}
+          preferredType="HERO"
+          aspectRatio="landscape"
+          className="rounded-none"
+        />
+        <LinearGradient
+          colors={["transparent", "rgba(10,10,10,0.7)", "#0a0a0a"]}
+          style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "60%" }}
+        />
+      </View>
+
+      <View className="px-4 pt-5">
+        {parentLabel && game.parent_game ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/games/[slug]",
+                params: { slug: game.parent_game?.slug ?? "" },
+              })
+            }
+            className="mb-1.5 flex-row items-center gap-1"
+          >
+            <ChevronLeft size={14} color={colors.accentFrom} />
+            <Text className="text-accent-from text-sm">{parentLabel}</Text>
+          </Pressable>
+        ) : null}
+
+        <Text className="font-bold text-3xl text-text">{game.name}</Text>
+
+        <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+          {game.first_release_year ? (
+            <Text className="text-sm text-text-muted">{game.first_release_year}</Text>
+          ) : null}
+          {primaryStudio ? <Text className="text-sm text-text-muted">{primaryStudio}</Text> : null}
+          <MetaBadges ageRatings={game.age_ratings ?? []} />
+        </View>
+
+        {game.description ? (
+          <View className="mt-3">
+            <Text
+              className="text-base text-text-muted leading-6"
+              numberOfLines={descriptionExpanded ? undefined : DESCRIPTION_LINES}
+            >
+              {game.description}
+            </Text>
+            <Pressable onPress={() => setDescriptionExpanded((v) => !v)} className="mt-1">
+              <Text className="text-accent-from text-sm">
+                {descriptionExpanded ? "Voir moins" : "Voir plus"}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
+}
