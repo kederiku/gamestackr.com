@@ -2,6 +2,8 @@ import { useGenres, usePlatforms, useTags } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
+import { StudioSection } from "./sections/StudioSection";
+import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
 
@@ -45,7 +47,15 @@ export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
           selectedIds={filters.pending.tagIds}
           onToggle={filters.togglePendingTag}
         />
-        {/* Year range + Studio sections : ajoutées en C5. */}
+        <YearRangeSection
+          yearMin={filters.pending.yearMin}
+          yearMax={filters.pending.yearMax}
+          onChange={filters.setPendingYearRange}
+        />
+        <StudioSection
+          selectedIds={filters.pending.studioIds}
+          onToggle={filters.togglePendingStudio}
+        />
       </div>
 
       {/* Footer fixe : actions sur le pending. "Réinitialiser" remet pending
