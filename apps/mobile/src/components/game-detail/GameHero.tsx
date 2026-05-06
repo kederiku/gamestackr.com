@@ -45,8 +45,12 @@ export function GameHero({ game }: GameHeroProps) {
           aspectRatio="landscape"
           className="rounded-none"
         />
+        {/* Gradient theme-aware : la couleur finale matche le bg du body
+            (dark = #0a0a0a quasi-imperceptible, light = #ffffff transition
+            vers blanc). La couleur intermédiaire reste rgba(0,0,0,0.7) pour
+            assombrir le bas de l'image dans les deux thèmes. */}
         <LinearGradient
-          colors={["transparent", "rgba(10,10,10,0.7)", "#0a0a0a"]}
+          colors={["transparent", "rgba(0,0,0,0.7)", colors.bg]}
           style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "60%" }}
         />
       </View>
