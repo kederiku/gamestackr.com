@@ -1,6 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
 import { useCallback, useMemo } from "react";
+import { Link } from "react-router";
 import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
@@ -174,6 +175,53 @@ export default function BrowseRoute() {
       ) : null}
 
       <div className="px-4 sm:px-6 lg:px-8">{renderResults()}</div>
+
+      {/* SEO : footer "Explorer par genre / par tag" rendu en HTML statique
+          (pas conditionné à isLoading) → les bots qui crawl /browse trouvent
+          des <a href> vers chaque variante filtrée et indexent les sous-pages
+          thématiques. */}
+      {(genres && genres.length > 0) || (tags && tags.length > 0) ? (
+        <footer className="mx-auto mt-16 max-w-7xl px-4 sm:px-6 lg:px-8">
+          {genres && genres.length > 0 ? (
+            <section>
+              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+                Explorer par genre
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {genres.map((g) => (
+                  <li key={g.id}>
+                    <Link
+                      to={`/browse?genre=${g.id}`}
+                      className="inline-block rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                    >
+                      {g.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {tags && tags.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+                Explorer par tag
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {tags.map((t) => (
+                  <li key={t.id}>
+                    <Link
+                      to={`/browse?tag=${t.id}`}
+                      className="inline-block rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                    >
+                      {t.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </footer>
+      ) : null}
     </div>
   );
 }
