@@ -28,7 +28,13 @@ jest.mock("react-native-reanimated", () => {
   const View = require("react-native").View as any;
   return {
     __esModule: true,
-    default: { View, ScrollView: View, Text: View, Image: View, createAnimatedComponent: (c: unknown) => c },
+    default: {
+      View,
+      ScrollView: View,
+      Text: View,
+      Image: View,
+      createAnimatedComponent: (c: unknown) => c,
+    },
     View,
     ScrollView: View,
     Text: View,

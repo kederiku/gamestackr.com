@@ -53,10 +53,9 @@ describe("useBrowseFilters (mobile)", () => {
   it("appelle onParamsHydrated quand un NOUVEAU genre arrive depuis l'URL après mount", () => {
     // Mount sans genre — état initial vide, onHydrate pas encore appelé.
     const onHydrate = jest.fn();
-    const { rerender } = renderHook(
-      () => useBrowseFilters({ onParamsHydrated: onHydrate }),
-      { wrapper },
-    );
+    const { rerender } = renderHook(() => useBrowseFilters({ onParamsHydrated: onHydrate }), {
+      wrapper,
+    });
     expect(onHydrate).not.toHaveBeenCalled();
 
     // Simulation : user clique un chip depuis la fiche détail, expo-router
