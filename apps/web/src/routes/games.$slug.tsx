@@ -61,7 +61,7 @@ export default function GameDetailRoute() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="mt-10"
+          className="mx-auto mt-10 max-w-4xl"
         >
           <h2 className="mb-3 px-4 font-bold text-lg text-text sm:px-6 lg:px-8">
             Plus de {primaryFranchise.name}
