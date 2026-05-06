@@ -40,7 +40,7 @@ export function ThemeToggle() {
       {open ? (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-2 w-40 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-xl"
+          className="absolute top-full right-0 z-30 mt-2 w-40 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {OPTIONS.map(({ value, label, Icon }) => {
             const active = mode === value;

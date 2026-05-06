@@ -93,7 +93,7 @@ export function Header() {
                 <Avatar username={user.username} size="sm" />
               </button>
               {dropdownOpen ? (
-                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-xl">
+                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover">
                   <NavLink
                     to="/profile"
                     onClick={() => setDropdownOpen(false)}

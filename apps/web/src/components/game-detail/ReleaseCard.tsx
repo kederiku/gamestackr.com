@@ -48,7 +48,7 @@ export function ReleaseCard({
           onClick={() => allCovers.length > 0 && onOpenLightbox(allCovers, 0)}
           disabled={allCovers.length === 0}
           className={cn(
-            "h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-md transition-transform hover:scale-105 disabled:hover:scale-100",
+            "h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-card transition-transform hover:scale-105 disabled:hover:scale-100",
             PLACEHOLDER_BG,
           )}
           aria-label={

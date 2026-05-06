@@ -27,6 +27,12 @@
   --color-text: #18181b;
   --color-text-muted: #52525b;
   --color-text-dim: #a1a1aa;
+
+  /* Shadows theme-aware. Les valeurs Tailwind par défaut (alpha 0.1) sont
+     invisibles sur dark mode (fond déjà sombre). Tokens custom avec alpha
+     adapté à chaque thème — donnent l'utility `shadow-card` / `shadow-popover`. */
+  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-popover: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
 [data-theme="dark"] {
@@ -45,6 +51,11 @@
   --color-text: #f5f5f5;
   --color-text-muted: #a3a3a3;
   --color-text-dim: #525252;
+
+  /* Dark mode : ombres plus opaques (0.5/0.4) pour rester visibles
+     sur fond #0a0a0a. */
+  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 10px 25px -3px rgb(0 0 0 / 0.6), 0 6px 10px -4px rgb(0 0 0 / 0.4);
 }
 
 html,
