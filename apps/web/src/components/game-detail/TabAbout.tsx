@@ -1,6 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -14,9 +14,11 @@ const TAGS_COLLAPSED_LIMIT = 6;
 
 /** Onglet "À propos" : taxonomie + fabricants + DLC. Tags repliés au-delà
  * de 6, dépliage en place. Studios/Éditeurs en texte simple plutôt qu'en
- * chips séparés pour économiser le scroll. */
+ * chips séparés pour économiser le scroll.
+ *
+ * Toutes les navigations passent par `<Link>` (a11y + middle-click + SEO).
+ * Les seuls boutons restants sont les toggles UI ("+N autres" / "Réduire"). */
 export function TabAbout({ game }: TabAboutProps) {
-  const navigate = useNavigate();
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
@@ -31,12 +33,12 @@ export function TabAbout({ game }: TabAboutProps) {
       <ChipsSection
         title="Genres"
         items={(game.genres ?? []).map((g) => ({ id: g.id, label: g.name }))}
-        onSelect={(g) => navigate(`/browse?genre=${g.id}`)}
+        getHref={(g) => `/browse?genre=${g.id}`}
       />
       <ChipsSection
         title="Franchise"
         items={(game.franchises ?? []).map((f) => ({ id: f.id, label: f.name }))}
-        onSelect={(f) => navigate(`/browse?franchise=${f.id}`)}
+        getHref={(f) => `/browse?franchise=${f.id}`}
       />
       {allTags.length > 0 ? (
         <section>
@@ -45,7 +47,7 @@ export function TabAbout({ game }: TabAboutProps) {
           </h2>
           <div className="flex flex-wrap gap-2">
             {visibleTags.map((t) => (
-              <Chip key={t.id} label={t.label} onClick={() => navigate(`/browse?tag=${t.id}`)} />
+              <Chip key={t.id} label={t.label} to={`/browse?tag=${t.id}`} />
             ))}
             {hiddenTagsCount > 0 ? (
               <Chip
@@ -76,13 +78,12 @@ export function TabAbout({ game }: TabAboutProps) {
                 {developers.map((c, i) => (
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/browse?company=${c.company.id}`)}
+                    <Link
+                      to={`/browse?company=${c.company.id}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}
-                    </button>
+                    </Link>
                   </span>
                 ))}
               </>
@@ -94,13 +95,12 @@ export function TabAbout({ game }: TabAboutProps) {
                 {publishers.map((c, i) => (
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/browse?company=${c.company.id}`)}
+                    <Link
+                      to={`/browse?company=${c.company.id}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}
-                    </button>
+                    </Link>
                   </span>
                 ))}
               </>
@@ -117,16 +117,15 @@ export function TabAbout({ game }: TabAboutProps) {
           <ul className="flex flex-wrap gap-2">
             {game.children.map((c) => (
               <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/games/${c.slug}`)}
-                  className="rounded-lg bg-bg-elevated/60 px-3 py-2 text-sm ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated"
+                <Link
+                  to={`/games/${c.slug}`}
+                  className="block rounded-lg bg-bg-elevated/60 px-3 py-2 text-sm ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated"
                 >
                   <span className="font-medium text-text">{c.name}</span>
                   {c.category !== "MAIN_GAME" ? (
                     <span className="ml-2 text-text-dim text-xs">{c.category}</span>
                   ) : null}
-                </button>
+                </Link>
               </li>
             ))}
           </ul>
