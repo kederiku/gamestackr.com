@@ -7,14 +7,18 @@ from .companies import COMPANIES_DATA
 from .games import GAMES
 from .platforms import PLATFORMS_DATA
 from .ratings import AGE_RATINGS_DATA, CONTENT_DESCRIPTORS_DATA
+from .streaming import CREATORS_DATA, PLAYLIST_NAME_TEMPLATES, VIDEO_TITLE_TEMPLATES
 from .taxonomy import GENRE_NAMES, TAG_NAMES
 
 __all__ = [
     "AGE_RATINGS_DATA",
     "COMPANIES_DATA",
     "CONTENT_DESCRIPTORS_DATA",
+    "CREATORS_DATA",
     "GAMES",
     "GENRE_NAMES",
     "PLATFORMS_DATA",
+    "PLAYLIST_NAME_TEMPLATES",
     "TAG_NAMES",
+    "VIDEO_TITLE_TEMPLATES",
 ]

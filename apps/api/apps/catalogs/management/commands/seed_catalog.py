@@ -13,8 +13,13 @@ Ordre d'exécution :
   6. Franchises (déduit des jeux)
   7. Games (en deux passes : création puis résolution de parent_game)
   8. Pour chaque jeu : GameCompany / GameRelease / GameAgeRating
+  9. Streaming : creators YouTube fictifs + 1-5 playlists × 3-15 vidéos sur
+     80% des jeux (déterministe sur le slug du jeu pour idempotence).
 """
 
+import base64
+import hashlib
+import random
 from datetime import date
 
 from catalogs.models import (
@@ -35,16 +40,31 @@ from catalogs.models import (
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils.text import slugify
+from streaming.models import Creator, Playlist, Video
 
 from ._games_data import (
     AGE_RATINGS_DATA,
     COMPANIES_DATA,
     CONTENT_DESCRIPTORS_DATA,
+    CREATORS_DATA,
     GAMES,
     GENRE_NAMES,
     PLATFORMS_DATA,
+    PLAYLIST_NAME_TEMPLATES,
     TAG_NAMES,
+    VIDEO_TITLE_TEMPLATES,
 )
+
+# Fraction des jeux qui reçoivent au moins une playlist.
+_STREAMING_GAMES_RATIO = 0.8
+# Fourchette du nombre de playlists par jeu (parmi les 80%).
+_PLAYLISTS_PER_GAME = (1, 5)
+# Fourchette du nombre de vidéos par playlist.
+_VIDEOS_PER_PLAYLIST = (3, 15)
+# Fourchette de la durée d'une vidéo en secondes (10 min – 1 h).
+_VIDEO_DURATION_RANGE = (600, 3600)
+# RNG pour la sélection des 80% — graine constante pour idempotence.
+_STREAMING_GLOBAL_SEED = 42
 
 # Mapping pegi/esrb/usk/cero → (organization, code) pour résoudre les ratings.
 _RATING_KEY_TO_ORG = {"pegi": "PEGI", "esrb": "ESRB", "usk": "USK", "cero": "CERO"}
@@ -321,6 +341,16 @@ def _collect_release_platforms(game: dict) -> set[str]:
     return set(game.get("platforms", []))
 
 
+def _fake_youtube_id(game_slug: str, playlist_name: str, idx: int) -> str:
+    """Génère un youtube_id fictif de 11 caractères, déterministe sur l'entrée.
+
+    Utilise un sha256 tronqué + base64 url-safe → caractères dans [A-Za-z0-9_-],
+    format identique au vrai schéma YouTube. Reproductible : re-runs du seed
+    produisent les mêmes IDs (=> get_or_create idempotent côté Video)."""
+    digest = hashlib.sha256(f"{game_slug}:{playlist_name}:{idx}".encode()).digest()
+    return base64.urlsafe_b64encode(digest).decode().rstrip("=")[:11]
+
+
 class Command(BaseCommand):
     help = "Seed le catalogue avec ~175 jeux, leurs companies, platforms, ratings, etc."
 
@@ -333,6 +363,85 @@ class Command(BaseCommand):
                 "Les genres, companies, platforms et ratings ne sont jamais supprimés."
             ),
         )
+
+    def _seed_streaming(self, games_by_slug: dict) -> tuple[int, int, int]:
+        """Crée les creators YouTube fictifs + 1-5 playlists pour 80% des jeux.
+
+        Idempotent : `get_or_create` sur slug / (creator, game, name) /
+        (playlist, youtube_id). Les youtube_id sont déterministes sur
+        (game.slug, playlist.name, idx) via `_fake_youtube_id`, donc re-runs
+        produisent les mêmes données.
+
+        Retourne (n_creators, n_playlists, n_videos) — comptes des nouveaux."""
+        # 1. Creators
+        creators: list[Creator] = []
+        n_creators = 0
+        for entry in CREATORS_DATA:
+            creator, was_created = Creator.objects.get_or_create(
+                slug=entry["slug"],
+                defaults={
+                    "name": entry["name"],
+                    "channel_url": f"https://youtube.com/@{entry['handle']}",
+                    "avatar_url": f"https://i.pravatar.cc/300?u={entry['slug']}",
+                },
+            )
+            creators.append(creator)
+            if was_created:
+                n_creators += 1
+
+        # 2. Sélection des 80% de jeux qui auront des playlists, déterministe.
+        all_games = sorted(games_by_slug.values(), key=lambda g: g.slug)
+        n_with_playlists = int(round(len(all_games) * _STREAMING_GAMES_RATIO))
+        global_rng = random.Random(_STREAMING_GLOBAL_SEED)
+        games_with_playlists = global_rng.sample(all_games, n_with_playlists)
+
+        # 3. Pour chaque jeu sélectionné : 1-5 playlists × 3-15 vidéos.
+        n_playlists = 0
+        n_videos = 0
+        for game in games_with_playlists:
+            # RNG par jeu → reproductible et indépendant du global.
+            rng = random.Random(game.slug)
+            playlist_count = rng.randint(*_PLAYLISTS_PER_GAME)
+            chosen_creators = rng.sample(creators, k=min(playlist_count, len(creators)))
+            templates = rng.sample(PLAYLIST_NAME_TEMPLATES, k=playlist_count)
+
+            for i in range(playlist_count):
+                creator = chosen_creators[i]
+                name = templates[i].format(name=game.name)
+                playlist, was_created = Playlist.objects.get_or_create(
+                    creator=creator,
+                    game=game,
+                    name=name,
+                )
+                if was_created:
+                    n_playlists += 1
+
+                video_count = rng.randint(*_VIDEOS_PER_PLAYLIST)
+                title_pool = VIDEO_TITLE_TEMPLATES * (
+                    (video_count // len(VIDEO_TITLE_TEMPLATES)) + 1
+                )
+                rng.shuffle(title_pool)
+                for v_idx in range(video_count):
+                    youtube_id = _fake_youtube_id(game.slug, name, v_idx)
+                    title = title_pool[v_idx].format(n=v_idx + 1)
+                    duration = rng.randint(*_VIDEO_DURATION_RANGE)
+                    _, video_created = Video.objects.get_or_create(
+                        playlist=playlist,
+                        youtube_id=youtube_id,
+                        defaults={
+                            "title": title,
+                            "subtitle": "",
+                            "duration_seconds": duration,
+                            "order": v_idx,
+                            "thumbnail_url": (
+                                f"https://i.ytimg.com/vi/{youtube_id}/hqdefault.jpg"
+                            ),
+                        },
+                    )
+                    if video_created:
+                        n_videos += 1
+
+        return n_creators, n_playlists, n_videos
 
     @staticmethod
     def _collect_release_specs(entry: dict) -> list[dict]:
@@ -622,6 +731,13 @@ class Command(BaseCommand):
                 if was_created:
                     n_ratings += 1
 
+        # 9. Streaming : creators + playlists + videos pour 80% des jeux.
+        n_creators_new, n_playlists_new, n_videos_new = self._seed_streaming(games_by_slug)
+        self.stdout.write(
+            f"→ {n_creators_new} creators / {n_playlists_new} playlists / "
+            f"{n_videos_new} videos créés"
+        )
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"✓ Seed terminée : {created} jeux créés, {updated} mis à jour. "
@@ -630,6 +746,9 @@ class Command(BaseCommand):
                 f"{Franchise.objects.count()} franchises, "
                 f"{Genre.objects.count()} genres, "
                 f"{Company.objects.count()} companies, "
-                f"{Platform.objects.count()} platforms."
+                f"{Platform.objects.count()} platforms, "
+                f"{Creator.objects.count()} creators, "
+                f"{Playlist.objects.count()} playlists, "
+                f"{Video.objects.count()} videos."
             )
         )
