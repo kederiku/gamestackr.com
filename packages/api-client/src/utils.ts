@@ -35,6 +35,19 @@ export function requireSlug<T extends { slug?: string }>(item: T): string {
   return item.slug;
 }
 
+/** Convertit un code ISO 3166-1 alpha-2 (ex: "CA", "FR") en emoji drapeau
+ * Unicode (ex: "🇨🇦", "🇫🇷") via les Regional Indicator Symbols.
+ *
+ * Utile comme fallback quand un `Country.flag` (ImageField) n'est pas
+ * uploadé en BDD : l'emoji s'affiche correctement sur tous les OS modernes
+ * (iOS, macOS, Android récents). Sur Windows desktop l'emoji n'est pas
+ * coloré mais reste lisible (lettres "CA" en regional indicator). */
+export function countryFlagEmoji(code: string): string {
+  if (code.length !== 2) return code;
+  const upper = code.toUpperCase();
+  return String.fromCodePoint(127397 + upper.charCodeAt(0), 127397 + upper.charCodeAt(1));
+}
+
 /** Convertit une URL absolue DRF en chemin relatif (pour rester sur le proxy/origin courant). */
 export function extractRelativePath(url: string): string {
   try {

@@ -1,14 +1,8 @@
+import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import {
-  COVER_TYPE_LABELS,
-  RELEASE_STATUS_COLORS,
-  RELEASE_STATUS_LABELS,
-} from "@gamestackr/constants";
-import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Copy } from "lucide-react";
-import { useState } from "react";
+import { RELEASE_STATUS_COLORS, RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { cn } from "@/lib/cn";
-import { type LightboxCover } from "./CoverLightbox";
+import type { LightboxCover } from "./CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];
@@ -17,10 +11,12 @@ const PLACEHOLDER_BG = "bg-gradient-to-br from-bg-elevated to-bg";
 
 interface ReleaseCardProps {
   release: GameRelease;
-  /** Nom du jeu — affiché en titre principal de la card. */
+  /** Nom du jeu — utilisé uniquement pour les labels d'accessibilité (la card
+   *  affiche l'édition à la place, le nom du jeu étant déjà connu sur la fiche). */
   gameName: string;
   countriesByCode: Map<string, Country>;
-  /** Click sur n'importe quel cover ouvre le lightbox sur les covers de cette release. */
+  /** Click sur la cover ouvre le lightbox sur toutes les covers de la release
+   *  (front + back + slipcase + disc, dans cet ordre). */
   onOpenLightbox: (covers: LightboxCover[], initialIndex: number) => void;
 }
 
@@ -30,9 +26,6 @@ export function ReleaseCard({
   countriesByCode,
   onOpenLightbox,
 }: ReleaseCardProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
-
   const front = release.covers?.find((c) => c.type === "COVER_FRONT");
   const others = release.covers?.filter((c) => c.type !== "COVER_FRONT") ?? [];
   const allCovers: LightboxCover[] = [
@@ -43,37 +36,19 @@ export function ReleaseCard({
   // L'édition n'est affichée que si non-standard (vide = édition standard).
   const editionLabel = release.edition?.trim() || null;
   const year = release.release_date ? new Date(release.release_date).getFullYear() : null;
-  const formattedDate = release.release_date
-    ? new Date(release.release_date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "Date inconnue";
-
-  const handleCopyBarcode = async () => {
-    if (!release.barcode) return;
-    try {
-      await navigator.clipboard.writeText(release.barcode);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard API peut échouer (permissions, http) — silencieux
-    }
-  };
 
   return (
-    <div className="overflow-hidden rounded-xl bg-bg-elevated transition-colors">
-      {/* 2 zones cliquables distinctes (pas de button-in-button) :
-       * - cover thumbnail = ouvre le lightbox
-       * - reste de la ligne = toggle l'expansion */}
-      <div className="flex items-stretch gap-3 p-3">
+    <div className="rounded-xl bg-bg-elevated/60 ring-1 ring-bg-divider/40">
+      <div className="flex items-start gap-4 p-4">
+        {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
+         * les covers de cette release (back/slipcase/disc accessibles via
+         * navigation lightbox). */}
         <button
           type="button"
           onClick={() => allCovers.length > 0 && onOpenLightbox(allCovers, 0)}
           disabled={allCovers.length === 0}
           className={cn(
-            "h-28 w-20 shrink-0 overflow-hidden rounded-md transition-transform hover:scale-105 disabled:hover:scale-100",
+            "h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-md transition-transform hover:scale-105 disabled:hover:scale-100",
             PLACEHOLDER_BG,
           )}
           aria-label={
@@ -90,137 +65,43 @@ export function ReleaseCard({
           ) : null}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="flex flex-1 items-center gap-2 text-left transition-opacity hover:opacity-80"
-          aria-expanded={expanded}
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-semibold text-text">
-                {editionLabel ?? "Édition standard"}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-medium text-base text-text">
+              {editionLabel ?? "Édition standard"}
+            </span>
+            {release.status && release.status !== "RELEASED" ? (
+              <span
+                className={cn(
+                  "shrink-0 rounded px-1.5 py-0.5 text-xs",
+                  RELEASE_STATUS_COLORS[release.status] ?? "bg-bg text-text-dim",
+                )}
+              >
+                {RELEASE_STATUS_LABELS[release.status] ?? release.status}
               </span>
-              {release.status && release.status !== "RELEASED" ? (
-                <span
-                  className={cn(
-                    "shrink-0 rounded px-1.5 py-0.5 text-xs",
-                    RELEASE_STATUS_COLORS[release.status] ?? "bg-bg text-text-dim",
-                  )}
-                >
-                  {RELEASE_STATUS_LABELS[release.status] ?? release.status}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-text-muted text-xs">
-              <span>{year ?? "TBA"}</span>
-              {!release.is_worldwide ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <GeoBadge release={release} countriesByCode={countriesByCode} />
-                </>
-              ) : null}
-            </div>
+            ) : null}
           </div>
 
-          <ChevronDown
-            size={18}
-            className={cn("shrink-0 text-text-dim transition-transform", expanded && "rotate-180")}
-          />
-        </button>
-      </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
+            <span>{year ?? "TBA"}</span>
+            {!release.is_worldwide ? (
+              <>
+                <span aria-hidden="true" className="text-text-dim">
+                  ·
+                </span>
+                <GeoBadge release={release} countriesByCode={countriesByCode} />
+              </>
+            ) : null}
+          </div>
 
-      <AnimatePresence initial={false}>
-        {expanded ? (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <div className="border-bg border-t">
-              {/* Section 1 : Informations */}
-              <section className="px-3 pt-3 pb-3">
-                <h3 className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
-                  Informations
-                </h3>
-                <dl className="space-y-1.5 text-sm">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <dt className="text-text-dim">Sortie le</dt>
-                    <dd className="text-text">{formattedDate}</dd>
-                  </div>
-                  {!release.is_worldwide ? (
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <dt className="text-text-dim">Pays</dt>
-                      <dd className="text-text">
-                        <GeoBadge release={release} countriesByCode={countriesByCode} />
-                      </dd>
-                    </div>
-                  ) : null}
-                  {release.barcode ? (
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <dt className="text-text-dim">EAN</dt>
-                      <dd>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCopyBarcode();
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded font-mono text-text text-xs transition-colors hover:text-accent-from"
-                          aria-label="Copier le code-barre"
-                        >
-                          <span>{release.barcode}</span>
-                          {copied ? (
-                            <Check size={14} className="text-green-400" />
-                          ) : (
-                            <Copy size={14} className="text-text-dim" />
-                          )}
-                        </button>
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </section>
-
-              {/* Section 2 : Jaquettes */}
-              {allCovers.length > 0 ? (
-                <section className="border-bg border-t px-3 pt-3 pb-3">
-                  <h3 className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
-                    Jaquettes ({allCovers.length})
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {allCovers.map((c, i) => (
-                      <button
-                        type="button"
-                        key={c.url}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenLightbox(allCovers, i);
-                        }}
-                        className={cn(
-                          "h-28 w-20 overflow-hidden rounded-md transition-transform hover:scale-105",
-                          PLACEHOLDER_BG,
-                        )}
-                        aria-label={`${COVER_TYPE_LABELS[c.type] ?? c.type} (cliquer pour zoomer)`}
-                      >
-                        <img
-                          src={c.url}
-                          alt={c.alt ?? COVER_TYPE_LABELS[c.type] ?? ""}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
+          {release.barcode ? (
+            <div className="mt-2 font-mono text-text-dim text-xs tracking-wide">
+              <span className="text-text-dim/70">EAN</span>{" "}
+              <span className="text-text-dim">{release.barcode}</span>
             </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -231,8 +112,7 @@ interface GeoBadgeProps {
 }
 
 function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
-  // Worldwide : pas d'affichage — le default implicite est "sortie mondiale",
-  // pas la peine de l'expliciter à chaque card. Le caller filtre déjà sur
+  // Worldwide : pas d'affichage — implicite, le caller filtre déjà sur
   // !release.is_worldwide avant de rendre.
   if (release.is_worldwide) return null;
 
@@ -253,7 +133,9 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
     );
   }
 
-  // Drapeaux pays individuels + noms en hover (title) pour la lisibilité.
+  // Drapeaux pays individuels. Si l'image Country.flag n'est pas uploadée,
+  // fallback sur l'emoji Unicode (regional indicator) → toujours visuel,
+  // jamais de texte brut.
   const codes = release.countries ?? [];
   return (
     <span
@@ -271,8 +153,13 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
             loading="lazy"
           />
         ) : (
-          <span key={code} className="text-text-dim">
-            {code}
+          <span
+            key={code}
+            role="img"
+            aria-label={country?.name ?? code}
+            className="text-base leading-none"
+          >
+            {countryFlagEmoji(code)}
           </span>
         );
       })}

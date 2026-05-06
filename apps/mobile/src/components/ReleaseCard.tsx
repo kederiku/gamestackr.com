@@ -1,22 +1,25 @@
+import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { COVER_TYPE_LABELS, RELEASE_STATUS_LABELS } from "@gamestackr/constants";
+import { RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { Image } from "expo-image";
-import { ChevronDown } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, Share, Text, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { tapLight } from "@/lib/haptics";
+import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/lib/useThemeSync";
 import type { LightboxCover } from "./CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];
 
+const COVER_W = 96;
+const COVER_H = 136;
+
 interface ReleaseCardProps {
   release: GameRelease;
-  /** Nom du jeu — affiché en titre principal de la card. */
+  /** Nom du jeu — utilisé uniquement pour les labels d'accessibilité (la card
+   *  affiche l'édition à la place, le nom du jeu étant déjà connu sur la fiche). */
   gameName: string;
   countriesByCode: Map<string, Country>;
+  /** Click sur la cover ouvre le lightbox sur toutes les covers de la release
+   *  (front + back + slipcase + disc, dans cet ordre). */
   onOpenLightbox: (covers: LightboxCover[], initialIndex: number) => void;
 }
 
@@ -26,14 +29,7 @@ export function ReleaseCard({
   countriesByCode,
   onOpenLightbox,
 }: ReleaseCardProps) {
-  const [expanded, setExpanded] = useState(false);
   const colors = useColors();
-
-  // Animation rotation chevron
-  const rotation = useSharedValue(0);
-  const chevronStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
 
   const front = release.covers?.find((c) => c.type === "COVER_FRONT");
   const others = release.covers?.filter((c) => c.type !== "COVER_FRONT") ?? [];
@@ -45,45 +41,38 @@ export function ReleaseCard({
   // L'édition n'est affichée que si non-standard (vide = édition standard).
   const editionLabel = release.edition?.trim() || null;
   const year = release.release_date ? new Date(release.release_date).getFullYear() : null;
-  const formattedDate = release.release_date
-    ? new Date(release.release_date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "Date inconnue";
-
-  const toggleExpanded = () => {
-    tapLight();
-    rotation.value = withTiming(expanded ? 0 : 180, { duration: 180 });
-    setExpanded((v) => !v);
-  };
-
-  const handleShareBarcode = async () => {
-    if (!release.barcode) return;
-    tapLight();
-    // Bottom sheet natif iOS/Android : permet de copier ou partager le code-barre.
-    // Évite d'ajouter expo-clipboard pour un cas marginal.
-    await Share.share({ message: release.barcode });
-  };
 
   return (
-    <View className="overflow-hidden rounded-xl bg-bg-elevated">
-      {/* 2 zones cliquables distinctes (pas de Pressable-in-Pressable, mal supporté
-       * par RN) : la cover ouvre le lightbox, le reste toggle l'expansion. */}
-      <View className="flex-row items-stretch gap-3 p-3">
-        {/* Front cover thumbnail — clic = ouvre lightbox */}
+    <View
+      className="rounded-xl"
+      style={{
+        backgroundColor: colors.bgElevated,
+        borderWidth: 1,
+        borderColor: colors.bgDivider,
+      }}
+    >
+      <View className="flex-row items-start gap-4 p-4">
+        {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
+         * les covers de cette release. */}
         <Pressable
           onPress={() => {
             if (allCovers.length > 0) onOpenLightbox(allCovers, 0);
           }}
           disabled={allCovers.length === 0}
           style={{
-            width: 80,
-            height: 112,
+            width: COVER_W,
+            height: COVER_H,
             borderRadius: 6,
             overflow: "hidden",
             backgroundColor: colors.bg,
+            // Légère ombre portée pour que la cover se détache de la card —
+            // contribution au look "premium". RN gère shadow* sur iOS, et
+            // elevation sur Android.
+            shadowColor: "#000",
+            shadowOpacity: 0.25,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 2 },
+            elevation: 4,
           }}
           accessibilityLabel={
             front?.image ? `Voir la jaquette ${gameName} en grand` : "Aucune jaquette disponible"
@@ -92,118 +81,43 @@ export function ReleaseCard({
           {front?.image ? (
             <Image
               source={{ uri: front.image }}
-              style={{ width: 80, height: 112 }}
+              style={{ width: COVER_W, height: COVER_H }}
               contentFit="cover"
             />
           ) : null}
         </Pressable>
 
-        {/* Zone meta + chevron — clic = toggle expansion */}
-        <Pressable
-          onPress={toggleExpanded}
-          className="flex-1 flex-row items-center gap-2"
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-        >
-          <View className="flex-1">
-            <View className="flex-row items-center gap-2">
-              <Text className="flex-1 font-semibold text-text" numberOfLines={1}>
-                {editionLabel ?? "Édition standard"}
-              </Text>
-              {release.status && release.status !== "RELEASED" ? (
-                <View className="rounded bg-bg px-1.5 py-0.5">
-                  <Text className="text-text-dim text-xs">
-                    {RELEASE_STATUS_LABELS[release.status] ?? release.status}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
-              <Text className="text-text-muted text-xs">{year ?? "TBA"}</Text>
-              {!release.is_worldwide ? (
-                <>
-                  <Text className="text-text-muted text-xs">·</Text>
-                  <GeoBadge release={release} countriesByCode={countriesByCode} />
-                </>
-              ) : null}
-            </View>
-          </View>
-
-          <Animated.View style={chevronStyle}>
-            <ChevronDown size={18} color={colors.textDim} />
-          </Animated.View>
-        </Pressable>
-      </View>
-
-      {expanded ? (
-        <View className="border-bg border-t">
-          {/* Section 1 : Informations */}
-          <View className="px-3 pt-3 pb-3">
-            <Text className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
-              Informations
+        <View className="flex-1">
+          <View className="flex-row items-center gap-2">
+            <Text className="flex-1 font-medium text-base text-text" numberOfLines={1}>
+              {editionLabel ?? "Édition standard"}
             </Text>
-            <View className="gap-1.5">
-              <View className="flex-row flex-wrap items-baseline gap-x-2">
-                <Text className="text-sm text-text-dim">Sortie le</Text>
-                <Text className="text-sm text-text">{formattedDate}</Text>
+            {release.status && release.status !== "RELEASED" ? (
+              <View className="rounded bg-bg px-1.5 py-0.5">
+                <Text className="text-text-dim text-xs">
+                  {RELEASE_STATUS_LABELS[release.status] ?? release.status}
+                </Text>
               </View>
-              {!release.is_worldwide ? (
-                <View className="flex-row flex-wrap items-baseline gap-x-2">
-                  <Text className="text-sm text-text-dim">Pays</Text>
-                  <View className="flex-row items-center">
-                    <GeoBadge release={release} countriesByCode={countriesByCode} />
-                  </View>
-                </View>
-              ) : null}
-              {release.barcode ? (
-                <View className="flex-row flex-wrap items-baseline gap-x-2">
-                  <Text className="text-sm text-text-dim">EAN</Text>
-                  <Pressable
-                    onPress={handleShareBarcode}
-                    accessibilityLabel="Partager le code-barre"
-                  >
-                    <Text selectable className="font-mono text-sm text-text">
-                      {release.barcode}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
+            ) : null}
           </View>
 
-          {/* Section 2 : Jaquettes */}
-          {allCovers.length > 0 ? (
-            <View className="border-bg border-t px-3 pt-3 pb-3">
-              <Text className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
-                Jaquettes ({allCovers.length})
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {allCovers.map((c, i) => (
-                  <Pressable
-                    key={c.url}
-                    onPress={() => onOpenLightbox(allCovers, i)}
-                    style={{
-                      width: 80,
-                      height: 112,
-                      borderRadius: 6,
-                      overflow: "hidden",
-                      backgroundColor: colors.bg,
-                    }}
-                    accessibilityLabel={`${COVER_TYPE_LABELS[c.type] ?? c.type} (toucher pour zoomer)`}
-                  >
-                    <Image
-                      source={{ uri: c.url }}
-                      style={{ width: 80, height: 112 }}
-                      contentFit="cover"
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+          <View className="mt-2 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            <Text className="text-sm text-text-muted">{year ?? "TBA"}</Text>
+            {!release.is_worldwide ? (
+              <>
+                <Text className="text-sm text-text-dim">·</Text>
+                <GeoBadge release={release} countriesByCode={countriesByCode} />
+              </>
+            ) : null}
+          </View>
+
+          {release.barcode ? (
+            <Text className="mt-2 font-mono text-text-dim text-xs tracking-wide" numberOfLines={1}>
+              EAN {release.barcode}
+            </Text>
           ) : null}
         </View>
-      ) : null}
+      </View>
     </View>
   );
 }
@@ -226,10 +140,12 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
           style={{ width: 14, height: 10, borderRadius: 1 }}
           contentFit="cover"
         />
-        <Text className="text-text-muted text-xs">{release.matching_group.name}</Text>
+        <Text className="text-sm text-text-muted">{release.matching_group.name}</Text>
       </View>
     );
   }
+  // Drapeaux pays individuels. Si l'image Country.flag n'est pas uploadée,
+  // fallback sur l'emoji Unicode → toujours visuel, jamais de texte brut.
   const codes = release.countries ?? [];
   return (
     <View className="flex-row flex-wrap items-center gap-1">
@@ -243,8 +159,13 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
             contentFit="cover"
           />
         ) : (
-          <Text key={code} className="text-text-dim text-xs">
-            {code}
+          <Text
+            key={code}
+            accessibilityLabel={country?.name ?? code}
+            className="text-base"
+            style={{ lineHeight: 16 }}
+          >
+            {countryFlagEmoji(code)}
           </Text>
         );
       })}
