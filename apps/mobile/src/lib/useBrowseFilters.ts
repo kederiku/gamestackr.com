@@ -55,17 +55,6 @@ interface UseBrowseFiltersReturn {
   removeOne: (kind: RemovableKind, id?: number) => void;
   clearAll: () => void;
 
-  // ---- Compat legacy (transitional, supprimé en C10) ----
-  genreIds: number[];
-  tagIds: number[];
-  franchiseId: number | undefined;
-  ordering: Ordering;
-  toggleGenre: (id: number) => void;
-  toggleTag: (id: number) => void;
-  setFranchiseId: (id: number | undefined) => void;
-  toggleOrdering: () => void;
-  clearAllFilters: () => void;
-
   // ---- PENDING (édité dans la sheet, bufferisé) ----
   pending: FilterState;
   togglePendingGenre: (id: number) => void;
@@ -278,23 +267,6 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
 
   const hasPendingChanges = !statesEqual(pending, applied);
 
-  // ---- Compat legacy (live mutators, supprimés en C10) ----
-  const toggleGenre = useCallback((id: number) => {
-    setApplied((s) => ({ ...s, genreIds: toggleId(s.genreIds, id) }));
-  }, []);
-  const toggleTag = useCallback((id: number) => {
-    setApplied((s) => ({ ...s, tagIds: toggleId(s.tagIds, id) }));
-  }, []);
-  const setFranchiseId = useCallback((id: number | undefined) => {
-    setApplied((s) => ({ ...s, franchiseId: id }));
-  }, []);
-  const toggleOrdering = useCallback(() => {
-    setApplied((s) => ({
-      ...s,
-      ordering: s.ordering === "-created_at" ? "name" : "-created_at",
-    }));
-  }, []);
-
   return {
     applied,
     filters,
@@ -314,16 +286,5 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
     syncPendingFromApplied,
     apply,
     hasPendingChanges,
-
-    // Compat legacy (utilisé par browse.tsx avant C10)
-    genreIds: applied.genreIds,
-    tagIds: applied.tagIds,
-    franchiseId: applied.franchiseId,
-    ordering: applied.ordering,
-    toggleGenre,
-    toggleTag,
-    setFranchiseId,
-    toggleOrdering,
-    clearAllFilters: clearAll,
   };
 }

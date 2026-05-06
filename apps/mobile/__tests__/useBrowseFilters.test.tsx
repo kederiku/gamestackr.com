@@ -34,19 +34,19 @@ describe("useBrowseFilters (mobile)", () => {
   it("démarre vide quand aucun query param", () => {
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
     expect(result.current.search).toBe("");
-    expect(result.current.genreIds).toEqual([]);
-    expect(result.current.tagIds).toEqual([]);
-    expect(result.current.franchiseId).toBeUndefined();
-    expect(result.current.ordering).toBe("-created_at");
+    expect(result.current.applied.genreIds).toEqual([]);
+    expect(result.current.applied.tagIds).toEqual([]);
+    expect(result.current.applied.franchiseId).toBeUndefined();
+    expect(result.current.applied.ordering).toBe("-created_at");
     expect(result.current.hasActiveFilters).toBe(false);
   });
 
   it("hydrate genre / franchise / tag depuis useLocalSearchParams", () => {
     mockParams = { genre: "3", franchise: "7", tag: "11" };
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    expect(result.current.genreIds).toEqual([3]);
-    expect(result.current.franchiseId).toBe(7);
-    expect(result.current.tagIds).toEqual([11]);
+    expect(result.current.applied.genreIds).toEqual([3]);
+    expect(result.current.applied.franchiseId).toBe(7);
+    expect(result.current.applied.tagIds).toEqual([11]);
     expect(result.current.hasActiveFilters).toBe(true);
   });
 
@@ -66,33 +66,14 @@ describe("useBrowseFilters (mobile)", () => {
     expect(onHydrate).toHaveBeenCalled();
   });
 
-  it("toggleGenre ajoute / retire l'id", () => {
-    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    act(() => result.current.toggleGenre(5));
-    expect(result.current.genreIds).toEqual([5]);
-    act(() => result.current.toggleGenre(8));
-    expect(result.current.genreIds).toEqual([5, 8]);
-    act(() => result.current.toggleGenre(5));
-    expect(result.current.genreIds).toEqual([8]);
-  });
-
-  it("toggleOrdering bascule entre -created_at et name", () => {
-    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    expect(result.current.ordering).toBe("-created_at");
-    act(() => result.current.toggleOrdering());
-    expect(result.current.ordering).toBe("name");
-    act(() => result.current.toggleOrdering());
-    expect(result.current.ordering).toBe("-created_at");
-  });
-
-  it("clearAllFilters réinitialise tout", () => {
+  it("clearAll réinitialise tout", () => {
     mockParams = { genre: "3", franchise: "7", tag: "11" };
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
     expect(result.current.hasActiveFilters).toBe(true);
-    act(() => result.current.clearAllFilters());
-    expect(result.current.genreIds).toEqual([]);
-    expect(result.current.franchiseId).toBeUndefined();
-    expect(result.current.tagIds).toEqual([]);
+    act(() => result.current.clearAll());
+    expect(result.current.applied.genreIds).toEqual([]);
+    expect(result.current.applied.franchiseId).toBeUndefined();
+    expect(result.current.applied.tagIds).toEqual([]);
     expect(result.current.search).toBe("");
     expect(result.current.hasActiveFilters).toBe(false);
   });
@@ -100,9 +81,9 @@ describe("useBrowseFilters (mobile)", () => {
   it("ignore les query params invalides", () => {
     mockParams = { genre: "abc", franchise: "", tag: "42" };
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    expect(result.current.genreIds).toEqual([]);
-    expect(result.current.franchiseId).toBeUndefined();
-    expect(result.current.tagIds).toEqual([42]);
+    expect(result.current.applied.genreIds).toEqual([]);
+    expect(result.current.applied.franchiseId).toBeUndefined();
+    expect(result.current.applied.tagIds).toEqual([42]);
   });
 
   it("pending part de applied et accumule sans toucher applied", () => {

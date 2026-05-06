@@ -1,7 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react-native";
-import { useCallback, useMemo, useRef } from "react";
+import { SearchX, SlidersHorizontal } from "lucide-react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -12,16 +12,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
+import { useGamesInfinite } from "@/api/queries";
 import { Button } from "@/components/Button";
+import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
+import { FilterSheet } from "@/components/browse/FilterSheet";
+import { SortMenu } from "@/components/browse/SortMenu";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
-import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
-import { TagFilterChips } from "@/components/TagFilterChips";
-import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
+import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function BrowseScreen() {
@@ -29,107 +30,53 @@ export default function BrowseScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
   const listRef = useRef<FlatList<components["schemas"]["Game"]>>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   // Scroll-to-top à chaque hydration depuis un chip externe (fiche Detail).
   const scrollToTop = useCallback(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
 
-  const {
-    search,
-    setSearch,
-    genreIds,
-    toggleGenre,
-    franchiseId,
-    setFranchiseId,
-    tagIds,
-    toggleTag,
-    ordering,
-    toggleOrdering,
-    clearAllFilters,
-    filters,
-    hasActiveFilters,
-  } = useBrowseFilters({ onParamsHydrated: scrollToTop });
-
-  const { data: genres } = useGenres();
-  const { data: franchises } = useFranchises();
-  const { data: tags } = useTags();
+  const filters = useBrowseFilters({ onParamsHydrated: scrollToTop });
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, refetch, isRefetching } =
-    useGamesInfinite(filters);
+    useGamesInfinite(filters.filters);
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
-
-  const franchiseName = useMemo(
-    () => franchises?.find((f) => f.id === franchiseId)?.name,
-    [franchises, franchiseId],
-  );
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
       <View className="px-4 pt-2 pb-3">
         <Text className="mb-3 font-bold text-2xl text-text">Explorer</Text>
-        <SearchBar value={search} onChangeText={setSearch} placeholder="Rechercher un jeu" />
-        <View className="mt-3 flex-row items-center justify-between">
+        <SearchBar
+          value={filters.search}
+          onChangeText={filters.setSearch}
+          placeholder="Rechercher un jeu"
+        />
+        <View className="mt-3 flex-row items-center justify-between gap-2">
           <Text className="text-sm text-text-muted">
             {games.length} jeu{games.length > 1 ? "x" : ""}
             {hasNextPage ? "+" : ""}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Trier par ${ordering === "-created_at" ? "alphabétique" : "récents"}`}
-            onPress={toggleOrdering}
-            className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
-          >
-            {ordering === "-created_at" ? (
-              <Clock size={14} color={colors.text} strokeWidth={2} />
-            ) : (
-              <ArrowDownAZ size={14} color={colors.text} strokeWidth={2} />
-            )}
-            <Text className="font-medium text-sm text-text">
-              {ordering === "-created_at" ? "Récents" : "A → Z"}
-            </Text>
-          </Pressable>
-        </View>
-        <View className="mt-3 flex-row flex-wrap items-center gap-2">
-          {franchiseId !== undefined ? (
+          <View className="flex-row items-center gap-2">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Retirer le filtre franchise ${franchiseName ?? franchiseId}`}
-              onPress={() => setFranchiseId(undefined)}
-              className="flex-row items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 active:opacity-70"
+              accessibilityLabel="Ouvrir les filtres"
+              onPress={() => setSheetOpen(true)}
+              className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
             >
-              <Text className="font-semibold text-accent text-xs uppercase tracking-wider">
-                Franchise
-              </Text>
-              <Text className="font-medium text-sm text-text">{franchiseName ?? franchiseId}</Text>
-              <X size={14} color={colors.text} strokeWidth={2.5} />
+              <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
+              <Text className="font-medium text-sm text-text">Filtres</Text>
             </Pressable>
-          ) : null}
-          {hasActiveFilters ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Effacer tous les filtres"
-              onPress={clearAllFilters}
-              className="px-1 py-1.5 active:opacity-60"
-            >
-              <Text className="font-medium text-sm text-text-muted underline">
-                Effacer tous les filtres
-              </Text>
-            </Pressable>
-          ) : null}
+            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+          </View>
         </View>
+        {filters.hasActiveFilters ? (
+          <View className="mt-3">
+            <ActiveFiltersBar filters={filters} />
+          </View>
+        ) : null}
       </View>
-      {genres && genres.length > 0 ? (
-        <View className="mb-2">
-          <GenreFilterChips genres={genres} selectedIds={genreIds} onToggle={toggleGenre} />
-        </View>
-      ) : null}
-      {tags && tags.length > 0 ? (
-        <View className="mb-2">
-          <TagFilterChips tags={tags} selectedIds={tagIds} onToggle={toggleTag} />
-        </View>
-      ) : null}
       <FlatList
         ref={listRef}
         data={games}
@@ -152,9 +99,6 @@ export default function BrowseScreen() {
         }}
         onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
         onEndReachedThreshold={0.5}
-        // Perf : sans ces flags, RN render tous les items au mount et la
-        // grille se dégrade au-delà de 30 jeux (catalogue complet > 100).
-        // initialNumToRender=8 ≈ 1 viewport iPhone (4 rows × 2 cols).
         windowSize={5}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
@@ -175,16 +119,16 @@ export default function BrowseScreen() {
               icon={SearchX}
               title="Aucun jeu trouvé"
               description={
-                hasActiveFilters
+                filters.hasActiveFilters
                   ? "Essayez avec d'autres mots-clés ou retirez des filtres."
                   : "Le catalogue est vide pour l'instant."
               }
               action={
-                hasActiveFilters ? (
+                filters.hasActiveFilters ? (
                   <Button
                     label="Effacer les filtres"
                     variant="secondary"
-                    onPress={clearAllFilters}
+                    onPress={filters.clearAll}
                   />
                 ) : undefined
               }
@@ -200,6 +144,7 @@ export default function BrowseScreen() {
         }
         showsVerticalScrollIndicator={false}
       />
+      <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </SafeAreaView>
   );
 }
