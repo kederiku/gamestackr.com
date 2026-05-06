@@ -22,7 +22,7 @@ interface ChipsSectionProps {
 export function ChipsSection({ title, items, onSelect }: ChipsSectionProps) {
   if (items.length === 0) return null;
   return (
-    <section className="mt-5">
+    <section>
       <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
         {title}
       </h2>

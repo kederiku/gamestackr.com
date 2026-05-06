@@ -20,7 +20,7 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
       {ageRatings.map((r) => (
         <span
           key={`${r.age_rating.organization}-${r.age_rating.code}`}
-          className="inline-flex items-center gap-1 rounded bg-bg-elevated px-1.5 py-0.5 text-text-muted text-xs"
+          className="inline-flex items-center gap-1 rounded bg-bg-elevated/60 px-1.5 py-0.5 text-text-muted text-xs ring-1 ring-bg-divider/40"
           title={`${r.age_rating.organization} ${r.age_rating.code}`}
         >
           {r.age_rating.image ? (

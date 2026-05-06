@@ -37,9 +37,11 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   if (playlists.length === 0) return null;
 
   return (
-    <section className="mt-7">
+    <section>
       <header className="mb-3 flex items-center justify-between">
-        <h2 className="font-bold text-lg text-text">Let's play</h2>
+        <h2 className="font-semibold text-text-muted text-xs uppercase tracking-wider">
+          Let's play
+        </h2>
         <button
           type="button"
           onClick={() => setSort((s) => (s === "recent" ? "alpha" : "recent"))}

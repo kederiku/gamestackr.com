@@ -1,6 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { Chip } from "./Chip";
 import { ChipsSection } from "./ChipsSection";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -26,7 +27,7 @@ export function TabAbout({ game }: TabAboutProps) {
   const hiddenTagsCount = allTags.length - visibleTags.length;
 
   return (
-    <div>
+    <div className="space-y-5">
       <ChipsSection
         title="Genres"
         items={(game.genres ?? []).map((g) => ({ id: g.id, label: g.name }))}
@@ -38,44 +39,33 @@ export function TabAbout({ game }: TabAboutProps) {
         onSelect={(f) => navigate(`/browse?franchise=${f.id}`)}
       />
       {allTags.length > 0 ? (
-        <section className="mt-5">
+        <section>
           <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
             Tags
           </h2>
           <div className="flex flex-wrap gap-2">
             {visibleTags.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => navigate(`/browse?tag=${t.id}`)}
-                className="rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-              >
-                {t.label}
-              </button>
+              <Chip key={t.id} label={t.label} onClick={() => navigate(`/browse?tag=${t.id}`)} />
             ))}
             {hiddenTagsCount > 0 ? (
-              <button
-                type="button"
+              <Chip
+                label={`+${hiddenTagsCount} autres`}
                 onClick={() => setTagsExpanded(true)}
-                className="rounded-full bg-bg-elevated px-3 py-1.5 font-medium text-sm text-text-muted transition-colors hover:bg-bg-hover"
-              >
-                +{hiddenTagsCount} autres
-              </button>
+                className="bg-bg-elevated text-text-muted hover:bg-bg-chip"
+              />
             ) : tagsExpanded && allTags.length > TAGS_COLLAPSED_LIMIT ? (
-              <button
-                type="button"
+              <Chip
+                label="Réduire"
                 onClick={() => setTagsExpanded(false)}
-                className="rounded-full bg-bg-elevated px-3 py-1.5 font-medium text-sm text-text-muted transition-colors hover:bg-bg-hover"
-              >
-                Réduire
-              </button>
+                className="bg-bg-elevated text-text-muted hover:bg-bg-chip"
+              />
             ) : null}
           </div>
         </section>
       ) : null}
 
       {developers.length > 0 || publishers.length > 0 ? (
-        <section className="mt-5">
+        <section>
           <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
             Studio & éditeur
           </h2>
@@ -120,7 +110,7 @@ export function TabAbout({ game }: TabAboutProps) {
       ) : null}
 
       {game.children && game.children.length > 0 ? (
-        <section className="mt-5">
+        <section>
           <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
             DLC & extensions
           </h2>
@@ -130,7 +120,7 @@ export function TabAbout({ game }: TabAboutProps) {
                 <button
                   type="button"
                   onClick={() => navigate(`/games/${c.slug}`)}
-                  className="rounded-lg bg-bg-elevated px-3 py-2 text-sm transition-colors hover:bg-bg-hover"
+                  className="rounded-lg bg-bg-elevated/60 px-3 py-2 text-sm ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated"
                 >
                   <span className="font-medium text-text">{c.name}</span>
                   {c.category !== "MAIN_GAME" ? (

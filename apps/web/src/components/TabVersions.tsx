@@ -78,7 +78,7 @@ export function TabVersions({ game }: TabVersionsProps) {
             {game.age_ratings.map((r) => (
               <div
                 key={`${r.age_rating.organization}-${r.age_rating.code}`}
-                className="flex items-start gap-3 rounded-xl bg-bg-elevated p-3"
+                className="flex items-start gap-3 rounded-xl bg-bg-elevated/60 p-3 ring-1 ring-bg-divider/40"
               >
                 {r.age_rating.image ? (
                   <img

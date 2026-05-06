@@ -61,9 +61,9 @@ export default function GameDetailRoute() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="mx-auto mt-10 max-w-4xl"
+          className="mx-auto mt-8 max-w-4xl"
         >
-          <h2 className="mb-3 px-4 font-bold text-lg text-text sm:px-6 lg:px-8">
+          <h2 className="mb-3 px-4 font-semibold text-text-muted text-xs uppercase tracking-wider sm:px-6 lg:px-8">
             Plus de {primaryFranchise.name}
           </h2>
           <Carousel games={otherFranchiseGames} />
