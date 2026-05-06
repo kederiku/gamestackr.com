@@ -94,7 +94,15 @@ export default function BrowseRoute() {
             />
           ))}
         </div>
-        <div ref={sentinelRef} className="h-1" />
+        {/* role="status" + aria-live : annonce le chargement de la page
+            suivante aux screen readers. */}
+        <div
+          ref={sentinelRef}
+          role="status"
+          aria-live="polite"
+          aria-label="Chargement de plus de jeux"
+          className="h-1"
+        />
         {isFetchingNextPage ? (
           <div className="flex justify-center py-8">
             <LoadingSpinner size="sm" />

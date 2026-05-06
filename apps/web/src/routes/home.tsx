@@ -49,7 +49,16 @@ export default function HomeRoute() {
           {visibleRows.map((row) => (
             <HomeRow key={row.key} row={row} />
           ))}
-          <div ref={sentinelRef} className="h-1" />
+          {/* role="status" + aria-live : annonce aux screen readers quand
+              le sentinel est visible et déclenche le chargement de plus de
+              rows. Hauteur 1px purement technique (pas de contenu visuel). */}
+          <div
+            ref={sentinelRef}
+            role="status"
+            aria-live="polite"
+            aria-label="Chargement de nouvelles rangées"
+            className="h-1"
+          />
         </>
       )}
     </div>
