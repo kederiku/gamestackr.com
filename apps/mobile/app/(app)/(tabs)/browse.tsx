@@ -1,8 +1,7 @@
-import { requireSlug, useDebounced } from "@gamestackr/api-client";
+import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { useLocalSearchParams } from "expo-router";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -21,108 +20,50 @@ import { GenreFilterChips } from "@/components/GenreFilterChips";
 import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
 import { TagFilterChips } from "@/components/TagFilterChips";
-import { useToast } from "@/components/Toast";
+import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
 
-type Ordering = "name" | "-created_at";
-
-function parseIdParam(raw: string | undefined): number | undefined {
-  if (!raw) return undefined;
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 export default function BrowseScreen() {
-  const params = useLocalSearchParams<{ genre?: string; franchise?: string; tag?: string }>();
-  const toast = useToast();
   const colors = useColors();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
-
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounced(search, 500);
-  const [genreIds, setGenreIds] = useState<number[]>([]);
-  const [franchiseId, setFranchiseId] = useState<number | undefined>(undefined);
-  const [tagIds, setTagIds] = useState<number[]>([]);
-  const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const listRef = useRef<FlatList<components["schemas"]["Game"]>>(null);
 
-  // Hydrate les filtres depuis les params URL au mount, ou quand on revient
-  // sur Browse via un chip Detail (router.push avec nouveaux params).
-  // Scroll-to-top à chaque changement de params pour ne pas rester au milieu
-  // d'une grille déjà scrollée.
-  useEffect(() => {
-    const id = parseIdParam(params.genre);
-    if (id !== undefined) {
-      setGenreIds([id]);
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }
-  }, [params.genre]);
+  // Scroll-to-top à chaque hydration depuis un chip externe (fiche Detail).
+  const scrollToTop = useCallback(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, []);
 
-  useEffect(() => {
-    const id = parseIdParam(params.franchise);
-    if (id !== undefined) {
-      setFranchiseId(id);
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }
-  }, [params.franchise]);
-
-  useEffect(() => {
-    const id = parseIdParam(params.tag);
-    if (id !== undefined) {
-      setTagIds([id]);
-      listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    }
-  }, [params.tag]);
+  const {
+    search,
+    setSearch,
+    genreIds,
+    toggleGenre,
+    franchiseId,
+    setFranchiseId,
+    tagIds,
+    toggleTag,
+    ordering,
+    toggleOrdering,
+    clearAllFilters,
+    filters,
+    hasActiveFilters,
+  } = useBrowseFilters({ onParamsHydrated: scrollToTop });
 
   const { data: genres } = useGenres();
   const { data: franchises } = useFranchises();
   const { data: tags } = useTags();
-
-  const filters = useMemo(
-    () => ({
-      search: debouncedSearch || undefined,
-      genres: genreIds.length > 0 ? genreIds : undefined,
-      franchise: franchiseId,
-      tags: tagIds.length > 0 ? tagIds : undefined,
-      ordering,
-    }),
-    [debouncedSearch, genreIds, franchiseId, tagIds, ordering],
-  );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, refetch, isRefetching } =
     useGamesInfinite(filters);
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
-  const toggleGenre = (id: number) =>
-    setGenreIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-    );
-
-  const toggleTag = (id: number) =>
-    setTagIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-    );
-
-  const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
-
   const franchiseName = useMemo(
     () => franchises?.find((f) => f.id === franchiseId)?.name,
     [franchises, franchiseId],
   );
-
-  const hasActiveFilters =
-    search.length > 0 || genreIds.length > 0 || franchiseId !== undefined || tagIds.length > 0;
-
-  const clearAllFilters = () => {
-    setSearch("");
-    setGenreIds([]);
-    setFranchiseId(undefined);
-    setTagIds([]);
-    toast.show("Filtres effacés", "success");
-  };
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
@@ -135,6 +76,8 @@ export default function BrowseScreen() {
             {hasNextPage ? "+" : ""}
           </Text>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Trier par ${ordering === "-created_at" ? "alphabétique" : "récents"}`}
             onPress={toggleOrdering}
             className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
           >
@@ -151,6 +94,8 @@ export default function BrowseScreen() {
         <View className="mt-3 flex-row flex-wrap items-center gap-2">
           {franchiseId !== undefined ? (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Retirer le filtre franchise ${franchiseName ?? franchiseId}`}
               onPress={() => setFranchiseId(undefined)}
               className="flex-row items-center gap-2 rounded-full bg-accent-muted/30 px-3 py-1.5 active:opacity-70"
             >
@@ -162,7 +107,12 @@ export default function BrowseScreen() {
             </Pressable>
           ) : null}
           {hasActiveFilters ? (
-            <Pressable onPress={clearAllFilters} className="px-1 py-1.5 active:opacity-60">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Effacer tous les filtres"
+              onPress={clearAllFilters}
+              className="px-1 py-1.5 active:opacity-60"
+            >
               <Text className="font-medium text-sm text-text-muted underline">
                 Effacer tous les filtres
               </Text>
