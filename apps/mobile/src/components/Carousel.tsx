@@ -1,4 +1,4 @@
-import { requireSlug } from "@gamestackr/api-client";
+import { getLoopSnapOffset, requireSlug, useTripleBuffer } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
@@ -25,10 +25,14 @@ interface CarouselProps {
   isLoading?: boolean;
   /** Appelée quand l'utilisateur approche du bord droit (~80%) ET qu'il y a une page suivante. */
   onLoadMore?: () => void;
-  /** True tant qu'il y a une page suivante. False = active le seamless loop (triple-buffer). */
+  /** True tant qu'il y a une page suivante. */
   hasNextPage?: boolean;
   /** Bloque le déclenchement multiple de onLoadMore en parallèle. */
   isFetchingNextPage?: boolean;
+  /** Active le seamless loop (triple-buffer) quand la pagination est épuisée
+   *  ou absente. Default false : les listes statiques (ex: jeux d'une franchise
+   *  sur la fiche détail) ne doivent pas boucler. */
+  loop?: boolean;
 }
 
 const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 50 };
@@ -42,11 +46,13 @@ function pickLibraryAsset(assets: Asset[] | undefined): Asset | undefined {
  * 1. **Pagination** (`hasNextPage === true`) : FlatList standard. À 80%
  *    scrollé, déclenche `onLoadMore` pour pré-fetch silencieux.
  * 2. **Seamless loop** (`!hasNextPage`) : data est `[...games, ...games, ...games]`
- *    (triple-buffer). FlatList démarre au début du 2e bloc. À la **fin du
- *    momentum** (`onMomentumScrollEnd`), si on a dépassé le 2e bloc, on snap
- *    silencieusement (`scrollToOffset` sans animation) à la même position
- *    visuelle dans le bloc précédent → loop infini sans saut. On évite le snap
- *    mid-scroll qui interrompait le momentum natif et faisait blanc à l'écran.
+ *    (triple-buffer partagé via `useTripleBuffer`). FlatList démarre au début
+ *    du 2e bloc dès que le contentSize est connu (`onContentSizeChange`). À la
+ *    fin du momentum (ou du drag pour les flicks lents), si on a dépassé le 2e
+ *    bloc, on snap silencieusement (`scrollToOffset` sans animation) à la même
+ *    position visuelle dans le bloc précédent → loop infini sans saut visible.
+ *    On évite le snap mid-scroll qui interrompait le momentum natif et faisait
+ *    blanc à l'écran.
  *
  * On n'utilise volontairement pas `react-native-reanimated-carousel` : cette
  * lib est conçue pour des carrousels page-par-page (1 item dominant à la fois),
@@ -58,6 +64,7 @@ export function Carousel({
   onLoadMore,
   hasNextPage = false,
   isFetchingNextPage = false,
+  loop = false,
 }: CarouselProps) {
   const listRef = useRef<FlatList<Game>>(null);
   const gamesRef = useRef(games);
@@ -66,10 +73,12 @@ export function Carousel({
   const hasNextPageRef = useRef(hasNextPage);
   const isFetchingNextPageRef = useRef(isFetchingNextPage);
   const isLoopingRef = useRef(false);
+  // Snap initial : on attend que le contentSize soit connu (onContentSizeChange).
+  // Plus robuste qu'un setTimeout 0, qui pouvait fire avant que FlatList ait
+  // mesuré ses items et placer le scroll à 0 au lieu du début du 2e bloc.
+  const initialSnapDone = useRef(false);
 
-  const isLooping = !hasNextPage && games.length > 0;
-  const renderedData = isLooping ? [...games, ...games, ...games] : games;
-  const blockSize = games.length;
+  const { renderedItems, blockSize, isLooping } = useTripleBuffer(games, loop && !hasNextPage);
 
   useEffect(() => {
     gamesRef.current = games;
@@ -81,6 +90,12 @@ export function Carousel({
     isFetchingNextPageRef.current = isFetchingNextPage;
     isLoopingRef.current = isLooping;
   }, [onLoadMore, hasNextPage, isFetchingNextPage, isLooping]);
+
+  // Reset le flag de snap initial quand on change de set ou qu'on sort du loop.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps non lues dans le body — on s'en sert juste comme triggers de re-run
+  useEffect(() => {
+    initialSnapDone.current = false;
+  }, [isLooping, blockSize]);
 
   // Prefetch d'images : refs stables (changer onViewableItemsChanged à chaud
   // throw un warning RN). Inchangé du comportement existant.
@@ -102,22 +117,19 @@ export function Carousel({
     if (urls.length > 0) Image.prefetch(urls);
   }).current;
 
-  // Snap au début du 2e bloc à l'activation du loop. setTimeout 0 pour
-  // attendre que FlatList ait calculé son contentSize.
-  useEffect(() => {
-    if (!isLooping || blockSize === 0) return;
-    const offset = blockSize * ITEM_LENGTH;
-    const t = setTimeout(() => {
-      listRef.current?.scrollToOffset({ offset, animated: false });
-    }, 0);
-    return () => clearTimeout(t);
-  }, [isLooping, blockSize]);
+  const handleContentSizeChange = (width: number) => {
+    if (!isLoopingRef.current || initialSnapDone.current) return;
+    const blockWidth = blockSize * ITEM_LENGTH;
+    if (width <= 0 || blockWidth <= 0) return;
+    listRef.current?.scrollToOffset({ offset: blockWidth, animated: false });
+    initialSnapDone.current = true;
+  };
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     // Pré-fetch (mode pagination uniquement). Le snap silent du seamless loop
-    // est déplacé vers onMomentumScrollEnd : faire scrollToOffset mid-momentum
-    // interrompt le geste natif et provoque un blanc le temps que FlatList
-    // recompute sa render window.
+    // est déplacé vers onMomentumScrollEnd / onScrollEndDrag : faire scrollToOffset
+    // mid-momentum interrompt le geste natif et provoque un blanc le temps que
+    // FlatList recompute sa render window.
     if (isLoopingRef.current) return;
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const totalWidth = contentSize.width;
@@ -132,15 +144,14 @@ export function Carousel({
     }
   };
 
-  const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  // Snap silent du seamless loop. Branché à la fois sur onMomentumScrollEnd
+  // (cas standard : flick avec inertie) et onScrollEndDrag (cas où l'utilisateur
+  // lâche sans imprimer de momentum, où onMomentumScrollEnd ne fire pas).
+  const handleScrollSettled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!isLoopingRef.current || blockSize === 0) return;
-    const offsetX = e.nativeEvent.contentOffset.x;
     const blockWidth = blockSize * ITEM_LENGTH;
-    if (offsetX >= 2 * blockWidth) {
-      listRef.current?.scrollToOffset({ offset: offsetX - blockWidth, animated: false });
-    } else if (offsetX <= 0) {
-      listRef.current?.scrollToOffset({ offset: blockWidth, animated: false });
-    }
+    const target = getLoopSnapOffset(e.nativeEvent.contentOffset.x, blockWidth);
+    if (target !== null) listRef.current?.scrollToOffset({ offset: target, animated: false });
   };
 
   if (isLoading && games.length === 0) {
@@ -157,7 +168,7 @@ export function Carousel({
     <FlatList
       ref={listRef}
       horizontal
-      data={renderedData}
+      data={renderedItems}
       // Key composite : en mode loop on rend 3× le même array, donc l'id seul
       // n'est pas unique. On préfixe avec l'index global.
       keyExtractor={(item, index) => `${index}-${item.id}`}
@@ -181,7 +192,9 @@ export function Carousel({
       maxToRenderPerBatch={8}
       onScroll={handleScroll}
       scrollEventThrottle={32}
-      onMomentumScrollEnd={handleMomentumEnd}
+      onMomentumScrollEnd={handleScrollSettled}
+      onScrollEndDrag={handleScrollSettled}
+      onContentSizeChange={handleContentSizeChange}
       getItemLayout={(_, index) => ({
         length: ITEM_LENGTH,
         offset: ITEM_LENGTH * index,

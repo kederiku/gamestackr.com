@@ -1,4 +1,4 @@
-import { requireSlug } from "@gamestackr/api-client";
+import { getLoopSnapOffset, requireSlug, useTripleBuffer } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -14,10 +14,14 @@ interface CarouselProps {
   isLoading?: boolean;
   /** Appelée quand l'utilisateur approche du bord droit (~80%) ET qu'il y a une page suivante. */
   onLoadMore?: () => void;
-  /** True tant qu'il y a une page suivante. False = active le seamless loop (triple-buffer). */
+  /** True tant qu'il y a une page suivante. */
   hasNextPage?: boolean;
   /** Bloque le déclenchement multiple de onLoadMore en parallèle. */
   isFetchingNextPage?: boolean;
+  /** Active le seamless loop (triple-buffer) quand la pagination est épuisée
+   *  ou absente. Default false : les listes statiques (ex: jeux d'une franchise
+   *  sur la fiche détail) ne doivent pas boucler. */
+  loop?: boolean;
 }
 
 /** Carrousel horizontal avec deux modes :
@@ -39,14 +43,19 @@ export function Carousel({
   onLoadMore,
   hasNextPage = false,
   isFetchingNextPage = false,
+  loop = false,
 }: CarouselProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
-  // Active le triple-buffer une fois la pagination terminée.
-  const isLooping = !hasNextPage && games.length > 0;
-  const renderedGames = isLooping ? [...games, ...games, ...games] : games;
+  // Triple-buffer partagé avec le Carousel mobile (data prep mémoïsé).
+  // Le loop ne s'active que si la prop `loop` est true ET la pagination est
+  // épuisée (`!hasNextPage`).
+  const { renderedItems: renderedGames, isLooping } = useTripleBuffer(
+    games,
+    loop && !hasNextPage,
+  );
 
   // Position scrollLeft initiale en mode loop : début du 2e bloc.
   // useLayoutEffect pour éviter un flash visuel : on positionne avant le paint.
@@ -75,11 +84,8 @@ export function Carousel({
     // Mode loop : snap silent quand on touche les bords du 2e bloc.
     if (isLooping) {
       const blockWidth = el.scrollWidth / 3;
-      if (el.scrollLeft >= 2 * blockWidth) {
-        el.scrollLeft = el.scrollLeft - blockWidth;
-      } else if (el.scrollLeft <= 0) {
-        el.scrollLeft = blockWidth;
-      }
+      const target = getLoopSnapOffset(el.scrollLeft, blockWidth);
+      if (target !== null) el.scrollLeft = target;
       return;
     }
 

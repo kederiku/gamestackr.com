@@ -1,4 +1,5 @@
-import { useGamesByTagInfinite, useRecentGamesInfinite } from "@/api/queries";
+import { HOME_RECENT_CAP } from "@gamestackr/constants";
+import { useHomeRowQuery } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { Carousel } from "./Carousel";
 
@@ -11,16 +12,11 @@ export function HomeRow({ row }: HomeRowProps) {
   return <TagRow id={row.id} title={row.title} />;
 }
 
-const RECENT_CAP = 50;
-
 function RecentRow() {
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
-    useRecentGamesInfinite();
-  const allGames = data?.pages.flatMap((p) => p.results) ?? [];
-  const games = allGames.slice(0, RECENT_CAP);
-  const capReached = allGames.length >= RECENT_CAP;
-  // Une fois le cap atteint, on coupe la pagination pour activer le seamless loop.
-  const effectiveHasNextPage = !capReached && hasNextPage;
+  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = useHomeRowQuery(
+    { ordering: "-created_at" },
+    { cap: HOME_RECENT_CAP },
+  );
 
   return (
     <section className="mb-7">
@@ -31,18 +27,20 @@ function RecentRow() {
       <Carousel
         games={games}
         isLoading={isLoading}
-        onLoadMore={capReached ? undefined : fetchNextPage}
-        hasNextPage={effectiveHasNextPage}
+        onLoadMore={onLoadMore}
+        hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
+        loop
       />
     </section>
   );
 }
 
 function TagRow({ id, title }: { id: number; title: string }) {
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
-    useGamesByTagInfinite(id);
-  const games = data?.pages.flatMap((p) => p.results) ?? [];
+  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = useHomeRowQuery({
+    ordering: "-created_at",
+    tags: [id],
+  });
 
   if (!isLoading && games.length === 0) return null;
 
@@ -55,9 +53,10 @@ function TagRow({ id, title }: { id: number; title: string }) {
       <Carousel
         games={games}
         isLoading={isLoading}
-        onLoadMore={fetchNextPage}
+        onLoadMore={onLoadMore}
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
+        loop
       />
     </section>
   );
