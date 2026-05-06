@@ -12,12 +12,13 @@ import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
 import { TabVersions } from "@/components/game-detail/TabVersions";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
-import { useColors } from "@/lib/useThemeSync";
+import { useColors, useEffectiveColorScheme } from "@/lib/useThemeSync";
 
 export default function GameDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const colors = useColors();
+  const scheme = useEffectiveColorScheme();
   const { data: game, isLoading, isError, refetch, isRefetching } = useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
@@ -56,7 +57,12 @@ export default function GameDetailScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      <StatusBar style="light" translucent />
+      {/* StatusBar adaptée au theme : "light" en dark mode (icônes blanches
+          sur fond sombre), "dark" en light mode (icônes noires lisibles
+          quand on a scrollé sous le hero, sur le bg blanc). Pour le top
+          du hero en light mode, on accepte la subtle illisibilité — le
+          gradient applique du dégradé sombre côté bas, pas haut. */}
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} translucent />
       <ScreenHeader transparent showBack />
       <ScrollView
         showsVerticalScrollIndicator={false}
