@@ -1,12 +1,13 @@
 import { X } from "lucide-react-native";
 import { useEffect } from "react";
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useGenres, usePlatforms } from "@/api/queries";
+import { useGenres } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { RADIUS } from "@/lib/theme";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors, useShadow } from "@/lib/useThemeSync";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
+import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
 import { StudioSection } from "./sections/StudioSection";
 import { TagAutocompleteSection } from "./sections/TagAutocompleteSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
@@ -30,7 +31,6 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   const { height } = useWindowDimensions();
 
   const { data: genres } = useGenres();
-  const { data: platforms } = usePlatforms();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback identity not guaranteed
   useEffect(() => {
@@ -92,9 +92,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
               selectedIds={filters.pending.genreIds}
               onToggle={filters.togglePendingGenre}
             />
-            <ChipMultiSelectSection
-              title="Plateforme"
-              items={platforms}
+            <PlatformCheckboxSection
               selectedIds={filters.pending.platformIds}
               onToggle={filters.togglePendingPlatform}
             />
