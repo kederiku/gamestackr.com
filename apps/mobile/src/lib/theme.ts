@@ -15,6 +15,18 @@ export const GRADIENT_COLORS = GRADIENT_COLORS_DARK;
 export const GRADIENT_START = { x: 0, y: 0 } as const;
 export const GRADIENT_END = { x: 1, y: 1 } as const;
 
+/** Durées d'animation centralisées (ms). Évite l'inconsistance entre les
+ * `FadeIn.duration(300)`, `withTiming({ duration: 1200 })`, etc. dispersés.
+ * Échelle inspirée des Material Design motion guidelines :
+ * - fast (180)   : feedback immédiat (toast slide, tap)
+ * - normal (300) : transitions standards (fade entry, expand)
+ * - slow (1200)  : boucles continues (shimmer, pulse) */
+export const ANIMATION_DURATIONS = {
+  fast: 180,
+  normal: 300,
+  slow: 1200,
+} as const;
+
 export const DARK_COLORS = {
   bg: "#0a0a0a",
   bgElevated: "#161616",

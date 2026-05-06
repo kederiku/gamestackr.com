@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useRef, useStat
 import { Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ANIMATION_DURATIONS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 
 type ToastVariant = "success" | "error" | "info";
@@ -60,8 +61,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <Animated.View
               key={t.id}
-              entering={FadeInDown.duration(180)}
-              exiting={FadeOutDown.duration(180)}
+              entering={FadeInDown.duration(ANIMATION_DURATIONS.fast)}
+              exiting={FadeOutDown.duration(ANIMATION_DURATIONS.fast)}
               className="flex-row items-center gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 shadow-lg"
               style={{ maxWidth: "90%" }}
             >

@@ -8,6 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { ANIMATION_DURATIONS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 
@@ -33,7 +34,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
   useEffect(() => {
     if (reduceMotion) return;
     translateX.value = withRepeat(
-      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: ANIMATION_DURATIONS.slow, easing: Easing.inOut(Easing.ease) }),
       -1,
       false,
     );

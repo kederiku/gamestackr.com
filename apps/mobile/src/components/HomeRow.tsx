@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useHomeRowQuery } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
+import { ANIMATION_DURATIONS } from "@/lib/theme";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { Carousel } from "./Carousel";
 
@@ -25,7 +26,7 @@ function RecentRow() {
 
   return (
     <Animated.View
-      entering={reduceMotion ? undefined : FadeIn.duration(300)}
+      entering={reduceMotion ? undefined : FadeIn.duration(ANIMATION_DURATIONS.normal)}
       className="mb-7"
     >
       <View className="mb-3 flex-row items-baseline justify-between px-4">
@@ -55,7 +56,7 @@ function TagRow({ id, title }: { id: number; title: string }) {
 
   return (
     <Animated.View
-      entering={reduceMotion ? undefined : FadeIn.duration(300)}
+      entering={reduceMotion ? undefined : FadeIn.duration(ANIMATION_DURATIONS.normal)}
       className="mb-7"
     >
       <View className="mb-3 flex-row items-baseline justify-between px-4">
