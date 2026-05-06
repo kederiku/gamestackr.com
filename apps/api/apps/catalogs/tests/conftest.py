@@ -1,7 +1,18 @@
 import io
 
 import pytest
-from catalogs.models import Asset, Franchise, Game, Genre, Tag
+from catalogs.models import (
+    AgeRating,
+    Asset,
+    Company,
+    ContentDescriptor,
+    Country,
+    Franchise,
+    Game,
+    Genre,
+    Platform,
+    Tag,
+)
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 from rest_framework.test import APIClient
@@ -73,3 +84,115 @@ def game_hades(db, genre_action) -> Game:
 @pytest.fixture
 def make_image():
     return _make_image_file
+
+
+# ---------------------------------------------------------------------------
+# Fixtures partagées pour les tests "rich metadata" (Country, RegionGroup,
+# Company spécifiques, Platform, AgeRating, ContentDescriptor, Game enrichis).
+# Mutualisées ici pour que tous les tests catalogs puissent les réutiliser.
+# `get_or_create` sur les Country/AgeRating/ContentDescriptor car la migration
+# 0008 / 0009 / 0006 les pré-seede dans la base de test.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def country_pl(db) -> Country:
+    obj, _ = Country.objects.get_or_create(
+        code="PL", defaults={"name": "Poland", "macro_region": "EUROPE"}
+    )
+    return obj
+
+
+@pytest.fixture
+def country_de(db) -> Country:
+    obj, _ = Country.objects.get_or_create(
+        code="DE", defaults={"name": "Germany", "macro_region": "EUROPE"}
+    )
+    return obj
+
+
+@pytest.fixture
+def country_at(db) -> Country:
+    obj, _ = Country.objects.get_or_create(
+        code="AT", defaults={"name": "Austria", "macro_region": "EUROPE"}
+    )
+    return obj
+
+
+@pytest.fixture
+def country_ch(db) -> Country:
+    obj, _ = Country.objects.get_or_create(
+        code="CH", defaults={"name": "Switzerland", "macro_region": "EUROPE"}
+    )
+    return obj
+
+
+@pytest.fixture
+def country_jp(db) -> Country:
+    obj, _ = Country.objects.get_or_create(
+        code="JP", defaults={"name": "Japan", "macro_region": "ASIA"}
+    )
+    return obj
+
+
+@pytest.fixture
+def company_fromsoftware(db) -> Company:
+    return Company.objects.create(name="FromSoftware")
+
+
+@pytest.fixture
+def company_bandai(db) -> Company:
+    return Company.objects.create(name="Bandai Namco")
+
+
+@pytest.fixture
+def company_sony(db) -> Company:
+    return Company.objects.create(name="Sony")
+
+
+@pytest.fixture
+def platform_ps5(db, company_sony) -> Platform:
+    return Platform.objects.create(
+        name="PlayStation 5", abbreviation="PS5", manufacturer=company_sony
+    )
+
+
+@pytest.fixture
+def platform_pc(db) -> Platform:
+    return Platform.objects.create(name="PC", abbreviation="PC")
+
+
+@pytest.fixture
+def age_rating_pegi_18(db) -> AgeRating:
+    return AgeRating.objects.create(organization="PEGI", code="18", label="PEGI 18")
+
+
+@pytest.fixture
+def age_rating_esrb_m(db) -> AgeRating:
+    return AgeRating.objects.create(organization="ESRB", code="M", label="Mature 17+")
+
+
+@pytest.fixture
+def descriptor_pegi_violence(db) -> ContentDescriptor:
+    return ContentDescriptor.objects.create(organization="PEGI", code="violence", label="Violence")
+
+
+@pytest.fixture
+def game_elden_ring(db) -> Game:
+    return Game.objects.create(
+        name="Elden Ring",
+        description="Open-world soulslike.",
+        category=Game.Category.MAIN_GAME,
+        status=Game.Status.RELEASED,
+        first_release_year=2022,
+    )
+
+
+@pytest.fixture
+def game_shadow_of_erdtree(db, game_elden_ring) -> Game:
+    return Game.objects.create(
+        name="Shadow of the Erdtree",
+        category=Game.Category.DLC,
+        first_release_year=2024,
+        parent_game=game_elden_ring,
+    )

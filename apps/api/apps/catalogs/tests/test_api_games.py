@@ -154,9 +154,10 @@ def test_ordering_by_name_desc(api_client, game_witcher_3, game_hades):
 def test_list_uses_prefetch_related_to_avoid_n_plus_1(
     django_assert_num_queries, api_client, game_witcher_3, game_hades
 ):
-    # 1 aggregate ETag (MAX updated_at) + 1 select games + 4 prefetch = 6
-    # (cursor pagination ne fait pas de COUNT query)
-    with django_assert_num_queries(6):
+    # ETag : 1 SELECT pks + 4 aggregates MAX(updated_at) sur Game/GameCompany/
+    # GameRelease/GameAgeRating, puis 1 select games + 3 prefetch (genres, assets,
+    # releases avec platform via select_related). Cursor pagination ne fait pas de COUNT.
+    with django_assert_num_queries(9):
         api_client.get("/v1/games/")
 
 
