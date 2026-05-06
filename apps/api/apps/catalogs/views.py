@@ -1,4 +1,4 @@
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
@@ -7,6 +7,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from streaming.models import Playlist
 
 from .cache import ETagMixin
 from .filters import GameFilter
@@ -96,10 +97,21 @@ class GameViewSet(_ReadOnlySlugViewSet):
                 "age_ratings__age_rating",
                 "age_ratings__descriptors",
             )
-        return Game.objects.prefetch_related(
-            "genres",
-            "assets",
-            "releases__platform",
+        # Liste : on cache les non-MAIN_GAME orphelins (= DLC/expansion/remake
+        # sans aucune playlist). Sur les listes home et browse, ces "items
+        # secondaires" sans contenu créateur ne sont pas pertinents pour la
+        # découverte. La fiche détail (action retrieve) reste accessible
+        # directement par slug.
+        return (
+            Game.objects.filter(
+                Q(category=Game.Category.MAIN_GAME) | Q(playlists__isnull=False)
+            )
+            .prefetch_related(
+                "genres",
+                "assets",
+                "releases__platform",
+            )
+            .distinct()
         )
 
     def filter_queryset(self, queryset):
@@ -111,7 +123,9 @@ class GameViewSet(_ReadOnlySlugViewSet):
     def _list_last_updated(self, queryset):
         # Le ETag liste doit changer si une relation imbriquée change (ajout/edition
         # d'une release ou d'un company). On prend le max sur la table principale
-        # ET sur chaque table jointe restreinte aux jeux du queryset.
+        # ET sur chaque table jointe restreinte aux jeux du queryset. Les Playlists
+        # sont incluses car la création/suppression d'une playlist peut faire
+        # apparaître ou disparaître un DLC orphelin de la liste.
         ids = list(queryset.values_list("pk", flat=True))
         if not ids:
             return super()._list_last_updated(queryset)
@@ -120,6 +134,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
             GameCompany.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
             GameRelease.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
             GameAgeRating.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
+            Playlist.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
         ]
         return max((c for c in candidates if c is not None), default=None)
 

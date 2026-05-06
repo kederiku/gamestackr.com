@@ -154,10 +154,13 @@ def test_ordering_by_name_desc(api_client, game_witcher_3, game_hades):
 def test_list_uses_prefetch_related_to_avoid_n_plus_1(
     django_assert_num_queries, api_client, game_witcher_3, game_hades
 ):
-    # ETag : 1 SELECT pks + 4 aggregates MAX(updated_at) sur Game/GameCompany/
-    # GameRelease/GameAgeRating, puis 1 select games + 3 prefetch (genres, assets,
-    # releases avec platform via select_related). Cursor pagination ne fait pas de COUNT.
-    with django_assert_num_queries(9):
+    # ETag : 1 SELECT pks + 5 aggregates MAX(updated_at) sur Game/GameCompany/
+    # GameRelease/GameAgeRating/Playlist, puis 1 select games + 3 prefetch
+    # (genres, assets, releases avec platform via select_related). Cursor
+    # pagination ne fait pas de COUNT. Playlist est dans le calcul d'ETag car
+    # ajouter/supprimer une playlist peut faire apparaître/disparaître un DLC
+    # orphelin de la liste filtrée.
+    with django_assert_num_queries(10):
         api_client.get("/v1/games/")
 
 

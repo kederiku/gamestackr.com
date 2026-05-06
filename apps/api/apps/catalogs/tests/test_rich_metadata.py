@@ -17,6 +17,7 @@ from catalogs.models import (
     RegionGroup,
 )
 from django.db import IntegrityError
+from streaming.models import Creator, Playlist
 
 # ---------------------------------------------------------------------------
 # Models
@@ -334,10 +335,28 @@ class TestGameFilters:
         assert slugs == ["elden-ring"]
 
     def test_filter_by_category(self, api_client, game_elden_ring, game_shadow_of_erdtree):
+        # La liste exclut par défaut les non-MAIN_GAME orphelins (sans playlist) :
+        # on rattache une playlist au DLC pour le rendre visible.
+        creator = Creator.objects.create(name="Test Creator", channel_url="https://yt/test")
+        Playlist.objects.create(name="Erdtree run", creator=creator, game=game_shadow_of_erdtree)
+
         response = api_client.get("/v1/games/?category=DLC")
         assert response.status_code == 200
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == [game_shadow_of_erdtree.slug]
+
+    def test_orphan_dlc_excluded_from_list(
+        self, api_client, game_elden_ring, game_shadow_of_erdtree
+    ):
+        # Le DLC sans playlist ne doit pas apparaître dans la liste home/explorer,
+        # mais reste accessible directement via /v1/games/{slug}/.
+        response = api_client.get("/v1/games/")
+        slugs = {g["slug"] for g in response.json()["results"]}
+        assert "elden-ring" in slugs
+        assert "shadow-of-the-erdtree" not in slugs
+
+        detail = api_client.get(f"/v1/games/{game_shadow_of_erdtree.slug}/")
+        assert detail.status_code == 200
 
     def test_filter_by_country_specific(
         self, api_client, game_elden_ring, game_witcher_3, platform_ps5, country_pl
