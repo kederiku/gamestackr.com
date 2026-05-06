@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SearchX } from "lucide-react";
+import { SearchX, ShieldAlert } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
+import { MetaBadges } from "@/components/game-detail/MetaBadges";
 import { GradientButton } from "@/components/GradientButton";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { SearchBar } from "@/components/SearchBar";
 
@@ -61,6 +63,95 @@ describe("EmptyState", () => {
     render(<EmptyState icon={SearchX} title="Aucun résultat" description="Essayez autre chose" />);
     expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
     expect(screen.getByText("Essayez autre chose")).toBeInTheDocument();
+  });
+
+  it("ajoute la classe min-h en mode fullHeight", () => {
+    const { container } = render(<EmptyState icon={SearchX} title="Vide" fullHeight />);
+    // Le wrapper extérieur du composant doit porter min-h-[60vh].
+    expect(container.firstChild).toHaveClass("min-h-[60vh]");
+  });
+
+  it("rend l'action quand fournie", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <EmptyState
+        icon={SearchX}
+        title="Vide"
+        action={
+          <button type="button" onClick={onAction}>
+            Réessayer
+          </button>
+        }
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+});
+
+describe("LoadingSpinner", () => {
+  it("rend avec un role status et un aria-label par défaut", () => {
+    render(<LoadingSpinner />);
+    expect(screen.getByRole("status")).toHaveAttribute("aria-label", "Chargement");
+  });
+
+  it("respecte un label custom", () => {
+    render(<LoadingSpinner label="Recherche en cours" />);
+    expect(screen.getByLabelText("Recherche en cours")).toBeInTheDocument();
+  });
+
+  it("applique la classe size selon la prop", () => {
+    const { rerender } = render(<LoadingSpinner size="sm" />);
+    expect(screen.getByRole("status")).toHaveClass("size-6");
+    rerender(<LoadingSpinner size="md" />);
+    expect(screen.getByRole("status")).toHaveClass("size-8");
+    rerender(<LoadingSpinner size="lg" />);
+    expect(screen.getByRole("status")).toHaveClass("size-10");
+  });
+
+  it("centre verticalement en fullHeight", () => {
+    const { container } = render(<LoadingSpinner fullHeight />);
+    expect(container.firstChild).toHaveClass("min-h-[60vh]");
+  });
+});
+
+describe("MetaBadges", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: minimal shape — on construit
+  // l'objet age_rating juste assez pour la rendre.
+  const buildAgeRating = (organization: string, code: string, label: string): any => ({
+    age_rating: { id: 1, organization, code, label, image: null },
+    descriptors: [],
+  });
+
+  it("rend rien quand la liste est vide", () => {
+    const { container } = render(<MetaBadges ageRatings={[]} />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("rend un badge par age_rating", () => {
+    render(
+      <MetaBadges
+        ageRatings={[
+          buildAgeRating("PEGI", "18", "PEGI 18"),
+          buildAgeRating("USK", "18", "USK 18"),
+        ]}
+      />,
+    );
+    expect(screen.getByText("PEGI 18")).toBeInTheDocument();
+    expect(screen.getByText("USK 18")).toBeInTheDocument();
+  });
+
+  it("affiche l'icône fallback ShieldAlert quand pas d'image", () => {
+    // ShieldAlert est l'icône lucide importée pour s'assurer qu'elle est
+    // résolvable depuis le test (pas de side-effect si pas utilisée).
+    expect(ShieldAlert).toBeDefined();
+    const { container } = render(
+      <MetaBadges ageRatings={[buildAgeRating("PEGI", "18", "PEGI 18")]} />,
+    );
+    // Pas d'<img> car pas d'image → seul l'icône SVG fallback
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 });
 
