@@ -56,6 +56,54 @@ export default function BrowseRoute() {
     [franchises, franchiseId],
   );
 
+  // Rend la zone résultats : pattern early-return uniforme avec les autres
+  // routes (games.\$slug, video player) plutôt qu'un ternaire imbriqué.
+  function renderResults() {
+    if (isLoading) {
+      return (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      );
+    }
+    if (games.length === 0) {
+      return (
+        <EmptyState
+          icon={SearchX}
+          title="Aucun jeu trouvé"
+          description={
+            hasActiveFilters
+              ? "Essayez avec d'autres mots-clés ou retirez des filtres."
+              : "Le catalogue est vide pour l'instant."
+          }
+        />
+      );
+    }
+    return (
+      <>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {games.map((game) => (
+            <GameCardGrid
+              key={game.id}
+              slug={requireSlug(game)}
+              name={game.name}
+              assets={game.assets}
+            />
+          ))}
+        </div>
+        <div ref={sentinelRef} className="h-1" />
+        {isFetchingNextPage ? (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner size="sm" />
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl pb-8">
       <div className="px-4 pt-6 pb-3 sm:px-6 lg:px-8">
@@ -117,45 +165,7 @@ export default function BrowseRoute() {
         </div>
       ) : null}
 
-      <div className="px-4 sm:px-6 lg:px-8">
-        {isLoading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {Array.from({ length: 12 }).map((_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        ) : games.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title="Aucun jeu trouvé"
-            description={
-              hasActiveFilters
-                ? "Essayez avec d'autres mots-clés ou retirez des filtres."
-                : "Le catalogue est vide pour l'instant."
-            }
-          />
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {games.map((game) => (
-                <GameCardGrid
-                  key={game.id}
-                  slug={requireSlug(game)}
-                  name={game.name}
-                  assets={game.assets}
-                />
-              ))}
-            </div>
-            <div ref={sentinelRef} className="h-1" />
-            {isFetchingNextPage ? (
-              <div className="flex justify-center py-8">
-                <LoadingSpinner size="sm" />
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
+      <div className="px-4 sm:px-6 lg:px-8">{renderResults()}</div>
     </div>
   );
 }
