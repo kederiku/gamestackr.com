@@ -1,7 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CAROUSEL_SCROLL_AMOUNT } from "@/lib/dimensions";
 import { GameCard } from "./GameCard";
@@ -12,12 +12,53 @@ type Game = components["schemas"]["Game"];
 interface CarouselProps {
   games: Game[];
   isLoading?: boolean;
+  /** Appelée quand l'utilisateur approche du bord droit (~80%) ET qu'il y a une page suivante. */
+  onLoadMore?: () => void;
+  /** True tant qu'il y a une page suivante. False = active le seamless loop (triple-buffer). */
+  hasNextPage?: boolean;
+  /** Bloque le déclenchement multiple de onLoadMore en parallèle. */
+  isFetchingNextPage?: boolean;
 }
 
-export function Carousel({ games, isLoading = false }: CarouselProps) {
+/** Carrousel horizontal avec deux modes :
+ *
+ * 1. **Mode pagination** (`hasNextPage === true`) : rendu standard du tableau
+ *    `games`. Au scroll, quand l'utilisateur dépasse 80% de la largeur, on
+ *    appelle `onLoadMore` pour pré-fetch silencieux la page suivante.
+ *
+ * 2. **Mode seamless loop** (`hasNextPage === false`, fini de paginer) : on
+ *    rend `[...games, ...games, ...games]` (triple-buffer). Le scroll
+ *    démarre au début du 2e bloc. Quand l'utilisateur atteint la fin du
+ *    2e bloc, on snap silencieusement scrollLeft au début du 2e bloc
+ *    (même rendu visuel, mais offset shifté). Idem dans l'autre sens.
+ *    L'utilisateur a l'impression d'un carrousel infini sans bout.
+ */
+export function Carousel({
+  games,
+  isLoading = false,
+  onLoadMore,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+}: CarouselProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+
+  // Active le triple-buffer une fois la pagination terminée.
+  const isLooping = !hasNextPage && games.length > 0;
+  const renderedGames = isLooping ? [...games, ...games, ...games] : games;
+
+  // Position scrollLeft initiale en mode loop : début du 2e bloc.
+  // useLayoutEffect pour éviter un flash visuel : on positionne avant le paint.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: games.length recalculé volontairement (re-snap au changement de set)
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !isLooping) return;
+    const blockWidth = el.scrollWidth / 3;
+    if (el.scrollLeft === 0) {
+      el.scrollLeft = blockWidth;
+    }
+  }, [isLooping, games.length]);
 
   const updateArrows = useCallback(() => {
     const el = scrollRef.current;
@@ -25,6 +66,37 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
     setCanScrollLeft(el.scrollLeft > 4);
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateArrows();
+
+    // Mode loop : snap silent quand on touche les bords du 2e bloc.
+    if (isLooping) {
+      const blockWidth = el.scrollWidth / 3;
+      if (el.scrollLeft >= 2 * blockWidth) {
+        el.scrollLeft = el.scrollLeft - blockWidth;
+      } else if (el.scrollLeft <= 0) {
+        el.scrollLeft = blockWidth;
+      }
+      return;
+    }
+
+    // Mode pagination : pré-fetch à 80% de la largeur scrollée.
+    if (onLoadMore && hasNextPage && !isFetchingNextPage) {
+      const scrolledRatio = (el.scrollLeft + el.clientWidth) / el.scrollWidth;
+      if (scrolledRatio >= 0.8) {
+        onLoadMore();
+      }
+    }
+  }, [isLooping, onLoadMore, hasNextPage, isFetchingNextPage, updateArrows]);
+
+  // Update arrows quand les games changent (page suivante chargée).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dépend de games.length (recalcul après fetch)
+  useEffect(() => {
+    updateArrows();
+  }, [updateArrows, games.length]);
 
   const scrollBy = (offset: number) => {
     scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
@@ -44,14 +116,27 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
     <div className="group relative">
       <div
         ref={scrollRef}
-        onScroll={updateArrows}
-        className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth px-4 sm:gap-4 sm:px-6 lg:px-8"
+        onScroll={handleScroll}
+        // Pas de `scroll-smooth` ici : la classe ferait du `el.scrollLeft = X`
+        // (utilisé pour le snap silent du seamless loop) une animation visible.
+        // Le scroll utilisateur (touchpad / wheel) n'est PAS affecté par
+        // `scroll-behavior: smooth` de toute façon ; seul le scroll programmatique
+        // l'est. Les clics sur les flèches restent fluides via l'option
+        // `behavior: 'smooth'` explicite dans `scrollBy(...)` plus bas.
+        className="no-scrollbar flex gap-3 overflow-x-auto px-4 sm:gap-4 sm:px-6 lg:px-8"
       >
-        {games.map((game) => (
-          <div key={game.id} className="w-[140px] shrink-0 sm:w-[160px]">
-            <GameCard slug={requireSlug(game)} name={game.name} assets={game.assets} />
-          </div>
-        ))}
+        {renderedGames.map((game, idx) => {
+          // Key compound : en mode loop on rend 3× le même array, donc
+          // `game.id` apparait 3×. On le rend unique en combinant avec le
+          // bloc (idx / blockSize). idx-only suffirait mais le rule biome
+          // bloque les array-index keys, on combine avec game.id.
+          const block = Math.floor(idx / Math.max(games.length, 1));
+          return (
+            <div key={`${block}-${game.id}`} className="w-[140px] shrink-0 sm:w-[160px]">
+              <GameCard slug={requireSlug(game)} name={game.name} assets={game.assets} />
+            </div>
+          );
+        })}
       </div>
 
       {/* Flèches au hover (desktop md+) */}
@@ -60,7 +145,10 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
         onClick={() => scrollBy(-CAROUSEL_SCROLL_AMOUNT)}
         className={cn(
           "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollLeft ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0",
+          // En mode loop, les flèches sont toujours actives (cycle infini).
+          isLooping || canScrollLeft
+            ? "opacity-0 group-hover:opacity-100"
+            : "pointer-events-none opacity-0",
         )}
         aria-label="Précédent"
       >
@@ -71,7 +159,9 @@ export function Carousel({ games, isLoading = false }: CarouselProps) {
         onClick={() => scrollBy(CAROUSEL_SCROLL_AMOUNT)}
         className={cn(
           "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollRight ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0",
+          isLooping || canScrollRight
+            ? "opacity-0 group-hover:opacity-100"
+            : "pointer-events-none opacity-0",
         )}
         aria-label="Suivant"
       >
