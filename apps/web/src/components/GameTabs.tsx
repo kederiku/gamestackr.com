@@ -69,7 +69,7 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
             >
               {LABELS[id]}
               {isActive(id) ? (
-                <span className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-accent-from" />
+                <span className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-gradient-to-r from-accent-from to-accent-to" />
               ) : null}
             </button>
           ))}

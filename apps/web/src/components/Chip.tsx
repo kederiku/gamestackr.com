@@ -13,7 +13,9 @@ export function Chip({ label, active = false, trailing, className, ...rest }: Ch
       type="button"
       className={cn(
         "flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-medium text-sm transition-colors",
-        active ? "bg-accent text-white" : "bg-bg-chip text-text hover:bg-bg-chip-active",
+        active
+          ? "bg-gradient-to-r from-accent-from to-accent-to text-white"
+          : "bg-bg-chip text-text hover:bg-bg-chip-active",
         className,
       )}
       {...rest}
