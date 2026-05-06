@@ -1,6 +1,6 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 
 export type Ordering = "name" | "-created_at";
@@ -58,25 +58,44 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 500);
-  const [genreIds, setGenreIds] = useState<number[]>([]);
-  const [franchiseId, setFranchiseId] = useState<number | undefined>(undefined);
-  const [tagIds, setTagIds] = useState<number[]>([]);
+  const [genreIds, setGenreIds] = useState<number[]>(() => {
+    const id = parseIdParam(params.genre);
+    return id !== undefined ? [id] : [];
+  });
+  const [franchiseId, setFranchiseId] = useState<number | undefined>(() =>
+    parseIdParam(params.franchise),
+  );
+  const [tagIds, setTagIds] = useState<number[]>(() => {
+    const id = parseIdParam(params.tag);
+    return id !== undefined ? [id] : [];
+  });
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
   const toast = useToast();
 
-  // Hydrate filters depuis les query params au mount + quand on revient sur
-  // Browse via un chip Detail (router.push avec nouveaux params).
+  // On track la dernière valeur d'URL hydratée pour ne ré-hydrater que sur
+  // un VRAI changement de param. Sans ce garde-fou, après clearAllFilters
+  // le useEffect re-déclenchait l'hydration et le filtre revenait — mobile
+  // ne strippe pas les params de l'URL après consommation, donc params.X
+  // reste la valeur d'origine.
+  const lastHydrated = useRef({
+    genre: parseIdParam(params.genre),
+    franchise: parseIdParam(params.franchise),
+    tag: parseIdParam(params.tag),
+  });
+
   useEffect(() => {
     const id = parseIdParam(params.genre);
-    if (id !== undefined && !genreIds.includes(id)) {
+    if (id !== undefined && id !== lastHydrated.current.genre) {
+      lastHydrated.current.genre = id;
       setGenreIds([id]);
       onParamsHydrated?.();
     }
-  }, [params.genre, genreIds, onParamsHydrated]);
+  }, [params.genre, onParamsHydrated]);
 
   useEffect(() => {
     const id = parseIdParam(params.franchise);
-    if (id !== undefined) {
+    if (id !== undefined && id !== lastHydrated.current.franchise) {
+      lastHydrated.current.franchise = id;
       setFranchiseId(id);
       onParamsHydrated?.();
     }
@@ -84,11 +103,12 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
 
   useEffect(() => {
     const id = parseIdParam(params.tag);
-    if (id !== undefined && !tagIds.includes(id)) {
+    if (id !== undefined && id !== lastHydrated.current.tag) {
+      lastHydrated.current.tag = id;
       setTagIds([id]);
       onParamsHydrated?.();
     }
-  }, [params.tag, tagIds, onParamsHydrated]);
+  }, [params.tag, onParamsHydrated]);
 
   const filters = useMemo(
     () => ({
