@@ -413,6 +413,90 @@ class TestGameFilters:
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == ["elden-ring"]
 
+    def test_filter_by_year_range_min_only(self, api_client, game_elden_ring):
+        # Elden Ring (2022) matche, et on crée un older (2010) qui ne matche pas
+        Game.objects.create(name="Older Game", first_release_year=2010)
+        response = api_client.get("/v1/games/?year_min=2020")
+        slugs = {g["slug"] for g in response.json()["results"]}
+        assert slugs == {"elden-ring"}
+
+    def test_filter_by_year_range_max_only(self, api_client, game_elden_ring):
+        Game.objects.create(name="Older Game", first_release_year=2010)
+        response = api_client.get("/v1/games/?year_max=2015")
+        slugs = {g["slug"] for g in response.json()["results"]}
+        assert slugs == {"older-game"}
+
+    def test_filter_by_year_range_inclusive_both_bounds(
+        self, api_client, game_elden_ring, game_witcher_3
+    ):
+        # 3 jeux : 2010, 2022, 2024 → fenêtre [2020, 2023] doit ne garder que 2022
+        Game.objects.create(name="Older Game", first_release_year=2010)
+        Game.objects.create(name="Future Game", first_release_year=2024)
+        response = api_client.get("/v1/games/?year_min=2020&year_max=2023")
+        slugs = {g["slug"] for g in response.json()["results"]}
+        assert slugs == {"elden-ring"}
+
+
+# ---------------------------------------------------------------------------
+# Endpoint /v1/games/year-range/ — bornes globales pour le slider browse
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestGameYearRangeEndpoint:
+    def test_returns_min_and_max_from_catalog(self, api_client, game_elden_ring):
+        # game_elden_ring → 2022. On ajoute un older et un newer pour valider
+        # le min/max global (n'est pas affecté par le filtrage de la liste).
+        Game.objects.create(name="Old Game", first_release_year=2010)
+        Game.objects.create(name="New Game", first_release_year=2026)
+        response = api_client.get("/v1/games/year-range/")
+        assert response.status_code == 200
+        body = response.json()
+        assert body == {"min": 2010, "max": 2026}
+
+    def test_returns_null_when_catalog_empty_of_years(self, api_client):
+        # Pas de jeu avec first_release_year → bornes nulles (le client doit
+        # alors masquer le slider).
+        Game.objects.create(name="Sans année")
+        response = api_client.get("/v1/games/year-range/")
+        assert response.json() == {"min": None, "max": None}
+
+    def test_cache_control_is_long(self, api_client, game_elden_ring):
+        response = api_client.get("/v1/games/year-range/")
+        assert "max-age=3600" in response["Cache-Control"]
+
+    def test_ignores_filters_in_query(self, api_client, game_elden_ring):
+        # Les bornes ne doivent pas être affectées par un filtre genre/platform
+        # (elles décrivent le catalogue complet).
+        Game.objects.create(name="Old Game", first_release_year=2010)
+        response = api_client.get("/v1/games/year-range/?genre=999")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["min"] == 2010
+        assert body["max"] == 2022
+
+
+# ---------------------------------------------------------------------------
+# /v1/companies/ search — autocomplete browse studio/éditeur
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestCompanySearch:
+    def test_search_matches_substring_case_insensitive(self, api_client, company_fromsoftware):
+        Company.objects.create(name="CD Projekt Red")
+        response = api_client.get("/v1/companies/?search=from")
+        assert response.status_code == 200
+        slugs = {c["slug"] for c in response.json()["results"]}
+        assert slugs == {company_fromsoftware.slug}
+
+    def test_search_empty_returns_all(self, api_client, company_fromsoftware):
+        Company.objects.create(name="CD Projekt Red")
+        response = api_client.get("/v1/companies/")
+        slugs = {c["slug"] for c in response.json()["results"]}
+        assert "fromsoftware" in slugs
+        assert "cd-projekt-red" in slugs
+
 
 # ---------------------------------------------------------------------------
 # ETag : invalidation lorsqu'une relation imbriquée change

@@ -31,6 +31,8 @@ class GameFilter(django_filters.FilterSet):
         conjoined=False,
     )
     year = django_filters.NumberFilter(field_name="first_release_year")
+    year_min = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="gte")
+    year_max = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="lte")
     category = django_filters.ChoiceFilter(choices=Game.Category.choices)
     # Géographie : on matche les jeux qui ont au moins une release ciblant le pays
     # (ou une release mondiale, qui couvre implicitement tous les pays).
@@ -56,6 +58,8 @@ class GameFilter(django_filters.FilterSet):
             "platform",
             "company",
             "year",
+            "year_min",
+            "year_max",
             "category",
             "country",
             "macro_region",

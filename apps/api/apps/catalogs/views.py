@@ -1,8 +1,10 @@
-from django.db.models import Max, Q
+from django.db.models import Max, Min, Q
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import mixins, viewsets
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -120,6 +122,31 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # produisent des doublons et faussent le count du paginator.
         return super().filter_queryset(queryset).distinct()
 
+    @extend_schema(
+        responses=OpenApiResponse(
+            response=inline_serializer(
+                name="GameYearRange",
+                fields={
+                    "min": serializers.IntegerField(allow_null=True),
+                    "max": serializers.IntegerField(allow_null=True),
+                },
+            ),
+            description="Bornes (min/max) de first_release_year du catalogue complet.",
+        ),
+    )
+    @action(detail=False, methods=["get"], url_path="year-range")
+    def year_range(self, request):
+        # Bornes dynamiques pour le filtre "année" du browse. On lit sur le
+        # catalogue complet (pas le queryset filtré) : ce sont les bornes
+        # globales que le slider doit exposer, indépendamment des autres
+        # filtres déjà actifs.
+        bounds = Game.objects.aggregate(min=Min("first_release_year"), max=Max("first_release_year"))
+        response = Response({"min": bounds["min"], "max": bounds["max"]})
+        # Cache long : les bornes ne changent qu'à l'ajout d'un jeu plus
+        # ancien/récent, événement rare. Le client peut tolérer un léger lag.
+        response["Cache-Control"] = "public, max-age=3600"
+        return response
+
     def _list_last_updated(self, queryset):
         # Le ETag liste doit changer si une relation imbriquée change (ajout/edition
         # d'une release ou d'un company). On prend le max sur la table principale
@@ -166,6 +193,10 @@ class TagViewSet(_TaxonomyViewSet):
 class CompanyViewSet(_TaxonomyViewSet):
     queryset = Company.objects.all()
     serializer_class = CompanySerializer
+    # Autocomplete browse : `/v1/companies/?search=from` → matche FromSoftware,
+    # FromSoftware Inc, etc. SearchFilter de DRF fait du icontains par défaut.
+    filter_backends = (DjangoFilterBackend, SearchFilter)
+    search_fields = ("name",)
 
 
 class PlatformViewSet(_TaxonomyViewSet):

@@ -391,6 +391,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/year-range/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Pose ETag/Last-Modified/Cache-Control sur list() et retrieve().
+         *
+         *     Sous-classes :
+         *     - `cache_max_age` (sec) : durée du cache "dur" navigateur.
+         *     - `cache_swr` (sec, optionnel) : stale-while-revalidate.
+         *     - `etag_include_query` (bool) : inclut la query string dans l'ETag (utile quand
+         *       les filtres modifient la liste — ex: /v1/games/?genre=12).
+         */
+        get: operations["games_year_range_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/genres/": {
         parameters: {
             query?: never;
@@ -832,6 +857,10 @@ export interface components {
          * @enum {string}
          */
         GameReleaseNestedStatusEnum: "RELEASED" | "EARLY_ACCESS" | "TBA" | "CANCELLED";
+        GameYearRange: {
+            min: number | null;
+            max: number | null;
+        };
         Genre: {
             readonly id: number;
             name: string;
@@ -1391,6 +1420,8 @@ export interface operations {
             query?: {
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -1656,6 +1687,8 @@ export interface operations {
                 tag?: number[];
                 worldwide?: boolean;
                 year?: number;
+                year_max?: number;
+                year_min?: number;
             };
             header?: never;
             path?: never;
@@ -1690,6 +1723,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+        };
+    };
+    games_year_range_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bornes (min/max) de first_release_year du catalogue complet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameYearRange"];
                 };
             };
         };
