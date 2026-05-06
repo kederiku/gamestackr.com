@@ -1,5 +1,10 @@
 import "@testing-library/jest-native/extend-expect";
 
+// L'env (apps/mobile/src/lib/env.ts) throw au boot si EXPO_PUBLIC_API_URL
+// est absent. En tests, on n'utilise pas une vraie API : on stub fetch.
+// Une URL bidon suffit pour franchir la validation au load des modules.
+process.env.EXPO_PUBLIC_API_URL ??= "http://localhost:8000";
+
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn().mockResolvedValue(null),
   setItemAsync: jest.fn().mockResolvedValue(undefined),
