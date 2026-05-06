@@ -202,6 +202,13 @@ export default function BrowseScreen() {
         }}
         onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
         onEndReachedThreshold={0.5}
+        // Perf : sans ces flags, RN render tous les items au mount et la
+        // grille se dégrade au-delà de 30 jeux (catalogue complet > 100).
+        // initialNumToRender=8 ≈ 1 viewport iPhone (4 rows × 2 cols).
+        windowSize={5}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        removeClippedSubviews
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
