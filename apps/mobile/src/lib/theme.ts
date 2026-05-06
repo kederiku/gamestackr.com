@@ -27,6 +27,58 @@ export const ANIMATION_DURATIONS = {
   slow: 1200,
 } as const;
 
+/** Tokens de shadow theme-aware (équivalent du --shadow-card / --shadow-popover
+ * web T5). Sur mobile, RN expose iOS shadow* + Android elevation séparément.
+ *
+ * Light mode : alpha doux (0.1) — l'image se détache déjà sur le bg blanc.
+ * Dark mode : alpha plus opaque (0.5+) — sur fond #0a0a0a, une ombre alpha
+ * 0.1 est invisible.
+ *
+ * Consommer via `useShadow('card' | 'popover')` dans useThemeSync. */
+type ShadowToken = {
+  shadowColor: string;
+  shadowOpacity: number;
+  shadowRadius: number;
+  shadowOffset: { width: number; height: number };
+  elevation: number;
+};
+
+export const SHADOWS_LIGHT = {
+  card: {
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  popover: {
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+} as const satisfies Record<string, ShadowToken>;
+
+export const SHADOWS_DARK = {
+  card: {
+    shadowColor: "#000",
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  popover: {
+    shadowColor: "#000",
+    shadowOpacity: 0.6,
+    shadowRadius: 25,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+} as const satisfies Record<string, ShadowToken>;
+
+export type ShadowName = keyof typeof SHADOWS_LIGHT;
+
 export const DARK_COLORS = {
   bg: "#0a0a0a",
   bgElevated: "#161616",

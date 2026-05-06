@@ -3,7 +3,7 @@ import type { components } from "@gamestackr/api-types";
 import { RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { Image } from "expo-image";
 import { Pressable, Text, View } from "react-native";
-import { useColors } from "@/lib/useThemeSync";
+import { useColors, useShadow } from "@/lib/useThemeSync";
 import type { LightboxCover } from "../CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
@@ -30,6 +30,7 @@ export function ReleaseCard({
   onOpenLightbox,
 }: ReleaseCardProps) {
   const colors = useColors();
+  const coverShadow = useShadow("card");
 
   const front = release.covers?.find((c) => c.type === "COVER_FRONT");
   const others = release.covers?.filter((c) => c.type !== "COVER_FRONT") ?? [];
@@ -65,14 +66,10 @@ export function ReleaseCard({
             borderRadius: 6,
             overflow: "hidden",
             backgroundColor: colors.bg,
-            // Légère ombre portée pour que la cover se détache de la card —
-            // contribution au look "premium". RN gère shadow* sur iOS, et
-            // elevation sur Android.
-            shadowColor: "#000",
-            shadowOpacity: 0.25,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 4,
+            // Ombre theme-aware via useShadow("card") : alpha doux en light
+            // mode (0.1, ombre subtile sur bg blanc) et plus opaque en dark
+            // (0.5, visible sur fond #0a0a0a).
+            ...coverShadow,
           }}
           accessibilityLabel={
             front?.image ? `Voir la jaquette ${gameName} en grand` : "Aucune jaquette disponible"
