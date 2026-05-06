@@ -27,22 +27,17 @@ export default function GameDetailRoute() {
   });
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
+    return <LoadingSpinner size="lg" fullHeight />;
   }
 
   if (isError || !game) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState
-          icon={PackageX}
-          title="Jeu introuvable"
-          description="Ce jeu n'existe pas ou a été retiré du catalogue."
-        />
-      </div>
+      <EmptyState
+        icon={PackageX}
+        title="Jeu introuvable"
+        description="Ce jeu n'existe pas ou a été retiré du catalogue."
+        fullHeight
+      />
     );
   }
 

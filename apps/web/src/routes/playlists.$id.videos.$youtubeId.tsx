@@ -29,28 +29,16 @@ export default function VideoPlayerRoute() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
+    return <LoadingSpinner size="lg" fullHeight />;
   }
 
   if (isError || !playlist) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState icon={PackageX} title="Playlist introuvable" />
-      </div>
-    );
+    return <EmptyState icon={PackageX} title="Playlist introuvable" fullHeight />;
   }
 
   const currentVideo = playlist.videos.find((v) => v.youtube_id === youtubeId);
   if (!currentVideo) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" />
-      </div>
-    );
+    return <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" fullHeight />;
   }
 
   return (

@@ -25,13 +25,12 @@ export default function CreatorRoute() {
 
   if (isError || !creator) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState
-          icon={PackageX}
-          title="Créateur introuvable"
-          description="Ce créateur n'existe pas ou a été retiré."
-        />
-      </div>
+      <EmptyState
+        icon={PackageX}
+        title="Créateur introuvable"
+        description="Ce créateur n'existe pas ou a été retiré."
+        fullHeight
+      />
     );
   }
 

@@ -8,6 +8,10 @@ interface LoadingSpinnerProps {
   className?: string;
   /** Label accessibilité — annoncé par les screen readers. */
   label?: string;
+  /** Centre verticalement le spinner sur ~60vh, comme `<EmptyState fullHeight>`.
+   *  Évite le wrapper externe `flex min-h-[60vh] items-center justify-center`
+   *  dupliqué dans plusieurs routes loading. */
+  fullHeight?: boolean;
 }
 
 const SIZE_CLASS: Record<Size, string> = {
@@ -24,16 +28,21 @@ export function LoadingSpinner({
   size = "md",
   className,
   label = "Chargement",
+  fullHeight = false,
 }: LoadingSpinnerProps) {
-  return (
+  const spinner = (
     <div
       role="status"
       aria-label={label}
       className={cn(
         "animate-spin rounded-full border-2 border-accent-to border-t-transparent",
         SIZE_CLASS[size],
-        className,
+        !fullHeight && className,
       )}
     />
+  );
+  if (!fullHeight) return spinner;
+  return (
+    <div className={cn("flex min-h-[60vh] items-center justify-center", className)}>{spinner}</div>
   );
 }
