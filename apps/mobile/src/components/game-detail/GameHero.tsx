@@ -6,7 +6,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/lib/useThemeSync";
-import { GameImage } from "./GameImage";
+import { GameImage } from "../GameImage";
 import { MetaBadges } from "./MetaBadges";
 
 type GameDetail = components["schemas"]["GameDetail"];

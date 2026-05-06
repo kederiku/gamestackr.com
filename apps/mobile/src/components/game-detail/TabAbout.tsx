@@ -2,8 +2,8 @@ import type { components } from "@gamestackr/api-types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { Chip } from "./Chip";
-import { ChipsSection } from "./ChipsSection";
+import { Chip } from "../Chip";
+import { ChipsSection } from "../ChipsSection";
 
 type GameDetail = components["schemas"]["GameDetail"];
 

@@ -5,13 +5,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { Carousel } from "@/components/Carousel";
-import { GameHero } from "@/components/GameHero";
-import { GameTabs } from "@/components/GameTabs";
+import { GameHero } from "@/components/game-detail/GameHero";
+import { GameTabs } from "@/components/game-detail/GameTabs";
+import { TabAbout } from "@/components/game-detail/TabAbout";
+import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
+import { TabVersions } from "@/components/game-detail/TabVersions";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
-import { TabAbout } from "@/components/TabAbout";
-import { TabPlaylists } from "@/components/TabPlaylists";
-import { TabVersions } from "@/components/TabVersions";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function GameDetailScreen() {

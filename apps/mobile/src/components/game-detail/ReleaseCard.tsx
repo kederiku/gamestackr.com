@@ -4,7 +4,7 @@ import { RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { Image } from "expo-image";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/lib/useThemeSync";
-import type { LightboxCover } from "./CoverLightbox";
+import type { LightboxCover } from "../CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];

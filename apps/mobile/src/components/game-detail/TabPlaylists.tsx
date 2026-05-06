@@ -1,7 +1,7 @@
 import { Film } from "lucide-react-native";
 import { usePlaylistsByGame } from "@/api/queries";
-import { EmptyState } from "./EmptyState";
-import { PlaylistsSection } from "./PlaylistsSection";
+import { EmptyState } from "../EmptyState";
+import { PlaylistsSection } from "../PlaylistsSection";
 
 interface TabPlaylistsProps {
   gameId: number;

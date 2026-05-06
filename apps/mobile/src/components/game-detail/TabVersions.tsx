@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Image, Text, View } from "react-native";
 import { useCountries } from "@/api/queries";
 import { useColors } from "@/lib/useThemeSync";
-import { CoverLightbox, type LightboxCover } from "./CoverLightbox";
+import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
 import { ReleaseCard } from "./ReleaseCard";
 
 type GameDetail = components["schemas"]["GameDetail"];
