@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type {
   ApiFetch,
   AuthAdapter,
@@ -100,40 +101,6 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     return useQuery({
       queryKey: ["games", "by-tag", id],
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?tag=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
-  }
-
-  /** Variante paginée de useRecentGames pour les carrousels home avec
-   * seamless loop. Utilise le cursor pagination (champ `next` de l'API)
-   * pour charger plus de jeux quand l'utilisateur scroll au bout. */
-  function useRecentGamesInfinite() {
-    return useInfiniteQuery({
-      queryKey: ["games", "recent", "infinite"],
-      queryFn: ({ pageParam }) => {
-        const url = pageParam ? extractRelativePath(pageParam) : "/v1/games/?ordering=-created_at";
-        return fetcher<PaginatedGames>(url);
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
-  }
-
-  /** Variante paginée de useGamesByTag pour les carrousels home. Mêmes
-   * sémantiques que useRecentGamesInfinite. */
-  function useGamesByTagInfinite(id: number | undefined) {
-    return useInfiniteQuery({
-      queryKey: ["games", "by-tag", id, "infinite"],
-      queryFn: ({ pageParam }) => {
-        const url = pageParam
-          ? extractRelativePath(pageParam)
-          : `/v1/games/?tag=${id}&ordering=-created_at`;
-        return fetcher<PaginatedGames>(url);
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });
@@ -251,16 +218,43 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  /** Données + handlers prêts à brancher sur `<Carousel>` pour les rows home.
+   *
+   * Wrapper autour de `useGamesInfinite` qui :
+   * - aplatit les pages cursor en un seul tableau de `Game[]` mémoïsé,
+   * - applique un cap optionnel (ex: 50 sur les Récents) qui coupe la
+   *   pagination dès que la limite est atteinte (active alors le seamless loop).
+   *
+   * Les deux apps (web, mobile) consomment ce hook avec le même contrat. */
+  function useHomeRowQuery(filters: InfiniteFilters, options?: { cap?: number }) {
+    const query = useGamesInfinite(filters);
+    const cap = options?.cap;
+
+    const games = useMemo(() => {
+      const flat = query.data?.pages.flatMap((p) => p.results) ?? [];
+      return cap !== undefined ? flat.slice(0, cap) : flat;
+    }, [query.data, cap]);
+
+    const totalLoaded = query.data?.pages.reduce((n, p) => n + p.results.length, 0) ?? 0;
+    const capReached = cap !== undefined && totalLoaded >= cap;
+
+    return {
+      games,
+      isLoading: query.isLoading,
+      onLoadMore: capReached ? undefined : query.fetchNextPage,
+      hasNextPage: !capReached && query.hasNextPage,
+      isFetchingNextPage: query.isFetchingNextPage,
+    };
+  }
+
   return {
     useMe,
     useLogin,
     useLogout,
     useRecentGames,
-    useRecentGamesInfinite,
     useGamesByGenre,
     useGamesByFranchise,
     useGamesByTag,
-    useGamesByTagInfinite,
     useGenres,
     useFranchises,
     useTags,
@@ -272,6 +266,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useCreator,
     usePlaylist,
     useGamesInfinite,
+    useHomeRowQuery,
   };
 }
 

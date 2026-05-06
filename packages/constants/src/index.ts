@@ -11,8 +11,9 @@ export const STALE_TIMES = {
 /** Taille de page par défaut côté API (DRF). */
 export const PAGE_SIZE = 20;
 
-/** Nombre max d'items affichés par row Carousel sur Home. */
-export const MAX_PER_ROW = 10;
+/** Plafond de jeux affichés dans le row "Récemment ajoutés" de la home.
+ * Au-delà, on coupe la pagination et le carrousel passe en seamless loop. */
+export const HOME_RECENT_CAP = 50;
 
 /** Délai (ms) du debounce sur la SearchBar pour éviter de spammer l'API. */
 export const SEARCH_DEBOUNCE_MS = 500;
