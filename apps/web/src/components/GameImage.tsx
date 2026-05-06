@@ -17,6 +17,10 @@ interface GameImageProps {
   /** Override l'attribut `sizes` (média queries → largeur rendue). */
   sizes?: string;
   className?: string;
+  /** Image critique pour le LCP (typiquement le hero d'une fiche détail).
+   *  Pose `fetchpriority="high"` + `loading="eager"` au lieu de la valeur
+   *  lazy par défaut → le navigateur priorise le téléchargement. */
+  priority?: boolean;
 }
 
 const ASPECT_CLASSES: Record<AspectRatio, string> = {
@@ -33,6 +37,7 @@ export function GameImage({
   aspectRatio = "portrait",
   sizes,
   className,
+  priority = false,
 }: GameImageProps) {
   const asset = assets?.find((a) => a.type === preferredType);
   const [loaded, setLoaded] = useState(false);
@@ -70,7 +75,9 @@ export function GameImage({
         <img
           src={asset.image}
           alt={asset.alt_text || name}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          // biome-ignore lint/style/useNamingConvention: HTML attribute name
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onLoad={() => setLoaded(true)}
           className={cn(

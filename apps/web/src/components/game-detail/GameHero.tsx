@@ -60,6 +60,7 @@ export function GameHero({ game }: GameHeroProps) {
               preferredType="HERO"
               aspectRatio="landscape"
               className="size-full rounded-none"
+              priority
             />
           </motion.div>
           <div className="absolute right-0 bottom-0 left-0 h-2/3 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
