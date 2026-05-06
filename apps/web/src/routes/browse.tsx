@@ -176,51 +176,62 @@ export default function BrowseRoute() {
 
       <div className="px-4 sm:px-6 lg:px-8">{renderResults()}</div>
 
-      {/* SEO : footer "Explorer par genre / par tag" rendu en HTML statique
-          (pas conditionné à isLoading) → les bots qui crawl /browse trouvent
-          des <a href> vers chaque variante filtrée et indexent les sous-pages
-          thématiques. */}
+      {/* SEO : index complet des genres/tags rendu en HTML initial (les bots
+          qui crawl /browse trouvent les <a href> de chaque variante filtrée
+          et indexent les sous-pages thématiques) MAIS replié dans un
+          <details> par défaut → l'utilisateur garde une UI propre, scalable
+          à 100+ catégories. Le contenu interne reste dans le DOM même
+          quand le widget est fermé : Googlebot, Bingbot, etc. l'indexent.
+          Cf. https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics */}
       {(genres && genres.length > 0) || (tags && tags.length > 0) ? (
-        <footer className="mx-auto mt-16 max-w-7xl px-4 sm:px-6 lg:px-8">
-          {genres && genres.length > 0 ? (
-            <section>
-              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
-                Explorer par genre
-              </h2>
-              <ul className="flex flex-wrap gap-2">
-                {genres.map((g) => (
-                  <li key={g.id}>
-                    <Link
-                      to={`/browse?genre=${g.id}`}
-                      className="inline-block rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-                    >
-                      {g.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {tags && tags.length > 0 ? (
-            <section className="mt-6">
-              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
-                Explorer par tag
-              </h2>
-              <ul className="flex flex-wrap gap-2">
-                {tags.map((t) => (
-                  <li key={t.id}>
-                    <Link
-                      to={`/browse?tag=${t.id}`}
-                      className="inline-block rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-                    >
-                      {t.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </footer>
+        <details className="mx-auto mt-12 max-w-7xl px-4 sm:px-6 lg:px-8">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full bg-bg-chip px-4 py-2 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active">
+            <span>Explorer toutes les catégories</span>
+            <span className="text-text-muted text-xs" aria-hidden="true">
+              ({(genres?.length ?? 0) + (tags?.length ?? 0)})
+            </span>
+          </summary>
+          <div className="mt-6 space-y-6">
+            {genres && genres.length > 0 ? (
+              <nav aria-label="Genres">
+                <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+                  Genres
+                </h2>
+                <ul className="flex flex-wrap gap-2">
+                  {genres.map((g) => (
+                    <li key={g.id}>
+                      <Link
+                        to={`/browse?genre=${g.id}`}
+                        className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                      >
+                        {g.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
+            {tags && tags.length > 0 ? (
+              <nav aria-label="Tags">
+                <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+                  Tags
+                </h2>
+                <ul className="flex flex-wrap gap-2">
+                  {tags.map((t) => (
+                    <li key={t.id}>
+                      <Link
+                        to={`/browse?tag=${t.id}`}
+                        className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                      >
+                        {t.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
+          </div>
+        </details>
       ) : null}
     </div>
   );
