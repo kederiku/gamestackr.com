@@ -20,6 +20,54 @@ Object.defineProperty(globalThis, "IntersectionObserver", {
   value: MockIntersectionObserver,
 });
 
+// JSDOM expose un objet `localStorage` mais pas toujours avec ses méthodes
+// au moment où les modules globaux se chargent (notre theme-store lit
+// localStorage à l'import pour initialiser la valeur). Stub explicite en
+// Map en mémoire — plus prévisible et préservé entre tests.
+class MemoryStorage {
+  private store = new Map<string, string>();
+  getItem(key: string) {
+    return this.store.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.store.set(key, value);
+  }
+  removeItem(key: string) {
+    this.store.delete(key);
+  }
+  clear() {
+    this.store.clear();
+  }
+  key(i: number) {
+    return [...this.store.keys()][i] ?? null;
+  }
+  get length() {
+    return this.store.size;
+  }
+}
+Object.defineProperty(globalThis, "localStorage", {
+  writable: true,
+  configurable: true,
+  value: new MemoryStorage(),
+});
+
+// matchMedia : utilisé par le theme-store pour détecter le `prefers-color-scheme`
+// system. Stub simple qui retourne false (light par défaut dans les tests).
+Object.defineProperty(globalThis, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
+});
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
