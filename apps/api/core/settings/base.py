@@ -18,6 +18,7 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
     CORS_ALLOWED_ORIGINS=(list, []),
+    FRONTEND_URL=(str, "https://gamestackr.com"),
 )
 
 environ.Env.read_env(BASE_DIR / ".env")
@@ -25,6 +26,11 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+
+# URL absolue du site web — utilisée pour générer les URLs canoniques du
+# sitemap.xml et des Open Graph côté serveur. Override via env FRONTEND_URL
+# en preview/staging.
+FRONTEND_URL = env("FRONTEND_URL")
 
 # Clé API YouTube Data v3 utilisée par l'admin pour pré-générer les Video
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.

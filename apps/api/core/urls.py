@@ -1,5 +1,6 @@
 """URL configuration for core project."""
 
+from catalogs.sitemap import sitemap_view
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
@@ -42,6 +43,8 @@ class _ThrottledTokenVerifyView(TokenVerifyView):
 
 
 urlpatterns = [
+    # SEO : sitemap.xml dynamique servi à la racine (les bots cherchent /sitemap.xml).
+    path("sitemap.xml", sitemap_view, name="sitemap"),
     path("admin/", admin.site.urls),
     path("v1/auth/token/", _ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("v1/auth/token/refresh/", _ThrottledTokenRefreshView.as_view(), name="token_refresh"),
