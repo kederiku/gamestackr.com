@@ -1,3 +1,5 @@
+import { useCallback, useState } from "react";
+
 /**
  * Type guard : assure qu'un objet du schéma OpenAPI a bien un slug.
  * Le slug est typé `string | undefined` car DRF le génère au save (read-only),
@@ -5,6 +7,21 @@
  */
 export function hasSlug<T extends { slug?: string }>(item: T): item is T & { slug: string } {
   return typeof item.slug === "string" && item.slug.length > 0;
+}
+
+/** State + handlers pour un set d'onglets. Mêmes sémantiques web et mobile :
+ * `active` est l'identifiant courant, `select(id)` change d'onglet,
+ * `isActive(id)` est un helper pour les classes/styles conditionnels.
+ *
+ * Le caller doit passer une liste non vide ; `initial` peut être omis et on
+ * démarre alors sur le premier onglet. Volontairement minimal : pas de
+ * gestion d'historique URL, pas d'animation — c'est un wrapper sur
+ * `useState` pour aligner les deux apps. */
+export function useTabs<T extends string>(tabs: readonly [T, ...T[]], initial?: T) {
+  const [active, setActive] = useState<T>(initial ?? tabs[0]);
+  const isActive = useCallback((id: T) => id === active, [active]);
+  const select = useCallback((id: T) => setActive(id), []);
+  return { active, select, isActive, tabs };
 }
 
 /**
