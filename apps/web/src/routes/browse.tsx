@@ -1,8 +1,6 @@
-import { requireSlug, useDebounced } from "@gamestackr/api-client";
+import { requireSlug } from "@gamestackr/api-client";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { useCallback, useMemo } from "react";
 import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
@@ -11,89 +9,41 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TagFilterChips } from "@/components/TagFilterChips";
+import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
-type Ordering = "name" | "-created_at";
-
-function parseIdParam(raw: string | null): number | undefined {
-  if (!raw) return undefined;
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 export default function BrowseRoute() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialGenre = parseIdParam(searchParams.get("genre"));
-  const initialFranchise = parseIdParam(searchParams.get("franchise"));
-  const initialTag = parseIdParam(searchParams.get("tag"));
-
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounced(search, 500);
-  const [genreIds, setGenreIds] = useState<number[]>(
-    initialGenre !== undefined ? [initialGenre] : [],
-  );
-  const [franchiseId, setFranchiseId] = useState<number | undefined>(initialFranchise);
-  const [tagIds, setTagIds] = useState<number[]>(initialTag !== undefined ? [initialTag] : []);
-  const [ordering, setOrdering] = useState<Ordering>("-created_at");
-
   useDocumentMeta({
     title: "Explorer",
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
   });
 
-  // Hydrate when navigation params change (Detail chips)
-  useEffect(() => {
-    if (initialGenre !== undefined && !genreIds.includes(initialGenre)) {
-      setGenreIds([initialGenre]);
-    }
-  }, [initialGenre, genreIds]);
-
-  useEffect(() => {
-    if (initialFranchise !== undefined) setFranchiseId(initialFranchise);
-  }, [initialFranchise]);
-
-  useEffect(() => {
-    if (initialTag !== undefined && !tagIds.includes(initialTag)) {
-      setTagIds([initialTag]);
-    }
-  }, [initialTag, tagIds]);
-
-  // Strip params from URL once consumed (so back button doesn't reapply)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only run on mount
-  useEffect(() => {
-    if (searchParams.has("genre") || searchParams.has("franchise") || searchParams.has("tag")) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("genre");
-      next.delete("franchise");
-      next.delete("tag");
-      setSearchParams(next, { replace: true });
-    }
-  }, []);
+  const {
+    search,
+    setSearch,
+    genreIds,
+    toggleGenre,
+    franchiseId,
+    setFranchiseId,
+    tagIds,
+    toggleTag,
+    ordering,
+    toggleOrdering,
+    clearAllFilters,
+    filters,
+    hasActiveFilters,
+  } = useBrowseFilters();
 
   const { data: genres } = useGenres();
   const { data: franchises } = useFranchises();
   const { data: tags } = useTags();
-
-  const filters = useMemo(
-    () => ({
-      search: debouncedSearch || undefined,
-      genres: genreIds.length > 0 ? genreIds : undefined,
-      franchise: franchiseId,
-      tags: tagIds.length > 0 ? tagIds : undefined,
-      ordering,
-    }),
-    [debouncedSearch, genreIds, franchiseId, tagIds, ordering],
-  );
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
     useGamesInfinite(filters);
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
-  // Infinite scroll : hook centralisé qui s'attache pile au mount/unmount du
-  // sentinel (rendu conditionnellement après isLoading=false). `enabled`
-  // bloque les fetch parallèles et les "déjà tout chargé".
   const handleLoadMore = useCallback(() => {
     void fetchNextPage();
   }, [fetchNextPage]);
@@ -105,29 +55,6 @@ export default function BrowseRoute() {
     () => franchises?.find((f) => f.id === franchiseId)?.name,
     [franchises, franchiseId],
   );
-
-  const toggleGenre = (id: number) =>
-    setGenreIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-    );
-
-  const toggleTag = (id: number) =>
-    setTagIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-    );
-
-  const toggleOrdering = () => setOrdering((o) => (o === "-created_at" ? "name" : "-created_at"));
-
-  const clearAllFilters = () => {
-    setSearch("");
-    setGenreIds([]);
-    setFranchiseId(undefined);
-    setTagIds([]);
-    toast.success("Filtres effacés");
-  };
-
-  const hasActiveFilters =
-    search.length > 0 || genreIds.length > 0 || franchiseId !== undefined || tagIds.length > 0;
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
