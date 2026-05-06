@@ -1,0 +1,10 @@
+# Gamestackr — robots.txt
+# Routes publiques : home, browse, fiches jeu/créateur, video player.
+# Routes auth-only exclues pour ne pas gaspiller le crawl budget.
+
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /profile
+
+Sitemap: https://gamestackr.com/sitemap.xml
