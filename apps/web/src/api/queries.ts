@@ -19,6 +19,7 @@ export const {
   useGenres,
   useFranchises,
   useTags,
+  useCountries,
   useGame,
   usePrefetchGame,
   usePlaylistsByGame,
