@@ -43,6 +43,8 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       <View className="flex-row items-center gap-3 px-4 py-3">
         {isGameVariant ? (
           <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Voir la fiche de ${playlist.game.name}`}
             onPress={() => playlist.game.slug && router.push(`/games/${playlist.game.slug}`)}
             className="active:opacity-70"
           >
@@ -57,6 +59,8 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           </Pressable>
         ) : (
           <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Voir le profil de ${playlist.creator.name}`}
             onPress={() =>
               playlist.creator.slug && router.push(`/creators/${playlist.creator.slug}`)
             }
@@ -69,7 +73,13 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             />
           </Pressable>
         )}
-        <Pressable onPress={() => setOpen((v) => !v)} className="flex-1 active:opacity-70">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${headerTitle}, ${videoCount} vidéo${videoCount > 1 ? "s" : ""}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((v) => !v)}
+          className="flex-1 active:opacity-70"
+        >
           <Text className="font-bold text-base text-text" numberOfLines={1}>
             {headerTitle}
           </Text>
@@ -77,7 +87,13 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             {videoCount} vidéo{videoCount > 1 ? "s" : ""} · {formatDurationLong(totalSeconds)}
           </Text>
         </Pressable>
-        <Pressable onPress={() => setOpen((v) => !v)} className="p-2 active:opacity-70">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={open ? "Replier la playlist" : "Déplier la playlist"}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((v) => !v)}
+          className="p-2 active:opacity-70"
+        >
           {open ? (
             <ChevronDown size={20} color={colors.textMuted} strokeWidth={2} />
           ) : (

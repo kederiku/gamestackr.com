@@ -31,8 +31,7 @@ export function Button({
     variant === "primary"
       ? `${base} bg-accent ${isDisabled ? "opacity-50" : ""}`
       : `${base} border border-bg-divider ${isDisabled ? "opacity-50" : ""}`;
-  const labelClass =
-    variant === "primary" ? "font-semibold text-white" : "font-semibold text-text";
+  const labelClass = variant === "primary" ? "font-semibold text-white" : "font-semibold text-text";
 
   const handlePress = (e: GestureResponderEvent) => {
     tapLight();

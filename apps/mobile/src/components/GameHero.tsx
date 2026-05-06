@@ -54,6 +54,8 @@ export function GameHero({ game }: GameHeroProps) {
       <View className="px-4 pt-5">
         {parentLabel && game.parent_game ? (
           <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={parentLabel}
             onPress={() =>
               router.push({
                 pathname: "/games/[slug]",
@@ -85,7 +87,15 @@ export function GameHero({ game }: GameHeroProps) {
             >
               {game.description}
             </Text>
-            <Pressable onPress={() => setDescriptionExpanded((v) => !v)} className="mt-1">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                descriptionExpanded ? "Replier la description" : "Voir la description complète"
+              }
+              accessibilityState={{ expanded: descriptionExpanded }}
+              onPress={() => setDescriptionExpanded((v) => !v)}
+              className="mt-1"
+            >
               <Text className="text-accent-from text-sm">
                 {descriptionExpanded ? "Voir moins" : "Voir plus"}
               </Text>

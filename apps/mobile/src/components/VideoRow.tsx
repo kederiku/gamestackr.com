@@ -21,6 +21,9 @@ export function VideoRow({ video, highlighted = false, onPress }: VideoRowProps)
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Lire la vidéo : ${video.title}`}
+      accessibilityState={{ selected: highlighted }}
       onPress={onPress}
       className={`flex-row items-center gap-3 px-3 py-2.5 active:opacity-70 ${
         highlighted ? "border-l-2 border-accent-to bg-accent-muted/15" : ""

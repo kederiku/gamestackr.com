@@ -25,7 +25,13 @@ export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: S
         className="ml-2 h-11 flex-1 text-base text-text"
       />
       {value.length > 0 ? (
-        <Pressable onPress={() => onChangeText("")} className="ml-2 p-1 active:opacity-60">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Effacer la recherche"
+          hitSlop={8}
+          onPress={() => onChangeText("")}
+          className="ml-2 p-1 active:opacity-60"
+        >
           <X size={16} color={colors.textMuted} strokeWidth={2} />
         </Pressable>
       ) : null}
