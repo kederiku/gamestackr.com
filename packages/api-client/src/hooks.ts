@@ -105,6 +105,40 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  /** Variante paginée de useRecentGames pour les carrousels home avec
+   * seamless loop. Utilise le cursor pagination (champ `next` de l'API)
+   * pour charger plus de jeux quand l'utilisateur scroll au bout. */
+  function useRecentGamesInfinite() {
+    return useInfiniteQuery({
+      queryKey: ["games", "recent", "infinite"],
+      queryFn: ({ pageParam }) => {
+        const url = pageParam ? extractRelativePath(pageParam) : "/v1/games/?ordering=-created_at";
+        return fetcher<PaginatedGames>(url);
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  /** Variante paginée de useGamesByTag pour les carrousels home. Mêmes
+   * sémantiques que useRecentGamesInfinite. */
+  function useGamesByTagInfinite(id: number | undefined) {
+    return useInfiniteQuery({
+      queryKey: ["games", "by-tag", id, "infinite"],
+      queryFn: ({ pageParam }) => {
+        const url = pageParam
+          ? extractRelativePath(pageParam)
+          : `/v1/games/?tag=${id}&ordering=-created_at`;
+        return fetcher<PaginatedGames>(url);
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      enabled: id !== undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function useGenres() {
     return useQuery({
       queryKey: ["genres", "all"],
@@ -222,9 +256,11 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useLogin,
     useLogout,
     useRecentGames,
+    useRecentGamesInfinite,
     useGamesByGenre,
     useGamesByFranchise,
     useGamesByTag,
+    useGamesByTagInfinite,
     useGenres,
     useFranchises,
     useTags,

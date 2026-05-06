@@ -39,6 +39,8 @@ export const {
   useGamesByGenre,
   useGamesByFranchise,
   useGamesByTag,
+  useGamesByTagInfinite,
+  useRecentGamesInfinite,
   useGenres,
   useFranchises,
   useTags,
