@@ -1,6 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 
 export type Game = components["schemas"]["Game"];
+export type GameDetail = components["schemas"]["GameDetail"];
 export type Genre = components["schemas"]["Genre"];
 export type Franchise = components["schemas"]["Franchise"];
 export type Tag = components["schemas"]["Tag"];
@@ -9,12 +10,27 @@ export type Playlist = components["schemas"]["Playlist"];
 export type Video = components["schemas"]["Video"];
 export type User = components["schemas"]["User"];
 export type Asset = components["schemas"]["Asset"];
+export type Company = components["schemas"]["Company"];
+export type Platform = components["schemas"]["Platform"];
+export type AgeRating = components["schemas"]["AgeRating"];
+export type ContentDescriptor = components["schemas"]["ContentDescriptor"];
+export type Country = components["schemas"]["Country"];
+export type RegionGroup = components["schemas"]["RegionGroup"];
+export type RegionGroupMini = components["schemas"]["RegionGroupMini"];
+export type GameCompanyNested = components["schemas"]["GameCompanyNested"];
+export type GameReleaseNested = components["schemas"]["GameReleaseNested"];
+export type GameAgeRatingNested = components["schemas"]["GameAgeRatingNested"];
 
 export type PaginatedGames = components["schemas"]["PaginatedGameList"];
 export type PaginatedGenres = components["schemas"]["PaginatedGenreList"];
 export type PaginatedFranchises = components["schemas"]["PaginatedFranchiseList"];
 export type PaginatedTags = components["schemas"]["PaginatedTagList"];
 export type PaginatedPlaylists = components["schemas"]["PaginatedPlaylistList"];
+export type PaginatedCompanies = components["schemas"]["PaginatedCompanyList"];
+export type PaginatedPlatforms = components["schemas"]["PaginatedPlatformList"];
+export type PaginatedAgeRatings = components["schemas"]["PaginatedAgeRatingList"];
+export type PaginatedContentDescriptors = components["schemas"]["PaginatedContentDescriptorList"];
+export type PaginatedCountries = components["schemas"]["PaginatedCountryList"];
 
 /**
  * Signature du `apiFetch` injecté par chaque app pour les lectures (GET).
@@ -34,6 +50,20 @@ export interface InfiniteFilters {
   franchise?: number;
   /** IDs de tags (résolus depuis les slugs côté front via useTags()). */
   tags?: number[];
+  /** IDs de plateformes (PS5, Switch, etc.). */
+  platforms?: number[];
+  /** IDs de companies (developer ou publisher confondus). */
+  companies?: number[];
+  /** Année de sortie (first_release_year). */
+  year?: number;
+  /** Catégorie : MAIN_GAME | DLC | EXPANSION | REMAKE. */
+  category?: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE";
+  /** Codes ISO de pays (PL, DE, ...). Multi-valeurs OR. Inclut aussi les releases mondiales. */
+  countries?: string[];
+  /** Macro-région (EUROPE, NORTH_AMERICA, ...). */
+  macroRegion?: string;
+  /** Filtrer uniquement les releases mondiales. */
+  worldwide?: boolean;
   ordering?: string;
 }
 

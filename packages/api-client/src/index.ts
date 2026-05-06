@@ -20,4 +20,10 @@ export type {
   Video,
 } from "./types";
 export { useDebounced } from "./useDebounced";
+export {
+  type GameReleaseSummary,
+  type PlatformReleaseGroup,
+  useGameReleaseSummary,
+  useGroupedReleasesByPlatform,
+} from "./useGroupedReleases";
 export { extractRelativePath, hasSlug, requireSlug } from "./utils";

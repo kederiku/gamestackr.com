@@ -9,9 +9,10 @@ import {
 import type {
   ApiFetch,
   AuthAdapter,
+  Country,
   Creator,
   Franchise,
-  Game,
+  GameDetail,
   Genre,
   InfiniteFilters,
   LoginInput,
@@ -128,10 +129,20 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  function useCountries() {
+    // Liste des pays — très stable, on cache longtemps. Utilisé pour résoudre
+    // les codes ISO (ex: ["DE", "AT"]) en objets Country avec drapeau et nom.
+    return useQuery({
+      queryKey: ["countries", "all"],
+      queryFn: () => fetchAllPages<Country>(fetcher, "/v1/countries/?ordering=name"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function useGame(slug: string | undefined) {
     return useQuery({
       queryKey: ["games", "detail", slug],
-      queryFn: () => fetcher<Game>(`/v1/games/${encodeURIComponent(slug ?? "")}/`),
+      queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -143,7 +154,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
       if (!slug) return;
       queryClient.prefetchQuery({
         queryKey: ["games", "detail", slug],
-        queryFn: () => fetcher<Game>(`/v1/games/${encodeURIComponent(slug)}/`),
+        queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug)}/`),
         staleTime: STALE_TIMES.catalog,
       });
     };
@@ -217,6 +228,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useGenres,
     useFranchises,
     useTags,
+    useCountries,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,
@@ -232,11 +244,24 @@ function buildQueryString(filters: InfiniteFilters): string {
   if (filters.search) params.set("search", filters.search);
   if (filters.ordering) params.set("ordering", filters.ordering);
   if (filters.franchise !== undefined) params.set("franchise", String(filters.franchise));
+  if (filters.year !== undefined) params.set("year", String(filters.year));
+  if (filters.category) params.set("category", filters.category);
+  if (filters.macroRegion) params.set("macro_region", filters.macroRegion);
+  if (filters.worldwide !== undefined) params.set("worldwide", String(filters.worldwide));
   if (filters.genres) {
     for (const id of filters.genres) params.append("genre", String(id));
   }
   if (filters.tags) {
     for (const id of filters.tags) params.append("tag", String(id));
+  }
+  if (filters.platforms) {
+    for (const id of filters.platforms) params.append("platform", String(id));
+  }
+  if (filters.companies) {
+    for (const id of filters.companies) params.append("company", String(id));
+  }
+  if (filters.countries) {
+    for (const code of filters.countries) params.append("country", code);
   }
   return params.toString();
 }
