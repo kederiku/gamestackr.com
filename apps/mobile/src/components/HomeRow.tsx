@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useHomeRowQuery } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { Carousel } from "./Carousel";
 
 interface HomeRowProps {
@@ -20,9 +21,13 @@ function RecentRow() {
     { ordering: "-created_at" },
     { cap: HOME_RECENT_CAP },
   );
+  const reduceMotion = useReduceMotionEnabled();
 
   return (
-    <Animated.View entering={FadeIn.duration(300)} className="mb-7">
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeIn.duration(300)}
+      className="mb-7"
+    >
       <View className="mb-3 flex-row items-baseline justify-between px-4">
         <Text className="font-bold text-lg text-text">Récemment ajoutés</Text>
         <Text className="font-medium text-text-dim text-xs">{games.length}</Text>
@@ -44,11 +49,15 @@ function TagRow({ id, title }: { id: number; title: string }) {
     ordering: "-created_at",
     tags: [id],
   });
+  const reduceMotion = useReduceMotionEnabled();
 
   if (!isLoading && games.length === 0) return null;
 
   return (
-    <Animated.View entering={FadeIn.duration(300)} className="mb-7">
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeIn.duration(300)}
+      className="mb-7"
+    >
       <View className="mb-3 flex-row items-baseline justify-between px-4">
         <Text className="font-bold text-lg text-text">{title}</Text>
         <Text className="font-medium text-text-dim text-xs">{games.length || ""}</Text>
