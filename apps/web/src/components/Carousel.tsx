@@ -150,7 +150,7 @@ export function Carousel({
           "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           // En mode loop, les flèches sont toujours actives (cycle infini).
           isLooping || canScrollLeft
-            ? "opacity-0 group-hover:opacity-100"
+            ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             : "pointer-events-none opacity-0",
         )}
         aria-label="Précédent"
@@ -163,7 +163,7 @@ export function Carousel({
         className={cn(
           "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           isLooping || canScrollRight
-            ? "opacity-0 group-hover:opacity-100"
+            ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             : "pointer-events-none opacity-0",
         )}
         aria-label="Suivant"
