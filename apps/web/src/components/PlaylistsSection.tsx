@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ArrowDownAZ, Clock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { usePlaylistsByGame } from "@/api/queries";
+import { LoadingSpinner } from "./LoadingSpinner";
 import { PlaylistAccordion } from "./PlaylistAccordion";
 
 type Playlist = components["schemas"]["Playlist"];
@@ -29,7 +30,7 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   if (isLoading) {
     return (
       <div className="mt-7 flex justify-center">
-        <div className="size-6 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+        <LoadingSpinner size="sm" />
       </div>
     );
   }

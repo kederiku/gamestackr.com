@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useMe } from "@/api/queries";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 export default function ProtectedRoute() {
   const location = useLocation();
@@ -8,7 +9,7 @@ export default function ProtectedRoute() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg">
-        <div className="size-10 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+        <LoadingSpinner size="lg" />
       </div>
     );
   }

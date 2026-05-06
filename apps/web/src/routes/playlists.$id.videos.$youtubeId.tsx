@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router";
 import { usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { formatDurationLong } from "@/lib/duration";
@@ -23,7 +24,7 @@ export default function VideoPlayerRoute() {
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="size-10 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+        <LoadingSpinner size="lg" />
       </div>
     );
   }

@@ -6,6 +6,7 @@ import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
 import { GameHero } from "@/components/GameHero";
 import { GameTabs } from "@/components/GameTabs";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { TabAbout } from "@/components/TabAbout";
 import { TabPlaylists } from "@/components/TabPlaylists";
 import { TabVersions } from "@/components/TabVersions";
@@ -28,7 +29,7 @@ export default function GameDetailRoute() {
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="size-10 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+        <LoadingSpinner size="lg" />
       </div>
     );
   }

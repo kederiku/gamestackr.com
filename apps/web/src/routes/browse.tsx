@@ -7,6 +7,7 @@ import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queri
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GenreFilterChips } from "@/components/GenreFilterChips";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TagFilterChips } from "@/components/TagFilterChips";
@@ -222,7 +223,7 @@ export default function BrowseRoute() {
             <div ref={sentinelRef} className="h-1" />
             {isFetchingNextPage ? (
               <div className="flex justify-center py-8">
-                <div className="size-6 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+                <LoadingSpinner size="sm" />
               </div>
             ) : null}
           </>

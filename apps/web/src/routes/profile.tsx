@@ -2,6 +2,7 @@ import { LogOut, Mail, Shield } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 export default function ProfileRoute() {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ export default function ProfileRoute() {
 
       {isLoading ? (
         <div className="mt-12 flex justify-center">
-          <div className="size-8 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+          <LoadingSpinner size="md" />
         </div>
       ) : user ? (
         <div className="mt-8 flex flex-col items-center">
