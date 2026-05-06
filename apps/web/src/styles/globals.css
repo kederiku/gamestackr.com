@@ -12,6 +12,12 @@
   --color-bg-chip: #e4e4e7;
   --color-bg-chip-active: #d4d4d8;
   --color-bg-divider: #e4e4e7;
+  /* Overlay sombre : pour foncer une image (back button sur hero, fond
+     lightbox). Volontairement indépendant du theme — un overlay sert à
+     masquer ce qui est dessous, peu importe le mode. */
+  --color-overlay: rgba(0, 0, 0, 0.5);
+  --color-overlay-strong: rgba(0, 0, 0, 0.95);
+  --color-overlay-vignette: rgba(10, 10, 10, 0.5);
 
   --color-accent: #7c3aed;
   --color-accent-from: #2563eb;
@@ -90,4 +96,15 @@ input:focus-visible,
   outline: 2px solid var(--color-accent-to);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Text shadows réutilisés sur des titres/labels superposés à des images
+   (hero detail jeu, placeholder). Centralisés ici pour éviter les inline
+   styles dupliqués. */
+.text-shadow-hero {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.text-shadow-card {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }

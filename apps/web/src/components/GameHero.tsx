@@ -46,7 +46,7 @@ export function GameHero({ game }: GameHeroProps) {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="absolute top-4 left-4 z-10 flex size-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-opacity hover:opacity-80"
+          className="absolute top-4 left-4 z-10 flex size-10 items-center justify-center rounded-full bg-overlay text-white backdrop-blur transition-opacity hover:opacity-80"
           aria-label="Retour"
         >
           <ChevronLeft size={22} strokeWidth={2.5} />
@@ -67,7 +67,7 @@ export function GameHero({ game }: GameHeroProps) {
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse at center, transparent 50%, rgba(10,10,10,0.5) 100%)",
+                "radial-gradient(ellipse at center, transparent 50%, var(--color-overlay-vignette) 100%)",
             }}
           />
         </div>
@@ -90,12 +90,7 @@ export function GameHero({ game }: GameHeroProps) {
           </button>
         ) : null}
 
-        <h1
-          className="font-bold text-3xl text-text sm:text-4xl"
-          style={{ textShadow: "0 2px 8px rgba(0,0,0,0.6)" }}
-        >
-          {game.name}
-        </h1>
+        <h1 className="text-shadow-hero font-bold text-3xl text-text sm:text-4xl">{game.name}</h1>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-muted">
           {game.first_release_year ? <span>{game.first_release_year}</span> : null}

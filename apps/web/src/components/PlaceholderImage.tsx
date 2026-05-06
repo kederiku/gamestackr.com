@@ -32,12 +32,7 @@ export function PlaceholderImage({
       }}
     >
       <div className="flex size-full items-center justify-center p-3">
-        <span
-          className="text-center font-bold text-lg text-white"
-          style={{ textShadow: "0 1px 4px rgba(0,0,0,0.5)" }}
-        >
-          {name}
-        </span>
+        <span className="text-shadow-card text-center font-bold text-lg text-white">{name}</span>
       </div>
     </div>
   );
