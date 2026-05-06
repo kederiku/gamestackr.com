@@ -3,7 +3,7 @@ import type { components } from "@gamestackr/api-types";
 import { ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCountries } from "@/api/queries";
-import { CoverLightbox, type LightboxCover } from "./CoverLightbox";
+import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
 import { ReleaseCard } from "./ReleaseCard";
 
 type GameDetail = components["schemas"]["GameDetail"];

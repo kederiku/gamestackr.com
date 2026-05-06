@@ -2,7 +2,7 @@ import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { RELEASE_STATUS_COLORS, RELEASE_STATUS_LABELS } from "@gamestackr/constants";
 import { cn } from "@/lib/cn";
-import type { LightboxCover } from "./CoverLightbox";
+import type { LightboxCover } from "../CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];

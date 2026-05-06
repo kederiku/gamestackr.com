@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { HERO_HEIGHT } from "@/lib/dimensions";
-import { GameImage } from "./GameImage";
+import { GameImage } from "../GameImage";
 import { MetaBadges } from "./MetaBadges";
 
 type GameDetail = components["schemas"]["GameDetail"];

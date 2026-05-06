@@ -1,8 +1,8 @@
 import type { components } from "@gamestackr/api-types";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Chip } from "./Chip";
-import { ChipsSection } from "./ChipsSection";
+import { Chip } from "../Chip";
+import { ChipsSection } from "../ChipsSection";
 
 type GameDetail = components["schemas"]["GameDetail"];
 

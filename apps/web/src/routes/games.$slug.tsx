@@ -4,12 +4,12 @@ import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
-import { GameHero } from "@/components/GameHero";
-import { GameTabs } from "@/components/GameTabs";
+import { GameHero } from "@/components/game-detail/GameHero";
+import { GameTabs } from "@/components/game-detail/GameTabs";
+import { TabAbout } from "@/components/game-detail/TabAbout";
+import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
+import { TabVersions } from "@/components/game-detail/TabVersions";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { TabAbout } from "@/components/TabAbout";
-import { TabPlaylists } from "@/components/TabPlaylists";
-import { TabVersions } from "@/components/TabVersions";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 export default function GameDetailRoute() {
