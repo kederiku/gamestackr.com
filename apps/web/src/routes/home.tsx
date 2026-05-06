@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useMe, useTags } from "@/api/queries";
 import { HomeRow } from "@/components/HomeRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { getGreeting } from "@/lib/greeting";
+import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 export default function HomeRoute() {
   const { data: user } = useMe();
@@ -12,7 +13,6 @@ export default function HomeRoute() {
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Génère la queue dès que les tags sont chargés (même tableau vide :
   // on seede au moins la row "Récents" pour ne pas bloquer sur le skeleton).
@@ -23,20 +23,9 @@ export default function HomeRoute() {
     }
   }, [rowOrder, tags, generate]);
 
-  // Intersection Observer pour charger plus de lignes
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const first = entries[0];
-        if (first?.isIntersecting) loadMore();
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loadMore]);
+  // Hook centralisé : callback ref qui s'attache pile au mount/unmount du
+  // DOM node, évite la fenêtre de timing du sentinel rendu conditionnellement.
+  const sentinelRef = useInfiniteScroll(loadMore);
 
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 

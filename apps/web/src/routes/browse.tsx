@@ -1,6 +1,6 @@
 import { requireSlug, useDebounced } from "@gamestackr/api-client";
 import { ArrowDownAZ, Clock, SearchX, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useFranchises, useGamesInfinite, useGenres, useTags } from "@/api/queries";
@@ -11,6 +11,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TagFilterChips } from "@/components/TagFilterChips";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 type Ordering = "name" | "-created_at";
 
@@ -34,7 +35,6 @@ export default function BrowseRoute() {
   const [franchiseId, setFranchiseId] = useState<number | undefined>(initialFranchise);
   const [tagIds, setTagIds] = useState<number[]>(initialTag !== undefined ? [initialTag] : []);
   const [ordering, setOrdering] = useState<Ordering>("-created_at");
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useDocumentMeta({
     title: "Explorer",
@@ -90,22 +90,15 @@ export default function BrowseRoute() {
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
-  // Infinite scroll
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const first = entries[0];
-        if (first?.isIntersecting && hasNextPage && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  // Infinite scroll : hook centralisé qui s'attache pile au mount/unmount du
+  // sentinel (rendu conditionnellement après isLoading=false). `enabled`
+  // bloque les fetch parallèles et les "déjà tout chargé".
+  const handleLoadMore = useCallback(() => {
+    void fetchNextPage();
+  }, [fetchNextPage]);
+  const sentinelRef = useInfiniteScroll(handleLoadMore, {
+    enabled: hasNextPage && !isFetchingNextPage,
+  });
 
   const franchiseName = useMemo(
     () => franchises?.find((f) => f.id === franchiseId)?.name,

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Outlet, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
@@ -13,17 +13,19 @@ export default function AppLayout() {
     <div className="flex min-h-screen flex-col bg-bg">
       <Header />
       <main className="flex-1">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
+        {/* Fade-in léger sur chaque page (clé = pathname → remount à la
+         * navigation), SANS AnimatePresence/exit. L'`exit` provoquait un
+         * "flash" : page A fade out → unmount → page B fade in. Avec ce
+         * pattern, page A disparaît instantanément et page B apparaît
+         * doucement → transition fluide perçue. */}
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15, ease: "easeOut" }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
       <Footer />
       <BackToTop />
