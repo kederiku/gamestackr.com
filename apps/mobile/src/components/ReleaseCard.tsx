@@ -108,7 +108,7 @@ export function ReleaseCard({
           <View className="flex-1">
             <View className="flex-row items-center gap-2">
               <Text className="flex-1 font-semibold text-text" numberOfLines={1}>
-                {gameName}
+                {editionLabel ?? "Édition standard"}
               </Text>
               {release.status && release.status !== "RELEASED" ? (
                 <View className="rounded bg-bg px-1.5 py-0.5">
@@ -119,23 +119,15 @@ export function ReleaseCard({
               ) : null}
             </View>
 
-            {editionLabel ? (
-              <Text className="mt-0.5 text-sm text-text-muted" numberOfLines={1}>
-                {editionLabel}
-              </Text>
-            ) : null}
-
             <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
               <Text className="text-text-muted text-xs">{year ?? "TBA"}</Text>
-              <Text className="text-text-muted text-xs">·</Text>
-              <GeoBadge release={release} countriesByCode={countriesByCode} />
+              {!release.is_worldwide ? (
+                <>
+                  <Text className="text-text-muted text-xs">·</Text>
+                  <GeoBadge release={release} countriesByCode={countriesByCode} />
+                </>
+              ) : null}
             </View>
-
-            {release.barcode ? (
-              <Text className="mt-1 font-mono text-text-dim text-xs" numberOfLines={1}>
-                EAN {release.barcode}
-              </Text>
-            ) : null}
           </View>
 
           <Animated.View style={chevronStyle}>
@@ -145,20 +137,55 @@ export function ReleaseCard({
       </View>
 
       {expanded ? (
-        <View className="gap-3 border-bg border-t px-3 pt-3 pb-3">
+        <View className="border-bg border-t">
+          {/* Section 1 : Informations */}
+          <View className="px-3 pt-3 pb-3">
+            <Text className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
+              Informations
+            </Text>
+            <View className="gap-1.5">
+              <View className="flex-row flex-wrap items-baseline gap-x-2">
+                <Text className="text-sm text-text-dim">Sortie le</Text>
+                <Text className="text-sm text-text">{formattedDate}</Text>
+              </View>
+              {!release.is_worldwide ? (
+                <View className="flex-row flex-wrap items-baseline gap-x-2">
+                  <Text className="text-sm text-text-dim">Pays</Text>
+                  <View className="flex-row items-center">
+                    <GeoBadge release={release} countriesByCode={countriesByCode} />
+                  </View>
+                </View>
+              ) : null}
+              {release.barcode ? (
+                <View className="flex-row flex-wrap items-baseline gap-x-2">
+                  <Text className="text-sm text-text-dim">EAN</Text>
+                  <Pressable
+                    onPress={handleShareBarcode}
+                    accessibilityLabel="Partager le code-barre"
+                  >
+                    <Text selectable className="font-mono text-sm text-text">
+                      {release.barcode}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          {/* Section 2 : Jaquettes */}
           {allCovers.length > 0 ? (
-            <View>
+            <View className="border-bg border-t px-3 pt-3 pb-3">
               <Text className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
                 Jaquettes ({allCovers.length})
               </Text>
-              <View className="flex-row gap-2">
+              <View className="flex-row flex-wrap gap-2">
                 {allCovers.map((c, i) => (
                   <Pressable
                     key={c.url}
                     onPress={() => onOpenLightbox(allCovers, i)}
                     style={{
-                      width: 64,
-                      height: 96,
+                      width: 80,
+                      height: 112,
                       borderRadius: 6,
                       overflow: "hidden",
                       backgroundColor: colors.bg,
@@ -167,32 +194,12 @@ export function ReleaseCard({
                   >
                     <Image
                       source={{ uri: c.url }}
-                      style={{ width: 64, height: 96 }}
+                      style={{ width: 80, height: 112 }}
                       contentFit="cover"
                     />
                   </Pressable>
                 ))}
               </View>
-            </View>
-          ) : null}
-
-          <View>
-            <Text className="text-text-muted text-xs uppercase tracking-wider">Date de sortie</Text>
-            <Text className="mt-0.5 text-text">{formattedDate}</Text>
-          </View>
-
-          {release.barcode ? (
-            <View>
-              <Text className="text-text-muted text-xs uppercase tracking-wider">Code-barre</Text>
-              <Pressable
-                onPress={handleShareBarcode}
-                className="mt-0.5 self-start rounded bg-bg px-2 py-1"
-                accessibilityLabel="Partager le code-barre"
-              >
-                <Text selectable className="font-mono text-text text-xs">
-                  {release.barcode}
-                </Text>
-              </Pressable>
             </View>
           ) : null}
         </View>
@@ -207,17 +214,13 @@ interface GeoBadgeProps {
 }
 
 function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
-  if (release.is_worldwide) {
-    return (
-      <View className="flex-row items-center gap-1">
-        <Text className="text-xs">🌍</Text>
-        <Text className="text-text-muted text-xs">Mondial</Text>
-      </View>
-    );
-  }
+  // Worldwide : pas d'affichage — implicite, le caller filtre déjà sur
+  // !release.is_worldwide avant de rendre.
+  if (release.is_worldwide) return null;
+
   if (release.matching_group?.flag) {
     return (
-      <View className="flex-row items-center gap-1">
+      <View className="flex-row items-center gap-1.5">
         <Image
           source={{ uri: release.matching_group.flag }}
           style={{ width: 14, height: 10, borderRadius: 1 }}
@@ -229,7 +232,7 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
   }
   const codes = release.countries ?? [];
   return (
-    <View className="flex-row flex-wrap items-center gap-0.5">
+    <View className="flex-row flex-wrap items-center gap-1">
       {codes.map((code) => {
         const country = countriesByCode.get(code);
         return country?.flag ? (

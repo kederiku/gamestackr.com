@@ -98,7 +98,9 @@ export function ReleaseCard({
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="truncate font-semibold text-text">{gameName}</span>
+              <span className="truncate font-semibold text-text">
+                {editionLabel ?? "Édition standard"}
+              </span>
               {release.status && release.status !== "RELEASED" ? (
                 <span
                   className={cn(
@@ -111,21 +113,15 @@ export function ReleaseCard({
               ) : null}
             </div>
 
-            {editionLabel ? (
-              <div className="mt-0.5 truncate text-sm text-text-muted">{editionLabel}</div>
-            ) : null}
-
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-text-muted text-xs">
               <span>{year ?? "TBA"}</span>
-              <span aria-hidden="true">·</span>
-              <GeoBadge release={release} countriesByCode={countriesByCode} />
+              {!release.is_worldwide ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <GeoBadge release={release} countriesByCode={countriesByCode} />
+                </>
+              ) : null}
             </div>
-
-            {release.barcode ? (
-              <div className="mt-1 truncate font-mono text-text-dim text-xs">
-                EAN {release.barcode}
-              </div>
-            ) : null}
           </div>
 
           <ChevronDown
@@ -144,14 +140,58 @@ export function ReleaseCard({
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="space-y-3 border-bg border-t px-3 pt-3 pb-3">
-              {/* Toutes les covers (front + back + slipcase + disc) en grille */}
-              {allCovers.length > 0 ? (
-                <div>
-                  <div className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
-                    Jaquettes ({allCovers.length})
+            <div className="border-bg border-t">
+              {/* Section 1 : Informations */}
+              <section className="px-3 pt-3 pb-3">
+                <h3 className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
+                  Informations
+                </h3>
+                <dl className="space-y-1.5 text-sm">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <dt className="text-text-dim">Sortie le</dt>
+                    <dd className="text-text">{formattedDate}</dd>
                   </div>
-                  <div className="flex gap-2">
+                  {!release.is_worldwide ? (
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <dt className="text-text-dim">Pays</dt>
+                      <dd className="text-text">
+                        <GeoBadge release={release} countriesByCode={countriesByCode} />
+                      </dd>
+                    </div>
+                  ) : null}
+                  {release.barcode ? (
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <dt className="text-text-dim">EAN</dt>
+                      <dd>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopyBarcode();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded font-mono text-text text-xs transition-colors hover:text-accent-from"
+                          aria-label="Copier le code-barre"
+                        >
+                          <span>{release.barcode}</span>
+                          {copied ? (
+                            <Check size={14} className="text-green-400" />
+                          ) : (
+                            <Copy size={14} className="text-text-dim" />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+
+              {/* Section 2 : Jaquettes */}
+              {allCovers.length > 0 ? (
+                <section className="border-bg border-t px-3 pt-3 pb-3">
+                  <h3 className="mb-2 font-medium text-text-muted text-xs uppercase tracking-wider">
+                    Jaquettes ({allCovers.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
                     {allCovers.map((c, i) => (
                       <button
                         type="button"
@@ -161,7 +201,7 @@ export function ReleaseCard({
                           onOpenLightbox(allCovers, i);
                         }}
                         className={cn(
-                          "h-24 w-16 overflow-hidden rounded-md transition-transform hover:scale-105",
+                          "h-28 w-20 overflow-hidden rounded-md transition-transform hover:scale-105",
                           PLACEHOLDER_BG,
                         )}
                         aria-label={`${COVER_TYPE_LABELS[c.type] ?? c.type} (cliquer pour zoomer)`}
@@ -175,42 +215,7 @@ export function ReleaseCard({
                       </button>
                     ))}
                   </div>
-                </div>
-              ) : null}
-
-              {/* Détails meta */}
-              <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                <div>
-                  <div className="text-text-muted text-xs uppercase tracking-wider">
-                    Date de sortie
-                  </div>
-                  <div className="mt-0.5 text-text">{formattedDate}</div>
-                </div>
-                <div>
-                  <div className="text-text-muted text-xs uppercase tracking-wider">Statut</div>
-                  <div className="mt-0.5 text-text">
-                    {RELEASE_STATUS_LABELS[release.status ?? "RELEASED"] ?? release.status}
-                  </div>
-                </div>
-              </div>
-
-              {release.barcode ? (
-                <div>
-                  <div className="text-text-muted text-xs uppercase tracking-wider">Code-barre</div>
-                  <button
-                    type="button"
-                    onClick={handleCopyBarcode}
-                    className="mt-0.5 inline-flex items-center gap-1.5 rounded bg-bg px-2 py-1 font-mono text-text text-xs transition-colors hover:bg-bg-hover"
-                    aria-label="Copier le code-barre"
-                  >
-                    <span>{release.barcode}</span>
-                    {copied ? (
-                      <Check size={14} className="text-green-400" />
-                    ) : (
-                      <Copy size={14} className="text-text-dim" />
-                    )}
-                  </button>
-                </div>
+                </section>
               ) : null}
             </div>
           </motion.div>
@@ -226,19 +231,17 @@ interface GeoBadgeProps {
 }
 
 function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
-  if (release.is_worldwide) {
-    return (
-      <span className="flex items-center gap-1" title="Sortie mondiale">
-        <span role="img" aria-label="Mondial">
-          🌍
-        </span>
-        <span>Mondial</span>
-      </span>
-    );
-  }
+  // Worldwide : pas d'affichage — le default implicite est "sortie mondiale",
+  // pas la peine de l'expliciter à chaque card. Le caller filtre déjà sur
+  // !release.is_worldwide avant de rendre.
+  if (release.is_worldwide) return null;
+
   if (release.matching_group?.flag) {
     return (
-      <span className="flex items-center gap-1" title={release.matching_group.name ?? undefined}>
+      <span
+        className="inline-flex items-center gap-1.5"
+        title={release.matching_group.name ?? undefined}
+      >
         <img
           src={release.matching_group.flag}
           alt={release.matching_group.name ?? ""}
@@ -249,11 +252,12 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
       </span>
     );
   }
-  // Drapeaux pays individuels
+
+  // Drapeaux pays individuels + noms en hover (title) pour la lisibilité.
   const codes = release.countries ?? [];
   return (
     <span
-      className="flex flex-wrap items-center gap-0.5"
+      className="inline-flex flex-wrap items-center gap-1"
       title={codes.map((code) => countriesByCode.get(code)?.name ?? code).join(", ")}
     >
       {codes.map((code) => {
