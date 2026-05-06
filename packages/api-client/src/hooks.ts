@@ -63,7 +63,12 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     const qc = useQueryClient();
     return useMutation({
       mutationFn: () => auth.logout(),
-      onSuccess: () => {
+      onSuccess: async () => {
+        // Annule les requêtes ["me"] en vol AVANT le clear : sinon une réponse
+        // tardive pourrait re-hydrater le cache après qc.clear() et laisser
+        // l'utilisateur visuellement authentifié.
+        await qc.cancelQueries({ queryKey: ["me"] });
+        qc.removeQueries({ queryKey: ["me"] });
         qc.clear();
       },
     });
