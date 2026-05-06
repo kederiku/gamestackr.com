@@ -1070,6 +1070,7 @@ export interface components {
             slug?: string;
             abbreviation?: string;
             readonly manufacturer: components["schemas"]["CompanyMini"];
+            release_year?: number | null;
         };
         PlatformMini: {
             readonly id: number;

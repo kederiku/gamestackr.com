@@ -127,6 +127,10 @@ class Platform(_SluggedModel):
         blank=True,
         related_name="platforms",
     )
+    # Année de la première sortie commerciale mondiale. Sert au tri intra-
+    # constructeur dans le filtre browse (PS5 avant PS4 avant PS3...). Null
+    # pour les plateformes "perpétuelles" type PC.
+    release_year = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ("name",)

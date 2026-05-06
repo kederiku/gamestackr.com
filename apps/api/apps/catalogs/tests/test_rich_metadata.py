@@ -14,6 +14,7 @@ from catalogs.models import (
     GameAgeRating,
     GameCompany,
     GameRelease,
+    Platform,
     RegionGroup,
 )
 from django.db import IntegrityError
@@ -38,6 +39,25 @@ class TestCompanyAndPlatform:
         company_sony.delete()
         platform_ps5.refresh_from_db()
         assert platform_ps5.manufacturer is None
+
+    def test_platform_release_year_optional(self, company_sony):
+        # Champ nullable — un PC type "perpétuel" peut être laissé sans année.
+        p_pc = Platform.objects.create(name="PC", manufacturer=None)
+        assert p_pc.release_year is None
+        # Mais le champ accepte les années.
+        p_ps5 = Platform.objects.create(
+            name="PlayStation 5 Test", manufacturer=company_sony, release_year=2020
+        )
+        assert p_ps5.release_year == 2020
+
+    def test_platform_serializer_exposes_release_year(self, api_client, platform_ps5):
+        platform_ps5.release_year = 2020
+        platform_ps5.save(update_fields=["release_year"])
+        response = api_client.get("/v1/platforms/")
+        assert response.status_code == 200
+        body = response.json()["results"]
+        ps5 = next(p for p in body if p["slug"] == platform_ps5.slug)
+        assert ps5["release_year"] == 2020
 
 
 @pytest.mark.django_db

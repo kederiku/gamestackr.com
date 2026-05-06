@@ -19,7 +19,8 @@ from django.utils.http import http_date, quote_etag
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
 # uniquement sur `MAX(updated_at)` et renverraient 304 sur des payloads obsolètes).
 # v3 : ajout companies/releases/age_ratings/category/status/first_release_year/parent_game.
-_CACHE_VERSION = 3
+# v4 : ajout Platform.release_year dans PlatformSerializer.
+_CACHE_VERSION = 4
 
 
 def _etag_from_parts(*parts: object) -> str:

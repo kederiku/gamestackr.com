@@ -500,17 +500,21 @@ class Command(BaseCommand):
         self.stdout.write(f"→ {len(companies_by_slug)} companies en place")
 
         # 3. Platforms
+        # update_or_create plutôt que get_or_create : les rows existantes
+        # doivent récupérer release_year (et le manufacturer corrigé sur PC)
+        # quand on rejoue le seed sur une base déjà peuplée.
         platforms_by_slug: dict[str, Platform] = {}
         for entry in PLATFORMS_DATA:
             manufacturer = (
                 companies_by_slug.get(entry["manufacturer"]) if entry.get("manufacturer") else None
             )
-            platform, _ = Platform.objects.get_or_create(
+            platform, _ = Platform.objects.update_or_create(
                 slug=entry["slug"],
                 defaults={
                     "name": entry["name"],
                     "abbreviation": entry["abbreviation"],
                     "manufacturer": manufacturer,
+                    "release_year": entry.get("release_year"),
                 },
             )
             platforms_by_slug[entry["slug"]] = platform

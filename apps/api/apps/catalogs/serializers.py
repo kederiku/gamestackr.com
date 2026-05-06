@@ -65,7 +65,7 @@ class PlatformSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Platform
-        fields = ("id", "name", "slug", "abbreviation", "manufacturer")
+        fields = ("id", "name", "slug", "abbreviation", "manufacturer", "release_year")
 
 
 class PlatformMiniSerializer(serializers.ModelSerializer):
