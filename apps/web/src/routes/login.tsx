@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useLogin, useMe } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 function safeNext(raw: string | null): string {
   // Refuser les redirections externes ou vides — on accepte uniquement
@@ -15,6 +16,10 @@ function safeNext(raw: string | null): string {
 }
 
 export default function LoginRoute() {
+  useDocumentMeta({
+    title: "Se connecter",
+    description: "Connecte-toi à ton compte Gamestackr.",
+  });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));

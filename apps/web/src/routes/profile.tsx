@@ -3,11 +3,16 @@ import { useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 export default function ProfileRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = useMe();
   const logout = useLogout();
+  useDocumentMeta({
+    title: user ? `${user.username} · Profil` : "Profil",
+    description: "Tes infos de compte Gamestackr.",
+  });
 
   const handleLogout = async () => {
     await logout.mutateAsync();

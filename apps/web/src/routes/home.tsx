@@ -4,9 +4,14 @@ import { HomeRow } from "@/components/HomeRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { getGreeting } from "@/lib/greeting";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 export default function HomeRoute() {
+  useDocumentMeta({
+    title: "Accueil",
+    description: "Découvre les jeux récents et les rows par tag.",
+  });
   const { data: user } = useMe();
   const { data: tags } = useTags();
   const rowOrder = useHomeStore((s) => s.rowOrder);

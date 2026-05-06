@@ -8,6 +8,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { formatDurationLong } from "@/lib/duration";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Video = components["schemas"]["Video"];
 
@@ -16,6 +17,12 @@ export default function VideoPlayerRoute() {
   const navigate = useNavigate();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
+
+  const currentVideoMeta = playlist?.videos.find((v) => v.youtube_id === youtubeId);
+  useDocumentMeta({
+    title: currentVideoMeta?.title ?? playlist?.game.name,
+    description: playlist ? `${playlist.creator.name} · ${playlist.game.name}` : undefined,
+  });
 
   const handleSwitch = (video: Video) => {
     navigate(`/playlists/${id}/videos/${video.youtube_id}`, { replace: true });
