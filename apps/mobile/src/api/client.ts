@@ -28,7 +28,15 @@ async function refreshAccessToken(): Promise<string | null> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh }),
   });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    // Log explicite : sans ce log, un rejet du refresh (token expiré, banni,
+    // backend rate-limit, etc.) silencieusement bascule l'app en mode anonyme
+    // sans aucune trace dans les logs Metro/EAS. Précieux pour debug réseau.
+    if (__DEV__) {
+      console.warn("[apiFetch] Refresh token rejected:", response.status);
+    }
+    return null;
+  }
 
   const data = (await response.json()) as { access: string };
   await setAccessToken(data.access);
