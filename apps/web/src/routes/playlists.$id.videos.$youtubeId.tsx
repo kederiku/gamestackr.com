@@ -5,9 +5,11 @@ import { usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { StructuredData } from "@/components/StructuredData";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { formatDurationLong } from "@/lib/duration";
+import { buildVideoObjectSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Video = components["schemas"]["Video"];
@@ -43,8 +45,14 @@ export default function VideoPlayerRoute() {
     return <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" fullHeight />;
   }
 
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`
+      : `/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`;
+
   return (
     <div className="mx-auto max-w-7xl p-4">
+      <StructuredData data={buildVideoObjectSchema(currentVideo, playlist, canonicalUrl)} />
       <button
         type="button"
         onClick={() => navigate(-1)}

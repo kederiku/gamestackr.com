@@ -5,6 +5,8 @@ import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
 import { Skeleton } from "@/components/Skeleton";
+import { StructuredData } from "@/components/StructuredData";
+import { buildBreadcrumbList, buildPersonSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 export default function CreatorRoute() {
@@ -36,9 +38,20 @@ export default function CreatorRoute() {
   }
 
   const playlists = playlistsData?.results ?? [];
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/creators/${creator.slug}`
+      : `/creators/${creator.slug}`;
 
   return (
     <div className="mx-auto max-w-4xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+      <StructuredData data={buildPersonSchema(creator, canonicalUrl)} />
+      <StructuredData
+        data={buildBreadcrumbList([
+          { name: "Accueil", path: "/" },
+          { name: creator.name, path: `/creators/${creator.slug}` },
+        ])}
+      />
       <button
         type="button"
         onClick={() => navigate(-1)}

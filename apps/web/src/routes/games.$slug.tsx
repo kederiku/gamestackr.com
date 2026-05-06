@@ -10,6 +10,8 @@ import { TabAbout } from "@/components/game-detail/TabAbout";
 import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
 import { TabVersions } from "@/components/game-detail/TabVersions";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { StructuredData } from "@/components/StructuredData";
+import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 export default function GameDetailRoute() {
@@ -43,9 +45,21 @@ export default function GameDetailRoute() {
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/games/${game.slug}`
+      : `/games/${game.slug}`;
 
   return (
     <div className="pb-12">
+      <StructuredData data={buildVideoGameSchema(game, canonicalUrl)} />
+      <StructuredData
+        data={buildBreadcrumbList([
+          { name: "Accueil", path: "/" },
+          { name: "Explorer", path: "/browse" },
+          { name: game.name, path: `/games/${game.slug}` },
+        ])}
+      />
       <GameHero game={game} />
       <GameTabs
         playlists={<TabPlaylists gameId={game.id} />}
