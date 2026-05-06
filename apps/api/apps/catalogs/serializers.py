@@ -1,7 +1,31 @@
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from .image_processing import ASSET_VARIANT_FORMATS, ASSET_VARIANT_WIDTHS, variant_path
-from .models import Asset, Franchise, Game, Genre, Tag, asset_storage
+from .models import (
+    AgeRating,
+    Asset,
+    Company,
+    ContentDescriptor,
+    Country,
+    Franchise,
+    Game,
+    GameAgeRating,
+    GameCompany,
+    GameRelease,
+    Genre,
+    Platform,
+    RegionGroup,
+    ReleaseAsset,
+    Tag,
+    asset_storage,
+)
+
+
+def _absolute(request, url: str | None) -> str | None:
+    if not url:
+        return None
+    return request.build_absolute_uri(url) if request else url
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -22,38 +46,119 @@ class TagSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "description")
 
 
-class AssetSerializer(serializers.ModelSerializer):
-    variants = serializers.SerializerMethodField()
+class CompanySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Company
+        fields = ("id", "name", "slug", "description")
+
+
+class CompanyMiniSerializer(serializers.ModelSerializer):
+    """Forme compacte (sans description) pour les imbrications dans Game."""
 
     class Meta:
-        model = Asset
-        fields = (
-            "id",
-            "type",
-            "image",
-            "variants",
-            "width",
-            "height",
-            "blurhash",
-            "alt_text",
-            "order",
-        )
+        model = Company
+        fields = ("id", "name", "slug")
 
-    def get_variants(self, obj: Asset) -> dict[str, dict[str, str]]:
-        """Variantes structurées par format puis par largeur :
-        `{"avif": {"320": url, "640": url, ...}, "webp": {...}}`.
 
-        On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès
-        qu'une variante est manquante (asset créé avant qu'un format soit
-        activé, généra­tion partielle, etc.), le `<picture>` côté web pioche le
-        premier `<source>` annoncé, fait un 404, et **ne retombe pas** sur le
-        format suivant (spec HTML) — l'image reste bloquée sur le blurhash.
-        Le coût (~N stats par asset) est négligeable face à des images cassées.
+class PlatformSerializer(serializers.ModelSerializer):
+    manufacturer = CompanyMiniSerializer(read_only=True)
 
-        URLs préfixées via `request.build_absolute_uri` pour cohérence avec le
-        champ `image` (que DRF rend déjà absolu) — un client mobile a besoin de
-        l'origine, et un client web cross-origin pareil (api.* vs gamestackr.*).
-        """
+    class Meta:
+        model = Platform
+        fields = ("id", "name", "slug", "abbreviation", "manufacturer")
+
+
+class PlatformMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Platform
+        fields = ("id", "name", "slug", "abbreviation")
+
+
+class AgeRatingSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AgeRating
+        fields = ("id", "organization", "code", "label", "slug", "image")
+
+    def get_image(self, obj: AgeRating) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.image.url) if obj.image else None
+
+
+class ContentDescriptorSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ContentDescriptor
+        fields = ("id", "organization", "code", "label", "slug", "image")
+
+    def get_image(self, obj: ContentDescriptor) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.image.url) if obj.image else None
+
+
+class CountrySerializer(serializers.ModelSerializer):
+    flag = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Country
+        fields = ("code", "name", "slug", "macro_region", "flag")
+
+    def get_flag(self, obj: Country) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.flag.url) if obj.flag else None
+
+
+class RegionGroupSerializer(serializers.ModelSerializer):
+    flag = serializers.SerializerMethodField()
+    countries = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RegionGroup
+        fields = ("slug", "name", "flag", "countries")
+
+    def get_flag(self, obj: RegionGroup) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.flag.url) if obj.flag else None
+
+    def get_countries(self, obj: RegionGroup) -> list[str]:
+        return list(obj.countries.values_list("code", flat=True))
+
+
+class RegionGroupMiniSerializer(serializers.ModelSerializer):
+    """Forme compacte pour l'imbrication `matching_group` dans GameReleaseNested.
+    Pas de countries (le frontend les a déjà via `release.countries`)."""
+
+    flag = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RegionGroup
+        fields = ("slug", "name", "flag")
+
+    def get_flag(self, obj: RegionGroup) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.flag.url) if obj.flag else None
+
+
+class _ImageAssetVariantsMixin:
+    """Logique partagée : `variants` resolver avec vérification storage.exists().
+
+    On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès qu'une
+    variante est manquante (asset créé avant qu'un format soit activé, génération
+    partielle, etc.), le `<picture>` côté web pioche le premier `<source>` annoncé,
+    fait un 404, et **ne retombe pas** sur le format suivant (spec HTML) —
+    l'image reste bloquée sur le blurhash. Le coût (~N stats par asset) est
+    négligeable face à des images cassées.
+
+    URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
+    `image` — un client mobile a besoin de l'origine, et un client web
+    cross-origin pareil (api.* vs gamestackr.*).
+
+    Mutualise le comportement entre AssetSerializer et ReleaseAssetSerializer.
+    """
+
+    def get_variants(self, obj) -> dict[str, dict[str, str]]:
         if not obj.image or not obj.width:
             return {fmt: {} for fmt in ASSET_VARIANT_FORMATS}
 
@@ -74,11 +179,224 @@ class AssetSerializer(serializers.ModelSerializer):
         }
 
 
-class GameSerializer(serializers.ModelSerializer):
+class AssetSerializer(_ImageAssetVariantsMixin, serializers.ModelSerializer):
+    variants = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Asset
+        fields = (
+            "id",
+            "type",
+            "image",
+            "variants",
+            "width",
+            "height",
+            "blurhash",
+            "alt_text",
+            "order",
+        )
+
+
+class ReleaseAssetSerializer(_ImageAssetVariantsMixin, serializers.ModelSerializer):
+    variants = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ReleaseAsset
+        fields = (
+            "id",
+            "type",
+            "image",
+            "variants",
+            "width",
+            "height",
+            "blurhash",
+            "alt_text",
+            "order",
+        )
+
+
+class GameCompanyNestedSerializer(serializers.ModelSerializer):
+    """Imbrication Company+rôle pour la fiche Game (detail)."""
+
+    company = CompanyMiniSerializer(read_only=True)
+
+    class Meta:
+        model = GameCompany
+        fields = ("role", "company")
+
+
+class GameReleaseNestedSerializer(serializers.ModelSerializer):
+    """Forme imbriquée d'une GameRelease pour la fiche detail.
+
+    Le champ `countries` retourne juste les codes ISO (ex: ["DE", "AT", "CH"])
+    pour économiser le payload — le frontend résout vers l'objet Country complet
+    (drapeau, nom) via `useCountries()` qui cache /v1/countries/.
+
+    `matching_group` retourne le RegionGroup dont l'ensemble de countries
+    correspond exactement à celui de la release (matching O(1) par countries_hash).
+    Si présent ET avec un flag, le frontend affiche ce flag groupé au lieu des
+    drapeaux pays individuels.
+    """
+
+    platform = PlatformMiniSerializer(read_only=True)
+    covers = ReleaseAssetSerializer(many=True, read_only=True)
+    countries = serializers.SerializerMethodField()
+    matching_group = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GameRelease
+        fields = (
+            "id",
+            "platform",
+            "is_worldwide",
+            "countries",
+            "matching_group",
+            "edition",
+            "release_date",
+            "status",
+            "barcode",
+            "covers",
+        )
+
+    def get_countries(self, obj: GameRelease) -> list[str]:
+        return list(obj.countries.values_list("code", flat=True))
+
+    @extend_schema_field(RegionGroupMiniSerializer(allow_null=True))
+    def get_matching_group(self, obj: GameRelease):
+        """Cache les groupes par hash dans le contexte de sérialisation pour
+        éviter N requêtes DB sur une fiche game avec plusieurs releases.
+
+        La résolution unitaire est portée par `GameRelease.get_matching_region_group()`,
+        on l'utilise ici juste pour le warmup du cache (premier appel).
+        """
+        if obj.is_worldwide or not obj.countries_hash:
+            return None
+        groups_by_hash = self.context.get("_region_groups_by_hash")
+        if groups_by_hash is None:
+            groups_by_hash = {}
+            for group in RegionGroup.objects.exclude(countries_hash="").order_by("-flag", "name"):
+                groups_by_hash.setdefault(group.countries_hash, group)
+            self.context["_region_groups_by_hash"] = groups_by_hash
+
+        group = groups_by_hash.get(obj.countries_hash)
+        if not group:
+            return None
+        return RegionGroupMiniSerializer(group, context=self.context).data
+
+
+class GameAgeRatingNestedSerializer(serializers.ModelSerializer):
+    age_rating = AgeRatingSerializer(read_only=True)
+    descriptors = ContentDescriptorSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = GameAgeRating
+        fields = ("age_rating", "descriptors")
+
+
+class GameMiniSerializer(serializers.ModelSerializer):
+    """Forme ultra-compacte pour parent_game / children."""
+
+    class Meta:
+        model = Game
+        fields = ("id", "name", "slug", "category")
+
+
+class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
+    """Réponse de /v1/releases/by-barcode/{barcode}/.
+
+    Embarque la release complète (avec covers) ET le jeu sous forme detail
+    abrégée pour permettre à un client mobile de scanner et naviguer directement.
+    """
+
+    platform = PlatformMiniSerializer(read_only=True)
+    covers = serializers.SerializerMethodField()
+    countries = serializers.SerializerMethodField()
+    game = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GameRelease
+        fields = (
+            "id",
+            "platform",
+            "is_worldwide",
+            "countries",
+            "edition",
+            "release_date",
+            "status",
+            "barcode",
+            "covers",
+            "game",
+        )
+
+    def get_countries(self, obj: GameRelease) -> list[str]:
+        return list(obj.countries.values_list("code", flat=True))
+
+    def get_covers(self, obj: GameRelease):
+        return ReleaseAssetSerializer(obj.covers.all(), many=True, context=self.context).data
+
+    def get_game(self, obj: GameRelease):
+        # Forme detail abrégée pour la navigation post-scan : pas besoin de
+        # tout l'objet GameDetail (companies, ratings, etc.) ici — le client
+        # peut requêter /v1/games/{slug}/ pour ça.
+        return {
+            "id": obj.game.id,
+            "name": obj.game.name,
+            "slug": obj.game.slug,
+            "category": obj.game.category,
+            "first_release_year": obj.game.first_release_year,
+        }
+
+
+@extend_schema_serializer(component_name="Game")
+class GameListSerializer(serializers.ModelSerializer):
+    """Forme allégée pour /v1/games/ (browse / cartes).
+
+    On garde les genres complets (le frontend en a besoin pour les chips) et on
+    aplatit les plateformes en abréviations pour économiser le payload.
+    """
+
+    genres = GenreSerializer(many=True, read_only=True)
+    assets = AssetSerializer(many=True, read_only=True)
+    platforms = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Game
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "category",
+            "status",
+            "first_release_year",
+            "genres",
+            "assets",
+            "platforms",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_platforms(self, obj: Game) -> list[str]:
+        # Liste dédupliquée d'abréviations dans l'ordre alphabétique. On itère
+        # `obj.releases.all()` (déjà prefetché côté view) pour éviter une N+1.
+        seen: dict[str, str] = {}
+        for release in obj.releases.all():
+            abbrev = release.platform.abbreviation or release.platform.name
+            seen.setdefault(release.platform_id, abbrev)
+        return sorted(seen.values())
+
+
+class GameDetailSerializer(serializers.ModelSerializer):
+    """Forme complète pour /v1/games/{slug}/."""
+
     genres = GenreSerializer(many=True, read_only=True)
     franchises = FranchiseSerializer(many=True, read_only=True)
     tags = TagSerializer(many=True, read_only=True)
     assets = AssetSerializer(many=True, read_only=True)
+    companies = GameCompanyNestedSerializer(many=True, read_only=True)
+    releases = GameReleaseNestedSerializer(many=True, read_only=True)
+    age_ratings = GameAgeRatingNestedSerializer(many=True, read_only=True)
+    parent_game = GameMiniSerializer(read_only=True)
+    children = GameMiniSerializer(many=True, read_only=True)
 
     class Meta:
         model = Game
@@ -87,10 +405,18 @@ class GameSerializer(serializers.ModelSerializer):
             "name",
             "slug",
             "description",
+            "category",
+            "status",
+            "first_release_year",
             "genres",
             "franchises",
             "tags",
             "assets",
+            "companies",
+            "releases",
+            "age_ratings",
+            "parent_game",
+            "children",
             "created_at",
             "updated_at",
         )

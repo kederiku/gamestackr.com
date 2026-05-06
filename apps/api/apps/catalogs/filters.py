@@ -1,6 +1,7 @@
 import django_filters
+from django.db.models import Q
 
-from .models import Franchise, Game, Genre, Tag
+from .models import Company, Country, Franchise, Game, Genre, Platform, Tag
 
 
 class GameFilter(django_filters.FilterSet):
@@ -19,7 +20,60 @@ class GameFilter(django_filters.FilterSet):
         queryset=Tag.objects.all(),
         conjoined=False,
     )
+    platform = django_filters.ModelMultipleChoiceFilter(
+        field_name="releases__platform",
+        queryset=Platform.objects.all(),
+        conjoined=False,
+    )
+    company = django_filters.ModelMultipleChoiceFilter(
+        field_name="companies__company",
+        queryset=Company.objects.all(),
+        conjoined=False,
+    )
+    year = django_filters.NumberFilter(field_name="first_release_year")
+    category = django_filters.ChoiceFilter(choices=Game.Category.choices)
+    # Géographie : on matche les jeux qui ont au moins une release ciblant le pays
+    # (ou une release mondiale, qui couvre implicitement tous les pays).
+    country = django_filters.ModelMultipleChoiceFilter(
+        queryset=Country.objects.all(),
+        to_field_name="code",
+        method="filter_by_country",
+    )
+    macro_region = django_filters.ChoiceFilter(
+        choices=Country.MacroRegion.choices,
+        method="filter_by_macro_region",
+    )
+    worldwide = django_filters.BooleanFilter(
+        field_name="releases__is_worldwide",
+    )
 
     class Meta:
         model = Game
-        fields = ("genre", "franchise", "tag")
+        fields = (
+            "genre",
+            "franchise",
+            "tag",
+            "platform",
+            "company",
+            "year",
+            "category",
+            "country",
+            "macro_region",
+            "worldwide",
+        )
+
+    def filter_by_country(self, queryset, name, value):
+        # Multi-valeurs OR : matche si une release du jeu cible un des pays demandés
+        # OU est mondiale (les releases mondiales sortent partout).
+        if not value:
+            return queryset
+        codes = [c.code for c in value]
+        return queryset.filter(
+            Q(releases__countries__code__in=codes) | Q(releases__is_worldwide=True)
+        )
+
+    def filter_by_macro_region(self, queryset, name, value):
+        # Matche si une release a un pays dans la macro-région OU est mondiale.
+        return queryset.filter(
+            Q(releases__countries__macro_region=value) | Q(releases__is_worldwide=True)
+        )

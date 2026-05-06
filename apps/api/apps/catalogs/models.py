@@ -27,6 +27,30 @@ def asset_upload_to(instance: "Asset", filename: str) -> str:
     return f"games/{_bucket_label(instance.game_id)}/{instance.game_id}/{instance.type.lower()}_{instance.order}.{ext}"
 
 
+def country_flag_upload_to(instance: "Country", filename: str) -> str:
+    ext = Path(filename).suffix.lstrip(".").lower() or "svg"
+    return f"countries/flags/{instance.code.lower()}.{ext}"
+
+
+def region_group_flag_upload_to(instance: "RegionGroup", filename: str) -> str:
+    ext = Path(filename).suffix.lstrip(".").lower() or "svg"
+    return f"region_groups/flags/{instance.slug}.{ext}"
+
+
+def release_asset_upload_to(instance: "ReleaseAsset", filename: str) -> str:
+    """Path callable pour les jaquettes : releases/<bucket>/<game_id>/release_<release_id>/<type>_<order>.<ext>.
+
+    Sharding par game_id (cohérent avec asset_upload_to) → on regroupe tous les
+    médias d'un jeu (assets + covers de toutes ses releases) sous un même bucket.
+    """
+    ext = Path(filename).suffix.lstrip(".").lower() or "bin"
+    game_id = instance.release.game_id
+    return (
+        f"releases/{_bucket_label(game_id)}/{game_id}/"
+        f"release_{instance.release_id}/{instance.type.lower()}_{instance.order}.{ext}"
+    )
+
+
 class TimeStampedModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -80,10 +104,212 @@ class Tag(_SluggedModel):
         ordering = ("name",)
 
 
-class Game(_SluggedModel):
+class Company(_SluggedModel):
+    """Studio ou éditeur. Une même Company peut être DEVELOPER sur un jeu et PUBLISHER sur un autre."""
+
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name_plural = "companies"
+
+
+class Platform(_SluggedModel):
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140, unique=True, blank=True)
+    abbreviation = models.CharField(max_length=16, blank=True)
+    manufacturer = models.ForeignKey(
+        Company,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="platforms",
+    )
+
+    class Meta:
+        ordering = ("name",)
+
+
+class _RatingOrganization(models.TextChoices):
+    PEGI = "PEGI", "PEGI"
+    ESRB = "ESRB", "ESRB"
+    USK = "USK", "USK"
+    CERO = "CERO", "CERO"
+
+
+def _age_rating_image_path(instance: "AgeRating", filename: str) -> str:
+    ext = Path(filename).suffix.lstrip(".").lower() or "png"
+    return f"age_ratings/{instance.organization.lower()}-{slugify(instance.code)}.{ext}"
+
+
+def _content_descriptor_image_path(instance: "ContentDescriptor", filename: str) -> str:
+    ext = Path(filename).suffix.lstrip(".").lower() or "png"
+    return f"content_descriptors/{instance.organization.lower()}-{instance.code}.{ext}"
+
+
+class AgeRating(TimeStampedModel):
+    """Référence : un rating (PEGI 18, ESRB Mature, USK 16, CERO Z) avec son logo officiel.
+
+    Pré-remplie via seed_catalog. Le logo est stocké UNE fois ici, pas dupliqué sur chaque jeu.
+    """
+
+    organization = models.CharField(max_length=8, choices=_RatingOrganization.choices)
+    code = models.CharField(max_length=20)
+    label = models.CharField(max_length=80)
+    slug = models.SlugField(max_length=40, unique=True, blank=True)
+    image = models.ImageField(upload_to=_age_rating_image_path, blank=True)
+
+    class Meta:
+        ordering = ("organization", "code")
+        unique_together = (("organization", "code"),)
+
+    def __str__(self) -> str:
+        return self.label or f"{self.organization} {self.code}"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = f"{self.organization.lower()}-{slugify(self.code)}"
+        super().save(*args, **kwargs)
+
+
+class ContentDescriptor(TimeStampedModel):
+    """Référence : un descripteur de contenu (PEGI violence, ESRB blood, ...) avec icône."""
+
+    organization = models.CharField(max_length=8, choices=_RatingOrganization.choices)
+    code = models.SlugField(max_length=40)
+    label = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=60, unique=True, blank=True)
+    image = models.ImageField(upload_to=_content_descriptor_image_path, blank=True)
+
+    class Meta:
+        ordering = ("organization", "code")
+        unique_together = (("organization", "code"),)
+
+    def __str__(self) -> str:
+        return f"{self.organization} — {self.label}"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = f"{self.organization.lower()}-{self.code}"
+        super().save(*args, **kwargs)
+
+
+class Country(TimeStampedModel):
+    """Pays ISO 3166-1 alpha-2. Utilisé pour granulariser les GameRelease.
+
+    Une release peut cibler 1 pays (Pologne), N pays (DACH = DE+AT+CH), ou être
+    mondiale (`is_worldwide` sur GameRelease, countries vide).
+    """
+
+    class MacroRegion(models.TextChoices):
+        EUROPE = "EUROPE", "Europe"
+        NORTH_AMERICA = "NORTH_AMERICA", "North America"
+        SOUTH_AMERICA = "SOUTH_AMERICA", "South America"
+        ASIA = "ASIA", "Asia"
+        OCEANIA = "OCEANIA", "Oceania"
+        AFRICA = "AFRICA", "Africa"
+        MIDDLE_EAST = "MIDDLE_EAST", "Middle East"
+
+    code = models.CharField(max_length=2, unique=True, help_text="ISO 3166-1 alpha-2 (PL, DE...)")
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=10, unique=True, blank=True)
+    macro_region = models.CharField(max_length=20, choices=MacroRegion.choices)
+    flag = models.ImageField(upload_to=country_flag_upload_to, blank=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name_plural = "countries"
+        indexes = (models.Index(fields=["macro_region"]),)
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+    def save(self, *args, **kwargs):
+        # Normalisation : code toujours en MAJ, slug toujours en min.
+        self.code = self.code.upper()
+        if not self.slug:
+            self.slug = self.code.lower()
+        super().save(*args, **kwargs)
+
+
+class RegionGroup(TimeStampedModel):
+    """Groupes de distribution courants : EU, DACH, Benelux, Nordic, NA, ANZ, ...
+
+    Pas une FK sur GameRelease (countries M2M reste source de vérité unique).
+    Sert à :
+    1. Présélectionner rapidement les countries dans l'admin / le seed.
+    2. Afficher un drapeau de groupe (ex: 🇪🇺) au lieu de N drapeaux individuels
+       quand l'ensemble des countries d'une release matche exactement le groupe.
+
+    Le matching utilise `countries_hash` (codes triés joints par '-'), recalculé
+    via signal m2m_changed comme pour GameRelease.
+    """
+
+    slug = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=120)
+    countries = models.ManyToManyField(Country, related_name="region_groups", blank=True)
+    countries_hash = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Codes pays triés joints par '-'. Recalculé via signal pour matching O(1).",
+    )
+    flag = models.ImageField(
+        upload_to=region_group_flag_upload_to,
+        blank=True,
+        help_text=(
+            "Drapeau dédié du groupe (ex: 🇪🇺 pour EU). Si rempli, le frontend "
+            "l'affiche au lieu des drapeaux pays individuels. Si vide, fallback "
+            "sur les drapeaux des countries."
+        ),
+    )
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self) -> str:
+        return self.name
+
+    def compute_countries_hash(self) -> str:
+        if self.pk:
+            codes = sorted(self.countries.values_list("code", flat=True))
+            return "-".join(codes)
+        return ""
+
+
+class Game(_SluggedModel):
+    class Category(models.TextChoices):
+        MAIN_GAME = "MAIN_GAME", "Main game"
+        DLC = "DLC", "DLC"
+        EXPANSION = "EXPANSION", "Expansion"
+        REMAKE = "REMAKE", "Remake"
+
+    class Status(models.TextChoices):
+        RELEASED = "RELEASED", "Released"
+        EARLY_ACCESS = "EARLY_ACCESS", "Early access"
+        BETA = "BETA", "Beta"
+        ALPHA = "ALPHA", "Alpha"
+        CANCELLED = "CANCELLED", "Cancelled"
+        RUMORED = "RUMORED", "Rumored"
+
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    description = models.TextField(blank=True)
+
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.MAIN_GAME)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RELEASED)
+    first_release_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    parent_game = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="children",
+        help_text="Jeu parent : pour un DLC/expansion, le main game ; pour un remake, l'original.",
+    )
 
     genres = models.ManyToManyField(Genre, related_name="games", blank=True)
     franchises = models.ManyToManyField(Franchise, related_name="games", blank=True)
@@ -92,22 +318,167 @@ class Game(_SluggedModel):
     class Meta:
         ordering = ("name",)
         # Indispensable pour la cursor pagination (-created_at, -pk) à grande échelle.
-        indexes = (models.Index(fields=["-created_at", "-id"]),)
+        indexes = (
+            models.Index(fields=["-created_at", "-id"]),
+            models.Index(fields=["category", "first_release_year"]),
+        )
 
 
-class Asset(TimeStampedModel):
-    class Type(models.TextChoices):
-        HERO = "HERO", "Hero"
-        LIBRARY = "LIBRARY", "Library"
-        ICON = "ICON", "Icon"
-        SCREENSHOT = "SCREENSHOT", "Screenshot"
-        BANNER = "BANNER", "Banner"
-        KEY_ART = "KEY_ART", "Key art"
-        LOGO = "LOGO", "Logo"
+class GameCompany(TimeStampedModel):
+    """Jointure Game ↔ Company avec rôle. Une même Company peut être à plusieurs rôles sur un même jeu."""
 
-    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="assets")
-    type = models.CharField(max_length=20, choices=Type.choices)
-    image = models.ImageField(upload_to=asset_upload_to, storage=asset_storage)
+    class Role(models.TextChoices):
+        DEVELOPER = "DEVELOPER", "Developer"
+        PUBLISHER = "PUBLISHER", "Publisher"
+        PORTER = "PORTER", "Porter"
+        SUPPORTER = "SUPPORTER", "Supporter"
+
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="companies")
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="games")
+    role = models.CharField(max_length=20, choices=Role.choices)
+
+    class Meta:
+        ordering = ("role", "company__name")
+        unique_together = (("game", "company", "role"),)
+        indexes = (
+            models.Index(fields=["game", "role"]),
+            models.Index(fields=["company", "role"]),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.game.name} — {self.get_role_display()}: {self.company.name}"
+
+
+class GameRelease(TimeStampedModel):
+    """Sortie d'un jeu sur une plateforme avec une portée géographique.
+
+    Portée géo : `is_worldwide=True` (mondial) OU `countries` (M2M Country) avec
+    1+ pays. Les deux sont mutuellement exclusifs (validé via clean()).
+
+    Un même (game, platform, edition, géographie) doit être unique. Comme la M2M
+    `countries` ne peut pas figurer dans `unique_together`, on stocke un hash
+    canonique `countries_hash` (ex: "WW", "DE-AT-CH", "PL") recalculé à chaque
+    modification de la M2M via signal m2m_changed.
+
+    `barcode` (EAN-13/UPC-A/JAN) est unique globalement quand renseigné. Nullable
+    pour permettre plusieurs releases sans code-barre (digital, anciennes
+    générations) sans violer UNIQUE en MariaDB.
+    """
+
+    class Status(models.TextChoices):
+        RELEASED = "RELEASED", "Released"
+        EARLY_ACCESS = "EARLY_ACCESS", "Early access"
+        TBA = "TBA", "To be announced"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="releases")
+    platform = models.ForeignKey(Platform, on_delete=models.PROTECT, related_name="releases")
+    edition = models.CharField(
+        max_length=80,
+        blank=True,
+        default="",
+        help_text="Édition spécifique (Deluxe, Collector, ...). Vide = édition standard.",
+    )
+    is_worldwide = models.BooleanField(
+        default=False,
+        help_text="True = sortie mondiale. Mutuellement exclusif avec `countries`.",
+    )
+    countries = models.ManyToManyField(
+        Country,
+        blank=True,
+        related_name="releases",
+        help_text="Pays cibles (vide si is_worldwide=True).",
+    )
+    countries_hash = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Représentation canonique de (is_worldwide, countries). Recalculé via signal.",
+    )
+    release_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RELEASED)
+    barcode = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        unique=True,
+        db_index=True,
+        help_text="EAN-13 / UPC-A / JAN. Unique globalement quand renseigné.",
+    )
+
+    class Meta:
+        ordering = ("release_date", "platform__name")
+        unique_together = (("game", "platform", "edition", "countries_hash"),)
+        indexes = (
+            models.Index(fields=["game", "platform"]),
+            models.Index(fields=["release_date"]),
+        )
+
+    def __str__(self) -> str:
+        date_part = self.release_date.isoformat() if self.release_date else "TBA"
+        edition_part = f" {self.edition}" if self.edition else ""
+        geo = "WW" if self.is_worldwide else (self.countries_hash or "—")
+        return f"{self.game.name} — {self.platform.abbreviation or self.platform.name}{edition_part} ({geo}, {date_part})"
+
+    def compute_countries_hash(self) -> str:
+        """Représentation canonique pour unique_together :
+        - 'WW' si is_worldwide=True
+        - codes pays triés joints par '-' sinon (ex: 'DE-AT-CH' → 'AT-CH-DE')
+        - '' si ni worldwide ni countries (release "fantôme", invalide en théorie).
+        """
+        if self.is_worldwide:
+            return "WW"
+        if self.pk:
+            codes = sorted(self.countries.values_list("code", flat=True))
+            return "-".join(codes)
+        return ""
+
+    def get_matching_region_group(self) -> "RegionGroup | None":
+        """Retourne le RegionGroup dont l'ensemble de countries matche
+        exactement celui de cette release (matching O(1) par countries_hash).
+
+        Préfère les groupes ayant un drapeau dédié (`-flag`), puis tri alpha.
+        Retourne None pour les releases mondiales ou sans countries.
+        """
+        if self.is_worldwide or not self.countries_hash:
+            return None
+        return (
+            RegionGroup.objects.filter(countries_hash=self.countries_hash)
+            .order_by("-flag", "name")
+            .first()
+        )
+
+
+class GameAgeRating(TimeStampedModel):
+    """Classification d'un jeu par un organisme (PEGI/ESRB/USK/CERO).
+
+    Lié au Game (pas à GameRelease) : l'organization joue le rôle de région
+    (PEGI=EU, ESRB=NA, USK=DE, CERO=JP). Évite la duplication par plateforme.
+    """
+
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="age_ratings")
+    age_rating = models.ForeignKey(AgeRating, on_delete=models.PROTECT, related_name="games")
+    descriptors = models.ManyToManyField(ContentDescriptor, blank=True, related_name="games")
+
+    class Meta:
+        ordering = ("age_rating__organization",)
+        unique_together = (("game", "age_rating"),)
+        indexes = (models.Index(fields=["game", "age_rating"]),)
+
+    def __str__(self) -> str:
+        return f"{self.game.name} — {self.age_rating}"
+
+
+class _AbstractImageAsset(TimeStampedModel):
+    """Base abstraite : gère image + variantes WebP/AVIF + blurhash + redimensionnement.
+
+    Sous-classes (Asset, ReleaseAsset) :
+    - définissent leur propre `image` (avec upload_to spécifique)
+    - définissent leur FK métier (game pour Asset, release pour ReleaseAsset)
+    - définissent leur `type` choices
+    """
+
+    image: models.ImageField  # défini par les sous-classes (upload_to spécifique)
     alt_text = models.CharField(max_length=200, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
     width = models.PositiveIntegerField(default=0)
@@ -116,11 +487,7 @@ class Asset(TimeStampedModel):
     variants_generated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ("type", "order")
-        indexes = (models.Index(fields=["game", "type", "order"]),)
-
-    def __str__(self) -> str:
-        return f"{self.game.name} — {self.get_type_display()} ({self.order})"
+        abstract = True
 
     def save(self, *args, **kwargs):
         # Garde le path du fichier aligné avec le métier (type/order). django-cleanup
@@ -130,7 +497,9 @@ class Asset(TimeStampedModel):
             old_name = type(self).objects.filter(pk=self.pk).values_list("image", flat=True).first()
             if old_name and old_name == self.image.name:
                 ext = Path(old_name).suffix.lstrip(".").lower() or "bin"
-                new_name = asset_upload_to(self, f"x.{ext}")
+                # On délègue le calcul du path au callable upload_to du champ (asset_upload_to
+                # ou release_asset_upload_to selon la sous-classe).
+                new_name = self.image.field.upload_to(self, f"x.{ext}")
                 if old_name != new_name and asset_storage.exists(old_name):
                     with asset_storage.open(old_name, "rb") as src:
                         asset_storage.save(new_name, src)
@@ -169,3 +538,50 @@ class Asset(TimeStampedModel):
             blurhash=self.blurhash,
             variants_generated_at=self.variants_generated_at,
         )
+
+
+class Asset(_AbstractImageAsset):
+    class Type(models.TextChoices):
+        HERO = "HERO", "Hero"
+        LIBRARY = "LIBRARY", "Library"
+        ICON = "ICON", "Icon"
+        SCREENSHOT = "SCREENSHOT", "Screenshot"
+        BANNER = "BANNER", "Banner"
+        KEY_ART = "KEY_ART", "Key art"
+        LOGO = "LOGO", "Logo"
+
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="assets")
+    type = models.CharField(max_length=20, choices=Type.choices)
+    image = models.ImageField(upload_to=asset_upload_to, storage=asset_storage)
+
+    class Meta:
+        ordering = ("type", "order")
+        indexes = (models.Index(fields=["game", "type", "order"]),)
+
+    def __str__(self) -> str:
+        return f"{self.game.name} — {self.get_type_display()} ({self.order})"
+
+
+class ReleaseAsset(_AbstractImageAsset):
+    """Jaquettes / médias physiques d'une GameRelease (front, back, slipcase, disc).
+
+    Distincte d'Asset (lié au Game) : une même release peut avoir sa propre
+    jaquette régionalisée (PEGI 18 sur le verso EU vs ESRB M sur NA, etc.).
+    """
+
+    class Type(models.TextChoices):
+        COVER_FRONT = "COVER_FRONT", "Cover front"
+        COVER_BACK = "COVER_BACK", "Cover back"
+        COVER_SLIPCASE = "COVER_SLIPCASE", "Cover slipcase"
+        COVER_DISC = "COVER_DISC", "Cover disc"
+
+    release = models.ForeignKey("GameRelease", on_delete=models.CASCADE, related_name="covers")
+    type = models.CharField(max_length=20, choices=Type.choices)
+    image = models.ImageField(upload_to=release_asset_upload_to, storage=asset_storage)
+
+    class Meta:
+        ordering = ("type", "order")
+        indexes = (models.Index(fields=["release", "type", "order"]),)
+
+    def __str__(self) -> str:
+        return f"{self.release} — {self.get_type_display()} ({self.order})"

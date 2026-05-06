@@ -1,13 +1,45 @@
+from django.db.models import Max
+from django.shortcuts import get_object_or_404
+from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .cache import ETagMixin
 from .filters import GameFilter
-from .models import Franchise, Game, Genre, Tag
+from .models import (
+    AgeRating,
+    Company,
+    ContentDescriptor,
+    Country,
+    Franchise,
+    Game,
+    GameAgeRating,
+    GameCompany,
+    GameRelease,
+    Genre,
+    Platform,
+    RegionGroup,
+    Tag,
+)
 from .pagination import GameCursorPagination, TaxonomyPagination
-from .serializers import FranchiseSerializer, GameSerializer, GenreSerializer, TagSerializer
+from .serializers import (
+    AgeRatingSerializer,
+    CompanySerializer,
+    ContentDescriptorSerializer,
+    CountrySerializer,
+    FranchiseSerializer,
+    GameDetailSerializer,
+    GameListSerializer,
+    GameReleaseByBarcodeSerializer,
+    GenreSerializer,
+    PlatformSerializer,
+    RegionGroupSerializer,
+    TagSerializer,
+)
 
 
 class _ReadOnlySlugViewSet(
@@ -21,7 +53,8 @@ class _ReadOnlySlugViewSet(
 
 
 class _TaxonomyViewSet(_ReadOnlySlugViewSet):
-    """Genres / franchises / tags : peu de churn, cache long, page size large."""
+    """Genres / franchises / tags / companies / platforms / ratings / descriptors :
+    peu de churn, cache long, page size large."""
 
     pagination_class = TaxonomyPagination
     cache_max_age = 300
@@ -29,12 +62,11 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
 
 
 class GameViewSet(_ReadOnlySlugViewSet):
-    queryset = Game.objects.prefetch_related("genres", "franchises", "tags", "assets").all()
-    serializer_class = GameSerializer
+    queryset = Game.objects.all()
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_class = GameFilter
     search_fields = ("name", "description")
-    ordering_fields = ("name", "created_at", "updated_at")
+    ordering_fields = ("name", "created_at", "updated_at", "first_release_year")
     ordering = ("-created_at", "-pk")
     pagination_class = GameCursorPagination
 
@@ -42,11 +74,63 @@ class GameViewSet(_ReadOnlySlugViewSet):
     cache_max_age = 60
     etag_include_query = True
 
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return GameDetailSerializer
+        return GameListSerializer
+
+    def get_queryset(self):
+        # On adapte le prefetch au cas d'usage : la liste n'a pas besoin de
+        # franchises/tags/companies/age_ratings (pas exposés par GameListSerializer).
+        if self.action == "retrieve":
+            return Game.objects.select_related("parent_game").prefetch_related(
+                "genres",
+                "franchises",
+                "tags",
+                "assets",
+                "children",
+                "companies__company",
+                "releases__platform__manufacturer",
+                "releases__countries",
+                "releases__covers",
+                "age_ratings__age_rating",
+                "age_ratings__descriptors",
+            )
+        return Game.objects.prefetch_related(
+            "genres",
+            "assets",
+            "releases__platform",
+        )
+
     def filter_queryset(self, queryset):
         # `.distinct()` indispensable dès qu'on combine plusieurs filtres M2M
         # (ex: ?genre=A&genre=B, ou ?tag=X&genre=A) : sans ça, les JOINs
         # produisent des doublons et faussent le count du paginator.
         return super().filter_queryset(queryset).distinct()
+
+    def _list_last_updated(self, queryset):
+        # Le ETag liste doit changer si une relation imbriquée change (ajout/edition
+        # d'une release ou d'un company). On prend le max sur la table principale
+        # ET sur chaque table jointe restreinte aux jeux du queryset.
+        ids = list(queryset.values_list("pk", flat=True))
+        if not ids:
+            return super()._list_last_updated(queryset)
+        candidates = [
+            super()._list_last_updated(queryset),
+            GameCompany.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
+            GameRelease.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
+            GameAgeRating.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
+        ]
+        return max((c for c in candidates if c is not None), default=None)
+
+    def _instance_last_updated(self, instance):
+        candidates = [
+            instance.updated_at,
+            GameCompany.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
+            GameRelease.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
+            GameAgeRating.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
+        ]
+        return max((c for c in candidates if c is not None), default=instance.updated_at)
 
 
 class GenreViewSet(_TaxonomyViewSet):
@@ -62,3 +146,74 @@ class FranchiseViewSet(_TaxonomyViewSet):
 class TagViewSet(_TaxonomyViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
+
+
+class CompanyViewSet(_TaxonomyViewSet):
+    queryset = Company.objects.all()
+    serializer_class = CompanySerializer
+
+
+class PlatformViewSet(_TaxonomyViewSet):
+    queryset = Platform.objects.select_related("manufacturer").all()
+    serializer_class = PlatformSerializer
+
+
+class AgeRatingViewSet(_TaxonomyViewSet):
+    queryset = AgeRating.objects.all()
+    serializer_class = AgeRatingSerializer
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = ("organization",)
+
+
+class ContentDescriptorViewSet(_TaxonomyViewSet):
+    queryset = ContentDescriptor.objects.all()
+    serializer_class = ContentDescriptorSerializer
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = ("organization",)
+
+
+class CountryViewSet(_TaxonomyViewSet):
+    """Lookup par code ISO (PL, DE, ...) — code = clé métier publique."""
+
+    queryset = Country.objects.all()
+    serializer_class = CountrySerializer
+    lookup_field = "code"
+    lookup_value_regex = "[A-Z]{2}"
+    filter_backends = (DjangoFilterBackend,)
+    filterset_fields = ("macro_region",)
+
+
+class RegionGroupViewSet(_TaxonomyViewSet):
+    """Liste des groupes de distribution (eu, dach, benelux, ...).
+
+    Lookup par slug. Permet au frontend de construire un sélecteur 'rapide'
+    pour le filtre browse ou pour apply-as-preset dans une UI d'admin custom.
+    """
+
+    queryset = RegionGroup.objects.prefetch_related("countries").all()
+    serializer_class = RegionGroupSerializer
+
+
+class GameReleaseByBarcodeView(APIView):
+    """GET /v1/releases/by-barcode/{barcode}/ — résolution scan EAN/UPC.
+
+    Cas d'usage mobile : l'app scanne un code-barre physique et reçoit
+    directement la release + le jeu pour navigation immédiate. 404 si inconnu.
+
+    Cache : 60s (les releases changent rarement après seed/import).
+    """
+
+    permission_classes = (AllowAny,)
+
+    def get(self, request, barcode: str):
+        release = get_object_or_404(
+            GameRelease.objects.select_related("game", "platform__manufacturer").prefetch_related(
+                "covers", "countries"
+            ),
+            barcode=barcode,
+        )
+        serializer = GameReleaseByBarcodeSerializer(release, context={"request": request})
+        response = Response(serializer.data)
+        response["Cache-Control"] = "public, max-age=60"
+        response["Last-Modified"] = http_date(release.updated_at.timestamp())
+        return response

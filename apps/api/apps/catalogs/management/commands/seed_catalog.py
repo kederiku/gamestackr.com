@@ -1,24 +1,328 @@
-"""Seed le catalogue : 28 genres, ~90 franchises et ~175 jeux réels.
+"""Seed le catalogue : genres, companies, platforms, age ratings, content
+descriptors, franchises et ~175 jeux réels avec leurs metadata enrichies.
 
-Idempotent (get_or_create sur slug) : peut être rejouée sans créer de doublons.
-Source unique des données du catalogue de démo (les genres ne sont plus seedés
-par migration data, tout passe par cette commande).
+Idempotent (get_or_create sur slug / unique_together) : peut être rejouée sans
+créer de doublons. Source unique des données du catalogue de démo.
 
-Plusieurs franchises ont 2-6 entrées (Final Fantasy, Zelda, Mario, Resident Evil,
-God of War, Pokémon, Call of Duty, etc.) pour faciliter les tests de filtre
-par franchise et de pagination.
+Ordre d'exécution :
+  1. Genres
+  2. Companies (référence)
+  3. Platforms (référence, avec FK manufacturer)
+  4. AgeRatings (référence : PEGI/ESRB/USK/CERO codes)
+  5. ContentDescriptors (référence)
+  6. Franchises (déduit des jeux)
+  7. Games (en deux passes : création puis résolution de parent_game)
+  8. Pour chaque jeu : GameCompany / GameRelease / GameAgeRating
 """
 
-from catalogs.models import Franchise, Game, Genre
+from datetime import date
+
+from catalogs.models import (
+    AgeRating,
+    Company,
+    ContentDescriptor,
+    Country,
+    Franchise,
+    Game,
+    GameAgeRating,
+    GameCompany,
+    GameRelease,
+    Genre,
+    Platform,
+    RegionGroup,
+    Tag,
+)
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils.text import slugify
 
-from ._games_data import GAMES, GENRE_NAMES
+from ._games_data import (
+    AGE_RATINGS_DATA,
+    COMPANIES_DATA,
+    CONTENT_DESCRIPTORS_DATA,
+    GAMES,
+    GENRE_NAMES,
+    PLATFORMS_DATA,
+    TAG_NAMES,
+)
+
+# Mapping pegi/esrb/usk/cero → (organization, code) pour résoudre les ratings.
+_RATING_KEY_TO_ORG = {"pegi": "PEGI", "esrb": "ESRB", "usk": "USK", "cero": "CERO"}
+
+
+# Familles de franchises pour la dérivation des tags. Centralisées ici plutôt
+# que dispersées dans _derive_tags_for_game().
+_PIXEL_ART_FRANCHISES = {
+    "Stardew Valley",
+    "Undertale",
+    "Celeste",
+    "Hades",
+    "Dead Cells",
+    "Cuphead",
+    "Hollow Knight",
+    "Terraria",
+    "Sonic Mania",
+}
+_CINEMATIC_FRANCHISES = {
+    "Uncharted",
+    "The Last of Us",
+    "God of War",
+    "Red Dead Redemption",
+    "Spider-Man",
+    "Death Stranding",
+    "Horizon",
+    "Metal Gear",
+    "BioShock",
+    "The Witcher",
+    "Mass Effect",
+}
+_COOP_FRANCHISES = {
+    "Diablo",
+    "Path of Exile",
+    "Borderlands",
+    "Monster Hunter",
+    "Phasmophobia",
+    "Risk of Rain",
+    "Cult of the Lamb",
+}
+_FAMILY_FRANCHISES = {
+    "Super Mario",
+    "Mario Kart",
+    "Animal Crossing",
+    "Pokémon",
+    "Crash Bandicoot",
+    "Rayman",
+    "Sonic the Hedgehog",
+    "Astro Bot",
+    "Super Smash Bros.",
+}
+_DARK_FRANCHISES = {
+    "Dark Souls",
+    "Bloodborne",
+    "Sekiro",
+    "Elden Ring",
+    "Resident Evil",
+    "Silent Hill",
+    "Dead Space",
+    "Alien",
+    "BioShock",
+    "DOOM",
+}
+_CULT_CLASSIC_FRANCHISES = {
+    "Half-Life",
+    "Metal Gear",
+    "BioShock",
+    "Counter-Strike",
+    "Doom",
+}
+_FREE_TO_PLAY_FRANCHISES = {
+    "Fortnite",
+    "Valorant",
+    "League of Legends",
+    "Apex Legends",
+    "Genshin Impact",
+    "Path of Exile",
+}
+_ESPORT_FRANCHISES = {
+    "Counter-Strike",
+    "Valorant",
+    "League of Legends",
+    "Apex Legends",
+    "Overwatch",
+    "Rocket League",
+    "Tekken",
+    "Street Fighter",
+    "Mortal Kombat",
+    "EA Sports FC",
+    "FIFA",
+}
+_COUCH_COOP_FRANCHISES = {
+    "Super Smash Bros.",
+    "Mario Kart",
+    "Rocket League",
+    "Cuphead",
+    "Overcooked",
+}
+
+
+def _derive_tags_for_game(game: dict) -> list[str]:
+    """Dérive un set de tags transversaux à partir des genres + franchise + year.
+
+    Couvre 175 jeux sans avoir à éditer chaque entrée. Garantit 3 ≤ tags ≤ 10
+    pour chaque jeu. Si le jeu a un champ `tags` explicite (override), on
+    l'utilise tel quel.
+    """
+    if game.get("tags") is not None:
+        return list(game["tags"])
+
+    derived: set[str] = set()
+    genres = set(game.get("genres", []))
+    franchise = game.get("franchise", "")
+    year = game.get("year")
+    platforms_count = len(_collect_release_platforms(game))
+
+    # --- Mode de jeu (toujours 1 d'entre eux) ---
+    is_multi = (
+        bool(genres & {"MMO", "Battle Royale", "Hero Shooter", "Fighting"})
+        or franchise in _ESPORT_FRANCHISES
+    )
+    if is_multi:
+        derived.add("Multijoueur")
+    else:
+        derived.add("Solo")
+
+    if "MMO" in genres or franchise in _COOP_FRANCHISES:
+        derived.add("Coop")
+
+    if franchise in _ESPORT_FRANCHISES:
+        derived.add("Compétitif")
+        derived.add("Esport")
+
+    if franchise in _COUCH_COOP_FRANCHISES:
+        derived.add("Couch coop")
+
+    # --- Difficulté & ambiance ---
+    if "Souls-like" in genres:
+        derived.add("Difficile")
+        derived.add("Lore profond")
+    if "Horror" in genres:
+        derived.add("Ambiance")
+    if franchise in _DARK_FRANCHISES:
+        derived.add("Sombre")
+
+    # --- Histoire / narration ---
+    if genres & {"RPG", "Adventure", "Visual Novel", "Action-Adventure"}:
+        derived.add("Histoire")
+    if franchise in {
+        "Mass Effect",
+        "Dragon Age",
+        "The Witcher",
+        "Cyberpunk",
+        "Fallout",
+        "Baldur's Gate",
+        "Detroit",
+    }:
+        derived.add("Choix moraux")
+    if franchise in _CINEMATIC_FRANCHISES:
+        derived.add("Cinématique")
+
+    # --- Type de gameplay (couvre les jeux non-narratifs) ---
+    if genres & {"Action", "FPS", "Hack and Slash", "Souls-like", "Fighting"}:
+        derived.add("Action")
+    if genres & {"Adventure", "Action-Adventure"}:
+        derived.add("Aventure")
+    if genres & {"Strategy", "Puzzle", "Tactical", "Card Game"}:
+        derived.add("Réflexion")
+    if genres & {"Open World", "Sandbox", "Survival", "Metroidvania"}:
+        derived.add("Exploration")
+    if genres & {"Sports", "Racing"}:
+        derived.add("Sport")
+
+    # --- Production / esthétique ---
+    if "Roguelike" in genres:
+        derived.add("Roguelite")
+    if franchise in _PIXEL_ART_FRANCHISES:
+        derived.add("Pixel art")
+    if "Indie" in genres:
+        derived.add("Stylé")
+    if franchise in _FREE_TO_PLAY_FRANCHISES:
+        derived.add("Free to Play")
+    if franchise in _CULT_CLASSIC_FRANCHISES:
+        derived.add("Cult classic")
+    if franchise in _FAMILY_FRANCHISES:
+        derived.add("Famille")
+
+    # --- Méta ---
+    if game.get("name", "").lower().endswith("alyx"):
+        derived.add("VR")
+    if franchise in {"Celeste", "Super Mario", "Sonic the Hedgehog"} or franchise.startswith(
+        "Hollow"
+    ):
+        derived.add("Speedrun")
+    if franchise in {"The Elder Scrolls", "Fallout", "Minecraft"}:
+        derived.add("Mods")
+
+    # --- Époque ---
+    if year is not None:
+        if year >= 2020:
+            derived.add("Récent")
+        elif year < 2005:
+            derived.add("Classique")
+
+    # --- Distribution ---
+    if platforms_count >= 3:
+        derived.add("Multiplateforme")
+
+    # --- Floor à 3 tags : ajout de fillers cohérents si le jeu est trop austère ---
+    fillers = ["Multiplateforme", "Récent", "Classique", "Aventure", "Action"]
+    for fb in fillers:
+        if len(derived) >= 3:
+            break
+        # On n'ajoute pas n'importe quoi : Récent seulement si year >= 2010
+        if fb == "Récent" and (year is None or year < 2010):
+            continue
+        if fb == "Classique" and (year is None or year >= 2010):
+            continue
+        derived.add(fb)
+
+    # --- Cap à 10 tags : priorise les plus spécifiques (= moins courants) ---
+    if len(derived) > 10:
+        # Ordre de priorité : on garde d'abord les tags les plus distinctifs.
+        priority = [
+            # Très spécifiques
+            "VR",
+            "Free to Play",
+            "Esport",
+            "Speedrun",
+            "Mods",
+            "Cult classic",
+            "Pixel art",
+            "Roguelite",
+            "Choix moraux",
+            "Difficile",
+            "Lore profond",
+            "Sombre",
+            "Cinématique",
+            "Couch coop",
+            # Moyennement spécifiques
+            "Compétitif",
+            "Coop",
+            "Ambiance",
+            "Stylé",
+            "Sport",
+            "Famille",
+            "Histoire",
+            "Aventure",
+            "Exploration",
+            "Réflexion",
+            "Action",
+            # Génériques (en dernier)
+            "Multijoueur",
+            "Solo",
+            "Récent",
+            "Classique",
+            "Multiplateforme",
+        ]
+        kept = []
+        for tag in priority:
+            if tag in derived:
+                kept.append(tag)
+            if len(kept) == 10:
+                break
+        derived = set(kept)
+
+    return sorted(derived)
+
+
+def _collect_release_platforms(game: dict) -> set[str]:
+    """Réunit les slugs de plateformes d'un jeu (compatible legacy + releases)."""
+    if game.get("releases"):
+        return {r["platform"] for r in game["releases"] if r.get("platform")}
+    return set(game.get("platforms", []))
 
 
 class Command(BaseCommand):
-    help = "Seed le catalogue avec 100 jeux, leurs franchises et genres associés."
+    help = "Seed le catalogue avec ~175 jeux, leurs companies, platforms, ratings, etc."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -26,9 +330,24 @@ class Command(BaseCommand):
             action="store_true",
             help=(
                 "Supprime tous les jeux et franchises existants avant le seed. "
-                "Les genres ne sont jamais supprimés."
+                "Les genres, companies, platforms et ratings ne sont jamais supprimés."
             ),
         )
+
+    @staticmethod
+    def _collect_release_specs(entry: dict) -> list[dict]:
+        """Normalise les deux formats supportés en une liste de specs.
+
+        - Format legacy `platforms: [slug, ...]` → 1 release worldwide par plateforme.
+        - Format avancé `releases: [{platform, edition?, countries?, ...}]` → tel quel.
+        Si les deux sont présents, `releases` a priorité (legacy ignoré).
+        """
+        if entry.get("releases"):
+            return list(entry["releases"])
+        return [
+            {"platform": platform_slug, "is_worldwide": True}
+            for platform_slug in entry.get("platforms", [])
+        ]
 
     @transaction.atomic
     def handle(self, *args, clear: bool = False, **kwargs) -> None:
@@ -41,7 +360,7 @@ class Command(BaseCommand):
                 self.style.WARNING(f"✗ {n_games} jeux et {n_franchises} franchises supprimés.")
             )
 
-        # 1. Genres (upsert sur slug)
+        # 1. Genres
         genres_by_name: dict[str, Genre] = {}
         for name in GENRE_NAMES:
             genre, _ = Genre.objects.get_or_create(
@@ -51,7 +370,66 @@ class Command(BaseCommand):
             genres_by_name[name] = genre
         self.stdout.write(f"→ {len(genres_by_name)} genres en place")
 
-        # 2. Franchises (déduit depuis la liste des jeux)
+        # 1bis. Tags (taxonomie transversale aux genres)
+        tags_by_name: dict[str, Tag] = {}
+        for name in TAG_NAMES:
+            tag, _ = Tag.objects.get_or_create(
+                slug=slugify(name),
+                defaults={"name": name},
+            )
+            tags_by_name[name] = tag
+        self.stdout.write(f"→ {len(tags_by_name)} tags en place")
+
+        # 2. Companies
+        companies_by_slug: dict[str, Company] = {}
+        for entry in COMPANIES_DATA:
+            company, _ = Company.objects.get_or_create(
+                slug=entry["slug"],
+                defaults={"name": entry["name"], "description": entry.get("description", "")},
+            )
+            companies_by_slug[entry["slug"]] = company
+        self.stdout.write(f"→ {len(companies_by_slug)} companies en place")
+
+        # 3. Platforms
+        platforms_by_slug: dict[str, Platform] = {}
+        for entry in PLATFORMS_DATA:
+            manufacturer = (
+                companies_by_slug.get(entry["manufacturer"]) if entry.get("manufacturer") else None
+            )
+            platform, _ = Platform.objects.get_or_create(
+                slug=entry["slug"],
+                defaults={
+                    "name": entry["name"],
+                    "abbreviation": entry["abbreviation"],
+                    "manufacturer": manufacturer,
+                },
+            )
+            platforms_by_slug[entry["slug"]] = platform
+        self.stdout.write(f"→ {len(platforms_by_slug)} platforms en place")
+
+        # 4. Age ratings (référence)
+        ratings_by_key: dict[tuple[str, str], AgeRating] = {}
+        for entry in AGE_RATINGS_DATA:
+            rating, _ = AgeRating.objects.get_or_create(
+                organization=entry["organization"],
+                code=entry["code"],
+                defaults={"label": entry["label"]},
+            )
+            ratings_by_key[(entry["organization"], entry["code"])] = rating
+        self.stdout.write(f"→ {len(ratings_by_key)} age ratings en place")
+
+        # 5. Content descriptors (référence)
+        descriptors_by_key: dict[tuple[str, str], ContentDescriptor] = {}
+        for entry in CONTENT_DESCRIPTORS_DATA:
+            descriptor, _ = ContentDescriptor.objects.get_or_create(
+                organization=entry["organization"],
+                code=entry["code"],
+                defaults={"label": entry["label"]},
+            )
+            descriptors_by_key[(entry["organization"], entry["code"])] = descriptor
+        self.stdout.write(f"→ {len(descriptors_by_key)} content descriptors en place")
+
+        # 6. Franchises (déduit depuis la liste des jeux)
         franchise_names = sorted({g["franchise"] for g in GAMES})
         franchises_by_name: dict[str, Franchise] = {}
         for name in franchise_names:
@@ -62,35 +440,196 @@ class Command(BaseCommand):
             franchises_by_name[name] = franchise
         self.stdout.write(f"→ {len(franchises_by_name)} franchises en place")
 
-        # 3. Jeux
+        # 7. Jeux (passe 1 : création/upsert sans parent_game)
         created = 0
         updated = 0
+        games_by_slug: dict[str, Game] = {}
         for entry in GAMES:
+            game_slug = slugify(entry["name"])
             game, was_created = Game.objects.get_or_create(
-                slug=slugify(entry["name"]),
+                slug=game_slug,
                 defaults={
                     "name": entry["name"],
                     "description": entry["description"],
+                    "category": entry.get("category", Game.Category.MAIN_GAME),
+                    "status": entry.get("status", Game.Status.RELEASED),
+                    "first_release_year": entry.get("year"),
                 },
             )
-            # M2M (idempotent : .set remplace si rejoué)
+            # Met à jour les champs simples si déjà présent (idempotence sur changement de seed)
+            updated_any = False
+            for field in ("name", "description"):
+                if getattr(game, field) != entry[field]:
+                    setattr(game, field, entry[field])
+                    updated_any = True
+            for src_key, dest_attr in (
+                ("category", "category"),
+                ("status", "status"),
+                ("year", "first_release_year"),
+            ):
+                if src_key in entry and getattr(game, dest_attr) != entry[src_key]:
+                    setattr(game, dest_attr, entry[src_key])
+                    updated_any = True
+                elif (
+                    src_key not in entry
+                    and dest_attr == "first_release_year"
+                    and game.first_release_year is not None
+                ):
+                    # Si le seed a retiré l'année, on la nettoie
+                    pass
+            if updated_any:
+                game.save()
+
             game.genres.set([genres_by_name[g] for g in entry["genres"]])
             game.franchises.set([franchises_by_name[entry["franchise"]]])
+
+            # Tags : dérivés depuis genres/franchise (override possible via
+            # `entry["tags"]` explicit dans _games_data.py).
+            tag_names = _derive_tags_for_game(entry)
+            game.tags.set([tags_by_name[t] for t in tag_names if t in tags_by_name])
+            games_by_slug[game_slug] = game
             if was_created:
                 created += 1
             else:
-                # Met à jour la description si changée
-                if game.description != entry["description"] or game.name != entry["name"]:
-                    game.name = entry["name"]
-                    game.description = entry["description"]
-                    game.save()
                 updated += 1
+
+        # 7bis. Passe 2 : résolution de parent_game maintenant que tous les slugs existent
+        for entry in GAMES:
+            parent_slug = entry.get("parent_slug")
+            if not parent_slug:
+                continue
+            game = games_by_slug[slugify(entry["name"])]
+            parent = games_by_slug.get(parent_slug)
+            if parent and game.parent_game_id != parent.id:
+                game.parent_game = parent
+                game.save(update_fields=["parent_game"])
+
+        # 8. Companies / Releases / Age ratings par jeu
+        # On ne supprime pas en bloc : on upsert. Pour les companies, on s'appuie
+        # sur unique_together(game, company, role) pour idempotence.
+        n_company_links = 0
+        n_releases = 0
+        n_ratings = 0
+        for entry in GAMES:
+            game = games_by_slug[slugify(entry["name"])]
+
+            # GameCompany (DEVELOPER + PUBLISHER)
+            for role_key, role_value in (
+                ("developers", GameCompany.Role.DEVELOPER),
+                ("publishers", GameCompany.Role.PUBLISHER),
+            ):
+                for company_slug in entry.get(role_key, []):
+                    company = companies_by_slug.get(company_slug)
+                    if not company:
+                        self.stdout.write(
+                            self.style.WARNING(
+                                f"⚠ Company manquante: {company_slug} (jeu {entry['name']})"
+                            )
+                        )
+                        continue
+                    _, was_created = GameCompany.objects.get_or_create(
+                        game=game,
+                        company=company,
+                        role=role_value,
+                    )
+                    if was_created:
+                        n_company_links += 1
+
+            # GameRelease : deux formats supportés.
+            # 1. Legacy : `platforms: [slug, ...]` → 1 release worldwide par plateforme à year-01-01.
+            # 2. Avancé : `releases: [{platform, edition?, is_worldwide?, countries?, barcode?, date?}]`.
+            #    Le format `releases` a priorité s'il est présent.
+            year = entry.get("year")
+            default_date = date(year, 1, 1) if year else None
+            release_specs = self._collect_release_specs(entry)
+            for spec in release_specs:
+                platform_slug = spec["platform"]
+                platform = platforms_by_slug.get(platform_slug)
+                if not platform:
+                    self.stdout.write(
+                        self.style.WARNING(
+                            f"⚠ Platform manquante: {platform_slug} (jeu {entry['name']})"
+                        )
+                    )
+                    continue
+
+                # Si la spec spécifie un region_group (slug), on expand vers
+                # ses countries (la M2M reste source de vérité ; le group est
+                # juste un raccourci d'écriture dans le seed).
+                country_codes = list(spec.get("countries", []))
+                if spec.get("region_group") and not country_codes:
+                    group = RegionGroup.objects.filter(slug=spec["region_group"]).first()
+                    if not group:
+                        self.stdout.write(
+                            self.style.WARNING(
+                                f"⚠ RegionGroup manquant: {spec['region_group']} (jeu {entry['name']})"
+                            )
+                        )
+                    else:
+                        country_codes = list(group.countries.values_list("code", flat=True))
+                is_worldwide = spec.get("is_worldwide", not country_codes)
+                # Normalisation : si countries non vide, is_worldwide forcé à False
+                if country_codes:
+                    is_worldwide = False
+                edition = spec.get("edition", "")
+                # Hash canonique (le signal le recalculerait, mais on l'écrit ici
+                # pour pouvoir l'utiliser dans le get_or_create idempotent).
+                hash_value = "WW" if is_worldwide else "-".join(sorted(set(country_codes)))
+
+                release, was_created = GameRelease.objects.get_or_create(
+                    game=game,
+                    platform=platform,
+                    edition=edition,
+                    countries_hash=hash_value,
+                    defaults={
+                        "is_worldwide": is_worldwide,
+                        "release_date": spec.get("release_date") or default_date,
+                        "status": spec.get("status", GameRelease.Status.RELEASED),
+                        "barcode": spec.get("barcode"),
+                    },
+                )
+                if was_created:
+                    n_releases += 1
+                # Attache les countries (le signal va recalculer countries_hash)
+                if country_codes:
+                    countries = list(Country.objects.filter(code__in=country_codes))
+                    missing = set(country_codes) - {c.code for c in countries}
+                    if missing:
+                        self.stdout.write(
+                            self.style.WARNING(
+                                f"⚠ Countries manquants: {missing} (jeu {entry['name']})"
+                            )
+                        )
+                    release.countries.set(countries)
+
+            # GameAgeRating : on lit pegi/esrb/usk/cero sur l'entrée
+            for key, organization in _RATING_KEY_TO_ORG.items():
+                code = entry.get(key)
+                if not code:
+                    continue
+                rating = ratings_by_key.get((organization, code))
+                if not rating:
+                    self.stdout.write(
+                        self.style.WARNING(
+                            f"⚠ AgeRating manquant: {organization} {code} (jeu {entry['name']})"
+                        )
+                    )
+                    continue
+                _, was_created = GameAgeRating.objects.get_or_create(
+                    game=game,
+                    age_rating=rating,
+                )
+                if was_created:
+                    n_ratings += 1
 
         self.stdout.write(
             self.style.SUCCESS(
                 f"✓ Seed terminée : {created} jeux créés, {updated} mis à jour. "
+                f"{n_company_links} liens companies, {n_releases} releases, {n_ratings} age ratings.\n"
                 f"Total : {Game.objects.count()} jeux, "
                 f"{Franchise.objects.count()} franchises, "
-                f"{Genre.objects.count()} genres."
+                f"{Genre.objects.count()} genres, "
+                f"{Company.objects.count()} companies, "
+                f"{Platform.objects.count()} platforms."
             )
         )

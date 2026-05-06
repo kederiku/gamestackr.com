@@ -1,4 +1,4 @@
-from catalogs.serializers import GameSerializer
+from catalogs.serializers import GameListSerializer
 from rest_framework import serializers
 
 from .models import Creator, Playlist, Video
@@ -26,7 +26,7 @@ class VideoSerializer(serializers.ModelSerializer):
 
 class PlaylistSerializer(serializers.ModelSerializer):
     creator = CreatorSerializer(read_only=True)
-    game = GameSerializer(read_only=True)
+    game = GameListSerializer(read_only=True)
     videos = VideoSerializer(many=True, read_only=True)
 
     class Meta:

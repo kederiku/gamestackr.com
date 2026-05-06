@@ -18,7 +18,8 @@ from django.utils.http import http_date, quote_etag
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
 # uniquement sur `MAX(updated_at)` et renverraient 304 sur des payloads obsolètes).
-_CACHE_VERSION = 2
+# v3 : ajout companies/releases/age_ratings/category/status/first_release_year/parent_game.
+_CACHE_VERSION = 3
 
 
 def _etag_from_parts(*parts: object) -> str:
@@ -76,12 +77,21 @@ class ETagMixin:
         response["Cache-Control"] = self._cache_control_header()
         return response
 
+    def _instance_last_updated(self, instance):
+        """Hook : permet aux sous-classes d'agréger l'updated_at de relations.
+
+        Retourne le datetime à utiliser pour Last-Modified / ETag. Par défaut,
+        c'est `instance.updated_at`. Une sous-classe (ex: GameViewSet) peut
+        prendre le max avec ses relations pour invalider le cache quand
+        une jointure change sans toucher l'instance principale.
+        """
+        return instance.updated_at
+
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        etag = _etag_from_parts(
-            self.__class__.__name__, _CACHE_VERSION, instance.pk, instance.updated_at
-        )
-        last_modified_epoch = int(instance.updated_at.timestamp())
+        last_updated = self._instance_last_updated(instance) or instance.updated_at
+        etag = _etag_from_parts(self.__class__.__name__, _CACHE_VERSION, instance.pk, last_updated)
+        last_modified_epoch = int(last_updated.timestamp())
 
         not_modified = get_conditional_response(
             request, etag=etag, last_modified=last_modified_epoch
@@ -92,6 +102,6 @@ class ETagMixin:
 
         response = super().retrieve(request, *args, **kwargs)
         response["ETag"] = etag
-        response["Last-Modified"] = http_date(instance.updated_at.timestamp())
+        response["Last-Modified"] = http_date(last_updated.timestamp())
         response["Cache-Control"] = self._cache_control_header()
         return response
