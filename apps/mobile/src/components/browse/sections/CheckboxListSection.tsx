@@ -104,25 +104,37 @@ export function CheckboxListSection({
       )}
 
       {remaining > 0 ? (
-        <Pressable
-          onPress={() => setShowCount((c) => c + pageSize)}
-          accessibilityRole="button"
-          accessibilityLabel={`Afficher plus, ${remaining} restants`}
-          style={({ pressed }) => ({
-            marginTop: 10,
-            paddingVertical: 10,
-            paddingHorizontal: 16,
-            borderRadius: 999,
-            backgroundColor: pressed ? colors.bgChipActive : colors.bgChip,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-          })}
-        >
-          <Text className="font-medium text-accent-to text-sm">Afficher plus ({remaining})</Text>
-          <ChevronDown size={14} color={colors.accentTo} strokeWidth={2.5} />
-        </Pressable>
+        // Aligné à droite avec une marge top généreuse pour respirer après
+        // la liste de checkboxes. Pattern children-as-function + View
+        // interne pour garantir le row layout sur Android (cf. fix
+        // FilterSection / CheckboxRow).
+        <View style={{ marginTop: 16, alignItems: "flex-end" }}>
+          <Pressable
+            onPress={() => setShowCount((c) => c + pageSize)}
+            accessibilityRole="button"
+            accessibilityLabel={`Afficher plus, ${remaining} restants`}
+            android_ripple={{ color: colors.bgChipActive }}
+          >
+            {({ pressed }) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingVertical: 8,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  backgroundColor: pressed ? colors.bgChipActive : colors.bgChip,
+                }}
+              >
+                <Text style={{ color: colors.accentTo, fontSize: 13, fontWeight: "500" }}>
+                  Afficher plus ({remaining})
+                </Text>
+                <ChevronDown size={14} color={colors.accentTo} strokeWidth={2.5} />
+              </View>
+            )}
+          </Pressable>
+        </View>
       ) : null}
     </FilterSection>
   );
