@@ -23,19 +23,42 @@ def _bucket_label(game_id: int) -> str:
     return f"{start:05d}-{end:05d}"
 
 
+# Hardening filename : on n'accepte que des extensions image/svg connues.
+# Le filename d'origine est déjà entièrement réécrit par les upload_to (le user
+# ne contrôle que l'extension), mais sans whitelist un attaquant pourrait
+# produire un fichier `prefix-code.exe` ou `.html` qu'un serveur mal configuré
+# servirait de manière inattendue. Whitelist + fallback sur l'extension par
+# défaut pour les extensions non reconnues.
+_RASTER_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "avif", "gif"}
+_ALL_IMAGE_EXTENSIONS = _RASTER_EXTENSIONS | {"svg"}
+
+
+def _safe_ext(filename: str, *, default: str, allowed: frozenset[str] | set[str]) -> str:
+    """Retourne une extension safe pour le storage : whitelist + fallback.
+
+    Le `Path(filename).suffix` ne sort que la dernière (ex: `evil.php.svg` →
+    `.svg`), mais on durcit en plus avec `isalnum()` (rejette les caractères
+    spéciaux) et la whitelist applicative.
+    """
+    ext = Path(filename).suffix.lstrip(".").lower()
+    if not ext or not ext.isalnum() or ext not in allowed:
+        return default
+    return ext
+
+
 def asset_upload_to(instance: "Asset", filename: str) -> str:
     """Path callable : games/<bucket>/<game_id>/<type>_<order>.<ext>."""
-    ext = Path(filename).suffix.lstrip(".").lower() or "bin"
+    ext = _safe_ext(filename, default="png", allowed=_RASTER_EXTENSIONS)
     return f"games/{_bucket_label(instance.game_id)}/{instance.game_id}/{instance.type.lower()}_{instance.order}.{ext}"
 
 
 def country_flag_upload_to(instance: "Country", filename: str) -> str:
-    ext = Path(filename).suffix.lstrip(".").lower() or "svg"
+    ext = _safe_ext(filename, default="svg", allowed=_ALL_IMAGE_EXTENSIONS)
     return f"countries/flags/{instance.code.lower()}.{ext}"
 
 
 def region_group_flag_upload_to(instance: "RegionGroup", filename: str) -> str:
-    ext = Path(filename).suffix.lstrip(".").lower() or "svg"
+    ext = _safe_ext(filename, default="svg", allowed=_ALL_IMAGE_EXTENSIONS)
     return f"region_groups/flags/{instance.slug}.{ext}"
 
 
@@ -45,7 +68,7 @@ def release_asset_upload_to(instance: "ReleaseAsset", filename: str) -> str:
     Sharding par game_id (cohérent avec asset_upload_to) → on regroupe tous les
     médias d'un jeu (assets + covers de toutes ses releases) sous un même bucket.
     """
-    ext = Path(filename).suffix.lstrip(".").lower() or "bin"
+    ext = _safe_ext(filename, default="png", allowed=_RASTER_EXTENSIONS)
     game_id = instance.release.game_id
     return (
         f"releases/{_bucket_label(game_id)}/{game_id}/"
@@ -153,12 +176,12 @@ class _RatingOrganization(models.TextChoices):
 
 
 def _age_rating_image_path(instance: "AgeRating", filename: str) -> str:
-    ext = Path(filename).suffix.lstrip(".").lower() or "png"
+    ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
     return f"age_ratings/{instance.organization.lower()}-{slugify(instance.code)}.{ext}"
 
 
 def _content_descriptor_image_path(instance: "ContentDescriptor", filename: str) -> str:
-    ext = Path(filename).suffix.lstrip(".").lower() or "png"
+    ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
     return f"content_descriptors/{instance.organization.lower()}-{instance.code}.{ext}"
 
 
