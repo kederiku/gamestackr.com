@@ -126,7 +126,12 @@ function removeFromState(
  *  - search reste en local state (typing transient, sans URL push). */
 export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrowseFiltersReturn {
   const { onParamsHydrated } = options;
-  const params = useLocalSearchParams<{ genre?: string; franchise?: string; tag?: string }>();
+  const params = useLocalSearchParams<{
+    genre?: string;
+    franchise?: string;
+    tag?: string;
+    studio?: string;
+  }>();
   const toast = useToast();
 
   const [applied, setApplied] = useState<FilterState>(() => {
@@ -134,9 +139,11 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
     const g = parseInt32(params.genre);
     const f = parseInt32(params.franchise);
     const t = parseInt32(params.tag);
+    const s = parseInt32(params.studio);
     if (g !== undefined) state.genreIds = [g];
     if (f !== undefined) state.franchiseId = f;
     if (t !== undefined) state.tagIds = [t];
+    if (s !== undefined) state.studioIds = [s];
     return state;
   });
 
@@ -148,6 +155,7 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
     genre: parseInt32(params.genre),
     franchise: parseInt32(params.franchise),
     tag: parseInt32(params.tag),
+    studio: parseInt32(params.studio),
   });
 
   useEffect(() => {
@@ -176,6 +184,15 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
       onParamsHydrated?.();
     }
   }, [params.tag, onParamsHydrated]);
+
+  useEffect(() => {
+    const id = parseInt32(params.studio);
+    if (id !== undefined && id !== lastHydrated.current.studio) {
+      lastHydrated.current.studio = id;
+      setApplied((s) => ({ ...s, studioIds: [id] }));
+      onParamsHydrated?.();
+    }
+  }, [params.studio, onParamsHydrated]);
 
   // Search en local state (debounce 500ms avant d'alimenter `filters`).
   const [search, setSearch] = useState("");

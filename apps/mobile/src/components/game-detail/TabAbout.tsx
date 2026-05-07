@@ -70,7 +70,7 @@ export function TabAbout({ game }: TabAboutProps) {
                     <Text
                       className="text-text"
                       onPress={() =>
-                        router.push({ pathname: "/browse", params: { company: c.company.id } })
+                        router.push({ pathname: "/browse", params: { studio: c.company.id } })
                       }
                     >
                       {c.company.name}
@@ -89,7 +89,7 @@ export function TabAbout({ game }: TabAboutProps) {
                     <Text
                       className="text-text"
                       onPress={() =>
-                        router.push({ pathname: "/browse", params: { company: c.company.id } })
+                        router.push({ pathname: "/browse", params: { studio: c.company.id } })
                       }
                     >
                       {c.company.name}

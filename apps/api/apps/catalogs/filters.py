@@ -30,7 +30,10 @@ class GameFilter(django_filters.FilterSet):
         queryset=Company.objects.all(),
         conjoined=False,
     )
-    year = django_filters.NumberFilter(field_name="first_release_year")
+    year = django_filters.NumberFilter(
+        field_name="first_release_year",
+        help_text="DEPRECATED — use year_min / year_max for ranges. Kept for backward compat.",
+    )
     year_min = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="gte")
     year_max = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="lte")
     category = django_filters.ChoiceFilter(choices=Game.Category.choices)

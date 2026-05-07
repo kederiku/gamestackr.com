@@ -79,7 +79,7 @@ export function TabAbout({ game }: TabAboutProps) {
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
                     <Link
-                      to={`/browse?company=${c.company.id}`}
+                      to={`/browse?studio=${c.company.id}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}
@@ -96,7 +96,7 @@ export function TabAbout({ game }: TabAboutProps) {
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
                     <Link
-                      to={`/browse?company=${c.company.id}`}
+                      to={`/browse?studio=${c.company.id}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}

@@ -54,7 +54,10 @@ export interface InfiniteFilters {
   platforms?: number[];
   /** IDs de companies (developer ou publisher confondus). */
   companies?: number[];
-  /** Année de sortie (first_release_year). Filtre exact (deprecated, préférer year_min/year_max). */
+  /**
+   * Année de sortie (first_release_year). Filtre exact.
+   * @deprecated Use `year_min` / `year_max` for range filtering instead.
+   */
   year?: number;
   /** Borne basse de l'année de sortie (gte). */
   year_min?: number;

@@ -74,11 +74,12 @@ describe("TabAbout", () => {
     render(withQueryClientAndRouter(<TabAbout game={game} />));
     expect(screen.getByText("Studio & éditeur")).toBeInTheDocument();
     // Studios + publishers sont des <Link> (pas des button) — on vérifie qu'ils
-    // pointent bien vers /browse?company={id}.
+    // pointent bien vers /browse?studio={id} (param URL exposé par
+    // useBrowseFilters côté browse, qui mappe ensuite sur companies API).
     const fromsoft = screen.getByRole("link", { name: "FromSoftware" });
-    expect(fromsoft).toHaveAttribute("href", "/browse?company=1");
+    expect(fromsoft).toHaveAttribute("href", "/browse?studio=1");
     const bandai = screen.getByRole("link", { name: "Bandai Namco" });
-    expect(bandai).toHaveAttribute("href", "/browse?company=2");
+    expect(bandai).toHaveAttribute("href", "/browse?studio=2");
   });
 
   it("rend la section DLC & extensions quand children fourni", () => {

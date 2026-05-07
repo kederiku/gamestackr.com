@@ -320,6 +320,8 @@ function buildQueryString(filters: InfiniteFilters): string {
   if (filters.search) params.set("search", filters.search);
   if (filters.ordering) params.set("ordering", filters.ordering);
   if (filters.franchise !== undefined) params.set("franchise", String(filters.franchise));
+  // @deprecated `year` — gardé pour la rétro-compat des callers existants ;
+  // les nouveaux callers doivent utiliser year_min / year_max.
   if (filters.year !== undefined) params.set("year", String(filters.year));
   if (filters.year_min !== undefined) params.set("year_min", String(filters.year_min));
   if (filters.year_max !== undefined) params.set("year_max", String(filters.year_max));
