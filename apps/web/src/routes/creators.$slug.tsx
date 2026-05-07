@@ -1,6 +1,7 @@
 import { ChevronLeft, ExternalLink, PackageX } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { useCreator, usePlaylistsByCreator } from "@/api/queries";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
@@ -43,15 +44,24 @@ export default function CreatorRoute() {
       ? `${window.location.origin}/creators/${creator.slug}`
       : `/creators/${creator.slug}`;
 
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: "Accueil", path: "/" },
+    { name: creator.name },
+  ];
+
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+    <div className="pb-12">
       <StructuredData data={buildPersonSchema(creator, canonicalUrl)} />
       <StructuredData
-        data={buildBreadcrumbList([
-          { name: "Accueil", path: "/" },
-          { name: creator.name, path: `/creators/${creator.slug}` },
-        ])}
+        data={buildBreadcrumbList(
+          breadcrumbs.map((b) => ({
+            name: b.name,
+            path: b.path ?? `/creators/${creator.slug}`,
+          })),
+        )}
       />
+      <Breadcrumbs items={breadcrumbs} />
+      <div className="mx-auto max-w-4xl px-4 pt-2 sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={() => navigate(-1)}
@@ -100,6 +110,7 @@ export default function CreatorRoute() {
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

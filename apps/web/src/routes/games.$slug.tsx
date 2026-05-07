@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
 import { GameHero } from "@/components/game-detail/GameHero";
@@ -50,16 +51,30 @@ export default function GameDetailRoute() {
       ? `${window.location.origin}/games/${game.slug}`
       : `/games/${game.slug}`;
 
+  // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
+  // quand elle existe : maille mieux le SEO (les bots suivent le chemin
+  // taxonomy → fiche) et donne du contexte à l'utilisateur.
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: "Accueil", path: "/" },
+    { name: "Explorer", path: "/browse" },
+    ...(primaryFranchise
+      ? [{ name: primaryFranchise.name, path: `/franchises/${primaryFranchise.slug}` }]
+      : []),
+    { name: game.name },
+  ];
+
   return (
     <div className="pb-12">
       <StructuredData data={buildVideoGameSchema(game, canonicalUrl)} />
       <StructuredData
-        data={buildBreadcrumbList([
-          { name: "Accueil", path: "/" },
-          { name: "Explorer", path: "/browse" },
-          { name: game.name, path: `/games/${game.slug}` },
-        ])}
+        data={buildBreadcrumbList(
+          breadcrumbs.map((b) => ({
+            name: b.name,
+            path: b.path ?? `/games/${game.slug}`,
+          })),
+        )}
       />
+      <Breadcrumbs items={breadcrumbs} />
       <GameHero game={game} />
       <GameTabs
         playlists={<TabPlaylists gameId={game.id} />}
