@@ -21,6 +21,13 @@ export const router = createBrowserRouter([
       { path: "browse", lazy: lazyDefault(() => import("@/routes/browse")) },
       { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
       { path: "creators/:slug", lazy: lazyDefault(() => import("@/routes/creators.$slug")) },
+      // Index taxonomies — page-mère qui liste toutes les entrées de la
+      // taxonomy (genres, franchises, tags, studios). Maillage SEO : 1 page
+      // qui linke vers ~50-500 hub pages → discovery rapide pour les bots.
+      { path: "genres", lazy: lazyDefault(() => import("@/routes/genres")) },
+      { path: "franchises", lazy: lazyDefault(() => import("@/routes/franchises")) },
+      { path: "tags", lazy: lazyDefault(() => import("@/routes/tags")) },
+      { path: "studios", lazy: lazyDefault(() => import("@/routes/studios")) },
       // Hubs taxonomies — 1 page indexable par slug (SEO maillage interne).
       { path: "genres/:slug", lazy: lazyDefault(() => import("@/routes/genres.$slug")) },
       {

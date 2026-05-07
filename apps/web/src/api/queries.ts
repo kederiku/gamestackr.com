@@ -30,6 +30,7 @@ export const {
   usePlatform,
   useGameYearRange,
   useCompanies,
+  useStudios,
   useCompany,
   useGame,
   usePrefetchGame,
