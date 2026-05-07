@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 API_DIR="$REPO_ROOT/apps/api"
 
-TOTAL_STEPS=5
+TOTAL_STEPS=6
 START_EPOCH=$SECONDS
 
 # ----- Couleurs (skippées si pas de TTY) -------------------------------------
@@ -428,6 +428,63 @@ case "$HTTP_CODE" in
         warn "Logs Passenger : ssh $SSH_TARGET 'tail -50 ~/logs/passenger.log'"
         ;;
 esac
+
+step_end
+
+# =============================================================================
+# Étape 6 — readiness check (DB + cache Redis connectables ?)
+# =============================================================================
+# Hit l'endpoint `/readiness` (cf. core/health.py) qui fait un set+get sur le
+# cache et un SELECT 1 sur la DB. On parse le JSON renvoyé pour afficher un
+# résultat explicite : permet de spotter immédiatement un REDIS_URL mal
+# configuré sans avoir à fouiller les logs Passenger.
+# =============================================================================
+CURRENT_STEP="readiness"
+step 6 "Readiness check (DB + Redis)"
+step_start
+
+READINESS_URL="${O2SWITCH_READINESS_URL:-https://api.gamestackr.com/readiness}"
+sub "URL : $READINESS_URL"
+
+if [[ $DRY_RUN -eq 1 ]]; then
+    info "[dry-run] curl $READINESS_URL"
+else
+    READINESS_BODY=$(curl -fsS -m 10 "$READINESS_URL" 2>/dev/null) \
+        || READINESS_BODY='{"status":"unreachable","checks":{"database":"unreachable","cache":"unreachable"}}'
+
+    printf '%s\n' "$READINESS_BODY" | indent_output
+
+    DB_STATUS=$(printf '%s' "$READINESS_BODY" \
+        | python3 -c "import sys,json
+try:
+    d=json.loads(sys.stdin.read())
+    print(d.get('checks',{}).get('database','?'))
+except Exception:
+    print('parse_error')" 2>/dev/null || echo "parse_error")
+
+    CACHE_STATUS=$(printf '%s' "$READINESS_BODY" \
+        | python3 -c "import sys,json
+try:
+    d=json.loads(sys.stdin.read())
+    print(d.get('checks',{}).get('cache','?'))
+except Exception:
+    print('parse_error')" 2>/dev/null || echo "parse_error")
+
+    if [[ "$DB_STATUS" == "ok" ]]; then
+        ok "DB connectable"
+    else
+        warn "DB problem : $DB_STATUS"
+    fi
+
+    if [[ "$CACHE_STATUS" == "ok" ]]; then
+        ok "Cache Redis connectable"
+    else
+        warn "Cache Redis : $CACHE_STATUS"
+        warn "→ vérifier REDIS_URL dans cPanel → Setup Python App → Environment Variables"
+        warn "  Format socket : unix://:<password>@/home/<user>/.cpanel/redis/redis.sock?db=0"
+        warn "  L'app fonctionne sans cache (fallback DB) mais avec une perf dégradée."
+    fi
+fi
 
 step_end
 
