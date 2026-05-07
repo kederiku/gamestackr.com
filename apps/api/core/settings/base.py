@@ -69,6 +69,12 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS + CLEANUP_APP
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # GZip après Security : compresse toutes les réponses > 200B sur les
+    # listes JSON (releases nested = ~70-80% réduction). Auto-injecte
+    # `Vary: Accept-Encoding`. Les payloads ici n'incluent pas de secret
+    # côté body (auth = cookies httpOnly / Bearer header), donc le risque
+    # BREACH est négligeable.
+    "django.middleware.gzip.GZipMiddleware",
     "django_structlog.middlewares.RequestMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
