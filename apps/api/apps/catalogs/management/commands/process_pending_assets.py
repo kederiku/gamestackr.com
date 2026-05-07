@@ -20,6 +20,7 @@ Resilience :
 
 from __future__ import annotations
 
+import contextlib
 import time
 
 from catalogs.models import Asset, AssetVariantStatus, ReleaseAsset
@@ -90,7 +91,7 @@ class Command(BaseCommand):
                 asset._regenerate_derivatives(old_name)
                 self.stdout.write(f"  ✓ {model.__name__} {asset.pk} {asset.image.name}")
                 processed += 1
-            except Exception as exc:  # noqa: BLE001 — logging un fail générique = volontaire
+            except Exception as exc:
                 attempts = asset.variants_attempts + 1
                 new_status = (
                     AssetVariantStatus.FAILED
@@ -128,11 +129,9 @@ class Command(BaseCommand):
         return lock if lock.acquire(blocking=False) else None
 
     def _release_lock(self, lock) -> None:
-        try:
+        # Lock expiré / déjà release → rien à faire.
+        with contextlib.suppress(Exception):
             lock.release()
-        except Exception:
-            # Lock expiré / déjà release → rien à faire.
-            pass
 
 
 class _NoOpLock:

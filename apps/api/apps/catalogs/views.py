@@ -1,4 +1,6 @@
-from django.db.models import Max, Min, Q
+from datetime import datetime
+
+from django.db.models import Max, Min, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
@@ -77,12 +79,12 @@ class GameViewSet(_ReadOnlySlugViewSet):
     cache_max_age = 60
     etag_include_query = True
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.Serializer]:
         if self.action == "retrieve":
             return GameDetailSerializer
         return GameListSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Game]:
         # On adapte le prefetch au cas d'usage : la liste n'a pas besoin de
         # franchises/tags/companies/age_ratings (pas exposés par GameListSerializer).
         if self.action == "retrieve":
@@ -116,7 +118,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
             .distinct()
         )
 
-    def filter_queryset(self, queryset):
+    def filter_queryset(self, queryset: QuerySet[Game]) -> QuerySet[Game]:
         # `.distinct()` indispensable dès qu'on combine plusieurs filtres M2M
         # (ex: ?genre=A&genre=B, ou ?tag=X&genre=A) : sans ça, les JOINs
         # produisent des doublons et faussent le count du paginator.
@@ -135,7 +137,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
         ),
     )
     @action(detail=False, methods=["get"], url_path="year-range")
-    def year_range(self, request):
+    def year_range(self, request) -> Response:
         # Bornes dynamiques pour le filtre "année" du browse. On lit sur le
         # catalogue complet (pas le queryset filtré) : ce sont les bornes
         # globales que le slider doit exposer, indépendamment des autres
@@ -147,7 +149,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
         response["Cache-Control"] = "public, max-age=3600"
         return response
 
-    def _compute_list_last_updated(self, queryset):
+    def _compute_list_last_updated(self, queryset: QuerySet[Game]) -> datetime | None:
         # Le ETag liste doit changer si une relation imbriquée change (ajout/edition
         # d'une release ou d'un company). On prend le max sur la table principale
         # ET sur chaque table jointe restreinte aux jeux du queryset. Les Playlists
@@ -170,7 +172,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
         ]
         return max((c for c in candidates if c is not None), default=None)
 
-    def _instance_last_updated(self, instance):
+    def _instance_last_updated(self, instance: Game) -> datetime:
         candidates = [
             instance.updated_at,
             GameCompany.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
@@ -256,7 +258,7 @@ class GameReleaseByBarcodeView(APIView):
 
     permission_classes = (AllowAny,)
 
-    def get(self, request, barcode: str):
+    def get(self, request, barcode: str) -> Response:
         release = get_object_or_404(
             GameRelease.objects.select_related("game", "platform__manufacturer").prefetch_related(
                 "covers", "countries"

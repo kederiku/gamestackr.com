@@ -184,8 +184,8 @@ class TestAgeRatingAndDescriptor:
         assert desc.image.name.endswith(".svg")
 
     def test_age_rating_rejects_text_file_with_svg_extension(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
         from django.core.exceptions import ValidationError
+        from django.core.files.uploadedfile import SimpleUploadedFile
 
         # Si on ment sur l'extension, le sniff "<svg" doit catch.
         rating = AgeRating(organization="PEGI", code="3", label="PEGI 3")

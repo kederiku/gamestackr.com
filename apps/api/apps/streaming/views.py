@@ -54,7 +54,7 @@ class PlaylistViewSet(
     ordering = ("-created_at",)
 
     @action(detail=True, methods=["get"], url_path="videos")
-    def videos(self, request, pk=None):
+    def videos(self, request, pk: int | None = None) -> Response:
         """Liste paginée des vidéos d'une playlist.
 
         Permet aux clients de consommer une playlist longue (200+ épisodes)
