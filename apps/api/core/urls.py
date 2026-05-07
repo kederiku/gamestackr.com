@@ -16,6 +16,8 @@ from rest_framework_simplejwt.views import (
     TokenVerifyView,
 )
 
+from core.health import liveness, readiness
+
 
 def _serve_media_with_cache(request, path):
     """Sert les médias en dev avec un Cache-Control long.
@@ -43,6 +45,9 @@ class _ThrottledTokenVerifyView(TokenVerifyView):
 
 
 urlpatterns = [
+    # Health probes : pas de v1/ prefix, pas d'auth — convention LB / monitoring.
+    path("health", liveness, name="liveness"),
+    path("readiness", readiness, name="readiness"),
     # SEO : sitemap.xml dynamique servi à la racine (les bots cherchent /sitemap.xml).
     path("sitemap.xml", sitemap_view, name="sitemap"),
     path("admin/", admin.site.urls),
