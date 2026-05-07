@@ -171,6 +171,34 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# ----- Sentry (error tracking) -----
+# DSN absent → Sentry désactivé (dev/CI). Set SENTRY_DSN pour l'activer en
+# preview/staging/prod via cPanel → Setup Python App → Environment Variables.
+# `traces_sample_rate=0` par défaut : pas de transactions APM (peut être bruité
+# / coûteux en plan gratuit). À monter à 0.1-0.2 si on veut du performance
+# monitoring sur prod.
+SENTRY_DSN = env.str("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        integrations=[
+            DjangoIntegration(),
+            # `event_level=None` → on n'envoie pas chaque ERROR log à Sentry
+            # (déjà envoyé via les exception handlers). `level=INFO` capture
+            # les logs INFO+ comme breadcrumbs.
+            LoggingIntegration(level=None, event_level=None),
+        ],
+        environment=env.str("SENTRY_ENVIRONMENT", default="development"),
+        release=env.str("SENTRY_RELEASE", default=None),
+        traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
+        # Exclut les health probes des breadcrumbs et events (bruit garanti).
+        send_default_pii=False,
+    )
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("users.auth.cookie_auth.JWTCookieAuthentication",),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),

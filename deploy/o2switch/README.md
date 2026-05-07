@@ -99,6 +99,8 @@ REDIS_URL                redis://localhost:6379/0
 CORS_ALLOWED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com
 CSRF_TRUSTED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com,https://api.gamestackr.com
 YOUTUBE_API_KEY          <votre clé Google Cloud, ou laisser vide>
+SENTRY_DSN               <DSN Sentry projet Django, ou laisser vide pour désactiver>
+SENTRY_ENVIRONMENT       production
 ```
 
 > **Redis** : utilisé pour le cache Django (DRF throttle storage cross-process,

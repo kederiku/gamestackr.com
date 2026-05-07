@@ -21,6 +21,7 @@ dependencies = [
     "pillow-avif-plugin>=1.5.2",
     "pymysql>=1.1.0",
     "redis>=5.2.0",
+    "sentry-sdk[django]>=2.18",
     "structlog>=25.1.0",
 ]
 
