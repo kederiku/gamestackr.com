@@ -101,7 +101,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useGamesByFranchise(id: number | undefined) {
     return useQuery({
       queryKey: ["games", "by-franchise", id],
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}`),
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });

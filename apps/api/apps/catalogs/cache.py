@@ -18,8 +18,10 @@ from django.utils.http import http_date, quote_etag
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
 # uniquement sur `MAX(updated_at)` et renverraient 304 sur des payloads obsolètes).
-# v3 : ajout companies/releases/age_ratings/category/status/first_release_year/parent_game.
-# v4 : ajout Platform.release_year dans PlatformSerializer.
+# Historique :
+#   v3 → ajout companies / releases / age_ratings / category / status /
+#        first_release_year / parent_game dans GameSerializer.
+#   v4 → ajout Platform.release_year dans PlatformSerializer.
 _CACHE_VERSION = 4
 
 
