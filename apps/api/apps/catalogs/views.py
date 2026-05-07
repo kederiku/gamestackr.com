@@ -179,17 +179,19 @@ class GameViewSet(_ReadOnlySlugViewSet):
         #
         # Le résultat est mis en cache (Redis) par le wrapper `_list_last_updated`
         # parent — TTL 60s. Donc en pratique cette méthode tourne au max 1×/minute
-        # par variante de filtres (sinon : 1× par request → 5 queries DB pour
-        # 100K jeux + matérialisation des `ids` en RAM).
-        ids = list(queryset.values_list("pk", flat=True))
-        if not ids:
-            return super()._compute_list_last_updated(queryset)
+        # par variante de filtres.
+        #
+        # On passe le queryset directement (`game__in=queryset`) plutôt que de
+        # matérialiser les pk en RAM Python — MariaDB optimise mieux la subquery
+        # corrélée que les giants `IN (...id_list...)` sur 100K+ rows.
+        # `.values("pk")` réduit le SELECT de la subquery au strict nécessaire.
+        game_ids = queryset.values("pk")
         candidates = [
             super()._compute_list_last_updated(queryset),
-            GameCompany.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
-            GameRelease.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
-            GameAgeRating.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
-            Playlist.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
+            GameCompany.objects.filter(game__in=game_ids).aggregate(m=Max("updated_at"))["m"],
+            GameRelease.objects.filter(game__in=game_ids).aggregate(m=Max("updated_at"))["m"],
+            GameAgeRating.objects.filter(game__in=game_ids).aggregate(m=Max("updated_at"))["m"],
+            Playlist.objects.filter(game__in=game_ids).aggregate(m=Max("updated_at"))["m"],
         ]
         return max((c for c in candidates if c is not None), default=None)
 
