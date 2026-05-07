@@ -101,6 +101,11 @@ WSGI_APPLICATION = "core.wsgi.application"
 ASGI_APPLICATION = "core.asgi.application"
 
 DATABASES = {"default": env.db("DATABASE_URL")}
+# Persistent connections : évite l'overhead open/close MySQL (10-50ms/req)
+# en gardant chaque connexion 10 min et en validant qu'elle est toujours
+# vivante avant de la réutiliser. Override-able via env si profil différent.
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DJANGO_CONN_MAX_AGE", default=600)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 # MariaDB/MySQL : utf8mb4 (emoji + caractères 4 octets) et sql_mode strict
 # (cohérent avec Postgres : refus des troncatures et zéros invalides).
 if DATABASES["default"].get("ENGINE") == "django.db.backends.mysql":
@@ -111,6 +116,14 @@ if DATABASES["default"].get("ENGINE") == "django.db.backends.mysql":
             "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
         }
     )
+
+# ----- Upload limits -----
+# Bornes explicites au lieu des defaults Django (2.5 MB / 2.5 MB / illimité)
+# pour borner DoS / RAM / parsing temps. À ajuster si des assets plus gros
+# arrivent légitimement (cover 4K, etc.).
+DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DJANGO_DATA_UPLOAD_MAX", default=5 * 1024 * 1024)
+FILE_UPLOAD_MAX_MEMORY_SIZE = env.int("DJANGO_FILE_UPLOAD_MAX", default=10 * 1024 * 1024)
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 
 # Cache Redis. Backend par défaut utilisé par DRF (throttle storage), les
 # `cache.set/get` low-level, et les futurs items qui veulent un store partagé
