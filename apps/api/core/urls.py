@@ -74,3 +74,9 @@ if settings.DEBUG:
     urlpatterns += [
         re_path(r"^media/(?P<path>.*)$", _serve_media_with_cache),
     ]
+    # django-silk : profiler /silk/ disponible uniquement quand l'app est
+    # installée (ajout conditionnel dans development.py si la dépendance est
+    # présente). Test 'silk' in INSTALLED_APPS plutôt qu'un import direct
+    # pour éviter une `ImportError` si on retire la dépendance.
+    if "silk" in settings.INSTALLED_APPS:
+        urlpatterns += [path("silk/", include("silk.urls", namespace="silk"))]
