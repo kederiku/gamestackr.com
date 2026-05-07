@@ -1,6 +1,6 @@
-import { useTabs } from "@gamestackr/api-client";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
+import { useUrlTab } from "@/lib/useUrlTab";
 
 export type GameTabId = "playlists" | "about" | "versions";
 
@@ -21,11 +21,14 @@ interface GameTabsProps {
 /** Onglets sticky de la fiche détail jeu. Header collé au top quand on scroll
  * au-delà du hero. Navigation clavier au flèches gauche/droite (a11y de base).
  *
+ * L'onglet actif est persisté dans `?tab=<id>` (cf. `useUrlTab`) pour
+ * permettre le deep link partageable et le back/forward navigateur.
+ *
  * On ne démonte pas les sous-arbres au switch (display:none vs unmount) :
  * react-query garde déjà le cache, et garder le DOM monté évite une re-anim
  * d'entrée à chaque switch. */
 export function GameTabs({ playlists, about, versions }: GameTabsProps) {
-  const { active, select, isActive } = useTabs<GameTabId>(TABS, "playlists");
+  const { active, select, isActive } = useUrlTab<GameTabId>(TABS);
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
