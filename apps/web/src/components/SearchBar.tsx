@@ -15,7 +15,7 @@ export function SearchBar({
   className,
 }: SearchBarProps) {
   return (
-    <div className={cn("flex h-11 items-center rounded-xl bg-bg-elevated px-3", className)}>
+    <div className={cn("flex h-12 items-center rounded-xl bg-bg-elevated px-4", className)}>
       <Search size={18} className="text-text-muted" strokeWidth={2} />
       <input
         type="search"

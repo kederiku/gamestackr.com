@@ -11,7 +11,7 @@ interface SearchBarProps {
 export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: SearchBarProps) {
   const colors = useColors();
   return (
-    <View className="flex-row items-center rounded-xl bg-bg-elevated px-3">
+    <View className="flex-row items-center rounded-xl bg-bg-elevated px-4">
       <Search size={18} color={colors.textMuted} strokeWidth={2} />
       <TextInput
         testID="search-input"
@@ -22,7 +22,10 @@ export function SearchBar({ value, onChangeText, placeholder = "Rechercher" }: S
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        className="ml-2 h-11 flex-1 text-base text-text"
+        // fontSize 16 explicite : sous 16px iOS Safari zoom le viewport au
+        // focus sur un TextInput, comportement universel à éviter.
+        style={{ fontSize: 16 }}
+        className="ml-2 h-12 flex-1 text-text"
       />
       {value.length > 0 ? (
         <Pressable
