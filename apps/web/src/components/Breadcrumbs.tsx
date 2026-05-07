@@ -37,7 +37,12 @@ export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
   return (
     <nav
       aria-label="Fil d'Ariane"
-      className={`mx-auto max-w-7xl px-4 pt-5 pb-4 sm:px-6 lg:px-8 ${className}`}
+      // Pas de horizontal padding ici : le pill `<ol>` ci-dessous est
+      // `inline-flex` donc son bord gauche s'aligne sur celui de
+      // `max-w-7xl` — exactement le même container que le hero image
+      // (cf. `GameHero` : `mx-auto max-w-7xl` sans `px-`). Évite le
+      // décalage de ~32px (lg:px-8) qu'on avait avant.
+      className={`mx-auto max-w-7xl pt-5 pb-4 ${className}`}
     >
       <ol className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-full bg-bg-elevated/50 px-3.5 py-1.5 text-text-muted text-xs shadow-sm ring-1 ring-bg-divider/40 backdrop-blur-md sm:text-sm">
         {items.map((item, i) => {
