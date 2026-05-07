@@ -1,11 +1,9 @@
 import type { Platform } from "@gamestackr/api-client";
-import { LinearGradient } from "expo-linear-gradient";
-import { Check } from "lucide-react-native";
 import { useMemo } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { usePlatforms } from "@/api/queries";
-import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
+import { CheckboxRow } from "../CheckboxRow";
 import { FilterSection } from "../FilterSection";
 
 interface PlatformCheckboxSectionProps {
@@ -27,6 +25,7 @@ const OTHER_LABEL = "Autre";
  *  groupes alphabétiques, "Autre" en dernier. */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
   const { data: platforms } = usePlatforms();
+  const colors = useColors();
   const groups = useMemo<PlatformGroup[]>(() => groupPlatforms(platforms ?? []), [platforms]);
 
   if (!platforms || platforms.length === 0) return null;
@@ -37,15 +36,25 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
-      <View className="gap-4">
+      <View style={{ gap: 14 }}>
         {groups.map((group) => (
           <View key={group.key}>
-            <Text className="mb-1.5 font-semibold text-text-muted text-xs uppercase tracking-wider">
+            <Text
+              style={{
+                marginBottom: 6,
+                marginLeft: 4,
+                fontSize: 11,
+                fontWeight: "700",
+                textTransform: "uppercase",
+                letterSpacing: 0.5,
+                color: colors.textMuted,
+              }}
+            >
               {group.label}
             </Text>
             <View>
               {group.items.map((p) => (
-                <PlatformCheckbox
+                <CheckboxRow
                   key={p.id}
                   name={p.name}
                   checked={selectedIds.includes(p.id)}
@@ -57,64 +66,6 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
         ))}
       </View>
     </FilterSection>
-  );
-}
-
-interface PlatformCheckboxProps {
-  name: string;
-  checked: boolean;
-  onToggle: () => void;
-}
-
-function PlatformCheckbox({ name, checked, onToggle }: PlatformCheckboxProps) {
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onToggle}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel={name}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingVertical: 8,
-        paddingHorizontal: 6,
-        borderRadius: 6,
-        backgroundColor: pressed ? `${colors.bgChip}99` : "transparent",
-      })}
-    >
-      {checked ? (
-        <LinearGradient
-          colors={[...GRADIENT_COLORS]}
-          start={GRADIENT_START}
-          end={GRADIENT_END}
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 4,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Check size={11} color="#ffffff" strokeWidth={3} />
-        </LinearGradient>
-      ) : (
-        <View
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 4,
-            borderWidth: 2,
-            borderColor: `${colors.textMuted}66`,
-            backgroundColor: "transparent",
-          }}
-        />
-      )}
-      <Text className="flex-1 text-sm text-text" numberOfLines={1}>
-        {name}
-      </Text>
-    </Pressable>
   );
 }
 

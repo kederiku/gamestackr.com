@@ -1,9 +1,8 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { Check, Search, X } from "lucide-react-native";
+import { ChevronDown, Search, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
+import { CheckboxRow } from "../CheckboxRow";
 import { FilterSection } from "../FilterSection";
 
 interface Item {
@@ -55,9 +54,9 @@ export function CheckboxListSection({
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
-      <View className="relative mb-2">
+      <View className="relative mb-3">
         <Search
-          size={14}
+          size={16}
           color={colors.textMuted}
           style={{ position: "absolute", left: 12, top: 12 }}
         />
@@ -71,16 +70,17 @@ export function CheckboxListSection({
             backgroundColor: colors.bgChip,
             color: colors.text,
             borderRadius: 999,
-            paddingLeft: 36,
-            paddingRight: 36,
-            paddingVertical: 8,
+            paddingLeft: 38,
+            paddingRight: 38,
+            paddingVertical: 10,
             fontSize: 14,
           }}
         />
         {query.length > 0 ? (
           <Pressable
             onPress={() => setQuery("")}
-            style={{ position: "absolute", right: 12, top: 8, padding: 4 }}
+            hitSlop={8}
+            style={{ position: "absolute", right: 10, top: 10, padding: 4 }}
             accessibilityLabel="Effacer la recherche"
           >
             <X size={14} color={colors.textMuted} />
@@ -109,74 +109,21 @@ export function CheckboxListSection({
           accessibilityRole="button"
           accessibilityLabel={`Afficher plus, ${remaining} restants`}
           style={({ pressed }) => ({
-            marginTop: 8,
-            paddingVertical: 8,
-            borderRadius: 6,
-            backgroundColor: pressed ? `${colors.bgChip}99` : "transparent",
+            marginTop: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            borderRadius: 999,
+            backgroundColor: pressed ? colors.bgChipActive : colors.bgChip,
+            flexDirection: "row",
             alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
           })}
         >
           <Text className="font-medium text-accent-to text-sm">Afficher plus ({remaining})</Text>
+          <ChevronDown size={14} color={colors.accentTo} strokeWidth={2.5} />
         </Pressable>
       ) : null}
     </FilterSection>
-  );
-}
-
-interface CheckboxRowProps {
-  name: string;
-  checked: boolean;
-  onToggle: () => void;
-}
-
-function CheckboxRow({ name, checked, onToggle }: CheckboxRowProps) {
-  const colors = useColors();
-  return (
-    <Pressable
-      onPress={onToggle}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel={name}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingVertical: 8,
-        paddingHorizontal: 6,
-        borderRadius: 6,
-        backgroundColor: pressed ? `${colors.bgChip}99` : "transparent",
-      })}
-    >
-      {checked ? (
-        <LinearGradient
-          colors={[...GRADIENT_COLORS]}
-          start={GRADIENT_START}
-          end={GRADIENT_END}
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 4,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Check size={11} color="#ffffff" strokeWidth={3} />
-        </LinearGradient>
-      ) : (
-        <View
-          style={{
-            width: 16,
-            height: 16,
-            borderRadius: 4,
-            borderWidth: 2,
-            borderColor: `${colors.textMuted}66`,
-            backgroundColor: "transparent",
-          }}
-        />
-      )}
-      <Text className="flex-1 text-sm text-text" numberOfLines={1}>
-        {name}
-      </Text>
-    </Pressable>
   );
 }

@@ -53,11 +53,26 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
 
   const isActive = yearMin !== undefined || yearMax !== undefined;
 
+  // Style commun aux deux inputs — harmonisé avec le search input des autres
+  // sections (pill 999 radius, paddingVertical 10).
+  const inputStyle = {
+    backgroundColor: colors.bgChip,
+    color: colors.text,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    textAlign: "center" as const,
+  };
+
   return (
     <FilterSection title="Année" defaultOpen={isActive}>
-      <View className="flex-row items-center gap-2">
+      {/* Layout : labels en haut, inputs en row, tiret centré sur la ligne
+       *  des inputs (pas des labels). On utilise un container qui réserve
+       *  la hauteur du label via marginTop sur le tiret. */}
+      <View className="flex-row items-end gap-2">
         <View className="flex-1">
-          <Text className="mb-1 text-text-muted text-xs">De</Text>
+          <Text className="mb-1.5 ml-3 text-text-muted text-xs">De</Text>
           <TextInput
             value={minStr}
             onChangeText={setMinStr}
@@ -66,20 +81,15 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
             maxLength={4}
             placeholder={String(lo)}
             placeholderTextColor={colors.textDim}
-            style={{
-              backgroundColor: colors.bgChip,
-              color: colors.text,
-              borderRadius: 999,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              fontSize: 14,
-            }}
+            style={inputStyle}
             accessibilityLabel="Année minimum"
           />
         </View>
-        <Text className="mt-4 text-text-dim">—</Text>
+        <View style={{ paddingBottom: 12 }}>
+          <Text style={{ color: colors.textDim, fontSize: 14 }}>—</Text>
+        </View>
         <View className="flex-1">
-          <Text className="mb-1 text-text-muted text-xs">À</Text>
+          <Text className="mb-1.5 ml-3 text-text-muted text-xs">À</Text>
           <TextInput
             value={maxStr}
             onChangeText={setMaxStr}
@@ -88,19 +98,12 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
             maxLength={4}
             placeholder={String(hi)}
             placeholderTextColor={colors.textDim}
-            style={{
-              backgroundColor: colors.bgChip,
-              color: colors.text,
-              borderRadius: 999,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              fontSize: 14,
-            }}
+            style={inputStyle}
             accessibilityLabel="Année maximum"
           />
         </View>
       </View>
-      <Text className="mt-2 text-text-dim text-xs">
+      <Text className="mt-3 ml-3 text-text-dim text-xs">
         Catalogue : {lo} → {hi}
       </Text>
     </FilterSection>

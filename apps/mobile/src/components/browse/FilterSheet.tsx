@@ -55,26 +55,54 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
             ...popoverShadow,
           }}
         >
-          {/* Header */}
+          {/* Drag handle : pill horizontale au sommet du sheet, convention
+           *  iOS/Android pour signaler que le sheet est dismissible au swipe.
+           *  Purement visuel (le swipe est géré par animationType="slide" +
+           *  onRequestClose hardware-back). */}
           <View
-            className="flex-row items-center justify-between px-4 py-3"
-            style={{ borderBottomWidth: 1, borderBottomColor: colors.bgDivider }}
-          >
-            <Text className="font-semibold text-base text-text">Filtres</Text>
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={{
+              width: 36,
+              height: 4,
+              borderRadius: 999,
+              backgroundColor: colors.bgChipActive,
+              alignSelf: "center",
+              marginTop: 8,
+              marginBottom: 4,
+            }}
+          />
+
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-4 py-3">
+            <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>Filtres</Text>
             <Pressable
               onPress={onClose}
               accessibilityLabel="Fermer les filtres"
-              className="rounded-full p-2"
+              hitSlop={8}
               style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 999,
                 backgroundColor: pressed ? colors.bgChip : "transparent",
               })}
             >
-              <X size={18} color={colors.textMuted} />
+              <X size={20} color={colors.textMuted} />
             </Pressable>
           </View>
 
-          {/* Sections (scrollable) */}
-          <ScrollView className="flex-1 px-4">
+          {/* Sections — gap 12 entre chaque card. */}
+          <ScrollView
+            className="flex-1"
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 4,
+              paddingBottom: 32,
+              gap: 12,
+            }}
+          >
             <CheckboxListSection
               title="Genre"
               items={genres}
@@ -105,7 +133,6 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
               onToggle={filters.toggleStudio}
               searchPlaceholder="Chercher un studio ou éditeur"
             />
-            <View className="h-6" />
           </ScrollView>
         </Pressable>
       </Pressable>
