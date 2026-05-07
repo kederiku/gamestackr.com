@@ -1,8 +1,5 @@
-import type { Platform } from "@gamestackr/api-client";
 import { Gamepad2 } from "lucide-react";
-import { useMemo } from "react";
 import { Link } from "react-router";
-import { usePlatforms } from "@/api/queries";
 
 const NAV_LINKS = [
   { to: "/", label: "Accueil" },
@@ -10,41 +7,21 @@ const NAV_LINKS = [
 ] as const;
 
 // Index taxonomies — donnent aux bots un point d'entrée vers tous les hubs
-// (`/genres`, `/franchises`, `/tags`, `/studios`). Footer présent sur toutes
-// les pages → maillage interne dense.
+// (`/genres`, `/franchises`, `/tags`, `/studios`, `/platforms`). Footer
+// présent sur toutes les pages → maillage interne dense.
 const TAXONOMY_INDEX_LINKS = [
   { to: "/genres", label: "Genres" },
   { to: "/franchises", label: "Franchises" },
   { to: "/tags", label: "Tags" },
   { to: "/studios", label: "Studios" },
+  { to: "/platforms", label: "Plateformes" },
 ] as const;
 
 export function Footer() {
-  const { data: platforms } = usePlatforms();
-
-  // Console la plus récente par constructeur (PS5, Xbox Series X|S, Switch…).
-  // Permet d'offrir un raccourci direct vers les jeux des consoles courantes
-  // depuis n'importe quelle page. Aucune lib externe : on regroupe par
-  // manufacturer.id, on garde celle au release_year le plus haut.
-  const latestPerManufacturer = useMemo<Platform[]>(() => {
-    if (!platforms) return [];
-    const buckets = new Map<number, Platform>();
-    for (const p of platforms) {
-      if (!p.manufacturer || p.release_year == null) continue;
-      const existing = buckets.get(p.manufacturer.id);
-      if (!existing || (existing.release_year ?? 0) < p.release_year) {
-        buckets.set(p.manufacturer.id, p);
-      }
-    }
-    return Array.from(buckets.values()).sort((a, b) =>
-      (a.manufacturer?.name ?? "").localeCompare(b.manufacturer?.name ?? ""),
-    );
-  }, [platforms]);
-
   return (
     <footer className="mt-16 border-bg-divider/60 border-t bg-bg-elevated/30">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {/* Brand */}
           <div>
             <Link
@@ -96,28 +73,6 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-
-          {/* Consoles courantes — raccourcis cross-page vers les pages hub
-              `/platforms/<slug>` (canoniques SEO, indexables séparément). */}
-          {latestPerManufacturer.length > 0 ? (
-            <nav aria-label="Explorer par console">
-              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
-                Explorer par console
-              </h2>
-              <ul className="space-y-2">
-                {latestPerManufacturer.map((p) => (
-                  <li key={p.id}>
-                    <Link
-                      to={`/platforms/${p.slug}`}
-                      className="text-sm text-text-muted transition-colors hover:text-text"
-                    >
-                      {p.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
         </div>
 
         {/* Bottom bar */}

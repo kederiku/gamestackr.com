@@ -1,8 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import { SearchX, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router";
-import { useGamesInfinite, useGenres, useTags } from "@/api/queries";
+import { useGamesInfinite } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
@@ -24,11 +23,6 @@ export default function BrowseRoute() {
 
   const filters = useBrowseFilters();
   const [sheetOpen, setSheetOpen] = useState(false);
-
-  // Listes pour le footer SEO crawlable. Le sidebar lui-même fetch ses
-  // propres données via les hooks → pas besoin de les passer en props.
-  const { data: genres } = useGenres();
-  const { data: tags } = useTags();
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
     filters.filters,
@@ -161,59 +155,6 @@ export default function BrowseRoute() {
 
       {/* Bottom-sheet mobile (s'auto-cache sur lg+). */}
       <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
-
-      {/* SEO : index complet des genres/tags rendu en HTML initial pour
-          l'indexation des sous-pages thématiques par Googlebot. */}
-      {(genres && genres.length > 0) || (tags && tags.length > 0) ? (
-        <details className="mx-auto mt-12 max-w-7xl px-4 sm:px-6 lg:px-8">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full bg-bg-chip px-4 py-2 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active">
-            <span>Explorer toutes les catégories</span>
-            <span className="text-text-muted text-xs" aria-hidden="true">
-              ({(genres?.length ?? 0) + (tags?.length ?? 0)})
-            </span>
-          </summary>
-          <div className="mt-6 space-y-6">
-            {genres && genres.length > 0 ? (
-              <nav aria-label="Genres">
-                <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
-                  Genres
-                </h2>
-                <ul className="flex flex-wrap gap-2">
-                  {genres.map((g) => (
-                    <li key={g.id}>
-                      <Link
-                        to={`/genres/${g.slug}`}
-                        className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-                      >
-                        {g.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ) : null}
-            {tags && tags.length > 0 ? (
-              <nav aria-label="Tags">
-                <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
-                  Tags
-                </h2>
-                <ul className="flex flex-wrap gap-2">
-                  {tags.map((t) => (
-                    <li key={t.id}>
-                      <Link
-                        to={`/tags/${t.slug}`}
-                        className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-                      >
-                        {t.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
     </div>
   );
 }
