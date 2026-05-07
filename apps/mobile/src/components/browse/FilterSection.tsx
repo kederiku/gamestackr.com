@@ -15,7 +15,13 @@ interface FilterSectionProps {
 
 /** Section collapsible du FilterSheet, rendue en card arrondie sur le fond
  *  bg-elevated. RN n'a pas de <details> natif → state local + chevron animé
- *  via Reanimated (parité avec le shimmer Skeleton et HomeRow). */
+ *  via Reanimated (parité avec le shimmer Skeleton et HomeRow).
+ *
+ *  Note structure : on enveloppe le contenu du Pressable dans une View
+ *  explicite pour garantir le flex-direction row. Le `style` function form
+ *  du Pressable a montré des comportements inconstants entre Android et
+ *  iOS quand on y met du flex layout — passer par une View interne est le
+ *  pattern le plus robuste. */
 export function FilterSection({
   title,
   selectedCount = 0,
@@ -47,35 +53,57 @@ export function FilterSection({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${title}, ${selectedCount} sélectionné${selectedCount > 1 ? "s" : ""}`}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: 16,
-          paddingVertical: 14,
-          backgroundColor: pressed ? `${colors.bgChip}66` : "transparent",
-        })}
+        android_ripple={{ color: `${colors.bgChip}66` }}
       >
-        <View className="flex-row items-center gap-2">
-          <Text style={{ fontSize: 15, fontWeight: "600", color: colors.text }}>{title}</Text>
-          {selectedCount > 0 ? (
+        {({ pressed }) => (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              backgroundColor: pressed ? `${colors.bgChip}66` : "transparent",
+            }}
+          >
             <View
               style={{
-                backgroundColor: colors.accentMuted,
-                borderRadius: 999,
-                minWidth: 20,
-                paddingHorizontal: 8,
-                paddingVertical: 2,
+                flexDirection: "row",
                 alignItems: "center",
+                gap: 8,
+                flex: 1,
+                minWidth: 0,
               }}
             >
-              <Text className="font-semibold text-white text-xs">{selectedCount}</Text>
+              <Text
+                style={{ fontSize: 15, fontWeight: "600", color: colors.text }}
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+              {selectedCount > 0 ? (
+                <View
+                  style={{
+                    backgroundColor: colors.accentMuted,
+                    borderRadius: 999,
+                    minWidth: 20,
+                    height: 20,
+                    paddingHorizontal: 6,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>
+                    {selectedCount}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
-        <Animated.View style={chevronStyle}>
-          <ChevronDown size={18} color={colors.textMuted} />
-        </Animated.View>
+            <Animated.View style={chevronStyle}>
+              <ChevronDown size={18} color={colors.textMuted} />
+            </Animated.View>
+          </View>
+        )}
       </Pressable>
       {open ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}>{children}</View>
