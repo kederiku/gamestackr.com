@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from streaming.models import Playlist
 
 from .cache import ETagMixin, GAME_YEAR_RANGE_CACHE_KEY, GAME_YEAR_RANGE_TTL
-from .filters import GameFilter
+from .filters import CompanyFilter, GameFilter
 from .models import (
     AgeRating,
     Company,
@@ -267,7 +267,10 @@ class CompanyViewSet(_TaxonomyViewSet):
     games_relation = "games__game"
     # Autocomplete browse : `/v1/companies/?search=from` → matche FromSoftware,
     # FromSoftware Inc, etc. SearchFilter de DRF fait du icontains par défaut.
+    # Filterset : `?has_games=true` pour exclure les studios sans jeu (utilisé
+    # par la page d'index /studios).
     filter_backends = (DjangoFilterBackend, SearchFilter)
+    filterset_class = CompanyFilter
     search_fields = ("name",)
 
 

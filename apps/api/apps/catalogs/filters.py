@@ -1,7 +1,26 @@
 import django_filters
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from .models import Company, Country, Franchise, Game, Genre, Platform, Tag
+
+
+class CompanyFilter(django_filters.FilterSet):
+    """Filtres pour `/v1/companies/`. `has_games=true` est utilisé par la
+    page d'index `/studios` côté web : on n'expose que les studios qui ont
+    au moins un jeu rattaché (sinon page vide → bruit pour l'utilisateur)."""
+
+    has_games = django_filters.BooleanFilter(method="filter_has_games")
+
+    class Meta:
+        model = Company
+        fields = ("has_games",)
+
+    def filter_has_games(self, queryset, name, value):
+        if value:
+            # `games` = related_name de GameCompany.company. distinct() pour
+            # éviter qu'un studio dev+publisher du même jeu soit compté 2x.
+            return queryset.annotate(_n=Count("games__game", distinct=True)).filter(_n__gt=0)
+        return queryset
 
 
 class GameFilter(django_filters.FilterSet):
