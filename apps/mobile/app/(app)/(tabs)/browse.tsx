@@ -1,25 +1,21 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { SearchX, SlidersHorizontal } from "lucide-react-native";
+import { SearchX } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGamesInfinite } from "@/api/queries";
 import { Button } from "@/components/Button";
-import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
+import { BrowseStickyHeader } from "@/components/browse/BrowseStickyHeader";
 import { FilterSheet } from "@/components/browse/FilterSheet";
-import { SortMenu } from "@/components/browse/SortMenu";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
-import { SearchBar } from "@/components/SearchBar";
 import { Skeleton } from "@/components/Skeleton";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
@@ -44,39 +40,27 @@ export default function BrowseScreen() {
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
+  // Compteur préformaté pour le sticky header. Hoist hors du JSX du
+  // ListHeaderComponent pour éviter de recalculer à chaque render de la
+  // FlatList.
+  const countLabel = `${games.length} jeu${games.length > 1 ? "x" : ""}${hasNextPage ? "+" : ""}`;
+
+  // ListHeaderComponent avec stickyHeaderIndices={[0]} : RN colle le
+  // header au top du viewport au scroll. Suppression du titre "Explorer"
+  // (le tab bar du bas affiche déjà "Explorer", redondant).
+  const ListHeader = useCallback(
+    () => (
+      <BrowseStickyHeader
+        filters={filters}
+        countLabel={countLabel}
+        onOpenFilters={() => setSheetOpen(true)}
+      />
+    ),
+    [filters, countLabel],
+  );
+
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
-      <View className="px-4 pt-2 pb-3">
-        <Text className="mb-3 font-bold text-2xl text-text">Explorer</Text>
-        <SearchBar
-          value={filters.search}
-          onChangeText={filters.setSearch}
-          placeholder="Rechercher un jeu"
-        />
-        <View className="mt-3 flex-row items-center justify-between gap-2">
-          <Text className="text-sm text-text-muted">
-            {games.length} jeu{games.length > 1 ? "x" : ""}
-            {hasNextPage ? "+" : ""}
-          </Text>
-          <View className="flex-row items-center gap-2">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ouvrir les filtres"
-              onPress={() => setSheetOpen(true)}
-              className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
-            >
-              <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
-              <Text className="font-medium text-sm text-text">Filtres</Text>
-            </Pressable>
-            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
-          </View>
-        </View>
-        {filters.hasActiveFilters ? (
-          <View className="mt-3">
-            <ActiveFiltersBar filters={filters} />
-          </View>
-        ) : null}
-      </View>
       <FlatList
         ref={listRef}
         data={games}
@@ -90,9 +74,14 @@ export default function BrowseScreen() {
             width={cardWidth}
           />
         )}
-        columnWrapperStyle={{ gap: GRID_GAP, justifyContent: "flex-start" }}
+        ListHeaderComponent={ListHeader}
+        stickyHeaderIndices={[0]}
+        columnWrapperStyle={{
+          gap: GRID_GAP,
+          justifyContent: "flex-start",
+          paddingHorizontal: GRID_PADDING,
+        }}
         contentContainerStyle={{
-          padding: GRID_PADDING,
           gap: 16,
           paddingBottom: 32,
           flexGrow: 1,
@@ -151,7 +140,7 @@ export default function BrowseScreen() {
 
 function BrowseSkeleton({ cardWidth }: { cardWidth: number }) {
   return (
-    <View className="flex-row flex-wrap gap-3">
+    <View className="flex-row flex-wrap gap-3 px-4">
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <View key={i} style={{ width: cardWidth }}>
           <Skeleton className="aspect-[2/3] rounded-lg" />
