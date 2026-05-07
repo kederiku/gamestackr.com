@@ -3,14 +3,20 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
-/** 4 options de tri exposées par le SortMenu (parité backend ordering_fields). */
-export type Ordering = "-created_at" | "name" | "-first_release_year" | "first_release_year";
+/** Options de tri exposées par le SortMenu (parité backend ordering_fields). */
+export type Ordering =
+  | "-created_at"
+  | "name"
+  | "-name"
+  | "-first_release_year"
+  | "first_release_year";
 
 const DEFAULT_ORDERING: Ordering = "-created_at";
 
 const VALID_ORDERINGS: ReadonlySet<Ordering> = new Set([
   "-created_at",
   "name",
+  "-name",
   "-first_release_year",
   "first_release_year",
 ]);

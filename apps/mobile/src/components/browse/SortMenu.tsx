@@ -1,12 +1,13 @@
 import {
   ArrowDownAZ,
   ArrowDownNarrowWide,
+  ArrowDownZA,
   ArrowUpNarrowWide,
   Check,
   Clock,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Modal, Pressable, Text } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 import { RADIUS } from "@/lib/theme";
 import type { Ordering } from "@/lib/useBrowseFilters";
 import { useColors, useShadow } from "@/lib/useThemeSync";
@@ -19,6 +20,7 @@ interface SortMenuProps {
 const OPTIONS = [
   { value: "-created_at", label: "Récents", Icon: Clock },
   { value: "name", label: "A → Z", Icon: ArrowDownAZ },
+  { value: "-name", label: "Z → A", Icon: ArrowDownZA },
   { value: "-first_release_year", label: "Année (récent)", Icon: ArrowDownNarrowWide },
   { value: "first_release_year", label: "Année (ancien)", Icon: ArrowUpNarrowWide },
 ] as const;
@@ -27,7 +29,11 @@ const DEFAULT_OPTION = OPTIONS[0];
 
 /** Sélecteur de tri mobile : trigger pill compact qui ouvre une mini-sheet
  *  d'options. Pas de dropdown traditionnel sur mobile (problème de hit area
- *  + clip avec keyboards). */
+ *  + clip avec keyboards).
+ *
+ *  Pattern children-as-function + View interne pour les rows d'options : le
+ *  `style` function form du Pressable ne propage pas le flexDirection sur
+ *  Android (cf. fix FilterSection / CheckboxRow). */
 export function SortMenu({ ordering, onChange }: SortMenuProps) {
   const [open, setOpen] = useState(false);
   const colors = useColors();
@@ -39,12 +45,22 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
     <>
       <Pressable
         onPress={() => setOpen(true)}
+        accessibilityRole="button"
         accessibilityLabel={`Tri actuel : ${current.label}. Tap pour changer`}
-        className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
-        style={{ backgroundColor: colors.bgChip }}
+        android_ripple={{ color: colors.bgChipActive }}
+        style={{
+          backgroundColor: colors.bgChip,
+          borderRadius: 999,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+        }}
       >
-        <TriggerIcon size={14} color={colors.text} />
-        <Text className="font-medium text-sm text-text">{current.label}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <TriggerIcon size={14} color={colors.text} />
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: "500" }}>
+            {current.label}
+          </Text>
+        </View>
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -74,26 +90,36 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    paddingHorizontal: 16,
-                    paddingVertical: 14,
-                    backgroundColor: pressed ? colors.bgChip : "transparent",
-                  })}
+                  accessibilityLabel={opt.label}
+                  android_ripple={{ color: colors.bgChip }}
                 >
-                  <OptIcon size={16} color={selected ? colors.text : colors.textMuted} />
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 15,
-                      color: selected ? colors.text : colors.textMuted,
-                    }}
-                  >
-                    {opt.label}
-                  </Text>
-                  {selected ? <Check size={16} color={colors.accentTo} strokeWidth={2.5} /> : null}
+                  {({ pressed }) => (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        paddingHorizontal: 16,
+                        paddingVertical: 14,
+                        backgroundColor: pressed ? colors.bgChip : "transparent",
+                      }}
+                    >
+                      <OptIcon size={16} color={selected ? colors.text : colors.textMuted} />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 15,
+                          color: selected ? colors.text : colors.textMuted,
+                          fontWeight: selected ? "500" : "400",
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                      {selected ? (
+                        <Check size={16} color={colors.accentTo} strokeWidth={2.5} />
+                      ) : null}
+                    </View>
+                  )}
                 </Pressable>
               );
             })}

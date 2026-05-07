@@ -3,8 +3,13 @@ import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 
-/** 4 options de tri exposées par le SortMenu (parité backend ordering_fields). */
-export type Ordering = "-created_at" | "name" | "-first_release_year" | "first_release_year";
+/** Options de tri exposées par le SortMenu (parité backend ordering_fields). */
+export type Ordering =
+  | "-created_at"
+  | "name"
+  | "-name"
+  | "-first_release_year"
+  | "first_release_year";
 
 const DEFAULT_ORDERING: Ordering = "-created_at";
 

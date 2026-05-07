@@ -1,4 +1,11 @@
-import { ArrowDownAZ, ArrowDownNarrowWide, ArrowUpNarrowWide, Check, Clock } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowDownNarrowWide,
+  ArrowDownZA,
+  ArrowUpNarrowWide,
+  Check,
+  Clock,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Ordering } from "@/lib/useBrowseFilters";
@@ -17,13 +24,14 @@ interface Option {
 const OPTIONS = [
   { value: "-created_at", label: "Récents", icon: Clock },
   { value: "name", label: "A → Z", icon: ArrowDownAZ },
+  { value: "-name", label: "Z → A", icon: ArrowDownZA },
   { value: "-first_release_year", label: "Année (récent)", icon: ArrowDownNarrowWide },
   { value: "first_release_year", label: "Année (ancien)", icon: ArrowUpNarrowWide },
 ] as const satisfies readonly Option[];
 
 const DEFAULT_OPTION = OPTIONS[0];
 
-/** Dropdown 4 options de tri. Pas de portail — popover absolu sous le bouton.
+/** Dropdown 5 options de tri. Pas de portail — popover absolu sous le bouton.
  *  Click outside / Esc / sélection ferment le menu. */
 export function SortMenu({ ordering, onChange }: SortMenuProps) {
   const [open, setOpen] = useState(false);
