@@ -86,36 +86,33 @@ describe("useBrowseFilters (mobile)", () => {
     expect(result.current.applied.tagIds).toEqual([42]);
   });
 
-  it("pending part de applied et accumule sans toucher applied", () => {
+  it("toggleGenre ajoute / retire l'id LIVE dans applied", () => {
     mockParams = { genre: "1" };
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    expect(result.current.pending.genreIds).toEqual([1]);
-    act(() => result.current.togglePendingGenre(2));
-    expect(result.current.pending.genreIds).toEqual([1, 2]);
     expect(result.current.applied.genreIds).toEqual([1]);
-    expect(result.current.hasPendingChanges).toBe(true);
+    act(() => result.current.toggleGenre(2));
+    expect(result.current.applied.genreIds).toEqual([1, 2]);
+    act(() => result.current.toggleGenre(1));
+    expect(result.current.applied.genreIds).toEqual([2]);
   });
 
-  it("apply() pousse pending vers applied", () => {
+  it("togglePlatform et toggleStudio écrivent live dans applied", () => {
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
     act(() => {
-      result.current.togglePendingGenre(7);
-      result.current.togglePendingPlatform(3);
+      result.current.togglePlatform(3);
+      result.current.toggleStudio(42);
     });
-    act(() => result.current.apply());
-    expect(result.current.applied.genreIds).toEqual([7]);
     expect(result.current.applied.platformIds).toEqual([3]);
-    expect(result.current.hasPendingChanges).toBe(false);
+    expect(result.current.applied.studioIds).toEqual([42]);
   });
 
   it("removeOne retire LIVE un id de applied", () => {
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
     act(() => {
-      result.current.togglePendingGenre(1);
-      result.current.togglePendingGenre(2);
-      result.current.togglePendingGenre(3);
+      result.current.toggleGenre(1);
+      result.current.toggleGenre(2);
+      result.current.toggleGenre(3);
     });
-    act(() => result.current.apply());
     expect(result.current.applied.genreIds).toEqual([1, 2, 3]);
     act(() => result.current.removeOne("genre", 2));
     expect(result.current.applied.genreIds).toEqual([1, 3]);
@@ -123,8 +120,7 @@ describe("useBrowseFilters (mobile)", () => {
 
   it("removeOne efface une plage d'années (year supprime min ET max)", () => {
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    act(() => result.current.setPendingYearRange({ min: 2015, max: 2020 }));
-    act(() => result.current.apply());
+    act(() => result.current.setYearRange({ min: 2015, max: 2020 }));
     expect(result.current.applied.yearMin).toBe(2015);
     expect(result.current.applied.yearMax).toBe(2020);
     act(() => result.current.removeOne("year"));
@@ -136,15 +132,5 @@ describe("useBrowseFilters (mobile)", () => {
     const { result } = renderHook(() => useBrowseFilters(), { wrapper });
     act(() => result.current.setOrdering("first_release_year"));
     expect(result.current.applied.ordering).toBe("first_release_year");
-  });
-
-  it("syncPendingFromApplied réinitialise les modifs en cours", () => {
-    mockParams = { genre: "1" };
-    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
-    act(() => result.current.togglePendingGenre(99));
-    expect(result.current.pending.genreIds).toEqual([1, 99]);
-    act(() => result.current.syncPendingFromApplied());
-    expect(result.current.pending.genreIds).toEqual([1]);
-    expect(result.current.hasPendingChanges).toBe(false);
   });
 });

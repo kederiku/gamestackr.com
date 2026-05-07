@@ -15,16 +15,9 @@ interface FilterSheetProps {
  *  Réutilise <FilterSidebar> à l'intérieur — la sidebar et le sheet partagent
  *  100% du contenu, seul le chrome (header + close) diffère.
  *
- *  Animation : translate-y mobile-friendly (pas d'horizontal slide qui
- *  crée des artefacts sur iOS Safari avec le address bar dynamic). */
+ *  Mode 100% live : chaque toggle s'applique immédiatement (pas de bouton
+ *  "Appliquer" / "Réinitialiser"). Fermer le sheet ne change rien à l'état. */
 export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
-  // À l'ouverture, on resync pending = applied → le drawer reflète l'état
-  // actuel des filtres (pas les modifs abandonnées d'une session précédente).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback identity not guaranteed
-  useEffect(() => {
-    if (open) filters.syncPendingFromApplied();
-  }, [open]);
-
   // Esc ferme. AddEventListener uniquement quand ouvert.
   useEffect(() => {
     if (!open) return;
@@ -77,7 +70,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
           </button>
         </div>
         <div className="min-h-0 flex-1">
-          <FilterSidebar filters={filters} onAfterApply={onClose} />
+          <FilterSidebar filters={filters} />
         </div>
       </div>
     </div>

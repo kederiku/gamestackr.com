@@ -15,9 +15,9 @@ const VALID_ORDERINGS: ReadonlySet<Ordering> = new Set([
   "first_release_year",
 ]);
 
-/** Snapshot complet des filtres structurés (appliqués ou pending). Les champs
- *  vides sont représentés par des tableaux vides / `undefined` pour faciliter
- *  la comparaison structurelle (hasPendingChanges) et la sérialisation URL.
+/** Snapshot complet des filtres structurés appliqués (= source de vérité,
+ *  dérivée de l'URL). Pas de buffer pending — chaque mutation s'applique
+ *  immédiatement et déclenche le re-fetch de la grille.
  *
  *  Note : `search` n'est pas inclus ici — c'est un input de typing transient
  *  géré séparément en local state (non persisté dans l'URL pour éviter les
@@ -38,7 +38,6 @@ export interface FilterState {
 export type RemovableKind = "genre" | "tag" | "platform" | "studio" | "franchise" | "year";
 
 interface UseBrowseFiltersReturn {
-  // ---- LIVE (alimente useGamesInfinite, lit/écrit l'URL) ----
   applied: FilterState;
   /** Forme prête pour `useGamesInfinite` (mappe studio→companies, etc.). */
   filters: {
@@ -53,29 +52,22 @@ interface UseBrowseFiltersReturn {
     year_max: number | undefined;
   };
   hasActiveFilters: boolean;
-  /** Live : SearchBar tape directement dans l'URL (debouncé 500ms). */
+  /** SearchBar — debouncé 500ms avant push dans `filters.search`. */
   search: string;
   setSearch: (v: string) => void;
-  /** Live : le SortMenu pousse directement vers l'URL. */
+  /** SortMenu — push live vers l'URL. */
   setOrdering: (o: Ordering) => void;
-  /** Live : retire un seul élément (depuis ActiveFiltersBar). */
+  /** Toggles live des sections multi-select. */
+  toggleGenre: (id: number) => void;
+  toggleTag: (id: number) => void;
+  togglePlatform: (id: number) => void;
+  toggleStudio: (id: number) => void;
+  setFranchise: (id: number | undefined) => void;
+  setYearRange: (range: { min?: number; max?: number }) => void;
+  /** Retire un seul élément (depuis ActiveFiltersBar). */
   removeOne: (kind: RemovableKind, id?: number) => void;
-  /** Live : reset complet (depuis ActiveFiltersBar ou drawer footer). */
+  /** Reset complet. */
   clearAll: () => void;
-
-  // ---- PENDING (édité dans le drawer, bufferisé) ----
-  pending: FilterState;
-  togglePendingGenre: (id: number) => void;
-  togglePendingTag: (id: number) => void;
-  togglePendingPlatform: (id: number) => void;
-  togglePendingStudio: (id: number) => void;
-  setPendingFranchise: (id: number | undefined) => void;
-  setPendingYearRange: (range: { min?: number; max?: number }) => void;
-  /** Force pending = applied (à appeler à l'ouverture du drawer). */
-  syncPendingFromApplied: () => void;
-  /** Pousse pending → URL (apply via le bouton du drawer). */
-  apply: () => void;
-  hasPendingChanges: boolean;
 }
 
 // --------------------------------------------------------------------------
@@ -133,31 +125,11 @@ function writeApplied(state: FilterState): URLSearchParams {
   return out;
 }
 
-function statesEqual(a: FilterState, b: FilterState): boolean {
-  if (a.ordering !== b.ordering) return false;
-  if (a.franchiseId !== b.franchiseId) return false;
-  if (a.yearMin !== b.yearMin) return false;
-  if (a.yearMax !== b.yearMax) return false;
-  if (!arraysEqual(a.genreIds, b.genreIds)) return false;
-  if (!arraysEqual(a.tagIds, b.tagIds)) return false;
-  if (!arraysEqual(a.platformIds, b.platformIds)) return false;
-  if (!arraysEqual(a.studioIds, b.studioIds)) return false;
-  return true;
-}
-
-function arraysEqual(a: number[], b: number[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-
 function toggleId(list: number[], id: number): number[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-/** Retire un élément d'un FilterState. Utilisé deux fois par removeOne :
- *  une fois sur l'applied (URL) et une fois sur le pending (pour que le
- *  drawer reflète immédiatement le retrait depuis l'ActiveFiltersBar). */
+/** Retire un élément d'un FilterState (factorisation removeOne / cleanups). */
 function removeFromState(
   state: FilterState,
   kind: RemovableKind,
@@ -190,94 +162,86 @@ function removeFromState(
 // --------------------------------------------------------------------------
 
 /** Centralise la logique de filtrage du browse :
- *  - L'URL est la source de vérité du state appliqué (refresh-safe, deep-link).
- *  - Le drawer édite un `pending` bufferisé. Apply pousse pending → URL.
- *  - Search et Ordering écrivent live dans l'URL (pas de buffer).
- *  - L'ActiveFiltersBar retire des éléments live via `removeOne`.
- *
- *  Note : aucun strip d'URL — la nouvelle UI n'utilise plus la convention
- *  "lien depuis fiche détail puis state local". Les liens entrants restent
- *  dans l'URL, c'est l'état attendu. */
+ *  - L'URL est la source de vérité (refresh-safe, deep-link).
+ *  - Toutes les mutations sont live : chaque toggle pousse vers l'URL et
+ *    déclenche le re-fetch de la grille via React Query.
+ *  - Search reste en local state (pas de push URL — la combinaison
+ *    react-router v7 + jsdom + msw casse Request à chaque navigation, et
+ *    les keystrokes pollueraient l'historique). Hydraté depuis ?search= au
+ *    mount uniquement pour deep-link "/browse?search=foo". */
 export function useBrowseFilters(): UseBrowseFiltersReturn {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // applied dérive directement de l'URL.
   const applied = useMemo<FilterState>(() => readApplied(searchParams), [searchParams]);
 
-  // Search est volontairement HORS de l'URL : un keystroke = un re-render mais
-  // pas une navigation react-router (qui crée un Request cassant les tests
-  // jsdom + msw + router v7). Hydraté depuis ?search= au mount uniquement
-  // pour permettre un deep-link "/browse?search=foo".
   const [searchInput, setSearchInput] = useState(() => searchParams.get("search") ?? "");
   const debouncedSearch = useDebounced(searchInput, 500);
 
-  // Pending state — édité par le drawer. Initialisé depuis applied.
-  const [pending, setPending] = useState<FilterState>(applied);
-
-  const syncPendingFromApplied = useCallback(() => {
-    setPending(applied);
-  }, [applied]);
-
-  // Mutateurs sur pending uniquement
-  const togglePendingGenre = useCallback((id: number) => {
-    setPending((p) => ({ ...p, genreIds: toggleId(p.genreIds, id) }));
-  }, []);
-  const togglePendingTag = useCallback((id: number) => {
-    setPending((p) => ({ ...p, tagIds: toggleId(p.tagIds, id) }));
-  }, []);
-  const togglePendingPlatform = useCallback((id: number) => {
-    setPending((p) => ({ ...p, platformIds: toggleId(p.platformIds, id) }));
-  }, []);
-  const togglePendingStudio = useCallback((id: number) => {
-    setPending((p) => ({ ...p, studioIds: toggleId(p.studioIds, id) }));
-  }, []);
-  const setPendingFranchise = useCallback((id: number | undefined) => {
-    setPending((p) => ({ ...p, franchiseId: id }));
-  }, []);
-  const setPendingYearRange = useCallback((range: { min?: number; max?: number }) => {
-    setPending((p) => ({ ...p, yearMin: range.min, yearMax: range.max }));
-  }, []);
-
-  // Actions live (URL-write)
-  const apply = useCallback(() => {
-    setSearchParams(writeApplied(pending), { replace: false });
-  }, [pending, setSearchParams]);
-
-  const setOrdering = useCallback(
-    (o: Ordering) => {
-      setSearchParams(writeApplied({ ...applied, ordering: o }), { replace: false });
-    },
-    [applied, setSearchParams],
-  );
-
-  const clearAll = useCallback(() => {
-    const empty: FilterState = {
-      ordering: DEFAULT_ORDERING,
-      genreIds: [],
-      tagIds: [],
-      platformIds: [],
-      studioIds: [],
-      franchiseId: undefined,
-      yearMin: undefined,
-      yearMax: undefined,
-    };
-    setPending(empty);
-    setSearchInput("");
-    setSearchParams(writeApplied(empty), { replace: false });
-    toast.success("Filtres effacés");
-  }, [setSearchParams]);
-
-  const removeOne = useCallback(
-    (kind: RemovableKind, id?: number) => {
-      // Mutation simultanée applied (URL → re-fetch grille) ET pending
-      // (drawer reflète immédiatement le retrait, sinon la checkbox du
-      // filtre supprimé via × resterait cochée jusqu'au syncPendingFromApplied
-      // suivant).
-      setSearchParams((current) => writeApplied(removeFromState(readApplied(current), kind, id)));
-      setPending((p) => removeFromState(p, kind, id));
+  // Helper interne : lit l'état courant de l'URL, applique le mutator,
+  // re-écrit l'URL. Garantit qu'on ne perd jamais un toggle si plusieurs
+  // surviennent en même temps (le callback form de setSearchParams reçoit
+  // la valeur la plus à jour).
+  const mutateApplied = useCallback(
+    (mutator: (s: FilterState) => FilterState) => {
+      setSearchParams((current) => writeApplied(mutator(readApplied(current))));
     },
     [setSearchParams],
   );
+
+  const toggleGenre = useCallback(
+    (id: number) => {
+      mutateApplied((s) => ({ ...s, genreIds: toggleId(s.genreIds, id) }));
+    },
+    [mutateApplied],
+  );
+  const toggleTag = useCallback(
+    (id: number) => {
+      mutateApplied((s) => ({ ...s, tagIds: toggleId(s.tagIds, id) }));
+    },
+    [mutateApplied],
+  );
+  const togglePlatform = useCallback(
+    (id: number) => {
+      mutateApplied((s) => ({ ...s, platformIds: toggleId(s.platformIds, id) }));
+    },
+    [mutateApplied],
+  );
+  const toggleStudio = useCallback(
+    (id: number) => {
+      mutateApplied((s) => ({ ...s, studioIds: toggleId(s.studioIds, id) }));
+    },
+    [mutateApplied],
+  );
+  const setFranchise = useCallback(
+    (id: number | undefined) => {
+      mutateApplied((s) => ({ ...s, franchiseId: id }));
+    },
+    [mutateApplied],
+  );
+  const setYearRange = useCallback(
+    (range: { min?: number; max?: number }) => {
+      mutateApplied((s) => ({ ...s, yearMin: range.min, yearMax: range.max }));
+    },
+    [mutateApplied],
+  );
+  const setOrdering = useCallback(
+    (o: Ordering) => {
+      mutateApplied((s) => ({ ...s, ordering: o }));
+    },
+    [mutateApplied],
+  );
+  const removeOne = useCallback(
+    (kind: RemovableKind, id?: number) => {
+      mutateApplied((s) => removeFromState(s, kind, id));
+    },
+    [mutateApplied],
+  );
+
+  const clearAll = useCallback(() => {
+    setSearchInput("");
+    setSearchParams(new URLSearchParams(), { replace: false });
+    toast.success("Filtres effacés");
+  }, [setSearchParams]);
 
   // filters → useGamesInfinite (mémoïsé pour éviter les re-fetch redondants).
   const filters = useMemo(
@@ -305,8 +269,6 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
     applied.yearMin !== undefined ||
     applied.yearMax !== undefined;
 
-  const hasPendingChanges = !statesEqual(pending, applied);
-
   return {
     applied,
     filters,
@@ -314,17 +276,13 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
     search: searchInput,
     setSearch: setSearchInput,
     setOrdering,
+    toggleGenre,
+    toggleTag,
+    togglePlatform,
+    toggleStudio,
+    setFranchise,
+    setYearRange,
     removeOne,
     clearAll,
-    pending,
-    togglePendingGenre,
-    togglePendingTag,
-    togglePendingPlatform,
-    togglePendingStudio,
-    setPendingFranchise,
-    setPendingYearRange,
-    syncPendingFromApplied,
-    apply,
-    hasPendingChanges,
   };
 }

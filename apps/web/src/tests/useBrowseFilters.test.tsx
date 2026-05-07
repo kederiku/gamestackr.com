@@ -84,30 +84,37 @@ describe("useBrowseFilters", () => {
     expect(result.current.filters.companies).toEqual([42, 43]);
   });
 
-  it("pending part de applied et accumule les toggles sans pousser à l'URL", () => {
+  it("toggleGenre ajoute / retire l'id LIVE dans l'URL", () => {
     const { result } = renderHook(() => useBrowseFilters(), {
       wrapper: wrapper("/browse?genre=1"),
     });
-    expect(result.current.pending.genreIds).toEqual([1]);
-    act(() => result.current.togglePendingGenre(2));
-    expect(result.current.pending.genreIds).toEqual([1, 2]);
-    // applied n'a pas bougé tant qu'on n'a pas appelé apply()
     expect(result.current.applied.genreIds).toEqual([1]);
-    expect(result.current.hasPendingChanges).toBe(true);
+    act(() => result.current.toggleGenre(2));
+    expect(result.current.applied.genreIds).toEqual([1, 2]);
+    act(() => result.current.toggleGenre(1));
+    expect(result.current.applied.genreIds).toEqual([2]);
   });
 
-  it("apply() pousse pending → URL et synchronise applied", () => {
+  it("togglePlatform et toggleStudio écrivent live dans applied", () => {
     const { result } = renderHook(() => useBrowseFilters(), {
       wrapper: wrapper("/browse"),
     });
-    act(() => {
-      result.current.togglePendingGenre(7);
-      result.current.togglePendingPlatform(3);
-    });
-    act(() => result.current.apply());
-    expect(result.current.applied.genreIds).toEqual([7]);
+    // Un act() par toggle : setSearchParams ne batch pas les function
+    // updaters comme setState le ferait, ce qui n'est pas un problème en
+    // UX réelle (un click déclenche render avant le suivant).
+    act(() => result.current.togglePlatform(3));
+    act(() => result.current.toggleStudio(42));
     expect(result.current.applied.platformIds).toEqual([3]);
-    expect(result.current.hasPendingChanges).toBe(false);
+    expect(result.current.applied.studioIds).toEqual([42]);
+  });
+
+  it("setYearRange pousse live les bornes dans applied", () => {
+    const { result } = renderHook(() => useBrowseFilters(), {
+      wrapper: wrapper("/browse"),
+    });
+    act(() => result.current.setYearRange({ min: 2015, max: 2024 }));
+    expect(result.current.applied.yearMin).toBe(2015);
+    expect(result.current.applied.yearMax).toBe(2024);
   });
 
   it("removeOne retire LIVE un id depuis applied (sans buffer)", () => {
@@ -133,16 +140,5 @@ describe("useBrowseFilters", () => {
     });
     act(() => result.current.setOrdering("first_release_year"));
     expect(result.current.applied.ordering).toBe("first_release_year");
-  });
-
-  it("syncPendingFromApplied réinitialise le drawer après une nav externe", () => {
-    const { result } = renderHook(() => useBrowseFilters(), {
-      wrapper: wrapper("/browse?genre=1"),
-    });
-    act(() => result.current.togglePendingGenre(99));
-    expect(result.current.pending.genreIds).toEqual([1, 99]);
-    act(() => result.current.syncPendingFromApplied());
-    expect(result.current.pending.genreIds).toEqual([1]);
-    expect(result.current.hasPendingChanges).toBe(false);
   });
 });
