@@ -14,6 +14,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["age_ratings_list"];
         put?: never;
@@ -34,6 +39,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["age_ratings_retrieve"];
         put?: never;
@@ -165,6 +175,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["companies_list"];
         put?: never;
@@ -185,6 +200,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["companies_retrieve"];
         put?: never;
@@ -205,6 +225,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["content_descriptors_list"];
         put?: never;
@@ -225,6 +250,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["content_descriptors_retrieve"];
         put?: never;
@@ -311,6 +341,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["franchises_list"];
         put?: never;
@@ -331,6 +366,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["franchises_retrieve"];
         put?: never;
@@ -426,6 +466,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["genres_list"];
         put?: never;
@@ -446,6 +491,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["genres_retrieve"];
         put?: never;
@@ -483,6 +533,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["platforms_list"];
         put?: never;
@@ -503,6 +558,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["platforms_retrieve"];
         put?: never;
@@ -520,6 +580,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Playlists endpoint.
+         *
+         *     Le payload inclut le tableau `videos` complet (preserve la compat front qui
+         *     affiche tout l'accordion en list). Pour les playlists ultra-longues (>200
+         *     épisodes), le frontend devrait basculer vers l'action paginée `videos` ;
+         *     `videos_count` et `videos_total_seconds` sont exposés pour afficher les
+         *     totaux corrects sans parcourir l'array.
+         */
         get: operations["playlists_list"];
         put?: never;
         post?: never;
@@ -536,7 +605,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Playlists endpoint.
+         *
+         *     Le payload inclut le tableau `videos` complet (preserve la compat front qui
+         *     affiche tout l'accordion en list). Pour les playlists ultra-longues (>200
+         *     épisodes), le frontend devrait basculer vers l'action paginée `videos` ;
+         *     `videos_count` et `videos_total_seconds` sont exposés pour afficher les
+         *     totaux corrects sans parcourir l'array.
+         */
         get: operations["playlists_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/playlists/{id}/videos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste paginée des vidéos d'une playlist.
+         *
+         *     Permet aux clients de consommer une playlist longue (200+ épisodes)
+         *     sans charger toute la liste d'un coup. Utilise la pagination par défaut
+         *     de DRF (PageNumberPagination, PAGE_SIZE=20).
+         */
+        get: operations["playlists_videos_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -623,6 +724,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["tags_list"];
         put?: never;
@@ -643,6 +749,11 @@ export interface paths {
         /**
          * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
          *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
          */
         get: operations["tags_retrieve"];
         put?: never;
@@ -666,14 +777,14 @@ export interface components {
             readonly image: string | null;
         };
         /**
-         * @description Logique partagée : `variants` resolver avec vérification storage.exists().
+         * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
          *
-         *     On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès qu'une
-         *     variante est manquante (asset créé avant qu'un format soit activé, génération
-         *     partielle, etc.), le `<picture>` côté web pioche le premier `<source>` annoncé,
-         *     fait un 404, et **ne retombe pas** sur le format suivant (spec HTML) —
-         *     l'image reste bloquée sur le blurhash. Le coût (~N stats par asset) est
-         *     négligeable face à des images cassées.
+         *     On lit la liste des largeurs disponibles dans le champ `variants_available`
+         *     (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+         *     storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+         *     HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+         *     = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+         *     additionnelle (le champ est sur la table déjà SELECTed).
          *
          *     URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
          *     `image` — un client mobile a besoin de l'origine, et un client web
@@ -722,7 +833,13 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+        };
+        CompanyDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
             description?: string;
+            readonly games_count: number;
         };
         /** @description Forme compacte (sans description) pour les imbrications dans Game. */
         CompanyMini: {
@@ -759,7 +876,13 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+        };
+        FranchiseDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
             description?: string;
+            readonly games_count: number;
         };
         /**
          * @description Forme allégée pour /v1/games/ (browse / cartes).
@@ -865,7 +988,13 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+        };
+        GenreDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
             description?: string;
+            readonly games_count: number;
         };
         /**
          * @description * `EUROPE` - Europe
@@ -1072,18 +1201,38 @@ export interface components {
             readonly manufacturer: components["schemas"]["CompanyMini"];
             release_year?: number | null;
         };
+        /** @description Detail pour la page hub `/platforms/<slug>` : ajoute le compteur. */
+        PlatformDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            abbreviation?: string;
+            readonly manufacturer: components["schemas"]["CompanyMini"];
+            release_year?: number | null;
+            readonly games_count: number;
+        };
         PlatformMini: {
             readonly id: number;
             name: string;
             slug?: string;
             abbreviation?: string;
         };
+        /**
+         * @description Forme principale d'une playlist.
+         *
+         *     `videos_count` et `videos_total_seconds` exposent les agrégats à partir
+         *     des vidéos déjà prefetchées (zéro query supplémentaire). Le frontend doit
+         *     privilégier ces champs aux calculs depuis l'array `videos` — pour qu'à
+         *     terme on puisse paginer/tronquer `videos` sans casser les totaux affichés.
+         */
         Playlist: {
             readonly id: number;
             name: string;
             readonly creator: components["schemas"]["Creator"];
             readonly game: components["schemas"]["Game"];
             readonly videos: components["schemas"]["Video"][];
+            readonly videos_count: number;
+            readonly videos_total_seconds: number;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -1105,14 +1254,14 @@ export interface components {
             readonly flag: string | null;
         };
         /**
-         * @description Logique partagée : `variants` resolver avec vérification storage.exists().
+         * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
          *
-         *     On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès qu'une
-         *     variante est manquante (asset créé avant qu'un format soit activé, génération
-         *     partielle, etc.), le `<picture>` côté web pioche le premier `<source>` annoncé,
-         *     fait un 404, et **ne retombe pas** sur le format suivant (spec HTML) —
-         *     l'image reste bloquée sur le blurhash. Le coût (~N stats par asset) est
-         *     négligeable face à des images cassées.
+         *     On lit la liste des largeurs disponibles dans le champ `variants_available`
+         *     (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+         *     storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+         *     HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+         *     = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+         *     additionnelle (le champ est sur la table déjà SELECTed).
          *
          *     URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
          *     `image` — un client mobile a besoin de l'origine, et un client web
@@ -1168,7 +1317,13 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+        };
+        TagDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
             description?: string;
+            readonly games_count: number;
         };
         TokenObtainPair: {
             readonly access: string;
@@ -1456,7 +1611,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Company"];
+                    "application/json": components["schemas"]["CompanyDetail"];
                 };
             };
         };
@@ -1649,7 +1804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Franchise"];
+                    "application/json": components["schemas"]["FranchiseDetail"];
                 };
             };
         };
@@ -1787,7 +1942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Genre"];
+                    "application/json": components["schemas"]["GenreDetail"];
                 };
             };
         };
@@ -1849,7 +2004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Platform"];
+                    "application/json": components["schemas"]["PlatformDetail"];
                 };
             };
         };
@@ -1881,6 +2036,28 @@ export interface operations {
         };
     };
     playlists_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un(une) valeur entière unique identifiant ce(cette) playlist. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playlist"];
+                };
+            };
+        };
+    };
+    playlists_videos_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -2003,7 +2180,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Tag"];
+                    "application/json": components["schemas"]["TagDetail"];
                 };
             };
         };

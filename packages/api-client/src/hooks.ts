@@ -12,18 +12,23 @@ import type {
   ApiFetch,
   AuthAdapter,
   Company,
+  CompanyDetail,
   Country,
   Creator,
   Franchise,
+  FranchiseDetail,
   GameDetail,
   Genre,
+  GenreDetail,
   InfiniteFilters,
   LoginInput,
   PaginatedGames,
   PaginatedPlaylists,
   Platform,
+  PlatformDetail,
   Playlist,
   Tag,
+  TagDetail,
 } from "./types";
 import { extractRelativePath, fetchAllPages } from "./utils";
 
@@ -112,6 +117,72 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
       queryKey: ["games", "by-tag", id],
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?tag=${id}&ordering=-created_at`),
       enabled: id !== undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useGamesByCompany(id: number | undefined) {
+    return useQuery({
+      queryKey: ["games", "by-company", id],
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?company=${id}&ordering=-created_at`),
+      enabled: id !== undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useGamesByPlatform(id: number | undefined) {
+    return useQuery({
+      queryKey: ["games", "by-platform", id],
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?platform=${id}&ordering=-created_at`),
+      enabled: id !== undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  // ---------- Taxonomies (detail) — pour les pages hub /genres/<slug> etc.
+  // Le retrieve expose `description` + `games_count`, list reste minimaliste.
+
+  function useGenre(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["genres", "detail", slug],
+      queryFn: () => fetcher<GenreDetail>(`/v1/genres/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useFranchise(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["franchises", "detail", slug],
+      queryFn: () => fetcher<FranchiseDetail>(`/v1/franchises/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useTag(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["tags", "detail", slug],
+      queryFn: () => fetcher<TagDetail>(`/v1/tags/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useCompany(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["companies", "detail", slug],
+      queryFn: () => fetcher<CompanyDetail>(`/v1/companies/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function usePlatform(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["platforms", "detail", slug],
+      queryFn: () => fetcher<PlatformDetail>(`/v1/platforms/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -297,13 +368,20 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useGamesByGenre,
     useGamesByFranchise,
     useGamesByTag,
+    useGamesByCompany,
+    useGamesByPlatform,
     useGenres,
+    useGenre,
     useFranchises,
+    useFranchise,
     useTags,
+    useTag,
     useCountries,
     usePlatforms,
+    usePlatform,
     useGameYearRange,
     useCompanies,
+    useCompany,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,
