@@ -75,8 +75,17 @@ def seed_region_groups(apps, schema_editor):
 
 
 def unseed_region_groups(apps, schema_editor):
-    RegionGroup = apps.get_model("catalogs", "RegionGroup")
-    RegionGroup.objects.filter(slug__in=[s for s, _, _ in REGION_GROUPS_SEED]).delete()
+    """Reverse no-op : on conserve les RegionGroup en base si rollback à 0008.
+
+    Suppression désactivée intentionnellement :
+    - Si l'admin / des releases référencent ces groupes (FK matching_group),
+      les supprimer cascade-rait des données utiles.
+    - Le forward (`seed_region_groups`) est idempotent (`get_or_create` +
+      `.set()`), donc un cycle down → up recrée proprement les seeds.
+    - Le rollback de la migration vise généralement à débuger un problème de
+      schema, pas à purger les données seed.
+    """
+    return None
 
 
 class Migration(migrations.Migration):
