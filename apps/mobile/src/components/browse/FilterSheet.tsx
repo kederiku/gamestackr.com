@@ -9,7 +9,7 @@ import { useColors, useShadow } from "@/lib/useThemeSync";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
 import { StudioSection } from "./sections/StudioSection";
-import { TagAutocompleteSection } from "./sections/TagAutocompleteSection";
+import { TagCheckboxSection } from "./sections/TagCheckboxSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -96,7 +96,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
               selectedIds={filters.pending.platformIds}
               onToggle={filters.togglePendingPlatform}
             />
-            <TagAutocompleteSection
+            <TagCheckboxSection
               selectedIds={filters.pending.tagIds}
               onToggle={filters.togglePendingTag}
             />

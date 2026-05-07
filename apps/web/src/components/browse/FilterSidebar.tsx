@@ -4,7 +4,7 @@ import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
 import { StudioSection } from "./sections/StudioSection";
-import { TagAutocompleteSection } from "./sections/TagAutocompleteSection";
+import { TagCheckboxSection } from "./sections/TagCheckboxSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -39,7 +39,7 @@ export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
           selectedIds={filters.pending.platformIds}
           onToggle={filters.togglePendingPlatform}
         />
-        <TagAutocompleteSection
+        <TagCheckboxSection
           selectedIds={filters.pending.tagIds}
           onToggle={filters.togglePendingTag}
         />
