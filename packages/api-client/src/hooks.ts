@@ -253,6 +253,19 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  function useStudios() {
+    // Variante filtrée de `useCompanies()` : ne retourne que les Companies
+    // ayant ≥1 jeu rattaché (filtre serveur via ?has_games=true). Sert la
+    // page d'index `/studios` qui ne doit pas exposer des entrées orphelines.
+    // Cache séparé pour ne pas marcher sur celui de `useCompanies`.
+    return useQuery({
+      queryKey: ["companies", "with-games"],
+      queryFn: () =>
+        fetchAllPages<Company>(fetcher, "/v1/companies/?has_games=true&ordering=name"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function useGame(slug: string | undefined) {
     return useQuery({
       queryKey: ["games", "detail", slug],
@@ -381,6 +394,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePlatform,
     useGameYearRange,
     useCompanies,
+    useStudios,
     useCompany,
     useGame,
     usePrefetchGame,
