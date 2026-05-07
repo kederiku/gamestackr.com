@@ -1,11 +1,14 @@
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 
 from .filters import PlaylistFilter
 from .models import Creator, Playlist
-from .serializers import CreatorSerializer, PlaylistSerializer
+from .serializers import CreatorSerializer, PlaylistSerializer, VideoSerializer
 
 
 class CreatorViewSet(
@@ -28,6 +31,15 @@ class PlaylistViewSet(
     mixins.ListModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Playlists endpoint.
+
+    Le payload inclut le tableau `videos` complet (preserve la compat front qui
+    affiche tout l'accordion en list). Pour les playlists ultra-longues (>200
+    épisodes), le frontend devrait basculer vers l'action paginée `videos` ;
+    `videos_count` et `videos_total_seconds` sont exposés pour afficher les
+    totaux corrects sans parcourir l'array.
+    """
+
     queryset = Playlist.objects.select_related("creator", "game").prefetch_related(
         "videos",
         "game__genres",
@@ -40,3 +52,20 @@ class PlaylistViewSet(
     filterset_class = PlaylistFilter
     ordering_fields = ("name", "created_at")
     ordering = ("-created_at",)
+
+    @action(detail=True, methods=["get"], url_path="videos")
+    def videos(self, request, pk=None):
+        """Liste paginée des vidéos d'une playlist.
+
+        Permet aux clients de consommer une playlist longue (200+ épisodes)
+        sans charger toute la liste d'un coup. Utilise la pagination par défaut
+        de DRF (PageNumberPagination, PAGE_SIZE=20).
+        """
+        playlist = get_object_or_404(Playlist.objects.only("id"), pk=pk)
+        qs = playlist.videos.all().order_by("order", "id")
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            serializer = VideoSerializer(page, many=True, context={"request": request})
+            return self.get_paginated_response(serializer.data)
+        serializer = VideoSerializer(qs, many=True, context={"request": request})
+        return Response(serializer.data)
