@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from streaming.models import Playlist
 
@@ -78,6 +79,19 @@ class GameViewSet(_ReadOnlySlugViewSet):
     # Filtres dynamiques → ETag varie sur la query string. Cache court : 60s.
     cache_max_age = 60
     etag_include_query = True
+    throttle_scope = "search"
+
+    def get_throttles(self):
+        # Le throttle `search` (30/min) ne s'applique que quand le paramètre
+        # `?search=` est présent dans la query : un browse simple sans
+        # recherche tombe sous le user/anon throttle classique uniquement.
+        # ScopedRateThrottle est dans DEFAULT_THROTTLE_CLASSES, donc on doit
+        # le filtrer explicitement pour les requests sans search.
+        throttles = super().get_throttles()
+        request = getattr(self, "request", None)
+        if not (request and request.query_params.get("search")):
+            throttles = [t for t in throttles if not isinstance(t, ScopedRateThrottle)]
+        return throttles
 
     def get_serializer_class(self) -> type[serializers.Serializer]:
         if self.action == "retrieve":
