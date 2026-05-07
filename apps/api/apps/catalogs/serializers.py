@@ -29,28 +29,32 @@ def _absolute(request, url: str | None) -> str | None:
     return request.build_absolute_uri(url) if request else url
 
 
+# Les serializers de taxonomies n'exposent pas `description` (TextField) :
+# le frontend (web + mobile) ne lit que `name` / `slug` pour les chips, filtres
+# et autocompletes — pas de page détail dédiée par taxonomy. Économise ~5-50
+# chars × N items × N requests sur les pages browse / detail (via prefetch).
 class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
-        fields = ("id", "name", "slug", "description")
+        fields = ("id", "name", "slug")
 
 
 class FranchiseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Franchise
-        fields = ("id", "name", "slug", "description")
+        fields = ("id", "name", "slug")
 
 
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
-        fields = ("id", "name", "slug", "description")
+        fields = ("id", "name", "slug")
 
 
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
-        fields = ("id", "name", "slug", "description")
+        fields = ("id", "name", "slug")
 
 
 class CompanyMiniSerializer(serializers.ModelSerializer):
