@@ -20,7 +20,7 @@ from .cache import (
     invalidate_sitemap_cache,
     invalidate_year_range_cache,
 )
-from .models import Asset, Game, GameRelease, RegionGroup, ReleaseAsset, asset_storage
+from .models import Asset, Country, Game, GameRelease, RegionGroup, ReleaseAsset, asset_storage
 
 
 @receiver(post_delete, sender=Asset)
@@ -88,6 +88,17 @@ def _region_group_invalidate_cache(sender, **kwargs) -> None:
     """Tout changement (création / rename / flag swap / delete) sur un RegionGroup
     purge le cache global des hashes pour que la résolution `matching_group` voie
     immédiatement le nouvel état."""
+    invalidate_region_groups_cache()
+
+
+@receiver(post_save, sender=Country)
+@receiver(post_delete, sender=Country)
+def _country_invalidate_region_groups_cache(sender, **kwargs) -> None:
+    """Country.delete cascade détruit silencieusement des liens M2M
+    `RegionGroup.countries`. Sans ce signal, le cache `region_groups:by_hash`
+    reste avec un hash référençant l'ancienne config. Un rename de code
+    Country (admin only) impacte aussi `compute_countries_hash` indirectement.
+    Coût d'invalidation = négligeable (1 SELECT au prochain accès)."""
     invalidate_region_groups_cache()
 
 

@@ -95,3 +95,16 @@ def test_explicit_invalidation_helpers():
     invalidate_sitemap_cache()
     assert cache.get(GAME_YEAR_RANGE_CACHE_KEY) is None
     assert cache.get(SITEMAP_CACHE_KEY) is None
+
+
+@pytest.mark.django_db
+def test_country_change_invalidates_region_groups_cache():
+    """Country save/delete doit purger `region_groups:by_hash` (cascade M2M)."""
+    from catalogs.cache import REGION_GROUPS_CACHE_KEY
+    from catalogs.models import Country
+
+    cache.set(REGION_GROUPS_CACHE_KEY, {"DE-FR": 1}, 3600)
+    Country.objects.get_or_create(
+        code="ZZ", defaults={"name": "Zanzibar", "macro_region": "AFRICA"}
+    )
+    assert cache.get(REGION_GROUPS_CACHE_KEY) is None
