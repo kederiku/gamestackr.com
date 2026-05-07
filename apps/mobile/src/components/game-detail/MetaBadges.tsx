@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { Image } from "expo-image";
 import { ShieldAlert } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 
 type GameAgeRating = components["schemas"]["GameAgeRatingNested"];
@@ -25,7 +26,7 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
           {r.age_rating.image ? (
             <Image
               source={{ uri: r.age_rating.image }}
-              style={{ width: 14, height: 14, borderRadius: 2 }}
+              style={{ width: 14, height: 14, borderRadius: RADIUS.micro }}
               contentFit="cover"
             />
           ) : (

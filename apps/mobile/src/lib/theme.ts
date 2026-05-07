@@ -115,6 +115,9 @@ export const DARK_COLORS = {
   text: "#f5f5f5",
   textMuted: "#a3a3a3",
   textDim: "#525252",
+  // Tokens semantic — utilisés par Toast (success / danger).
+  success: "#22c55e", // green-500 : contraste OK sur dark bg.
+  danger: "#ef4444", // red-500.
 } as const;
 
 export const LIGHT_COLORS = {
@@ -131,6 +134,9 @@ export const LIGHT_COLORS = {
   text: "#18181b", // zinc-900
   textMuted: "#52525b", // zinc-600
   textDim: "#a1a1aa", // zinc-400
+  // Variantes plus foncées en light mode pour le contraste sur fond blanc.
+  success: "#16a34a", // green-600
+  danger: "#dc2626", // red-600
 } as const;
 
 /** Palette générique : mêmes clés mais valeurs string (pas hex literal). */

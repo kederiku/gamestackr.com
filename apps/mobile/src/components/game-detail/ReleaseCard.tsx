@@ -135,7 +135,7 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
       <View className="flex-row items-center gap-1.5">
         <Image
           source={{ uri: release.matching_group.flag }}
-          style={{ width: 14, height: 10, borderRadius: 1 }}
+          style={{ width: 14, height: 10, borderRadius: RADIUS.micro }}
           contentFit="cover"
         />
         <Text className="text-sm text-text-muted">{release.matching_group.name}</Text>
@@ -153,7 +153,7 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
           <Image
             key={code}
             source={{ uri: country.flag }}
-            style={{ width: 14, height: 10, borderRadius: 1 }}
+            style={{ width: 14, height: 10, borderRadius: RADIUS.micro }}
             contentFit="cover"
           />
         ) : (

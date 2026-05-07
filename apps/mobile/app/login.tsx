@@ -8,11 +8,13 @@ import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess } from "@/lib/haptics";
+import { useColors } from "@/lib/useThemeSync";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const toast = useToast();
+  const colors = useColors();
   const passwordRef = useRef<TextInput>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -47,7 +49,7 @@ export default function LoginScreen() {
           {/* Logo */}
           <View className="mb-10 items-center">
             <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated">
-              <Gamepad2 size={36} color="#a855f7" strokeWidth={2} />
+              <Gamepad2 size={36} color={colors.accentTo} strokeWidth={2} />
             </View>
             <Text className="font-bold text-3xl text-text">Gamestackr</Text>
             <Text className="mt-1 text-text-muted text-sm">Votre catalogue de jeux</Text>

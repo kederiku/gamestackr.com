@@ -4,6 +4,7 @@ import { ShieldAlert } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Image, Text, View } from "react-native";
 import { useCountries } from "@/api/queries";
+import { RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
 import { ReleaseCard } from "./ReleaseCard";
@@ -87,7 +88,7 @@ export function TabVersions({ game }: TabVersionsProps) {
                 {r.age_rating.image ? (
                   <Image
                     source={{ uri: r.age_rating.image }}
-                    style={{ width: 40, height: 40, borderRadius: 4 }}
+                    style={{ width: 40, height: 40, borderRadius: RADIUS.small }}
                     resizeMode="cover"
                   />
                 ) : (

@@ -29,8 +29,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const colors = useColors();
 
   const variantConfig: Record<ToastVariant, { icon: typeof CheckCircle2; color: string }> = {
-    success: { icon: CheckCircle2, color: "#22c55e" },
-    error: { icon: XCircle, color: "#ef4444" },
+    success: { icon: CheckCircle2, color: colors.success },
+    error: { icon: XCircle, color: colors.danger },
     info: { icon: Info, color: colors.accentTo },
   };
 

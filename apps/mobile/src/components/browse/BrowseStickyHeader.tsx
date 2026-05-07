@@ -1,6 +1,7 @@
 import { SlidersHorizontal } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { SearchBar } from "@/components/SearchBar";
+import { RADIUS } from "@/lib/theme";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors } from "@/lib/useThemeSync";
 import { ActiveFiltersBar } from "./ActiveFiltersBar";
@@ -56,7 +57,7 @@ export function BrowseStickyHeader({
           android_ripple={{ color: colors.bgChipActive }}
           style={{
             backgroundColor: colors.bgChip,
-            borderRadius: 999,
+            borderRadius: RADIUS.pill,
             height: 48,
             paddingHorizontal: 12,
             justifyContent: "center",

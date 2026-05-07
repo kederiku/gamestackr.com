@@ -50,7 +50,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
         android_ripple={{ color: colors.bgChipActive }}
         style={{
           backgroundColor: colors.bgChip,
-          borderRadius: 999,
+          borderRadius: RADIUS.pill,
           paddingHorizontal: 12,
           paddingVertical: 6,
         }}

@@ -65,7 +65,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
             style={{
               width: 36,
               height: 4,
-              borderRadius: 999,
+              borderRadius: RADIUS.pill,
               backgroundColor: colors.bgChipActive,
               alignSelf: "center",
               marginTop: 8,
@@ -85,7 +85,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
                 height: 36,
                 alignItems: "center",
                 justifyContent: "center",
-                borderRadius: 999,
+                borderRadius: RADIUS.pill,
                 backgroundColor: pressed ? colors.bgChip : "transparent",
               })}
             >
