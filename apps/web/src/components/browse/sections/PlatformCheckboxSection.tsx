@@ -25,8 +25,10 @@ const OTHER_LABEL = "Autre";
  *  release_year DESC dans chaque groupe. Groupes constructeur classés
  *  alphabétiquement, "Autre" toujours en dernier.
  *
- *  Auto-fetch des plateformes (parité avec TagAutocompleteSection — la
- *  section possède sa donnée et ne dépend pas du caller pour la lui passer). */
+ *  Auto-fetch des plateformes — la section possède sa donnée et ne dépend
+ *  pas du caller pour la lui passer (la logique de groupement par
+ *  manufacturer la rendrait sinon impossible à factoriser dans
+ *  CheckboxListSection). */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
   const { data: platforms } = usePlatforms();
 

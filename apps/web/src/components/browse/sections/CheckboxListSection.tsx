@@ -1,45 +1,63 @@
 import { Check, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useTags } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { FilterSection } from "../FilterSection";
 
-interface TagCheckboxSectionProps {
-  selectedIds: number[];
-  onToggle: (id: number) => void;
+interface Item {
+  id: number;
+  name: string;
 }
 
-/** Nombre de tags affichés initialement, et pas du bouton "Afficher plus".
- *  Pas trop court (sinon on multiplie les clicks) ni trop long (sinon
- *  l'utilité de la pagination disparaît). 10 = ~3-4 rows visibles d'un coup. */
-const PAGE_SIZE = 10;
+interface CheckboxListSectionProps {
+  title: string;
+  /** Items à filtrer/afficher. `undefined` quand le hook source est en
+   *  loading — la section retourne null pour ne pas clignoter. */
+  items: Item[] | undefined;
+  selectedIds: number[];
+  onToggle: (id: number) => void;
+  searchPlaceholder?: string;
+  /** Initial / increment du "Afficher plus". Default 10. */
+  pageSize?: number;
+}
 
-/** Filtre Tag combinant champ de recherche + checkbox-list paginée.
- *  - Search en local (instantané, useTags() charge tout).
- *  - Checkbox-list ordonnée alphabétiquement, pagination "Afficher plus".
- *  - Quand search actif, la pagination est bypassée — tous les matches
- *    s'affichent (la recherche EST le filtre, double bouton inutile). */
-export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSectionProps) {
+const DEFAULT_PAGE_SIZE = 10;
+
+/** Section générique : champ de recherche + checkbox-list paginée.
+ *  Powers Genre, Tag, Studio/Éditeur — tous les multi-select dont la donnée
+ *  tient dans une liste pré-chargée (useGenres / useTags / useCompanies).
+ *
+ *  - Recherche locale instantanée (icontains case-insensitive).
+ *  - Tri alphabétique stable.
+ *  - Quand search est actif, la pagination est bypassée (la recherche EST
+ *    le filtre, double bouton inutile).
+ *  - "Afficher plus (N)" incrémente par `pageSize` jusqu'à épuisement. */
+export function CheckboxListSection({
+  title,
+  items,
+  selectedIds,
+  onToggle,
+  searchPlaceholder = "Chercher",
+  pageSize = DEFAULT_PAGE_SIZE,
+}: CheckboxListSectionProps) {
   const [query, setQuery] = useState("");
-  const [showCount, setShowCount] = useState(PAGE_SIZE);
-  const { data: tags } = useTags();
+  const [showCount, setShowCount] = useState(pageSize);
 
   const filtered = useMemo(() => {
-    const all = (tags ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const all = (items ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
     const q = query.trim().toLowerCase();
     if (q.length === 0) return all;
-    return all.filter((t) => t.name.toLowerCase().includes(q));
-  }, [tags, query]);
+    return all.filter((it) => it.name.toLowerCase().includes(q));
+  }, [items, query]);
 
   const isSearching = query.trim().length > 0;
-  const visibleTags = isSearching ? filtered : filtered.slice(0, showCount);
-  const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleTags.length);
+  const visibleItems = isSearching ? filtered : filtered.slice(0, showCount);
+  const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleItems.length);
 
-  if (!tags || tags.length === 0) return null;
+  if (!items || items.length === 0) return null;
 
   return (
     <FilterSection
-      title="Tag"
+      title={title}
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
@@ -54,22 +72,22 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Chercher un tag"
-          aria-label="Rechercher un tag"
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
           className="w-full rounded-pill bg-bg-chip py-2 pr-3 pl-9 text-sm text-text placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-to/40"
         />
       </div>
 
-      {visibleTags.length === 0 ? (
-        <p className="px-3 py-2 text-text-muted text-xs">Aucun tag</p>
+      {visibleItems.length === 0 ? (
+        <p className="px-3 py-2 text-text-muted text-xs">Aucun résultat</p>
       ) : (
         <ul className="space-y-0.5">
-          {visibleTags.map((tag) => (
-            <li key={tag.id}>
-              <TagCheckbox
-                name={tag.name}
-                checked={selectedIds.includes(tag.id)}
-                onToggle={() => onToggle(tag.id)}
+          {visibleItems.map((item) => (
+            <li key={item.id}>
+              <CheckboxRow
+                name={item.name}
+                checked={selectedIds.includes(item.id)}
+                onToggle={() => onToggle(item.id)}
               />
             </li>
           ))}
@@ -79,7 +97,7 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
       {remaining > 0 ? (
         <button
           type="button"
-          onClick={() => setShowCount((c) => c + PAGE_SIZE)}
+          onClick={() => setShowCount((c) => c + pageSize)}
           className="mt-2 w-full rounded-md py-1.5 text-center font-medium text-sm text-accent-to transition-colors hover:bg-bg-chip/60"
         >
           Afficher plus ({remaining})
@@ -89,13 +107,13 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
   );
 }
 
-interface TagCheckboxProps {
+interface CheckboxRowProps {
   name: string;
   checked: boolean;
   onToggle: () => void;
 }
 
-function TagCheckbox({ name, checked, onToggle }: TagCheckboxProps) {
+function CheckboxRow({ name, checked, onToggle }: CheckboxRowProps) {
   return (
     <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-2 pl-1.5 transition-colors hover:bg-bg-chip/60">
       <input type="checkbox" checked={checked} onChange={onToggle} className="sr-only" />

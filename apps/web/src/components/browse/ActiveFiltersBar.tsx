@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useMemo } from "react";
-import { useCompaniesByIds, useFranchises, useGenres, usePlatforms, useTags } from "@/api/queries";
+import { useCompanies, useFranchises, useGenres, usePlatforms, useTags } from "@/api/queries";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -31,9 +31,7 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
   const { data: tags } = useTags();
   const { data: platforms } = usePlatforms();
   const { data: franchises } = useFranchises();
-  const { data: studios } = useCompaniesByIds(
-    applied.studioIds.length > 0 ? applied.studioIds : undefined,
-  );
+  const { data: studios } = useCompanies();
 
   const pills = useMemo<ActivePill[]>(() => {
     const out: ActivePill[] = [];

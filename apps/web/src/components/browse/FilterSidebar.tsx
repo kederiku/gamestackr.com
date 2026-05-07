@@ -1,10 +1,8 @@
-import { useGenres } from "@/api/queries";
+import { useCompanies, useGenres, useTags } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
-import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
+import { CheckboxListSection } from "./sections/CheckboxListSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
-import { StudioSection } from "./sections/StudioSection";
-import { TagCheckboxSection } from "./sections/TagCheckboxSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -20,6 +18,8 @@ interface FilterSidebarProps {
  *  Hébergé par <FilterSidebarLayout> qui ajoute le footer fixe. */
 export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
   const { data: genres } = useGenres();
+  const { data: tags } = useTags();
+  const { data: companies } = useCompanies();
 
   const handleApply = () => {
     filters.apply();
@@ -29,28 +29,35 @@ export function FilterSidebar({ filters, onAfterApply }: FilterSidebarProps) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex-1 overflow-y-auto px-4 py-2">
-        <ChipMultiSelectSection
+        <CheckboxListSection
           title="Genre"
           items={genres}
           selectedIds={filters.pending.genreIds}
           onToggle={filters.togglePendingGenre}
+          searchPlaceholder="Chercher un genre"
         />
         <PlatformCheckboxSection
           selectedIds={filters.pending.platformIds}
           onToggle={filters.togglePendingPlatform}
         />
-        <TagCheckboxSection
+        <CheckboxListSection
+          title="Tag"
+          items={tags}
           selectedIds={filters.pending.tagIds}
           onToggle={filters.togglePendingTag}
+          searchPlaceholder="Chercher un tag"
         />
         <YearRangeSection
           yearMin={filters.pending.yearMin}
           yearMax={filters.pending.yearMax}
           onChange={filters.setPendingYearRange}
         />
-        <StudioSection
+        <CheckboxListSection
+          title="Studio / Éditeur"
+          items={companies}
           selectedIds={filters.pending.studioIds}
           onToggle={filters.togglePendingStudio}
+          searchPlaceholder="Chercher un studio ou éditeur"
         />
       </div>
 

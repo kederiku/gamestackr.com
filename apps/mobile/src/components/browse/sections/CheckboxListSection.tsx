@@ -2,43 +2,56 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Check, Search, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useTags } from "@/api/queries";
 import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 import { FilterSection } from "../FilterSection";
 
-interface TagCheckboxSectionProps {
-  selectedIds: number[];
-  onToggle: (id: number) => void;
+interface Item {
+  id: number;
+  name: string;
 }
 
-const PAGE_SIZE = 10;
+interface CheckboxListSectionProps {
+  title: string;
+  items: Item[] | undefined;
+  selectedIds: number[];
+  onToggle: (id: number) => void;
+  searchPlaceholder?: string;
+  pageSize?: number;
+}
 
-/** Filtre Tag combinant champ de recherche + checkbox-list paginée. Parité
- *  avec la version web : search bypasse la pagination, "Afficher plus"
- *  incrémente par PAGE_SIZE. */
-export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSectionProps) {
+const DEFAULT_PAGE_SIZE = 10;
+
+/** Section générique mobile : recherche + checkbox-list paginée. Parité avec
+ *  la version web. Powers Genre / Tag / Studio dans le FilterSheet. */
+export function CheckboxListSection({
+  title,
+  items,
+  selectedIds,
+  onToggle,
+  searchPlaceholder = "Chercher",
+  pageSize = DEFAULT_PAGE_SIZE,
+}: CheckboxListSectionProps) {
   const [query, setQuery] = useState("");
-  const [showCount, setShowCount] = useState(PAGE_SIZE);
-  const { data: tags } = useTags();
+  const [showCount, setShowCount] = useState(pageSize);
   const colors = useColors();
 
   const filtered = useMemo(() => {
-    const all = (tags ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const all = (items ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
     const q = query.trim().toLowerCase();
     if (q.length === 0) return all;
-    return all.filter((t) => t.name.toLowerCase().includes(q));
-  }, [tags, query]);
+    return all.filter((it) => it.name.toLowerCase().includes(q));
+  }, [items, query]);
 
   const isSearching = query.trim().length > 0;
-  const visibleTags = isSearching ? filtered : filtered.slice(0, showCount);
-  const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleTags.length);
+  const visibleItems = isSearching ? filtered : filtered.slice(0, showCount);
+  const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleItems.length);
 
-  if (!tags || tags.length === 0) return null;
+  if (!items || items.length === 0) return null;
 
   return (
     <FilterSection
-      title="Tag"
+      title={title}
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
@@ -51,9 +64,9 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Chercher un tag"
+          placeholder={searchPlaceholder}
           placeholderTextColor={colors.textMuted}
-          accessibilityLabel="Rechercher un tag"
+          accessibilityLabel={searchPlaceholder}
           style={{
             backgroundColor: colors.bgChip,
             color: colors.text,
@@ -75,16 +88,16 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
         ) : null}
       </View>
 
-      {visibleTags.length === 0 ? (
-        <Text className="px-3 py-2 text-text-muted text-xs">Aucun tag</Text>
+      {visibleItems.length === 0 ? (
+        <Text className="px-3 py-2 text-text-muted text-xs">Aucun résultat</Text>
       ) : (
         <View>
-          {visibleTags.map((tag) => (
-            <TagCheckbox
-              key={tag.id}
-              name={tag.name}
-              checked={selectedIds.includes(tag.id)}
-              onToggle={() => onToggle(tag.id)}
+          {visibleItems.map((item) => (
+            <CheckboxRow
+              key={item.id}
+              name={item.name}
+              checked={selectedIds.includes(item.id)}
+              onToggle={() => onToggle(item.id)}
             />
           ))}
         </View>
@@ -92,7 +105,7 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
 
       {remaining > 0 ? (
         <Pressable
-          onPress={() => setShowCount((c) => c + PAGE_SIZE)}
+          onPress={() => setShowCount((c) => c + pageSize)}
           accessibilityRole="button"
           accessibilityLabel={`Afficher plus, ${remaining} restants`}
           style={({ pressed }) => ({
@@ -110,13 +123,13 @@ export function TagCheckboxSection({ selectedIds, onToggle }: TagCheckboxSection
   );
 }
 
-interface TagCheckboxProps {
+interface CheckboxRowProps {
   name: string;
   checked: boolean;
   onToggle: () => void;
 }
 
-function TagCheckbox({ name, checked, onToggle }: TagCheckboxProps) {
+function CheckboxRow({ name, checked, onToggle }: CheckboxRowProps) {
   const colors = useColors();
   return (
     <Pressable

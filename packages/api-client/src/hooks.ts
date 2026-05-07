@@ -19,14 +19,12 @@ import type {
   Genre,
   InfiniteFilters,
   LoginInput,
-  PaginatedCompanies,
   PaginatedGames,
   PaginatedPlaylists,
   Platform,
   Playlist,
   Tag,
 } from "./types";
-import { useDebounced } from "./useDebounced";
 import { extractRelativePath, fetchAllPages } from "./utils";
 
 export type GameYearRange = components["schemas"]["GameYearRange"];
@@ -172,42 +170,14 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
-  /** Autocomplete studio/éditeur : recherche debouncée (300ms) sur /v1/companies/?search=…
-   *  - query trim() : tout whitespace est ignoré.
-   *  - Retourne `[]` tant que la query est trop courte (<2 chars), pour éviter
-   *    de spammer l'API au moindre caractère tapé. */
-  function useCompaniesSearch(query: string) {
-    const trimmed = query.trim();
-    const debounced = useDebounced(trimmed, 300);
-    const enabled = debounced.length >= 2;
+  function useCompanies() {
+    // Liste complète des studios/éditeurs (dev + publisher confondus). Volume
+    // raisonnable (~100 entrées), staleTime catalog → 1 fetch puis tout en
+    // cache. Permet le filtrage/recherche local côté UI (parité avec
+    // useGenres / useTags).
     return useQuery({
-      queryKey: ["companies", "search", debounced],
-      queryFn: () =>
-        fetcher<PaginatedCompanies>(
-          `/v1/companies/?search=${encodeURIComponent(debounced)}&ordering=name`,
-        ),
-      enabled,
-      staleTime: STALE_TIMES.catalog,
-      placeholderData: keepPreviousData,
-    });
-  }
-
-  /** Charge ponctuellement un sous-ensemble de companies par IDs — utile pour
-   *  ré-hydrater les chips déjà sélectionnés depuis l'URL au refresh. */
-  function useCompaniesByIds(ids: number[] | undefined) {
-    const sorted = useMemo(() => (ids ? [...ids].sort((a, b) => a - b) : []), [ids]);
-    return useQuery({
-      queryKey: ["companies", "by-ids", sorted],
-      queryFn: async () => {
-        if (sorted.length === 0) return [] as Company[];
-        // /v1/companies/ ne supporte pas filter par ids → fetch parallèle par id.
-        // Volume attendu très faible (rarement plus de 5 chips actifs).
-        const results = await Promise.all(
-          sorted.map((id) => fetcher<Company>(`/v1/companies/${id}/`).catch(() => null)),
-        );
-        return results.filter((c): c is Company => c !== null);
-      },
-      enabled: sorted.length > 0,
+      queryKey: ["companies", "all"],
+      queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -333,8 +303,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useCountries,
     usePlatforms,
     useGameYearRange,
-    useCompaniesSearch,
-    useCompaniesByIds,
+    useCompanies,
     useGame,
     usePrefetchGame,
     usePlaylistsByGame,

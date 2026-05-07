@@ -1,15 +1,13 @@
 import { X } from "lucide-react-native";
 import { useEffect } from "react";
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useGenres } from "@/api/queries";
+import { useCompanies, useGenres, useTags } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { RADIUS } from "@/lib/theme";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors, useShadow } from "@/lib/useThemeSync";
-import { ChipMultiSelectSection } from "./sections/ChipMultiSelectSection";
+import { CheckboxListSection } from "./sections/CheckboxListSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
-import { StudioSection } from "./sections/StudioSection";
-import { TagCheckboxSection } from "./sections/TagCheckboxSection";
 import { YearRangeSection } from "./sections/YearRangeSection";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -31,6 +29,8 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   const { height } = useWindowDimensions();
 
   const { data: genres } = useGenres();
+  const { data: tags } = useTags();
+  const { data: companies } = useCompanies();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: stable callback identity not guaranteed
   useEffect(() => {
@@ -86,28 +86,35 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
 
           {/* Sections (scrollable) */}
           <ScrollView className="flex-1 px-4">
-            <ChipMultiSelectSection
+            <CheckboxListSection
               title="Genre"
               items={genres}
               selectedIds={filters.pending.genreIds}
               onToggle={filters.togglePendingGenre}
+              searchPlaceholder="Chercher un genre"
             />
             <PlatformCheckboxSection
               selectedIds={filters.pending.platformIds}
               onToggle={filters.togglePendingPlatform}
             />
-            <TagCheckboxSection
+            <CheckboxListSection
+              title="Tag"
+              items={tags}
               selectedIds={filters.pending.tagIds}
               onToggle={filters.togglePendingTag}
+              searchPlaceholder="Chercher un tag"
             />
             <YearRangeSection
               yearMin={filters.pending.yearMin}
               yearMax={filters.pending.yearMax}
               onChange={filters.setPendingYearRange}
             />
-            <StudioSection
+            <CheckboxListSection
+              title="Studio / Éditeur"
+              items={companies}
               selectedIds={filters.pending.studioIds}
               onToggle={filters.togglePendingStudio}
+              searchPlaceholder="Chercher un studio ou éditeur"
             />
             <View className="h-6" />
           </ScrollView>
