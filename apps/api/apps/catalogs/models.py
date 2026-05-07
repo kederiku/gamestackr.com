@@ -62,7 +62,14 @@ class TimeStampedModel(models.Model):
 
 
 class _SluggedModel(TimeStampedModel):
-    """Base abstraite pour les modèles à clef métier slug auto-générée."""
+    """Base abstraite pour les modèles à clef métier slug auto-générée.
+
+    **Slug stable, jamais régénéré sur rename** : le slug est posé une seule fois
+    à la création (si vide), puis figé. Renommer un Game ("Witcher 3" → "Witcher III")
+    ne change pas le slug — c'est volontaire pour préserver les URLs publiques
+    (SEO + bookmarks). Pour forcer un nouveau slug, le mettre à `""` avant save()
+    ou le réécrire manuellement.
+    """
 
     name: models.CharField
     slug: models.SlugField
@@ -176,7 +183,12 @@ class AgeRating(TimeStampedModel):
 
     class Meta:
         ordering = ("organization", "code")
-        unique_together = (("organization", "code"),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("organization", "code"),
+                name="unique_age_rating_org_code",
+            ),
+        )
 
     def __str__(self) -> str:
         return self.label or f"{self.organization} {self.code}"
@@ -203,7 +215,12 @@ class ContentDescriptor(TimeStampedModel):
 
     class Meta:
         ordering = ("organization", "code")
-        unique_together = (("organization", "code"),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("organization", "code"),
+                name="unique_content_descriptor_org_code",
+            ),
+        )
 
     def __str__(self) -> str:
         return f"{self.organization} — {self.label}"
@@ -357,7 +374,12 @@ class GameCompany(TimeStampedModel):
 
     class Meta:
         ordering = ("role", "company__name")
-        unique_together = (("game", "company", "role"),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("game", "company", "role"),
+                name="unique_game_company_role",
+            ),
+        )
         indexes = (
             models.Index(fields=["game", "role"]),
             models.Index(fields=["company", "role"]),
@@ -426,7 +448,23 @@ class GameRelease(TimeStampedModel):
 
     class Meta:
         ordering = ("release_date", "platform__name")
-        unique_together = (("game", "platform", "edition", "countries_hash"),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("game", "platform", "edition", "countries_hash"),
+                name="unique_game_platform_edition_geo",
+            ),
+            # Garde-fou DB pour l'invariant `is_worldwide XOR countries` :
+            # is_worldwide=True → countries_hash doit être 'WW' (jamais autre chose).
+            # Le hash vide ('') est toléré : c'est l'état transitoire en création
+            # avant le premier `add()` sur la M2M countries (cf. signals.py).
+            models.CheckConstraint(
+                condition=(
+                    models.Q(is_worldwide=True, countries_hash="WW")
+                    | models.Q(is_worldwide=False)
+                ),
+                name="release_worldwide_iff_hash_ww",
+            ),
+        )
         indexes = (
             models.Index(fields=["game", "platform"]),
             models.Index(fields=["release_date"]),
@@ -480,7 +518,12 @@ class GameAgeRating(TimeStampedModel):
 
     class Meta:
         ordering = ("age_rating__organization",)
-        unique_together = (("game", "age_rating"),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("game", "age_rating"),
+                name="unique_game_age_rating",
+            ),
+        )
         indexes = (models.Index(fields=["game", "age_rating"]),)
 
     def __str__(self) -> str:
