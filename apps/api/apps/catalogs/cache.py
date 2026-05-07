@@ -32,6 +32,17 @@ ETAG_LIST_KEY_PREFIX = "etag:list:"
 REGION_GROUPS_CACHE_KEY = "region_groups:by_hash"
 _REGION_GROUPS_TTL = 3600  # 1h — la table est quasi statique (admin-driven)
 
+# Cache des bornes (min/max) `first_release_year` exposées par le slider de
+# browse. Aggregate plein-table à chaque hit sinon — évitable, peu de churn.
+GAME_YEAR_RANGE_CACHE_KEY = "game:year_range"
+GAME_YEAR_RANGE_TTL = 3600  # 1h — invalidé par signal post_save Game
+
+# Cache du XML sitemap rendu. Régénération = 3 cursors plein-table (Game,
+# Creator, Tag). Le browser/CDN cache 1h en sortie ; côté backend on cache 24h
+# avec invalidation par signal sur tout changement catalogs/streaming.
+SITEMAP_CACHE_KEY = "sitemap:xml"
+SITEMAP_TTL = 86400  # 24h
+
 
 def invalidate_list_etag_cache() -> None:
     """Purge toutes les entrées `etag:list:*` du cache.
@@ -53,6 +64,14 @@ def invalidate_list_etag_cache() -> None:
 
 def invalidate_region_groups_cache() -> None:
     cache.delete(REGION_GROUPS_CACHE_KEY)
+
+
+def invalidate_year_range_cache() -> None:
+    cache.delete(GAME_YEAR_RANGE_CACHE_KEY)
+
+
+def invalidate_sitemap_cache() -> None:
+    cache.delete(SITEMAP_CACHE_KEY)
 
 
 def get_region_groups_by_hash() -> dict[str, int]:

@@ -14,8 +14,13 @@ from django.db.models.signals import m2m_changed, post_delete, post_save, pre_sa
 from django.dispatch import receiver
 
 from . import image_processing
-from .cache import invalidate_list_etag_cache, invalidate_region_groups_cache
-from .models import Asset, GameRelease, RegionGroup, ReleaseAsset, asset_storage
+from .cache import (
+    invalidate_list_etag_cache,
+    invalidate_region_groups_cache,
+    invalidate_sitemap_cache,
+    invalidate_year_range_cache,
+)
+from .models import Asset, Game, GameRelease, RegionGroup, ReleaseAsset, asset_storage
 
 
 @receiver(post_delete, sender=Asset)
@@ -106,3 +111,14 @@ def _invalidate_list_etag_on_catalog_change(sender, **kwargs) -> None:
         return
     if sender._meta.app_label in _INVALIDATE_LIST_ETAG_APPS:
         invalidate_list_etag_cache()
+        # Le sitemap dépend des slugs Game/Creator + ids Tag + leur updated_at,
+        # donc tout changement catalogs/streaming impose une régen.
+        invalidate_sitemap_cache()
+
+
+@receiver(post_save, sender=Game)
+@receiver(post_delete, sender=Game)
+def _invalidate_year_range_on_game_change(sender, **kwargs) -> None:
+    """Tout add/edit/delete de Game peut déplacer min/max first_release_year.
+    On invalide systématiquement — recompute = 1 SELECT MIN/MAX, pas cher."""
+    invalidate_year_range_cache()

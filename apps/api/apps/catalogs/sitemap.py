@@ -19,8 +19,11 @@ from xml.sax.saxutils import escape
 
 from catalogs.models import Game, Tag
 from django.conf import settings
+from django.core.cache import cache
 from django.http import HttpResponse
 from streaming.models import Creator
+
+from .cache import SITEMAP_CACHE_KEY, SITEMAP_TTL
 
 
 def _url_entry(loc: str, lastmod: str | None, changefreq: str, priority: str) -> str:
@@ -32,9 +35,7 @@ def _url_entry(loc: str, lastmod: str | None, changefreq: str, priority: str) ->
     return "<url>" + "".join(parts) + "</url>"
 
 
-def sitemap_view(_request) -> HttpResponse:
-    """GET /sitemap.xml — sitemap dynamique listant toutes les routes
-    publiques crawlables."""
+def _build_sitemap_xml() -> str:
     base = settings.FRONTEND_URL.rstrip("/")
     entries: list[str] = []
 
@@ -54,7 +55,6 @@ def sitemap_view(_request) -> HttpResponse:
             )
         )
 
-    # Fiches créateur.
     for creator in Creator.objects.only("slug", "updated_at").iterator():
         entries.append(
             _url_entry(
@@ -76,16 +76,29 @@ def sitemap_view(_request) -> HttpResponse:
             )
         )
 
-    body = (
+    return (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         + "".join(entries)
         + "</urlset>"
     )
 
+
+def sitemap_view(_request) -> HttpResponse:
+    """GET /sitemap.xml — sitemap dynamique listant toutes les routes
+    publiques crawlables.
+
+    Cache Redis 24h : le rendu fait 3 cursors plein-table (Game/Creator/Tag).
+    Invalidation par signal sur tout changement catalogs/streaming
+    (cf. signals._invalidate_sitemap_on_catalog_change).
+    """
+    body = cache.get(SITEMAP_CACHE_KEY)
+    if body is None:
+        body = _build_sitemap_xml()
+        cache.set(SITEMAP_CACHE_KEY, body, timeout=SITEMAP_TTL)
+
     response = HttpResponse(body, content_type="application/xml; charset=utf-8")
-    # Cache 1h : le sitemap regénère à chaque hit mais le CDN/navigateur
-    # peut le servir sans round-trip pendant 60min. SWR 24h pour les bots
-    # patient (Bing) qui acceptent du contenu un peu daté.
+    # Cache 1h navigateur/CDN : le client peut servir sans round-trip pendant
+    # 60min. SWR 24h pour les bots patient (Bing) qui acceptent du contenu daté.
     response["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
     return response

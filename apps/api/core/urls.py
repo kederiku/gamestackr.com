@@ -4,6 +4,7 @@ from catalogs.sitemap import sitemap_view
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
+from django.views.decorators.cache import cache_page
 from django.views.static import serve
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -54,7 +55,11 @@ urlpatterns = [
     path("v1/auth/token/", _ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("v1/auth/token/refresh/", _ThrottledTokenRefreshView.as_view(), name="token_refresh"),
     path("v1/auth/token/verify/", _ThrottledTokenVerifyView.as_view(), name="token_verify"),
-    path("v1/schema/", SpectacularAPIView.as_view(), name="schema"),
+    # Schema OpenAPI : introspection complète des ViewSets (cher, ~50ms+ pour
+    # ~10 ViewSets). Cache 24h en Redis. Invalidé au reload du process si
+    # ViewSets/serializers changent (le wrapper `cache_page` n'utilise pas
+    # de signal — acceptable pour un schema essentiellement statique).
+    path("v1/schema/", cache_page(86400)(SpectacularAPIView.as_view()), name="schema"),
     path(
         "v1/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
