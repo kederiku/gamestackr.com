@@ -28,8 +28,7 @@ const SLIDES: Slide[] = [
   {
     icon: Gamepad2,
     title: "Bienvenue sur Gamestackr",
-    description:
-      "Votre Netflix de Let's Play : retrouvez des heures de gameplay sur vos jeux préférés.",
+    description: "Trouvez et regardez les let's play de vos jeux préférés, en quelques clics.",
   },
   {
     icon: Compass,

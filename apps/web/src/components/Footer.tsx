@@ -1,5 +1,8 @@
+import type { Platform } from "@gamestackr/api-client";
 import { Gamepad2 } from "lucide-react";
+import { useMemo } from "react";
 import { Link } from "react-router";
+import { usePlatforms } from "@/api/queries";
 
 const NAV_LINKS = [
   { to: "/", label: "Accueil" },
@@ -7,12 +10,33 @@ const NAV_LINKS = [
 ] as const;
 
 export function Footer() {
+  const { data: platforms } = usePlatforms();
+
+  // Console la plus récente par constructeur (PS5, Xbox Series X|S, Switch…).
+  // Permet d'offrir un raccourci direct vers les jeux des consoles courantes
+  // depuis n'importe quelle page. Aucune lib externe : on regroupe par
+  // manufacturer.id, on garde celle au release_year le plus haut.
+  const latestPerManufacturer = useMemo<Platform[]>(() => {
+    if (!platforms) return [];
+    const buckets = new Map<number, Platform>();
+    for (const p of platforms) {
+      if (!p.manufacturer || p.release_year == null) continue;
+      const existing = buckets.get(p.manufacturer.id);
+      if (!existing || (existing.release_year ?? 0) < p.release_year) {
+        buckets.set(p.manufacturer.id, p);
+      }
+    }
+    return Array.from(buckets.values()).sort((a, b) =>
+      (a.manufacturer?.name ?? "").localeCompare(b.manufacturer?.name ?? ""),
+    );
+  }, [platforms]);
+
   return (
     <footer className="mt-16 border-bg-divider/60 border-t bg-bg-elevated/30">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {/* Brand */}
-          <div className="max-w-md">
+          <div>
             <Link
               to="/"
               className="inline-flex items-center gap-2 font-bold text-base text-text transition-opacity hover:opacity-80"
@@ -21,11 +45,11 @@ export function Footer() {
               Gamestackr
             </Link>
             <p className="mt-2 text-sm text-text-muted">
-              Catalogue de jeux et de streamers — explorez par genre, plateforme, studio ou année.
+              Trouvez et regardez les let's play de vos jeux préférés, en quelques clics.
             </p>
           </div>
 
-          {/* Navigation */}
+          {/* Navigation principale */}
           <nav aria-label="Navigation pied de page">
             <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
               Navigation
@@ -43,6 +67,27 @@ export function Footer() {
               ))}
             </ul>
           </nav>
+
+          {/* Consoles courantes — raccourcis cross-page vers /browse?platform=N */}
+          {latestPerManufacturer.length > 0 ? (
+            <nav aria-label="Explorer par console">
+              <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+                Explorer par console
+              </h2>
+              <ul className="space-y-2">
+                {latestPerManufacturer.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      to={`/browse?platform=${p.id}`}
+                      className="text-sm text-text-muted transition-colors hover:text-text"
+                    >
+                      {p.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
         </div>
 
         {/* Bottom bar */}
