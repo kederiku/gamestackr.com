@@ -1,21 +1,28 @@
 import { Text, View } from "react-native";
 import { Chip } from "./Chip";
 
+/** Forme minimale attendue. Le générique `T` permet aux callers de passer
+ *  des items enrichis (ex: avec un `slug`) que `onSelect` consomme directement,
+ *  sans relâcher le typage côté call site. Aligné avec ChipsSection web. */
 interface ChipItem {
   id: number | string;
   label: string;
 }
 
-interface ChipsSectionProps {
+interface ChipsSectionProps<T extends ChipItem = ChipItem> {
   title: string;
-  items: ChipItem[];
-  onSelect?: (item: ChipItem) => void;
+  items: T[];
+  onSelect?: (item: T) => void;
 }
 
 /** Section "label + ligne de chips" pour la fiche détail d'un jeu (Genres /
  * Franchises / Tags / Studios / Publishers). Mirror du composant web pour
  * éviter de dupliquer header + flex-wrap + map(Chip) cinq fois. */
-export function ChipsSection({ title, items, onSelect }: ChipsSectionProps) {
+export function ChipsSection<T extends ChipItem = ChipItem>({
+  title,
+  items,
+  onSelect,
+}: ChipsSectionProps<T>) {
   if (items.length === 0) return null;
   return (
     <View className="mt-5">

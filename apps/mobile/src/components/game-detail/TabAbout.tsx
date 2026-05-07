@@ -21,7 +21,10 @@ export function TabAbout({ game }: TabAboutProps) {
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const publishers = (game.companies ?? []).filter((c) => c.role === "PUBLISHER");
 
-  const allTags = (game.tags ?? []).map((t) => ({ id: t.id, label: t.name }));
+  // Slug embarqué pour router vers les hub pages `/<taxonomy>/<slug>` au
+  // lieu de `/browse?<filter>=<id>` — page canonique avec H1/description
+  // dédiés (parité avec le web).
+  const allTags = (game.tags ?? []).map((t) => ({ id: t.id, slug: t.slug, label: t.name }));
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAGS_COLLAPSED_LIMIT);
   const hiddenTagsCount = allTags.length - visibleTags.length;
 
@@ -29,13 +32,17 @@ export function TabAbout({ game }: TabAboutProps) {
     <View>
       <ChipsSection
         title="Genres"
-        items={(game.genres ?? []).map((g) => ({ id: g.id, label: g.name }))}
-        onSelect={(g) => router.push({ pathname: "/browse", params: { genre: g.id } })}
+        items={(game.genres ?? []).map((g) => ({ id: g.id, slug: g.slug, label: g.name }))}
+        onSelect={(g) =>
+          router.push({ pathname: "/genres/[slug]", params: { slug: g.slug ?? "" } })
+        }
       />
       <ChipsSection
         title="Franchise"
-        items={(game.franchises ?? []).map((f) => ({ id: f.id, label: f.name }))}
-        onSelect={(f) => router.push({ pathname: "/browse", params: { franchise: f.id } })}
+        items={(game.franchises ?? []).map((f) => ({ id: f.id, slug: f.slug, label: f.name }))}
+        onSelect={(f) =>
+          router.push({ pathname: "/franchises/[slug]", params: { slug: f.slug ?? "" } })
+        }
       />
       {allTags.length > 0 ? (
         <View className="mt-5">
@@ -45,7 +52,9 @@ export function TabAbout({ game }: TabAboutProps) {
               <Chip
                 key={t.id}
                 label={t.label}
-                onPress={() => router.push({ pathname: "/browse", params: { tag: t.id } })}
+                onPress={() =>
+                  router.push({ pathname: "/tags/[slug]", params: { slug: t.slug ?? "" } })
+                }
               />
             ))}
             {hiddenTagsCount > 0 ? (
@@ -70,7 +79,10 @@ export function TabAbout({ game }: TabAboutProps) {
                     <Text
                       className="text-text"
                       onPress={() =>
-                        router.push({ pathname: "/browse", params: { studio: c.company.id } })
+                        router.push({
+                          pathname: "/studios/[slug]",
+                          params: { slug: c.company.slug ?? "" },
+                        })
                       }
                     >
                       {c.company.name}
@@ -89,7 +101,10 @@ export function TabAbout({ game }: TabAboutProps) {
                     <Text
                       className="text-text"
                       onPress={() =>
-                        router.push({ pathname: "/browse", params: { studio: c.company.id } })
+                        router.push({
+                          pathname: "/studios/[slug]",
+                          params: { slug: c.company.slug ?? "" },
+                        })
                       }
                     >
                       {c.company.name}
