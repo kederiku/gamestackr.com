@@ -1,6 +1,5 @@
 from datetime import datetime
 
-from django.core.cache import cache
 from django.db.models import Count, Max, Min, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
@@ -15,7 +14,13 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from streaming.models import Playlist
 
-from .cache import ETagMixin, GAME_YEAR_RANGE_CACHE_KEY, GAME_YEAR_RANGE_TTL
+from .cache import (
+    ETagMixin,
+    GAME_YEAR_RANGE_CACHE_KEY,
+    GAME_YEAR_RANGE_TTL,
+    _safe_cache_get,
+    _safe_cache_set,
+)
 from .filters import CompanyFilter, GameFilter
 from .models import (
     AgeRating,
@@ -188,12 +193,12 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # Cache Redis 1h : les bornes ne changent qu'à l'ajout d'un jeu plus
         # ancien/récent. Browser cache 1h en plus → 1 query DB / 1h / process.
         # Invalidation explicite via signal post_save Game si une frontière bouge.
-        bounds = cache.get(GAME_YEAR_RANGE_CACHE_KEY)
+        bounds = _safe_cache_get(GAME_YEAR_RANGE_CACHE_KEY)
         if bounds is None:
             bounds = Game.objects.aggregate(
                 min=Min("first_release_year"), max=Max("first_release_year")
             )
-            cache.set(GAME_YEAR_RANGE_CACHE_KEY, bounds, timeout=GAME_YEAR_RANGE_TTL)
+            _safe_cache_set(GAME_YEAR_RANGE_CACHE_KEY, bounds, timeout=GAME_YEAR_RANGE_TTL)
         response = Response({"min": bounds["min"], "max": bounds["max"]})
         response["Cache-Control"] = "public, max-age=3600"
         return response

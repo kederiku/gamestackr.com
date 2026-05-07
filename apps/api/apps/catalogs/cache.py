@@ -9,12 +9,46 @@ court-circuite avec 304 (body vide) AVANT de sérialiser, via
 from __future__ import annotations
 
 import hashlib
-from typing import ClassVar
+import logging
+from typing import Any, ClassVar
 
 from django.core.cache import cache
 from django.db.models import Max
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date, quote_etag
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_cache_get(key: str) -> Any:
+    """`cache.get()` qui ne propage pas une panne du backend (Redis down,
+    timeout, etc.). Le cache est best-effort : on retourne None comme si
+    c'était un miss et le caller fallback sur la DB.
+
+    Sans ce wrapper, une coupure Redis ferait planter toutes les requêtes
+    qui passent par le cache (signals invalidation au post_save → pas de
+    save() possible, app entière HS)."""
+    try:
+        return cache.get(key)
+    except Exception as exc:  # noqa: BLE001 — best-effort, log + miss
+        logger.warning("cache.get(%s) failed: %s", key, exc)
+        return None
+
+
+def _safe_cache_set(key: str, value: Any, *, timeout: int | None = None) -> None:
+    """`cache.set()` qui ne propage pas une panne du backend.
+    Cf. `_safe_cache_get` pour la rationale."""
+    try:
+        cache.set(key, value, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001 — best-effort, log + skip
+        logger.warning("cache.set(%s) failed: %s", key, exc)
+
+
+def _safe_cache_delete(key: str) -> None:
+    try:
+        cache.delete(key)
+    except Exception as exc:  # noqa: BLE001 — best-effort, log + skip
+        logger.warning("cache.delete(%s) failed: %s", key, exc)
 
 # Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :
 # Django `cache.get()` retourne None dans les deux cas. On encode None via
@@ -55,23 +89,30 @@ def invalidate_list_etag_cache() -> None:
     (tests) on tombe back sur `cache.clear()` qui purge tout le cache —
     acceptable en tests, et la suppression scoped n'est de toute façon pas
     critique en mode local.
+
+    Best-effort : si Redis tombe, on log et on continue. Sans ça, un Redis
+    HS ferait planter tous les `save()` de modèles catalogs/streaming
+    (ce signal tourne dans le path `post_save`).
     """
-    if hasattr(cache, "delete_pattern"):
-        cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
-    else:  # pragma: no cover — fallback test/LocMem
-        cache.clear()
+    try:
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
+        else:  # pragma: no cover — fallback test/LocMem
+            cache.clear()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("invalidate_list_etag_cache failed: %s", exc)
 
 
 def invalidate_region_groups_cache() -> None:
-    cache.delete(REGION_GROUPS_CACHE_KEY)
+    _safe_cache_delete(REGION_GROUPS_CACHE_KEY)
 
 
 def invalidate_year_range_cache() -> None:
-    cache.delete(GAME_YEAR_RANGE_CACHE_KEY)
+    _safe_cache_delete(GAME_YEAR_RANGE_CACHE_KEY)
 
 
 def invalidate_sitemap_cache() -> None:
-    cache.delete(SITEMAP_CACHE_KEY)
+    _safe_cache_delete(SITEMAP_CACHE_KEY)
 
 
 def get_region_groups_by_hash() -> dict[str, int]:
@@ -79,8 +120,11 @@ def get_region_groups_by_hash() -> dict[str, int]:
 
     Retourne juste les pk (pas les instances) pour rester sérializable dans le
     cache et garder la mémoire bornée même si la table grossit.
+
+    Si Redis est down, `_safe_cache_get` retourne None → fallback DB direct,
+    `_safe_cache_set` no-op → l'app continue de fonctionner (juste plus lente).
     """
-    cached = cache.get(REGION_GROUPS_CACHE_KEY)
+    cached = _safe_cache_get(REGION_GROUPS_CACHE_KEY)
     if cached is not None:
         return cached
 
@@ -97,7 +141,7 @@ def get_region_groups_by_hash() -> dict[str, int]:
     ):
         by_hash.setdefault(hash_, pk)
 
-    cache.set(REGION_GROUPS_CACHE_KEY, by_hash, timeout=_REGION_GROUPS_TTL)
+    _safe_cache_set(REGION_GROUPS_CACHE_KEY, by_hash, timeout=_REGION_GROUPS_TTL)
     return by_hash
 
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
@@ -160,12 +204,12 @@ class ETagMixin:
 
         query = request.META.get("QUERY_STRING", "")
         cache_key = f"{ETAG_LIST_KEY_PREFIX}{self.__class__.__name__}:{query}"
-        cached = cache.get(cache_key)
+        cached = _safe_cache_get(cache_key)
         if cached is not None:
             return None if cached == _NONE_SENTINEL else cached
 
         result = self._compute_list_last_updated(queryset)
-        cache.set(
+        _safe_cache_set(
             cache_key,
             result if result is not None else _NONE_SENTINEL,
             timeout=_LIST_LAST_UPDATED_TTL,

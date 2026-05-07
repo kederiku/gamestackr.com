@@ -21,11 +21,20 @@ from django.test.utils import CaptureQueriesContext
 
 @pytest.fixture(autouse=True)
 def _clear_app_caches():
-    cache.delete(GAME_YEAR_RANGE_CACHE_KEY)
-    cache.delete(SITEMAP_CACHE_KEY)
+    # try/except : un test peut patcher `cache.delete` pour simuler une
+    # panne Redis (cf. test_save_doesnt_break_when_cache_backend_is_down).
+    # Le teardown ne doit pas exploser à cause du patch encore actif.
+    def _safe_delete(key):
+        try:
+            cache.delete(key)
+        except Exception:
+            pass
+
+    _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
+    _safe_delete(SITEMAP_CACHE_KEY)
     yield
-    cache.delete(GAME_YEAR_RANGE_CACHE_KEY)
-    cache.delete(SITEMAP_CACHE_KEY)
+    _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
+    _safe_delete(SITEMAP_CACHE_KEY)
 
 
 @pytest.mark.django_db
@@ -108,3 +117,33 @@ def test_country_change_invalidates_region_groups_cache():
         code="ZZ", defaults={"name": "Zanzibar", "macro_region": "AFRICA"}
     )
     assert cache.get(REGION_GROUPS_CACHE_KEY) is None
+
+
+@pytest.mark.django_db
+def test_save_doesnt_break_when_cache_backend_is_down(monkeypatch, game_witcher_3):
+    """Régression : si Redis est down (`cache.delete_pattern` raise), un save()
+    sur un modèle catalogs/streaming ne doit PAS faire planter l'app. Sans le
+    wrapper `_safe_cache_*`, le signal `post_save` propagerait l'exception et
+    rendrait toute l'app HS pendant une coupure Redis.
+
+    On simule la panne en patchant `cache.delete_pattern` pour qu'elle raise
+    une `ConnectionError` — comportement réel quand Redis est arrêté."""
+    from catalogs.models import Genre
+    from django.core.cache import cache as default_cache
+
+    def boom(*args, **kwargs):
+        raise ConnectionError("simulated redis down")
+
+    # LocMemCache n'a pas `delete_pattern` → on patch `delete` qui est appelé
+    # via `_safe_cache_delete` pour les autres invalidations. Pour le pattern
+    # delete, on patch aussi sur le cache directement.
+    monkeypatch.setattr(default_cache, "delete", boom)
+    if hasattr(default_cache, "delete_pattern"):
+        monkeypatch.setattr(default_cache, "delete_pattern", boom)
+    else:
+        # LocMem n'a pas delete_pattern donc on tombe sur cache.clear() en
+        # fallback dans `invalidate_list_etag_cache` — patch clear aussi.
+        monkeypatch.setattr(default_cache, "clear", boom)
+
+    # Un save() doit passer même avec Redis HS — best-effort sur l'invalidation.
+    Genre.objects.create(name="Test Resilience")  # déclenche post_save signal

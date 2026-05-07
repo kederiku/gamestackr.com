@@ -19,12 +19,16 @@ from xml.sax.saxutils import escape
 
 from catalogs.models import Company, Franchise, Game, Genre, Platform, Tag
 from django.conf import settings
-from django.core.cache import cache
 from django.db.models import Count
 from django.http import HttpResponse
 from streaming.models import Creator
 
-from .cache import SITEMAP_CACHE_KEY, SITEMAP_TTL
+from .cache import (
+    SITEMAP_CACHE_KEY,
+    SITEMAP_TTL,
+    _safe_cache_get,
+    _safe_cache_set,
+)
 
 
 def _url_entry(loc: str, lastmod: str | None, changefreq: str, priority: str) -> str:
@@ -154,10 +158,10 @@ def sitemap_view(_request) -> HttpResponse:
     Invalidation par signal sur tout changement catalogs/streaming
     (cf. signals._invalidate_sitemap_on_catalog_change).
     """
-    body = cache.get(SITEMAP_CACHE_KEY)
+    body = _safe_cache_get(SITEMAP_CACHE_KEY)
     if body is None:
         body = _build_sitemap_xml()
-        cache.set(SITEMAP_CACHE_KEY, body, timeout=SITEMAP_TTL)
+        _safe_cache_set(SITEMAP_CACHE_KEY, body, timeout=SITEMAP_TTL)
 
     response = HttpResponse(body, content_type="application/xml; charset=utf-8")
     # Cache 1h navigateur/CDN : le client peut servir sans round-trip pendant
