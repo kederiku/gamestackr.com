@@ -83,15 +83,16 @@ def test_sitemap_includes_taxonomy_hub_urls(
 
 @pytest.mark.django_db
 def test_sitemap_includes_index_pages(api_client):
-    """Les pages d'index (/genres, /franchises, /tags, /studios) doivent
-    figurer dans le sitemap pour permettre aux bots de découvrir tous les
-    hubs en 1 click."""
+    """Les pages d'index (/genres, /franchises, /tags, /studios, /platforms)
+    doivent figurer dans le sitemap pour permettre aux bots de découvrir
+    tous les hubs en 1 click."""
     response = api_client.get("/sitemap.xml")
     body = response.content.decode("utf-8")
     assert "<loc>https://gamestackr.com/genres</loc>" in body
     assert "<loc>https://gamestackr.com/franchises</loc>" in body
     assert "<loc>https://gamestackr.com/tags</loc>" in body
     assert "<loc>https://gamestackr.com/studios</loc>" in body
+    assert "<loc>https://gamestackr.com/platforms</loc>" in body
 
 
 @pytest.mark.django_db

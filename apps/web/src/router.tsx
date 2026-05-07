@@ -28,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "franchises", lazy: lazyDefault(() => import("@/routes/franchises")) },
       { path: "tags", lazy: lazyDefault(() => import("@/routes/tags")) },
       { path: "studios", lazy: lazyDefault(() => import("@/routes/studios")) },
+      { path: "platforms", lazy: lazyDefault(() => import("@/routes/platforms")) },
       // Hubs taxonomies — 1 page indexable par slug (SEO maillage interne).
       { path: "genres/:slug", lazy: lazyDefault(() => import("@/routes/genres.$slug")) },
       {

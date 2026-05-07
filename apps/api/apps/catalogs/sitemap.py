@@ -46,7 +46,7 @@ def _build_sitemap_xml() -> str:
     # Index taxonomies — pages-mères qui listent toutes les entrées d'une
     # taxonomy. Donnent aux bots un point d'entrée pour découvrir tous les
     # hubs en 1 click.
-    for path in ("/genres", "/franchises", "/tags", "/studios"):
+    for path in ("/genres", "/franchises", "/tags", "/studios", "/platforms"):
         entries.append(_url_entry(f"{base}{path}", None, "weekly", "0.7"))
 
     # Fiches jeu (~175 entries dans le dataset actuel ; pas de pagination
