@@ -24,9 +24,12 @@ interface BreadcrumbsProps {
  * Le dernier item est rendu avec `aria-current="page"` et sans `<Link>`.
  *
  * UX :
+ * - Conteneur "pill" frosted glass (bg-elevated semi-transparent + ring) qui
+ *   délimite visuellement le breadcrumb du contenu autour. Évite l'effet
+ *   "texte orphelin" sur les pages avec un hero juste en dessous.
  * - Le 1er crumb pointant sur "/" reçoit une icône Maison (compact + iconique).
- * - Hover : underline avec offset (Apple/Linear-like).
- * - Truncation par item (max-w-[200px]) : un nom de franchise long ne casse
+ * - Hover : underline avec offset.
+ * - Truncation par item (max-w-[220px]) : un nom de franchise long ne casse
  *   pas le layout responsive.
  */
 export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
@@ -34,9 +37,9 @@ export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
   return (
     <nav
       aria-label="Fil d'Ariane"
-      className={`mx-auto max-w-7xl px-4 pt-5 pb-1 sm:px-6 lg:px-8 ${className}`}
+      className={`mx-auto max-w-7xl px-4 pt-5 pb-4 sm:px-6 lg:px-8 ${className}`}
     >
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-text-muted text-xs sm:text-sm">
+      <ol className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-full bg-bg-elevated/50 px-3.5 py-1.5 text-text-muted text-xs shadow-sm ring-1 ring-bg-divider/40 backdrop-blur-md sm:text-sm">
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           const isHomeLink = i === 0 && item.path === "/";
@@ -46,14 +49,14 @@ export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
                 {isLast || !item.path ? (
                   <span
                     aria-current={isLast ? "page" : undefined}
-                    className="block max-w-[220px] truncate font-medium text-text"
+                    className="block max-w-[220px] truncate px-1 py-0.5 font-medium text-text"
                   >
                     {item.name}
                   </span>
                 ) : (
                   <Link
                     to={item.path}
-                    className="flex max-w-[220px] items-center gap-1.5 truncate rounded-md px-1 py-0.5 text-text-muted decoration-text-dim/40 underline-offset-4 transition-colors hover:bg-bg-elevated/40 hover:text-text hover:underline"
+                    className="flex max-w-[220px] items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-text-muted decoration-text-dim/40 underline-offset-4 transition-colors hover:bg-bg-chip hover:text-text"
                   >
                     {isHomeLink ? (
                       <House
@@ -68,7 +71,10 @@ export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
                 )}
               </li>
               {!isLast ? (
-                <li aria-hidden="true" className="flex shrink-0 items-center text-text-dim/50">
+                <li
+                  aria-hidden="true"
+                  className="flex shrink-0 items-center px-0.5 text-text-dim/50"
+                >
                   <ChevronRight size={14} strokeWidth={1.5} />
                 </li>
               ) : null}
