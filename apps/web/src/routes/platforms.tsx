@@ -41,7 +41,7 @@ export default function PlatformsIndexRoute() {
       if (!buckets.has(key)) {
         buckets.set(key, {
           id: key,
-          name: p.manufacturer?.name ?? "Sans constructeur",
+          name: p.manufacturer?.name ?? "Autres",
           slug: p.manufacturer?.slug ?? null,
           platforms: [],
         });
@@ -52,8 +52,8 @@ export default function PlatformsIndexRoute() {
     // Tri à 2 niveaux :
     // 1. Plateformes dans chaque groupe : release_year DESC (plus récent en haut)
     //    avec fallback sur le name pour les plateformes sans année connue.
-    // 2. Groupes : par nom alpha, MAIS le bucket "Sans constructeur"
-    //    rejeté en fin de liste (UX : les marques connues d'abord).
+    // 2. Groupes : par nom alpha, MAIS le bucket "Autres" (plateformes
+    //    sans manufacturer connu, ex: PC) rejeté en fin de liste.
     for (const g of buckets.values()) {
       g.platforms.sort((a, b) => {
         const yearDiff = (b.release_year ?? 0) - (a.release_year ?? 0);

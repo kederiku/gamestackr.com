@@ -42,7 +42,7 @@ export default function PlatformsIndexScreen() {
       if (!buckets.has(key)) {
         buckets.set(key, {
           id: key,
-          name: p.manufacturer?.name ?? "Sans constructeur",
+          name: p.manufacturer?.name ?? "Autres",
           slug: p.manufacturer?.slug ?? null,
           platforms: [],
         });
