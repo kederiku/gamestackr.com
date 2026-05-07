@@ -24,7 +24,9 @@ export function TabAbout({ game }: TabAboutProps) {
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const publishers = (game.companies ?? []).filter((c) => c.role === "PUBLISHER");
 
-  const allTags = (game.tags ?? []).map((t) => ({ id: t.id, label: t.name }));
+  // On garde le slug pour les hub URLs `/<taxonomy>/<slug>` (canoniques SEO).
+  // Le slug est exposé par tous les serializers list/mini de taxonomies.
+  const allTags = (game.tags ?? []).map((t) => ({ id: t.id, slug: t.slug, label: t.name }));
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAGS_COLLAPSED_LIMIT);
   const hiddenTagsCount = allTags.length - visibleTags.length;
 
@@ -32,13 +34,13 @@ export function TabAbout({ game }: TabAboutProps) {
     <div className="space-y-5">
       <ChipsSection
         title="Genres"
-        items={(game.genres ?? []).map((g) => ({ id: g.id, label: g.name }))}
-        getHref={(g) => `/browse?genre=${g.id}`}
+        items={(game.genres ?? []).map((g) => ({ id: g.id, label: g.name, slug: g.slug }))}
+        getHref={(g) => `/genres/${g.slug}`}
       />
       <ChipsSection
         title="Franchise"
-        items={(game.franchises ?? []).map((f) => ({ id: f.id, label: f.name }))}
-        getHref={(f) => `/browse?franchise=${f.id}`}
+        items={(game.franchises ?? []).map((f) => ({ id: f.id, label: f.name, slug: f.slug }))}
+        getHref={(f) => `/franchises/${f.slug}`}
       />
       {allTags.length > 0 ? (
         <section>
@@ -47,7 +49,7 @@ export function TabAbout({ game }: TabAboutProps) {
           </h2>
           <div className="flex flex-wrap gap-2">
             {visibleTags.map((t) => (
-              <Chip key={t.id} label={t.label} to={`/browse?tag=${t.id}`} />
+              <Chip key={t.id} label={t.label} to={`/tags/${t.slug}`} />
             ))}
             {hiddenTagsCount > 0 ? (
               <Chip
@@ -79,7 +81,7 @@ export function TabAbout({ game }: TabAboutProps) {
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
                     <Link
-                      to={`/browse?studio=${c.company.id}`}
+                      to={`/studios/${c.company.slug}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}
@@ -96,7 +98,7 @@ export function TabAbout({ game }: TabAboutProps) {
                   <span key={c.company.id}>
                     {i > 0 ? ", " : null}
                     <Link
-                      to={`/browse?studio=${c.company.id}`}
+                      to={`/studios/${c.company.slug}`}
                       className="text-text hover:underline"
                     >
                       {c.company.name}

@@ -21,6 +21,18 @@ export const router = createBrowserRouter([
       { path: "browse", lazy: lazyDefault(() => import("@/routes/browse")) },
       { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
       { path: "creators/:slug", lazy: lazyDefault(() => import("@/routes/creators.$slug")) },
+      // Hubs taxonomies — 1 page indexable par slug (SEO maillage interne).
+      { path: "genres/:slug", lazy: lazyDefault(() => import("@/routes/genres.$slug")) },
+      {
+        path: "franchises/:slug",
+        lazy: lazyDefault(() => import("@/routes/franchises.$slug")),
+      },
+      { path: "tags/:slug", lazy: lazyDefault(() => import("@/routes/tags.$slug")) },
+      { path: "studios/:slug", lazy: lazyDefault(() => import("@/routes/studios.$slug")) },
+      {
+        path: "platforms/:slug",
+        lazy: lazyDefault(() => import("@/routes/platforms.$slug")),
+      },
       {
         path: "playlists/:id/videos/:youtubeId",
         lazy: lazyDefault(() => import("@/routes/playlists.$id.videos.$youtubeId")),

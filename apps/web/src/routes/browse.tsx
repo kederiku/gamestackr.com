@@ -182,7 +182,7 @@ export default function BrowseRoute() {
                   {genres.map((g) => (
                     <li key={g.id}>
                       <Link
-                        to={`/browse?genre=${g.id}`}
+                        to={`/genres/${g.slug}`}
                         className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
                       >
                         {g.name}
@@ -201,7 +201,7 @@ export default function BrowseRoute() {
                   {tags.map((t) => (
                     <li key={t.id}>
                       <Link
-                        to={`/browse?tag=${t.id}`}
+                        to={`/tags/${t.slug}`}
                         className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
                       >
                         {t.name}

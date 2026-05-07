@@ -68,7 +68,8 @@ export function Footer() {
             </ul>
           </nav>
 
-          {/* Consoles courantes — raccourcis cross-page vers /browse?platform=N */}
+          {/* Consoles courantes — raccourcis cross-page vers les pages hub
+              `/platforms/<slug>` (canoniques SEO, indexables séparément). */}
           {latestPerManufacturer.length > 0 ? (
             <nav aria-label="Explorer par console">
               <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
@@ -78,7 +79,7 @@ export function Footer() {
                 {latestPerManufacturer.map((p) => (
                   <li key={p.id}>
                     <Link
-                      to={`/browse?platform=${p.id}`}
+                      to={`/platforms/${p.slug}`}
                       className="text-sm text-text-muted transition-colors hover:text-text"
                     >
                       {p.name}

@@ -1,0 +1,190 @@
+import { type Game, requireSlug } from "@gamestackr/api-client";
+import { PackageX } from "lucide-react";
+import type { ReactNode } from "react";
+import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { EmptyState } from "@/components/EmptyState";
+import { GameCardGrid } from "@/components/GameCardGrid";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { StructuredData } from "@/components/StructuredData";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
+
+interface TaxonomyHubPageProps {
+  /** Slug courant (sert juste pour la canonical URL côté useDocumentMeta). */
+  slug: string;
+  /** Type d'entité — utilisé pour le path de breadcrumb intermédiaire et le label. */
+  taxonomyKind: "genres" | "franchises" | "tags" | "studios" | "platforms";
+  /** Le nom affiché en H1 et title. */
+  name: string | undefined;
+  /** Description optionnelle (champ `description` du modèle ou copy custom). */
+  description?: string | null;
+  /** Compteur affiché sous le titre — "52 jeux", "3 jeux", etc. */
+  gamesCount?: number;
+  /** Subtitle alternatif si on veut surcharger le compteur (ex: "Studio basé à Tokyo"). */
+  subtitle?: string;
+  /** Liste des jeux à afficher. */
+  games: Game[];
+  /** États du fetch parent. */
+  isLoading: boolean;
+  isError: boolean;
+  /** Slot pour ajouter un bloc custom (ex: avatar studio, drapeau plateforme). */
+  headerExtra?: ReactNode;
+}
+
+const KIND_LABELS: Record<TaxonomyHubPageProps["taxonomyKind"], string> = {
+  genres: "Genre",
+  franchises: "Franchise",
+  tags: "Tag",
+  studios: "Studio",
+  platforms: "Plateforme",
+};
+
+const KIND_INDEX_LABELS: Record<TaxonomyHubPageProps["taxonomyKind"], string> = {
+  genres: "Genres",
+  franchises: "Franchises",
+  tags: "Tags",
+  studios: "Studios",
+  platforms: "Plateformes",
+};
+
+const SITE_URL = "https://gamestackr.com";
+
+/**
+ * Page hub réutilisable pour les taxonomies (Genre, Franchise, Tag, Studio,
+ * Platform). Sert :
+ * - 1 page indexable par slug avec title/description/H1 spécifiques
+ * - Breadcrumbs visibles + JSON-LD pour les Rich Results SERP
+ * - JSON-LD CollectionPage liant les jeux du catalogue
+ * - Le grid des jeux filtrés par cette taxonomy
+ *
+ * Le maillage interne est dense : chaque GameCard linke vers /games/<slug>,
+ * Google découvre les fiches via cette page.
+ */
+export function TaxonomyHubPage({
+  slug,
+  taxonomyKind,
+  name,
+  description,
+  gamesCount,
+  subtitle,
+  games,
+  isLoading,
+  isError,
+  headerExtra,
+}: TaxonomyHubPageProps) {
+  const kindLabel = KIND_LABELS[taxonomyKind];
+  const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
+  const canonicalPath = `/${taxonomyKind}/${slug}`;
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+
+  // Description à exposer aux moteurs : si la description du modèle est vide,
+  // on fabrique une copie générique à partir du nom + count. Évite les
+  // duplicates content "Description vide" dans les SERP.
+  const seoDescription =
+    description && description.trim().length > 0
+      ? description
+      : gamesCount && gamesCount > 0
+        ? `Tous les jeux ${kindLabel.toLowerCase()} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
+        : `Découvrez les jeux ${kindLabel.toLowerCase()} ${name} sur Gamestackr.`;
+
+  useDocumentMeta({
+    title: name ? `${name} — ${kindLabel}` : undefined,
+    description: name ? seoDescription : undefined,
+    canonicalUrl,
+    ogType: "website",
+  });
+
+  if (isLoading) {
+    return <LoadingSpinner size="lg" fullHeight />;
+  }
+
+  if (isError || !name) {
+    return (
+      <EmptyState
+        icon={PackageX}
+        title="Page introuvable"
+        description="Cette taxonomy n'existe pas ou a été retirée."
+        fullHeight
+      />
+    );
+  }
+
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: "Accueil", path: "/" },
+    { name: "Explorer", path: "/browse" },
+    { name: indexLabel, path: `/${taxonomyKind}` },
+    { name },
+  ];
+
+  // CollectionPage JSON-LD : signale aux moteurs qu'on liste un ensemble de
+  // VideoGame liés à cette taxonomy. Combine bien avec BreadcrumbList.
+  const collectionSchema = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name,
+    description: seoDescription,
+    url: canonicalUrl,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: games.length,
+      itemListElement: games.slice(0, 20).map((g, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${SITE_URL}/games/${requireSlug(g)}`,
+        name: g.name,
+      })),
+    },
+  };
+
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: breadcrumbs.map((b, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: b.name,
+      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
+    })),
+  };
+
+  return (
+    <div className="pb-12">
+      <StructuredData data={collectionSchema} />
+      <StructuredData data={breadcrumbSchema} />
+      <Breadcrumbs items={breadcrumbs} />
+
+      <header className="mx-auto max-w-7xl px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+        {headerExtra ? <div className="mb-4">{headerExtra}</div> : null}
+        <p className="font-semibold text-accent-to text-xs uppercase tracking-wider">
+          {kindLabel}
+        </p>
+        <h1 className="mt-1 font-bold text-3xl text-text sm:text-4xl">{name}</h1>
+        {subtitle ? (
+          <p className="mt-2 text-sm text-text-muted">{subtitle}</p>
+        ) : gamesCount !== undefined ? (
+          <p className="mt-2 text-sm text-text-muted">
+            {gamesCount} jeu{gamesCount > 1 ? "x" : ""}
+          </p>
+        ) : null}
+        {description && description.trim().length > 0 ? (
+          <p className="mt-4 max-w-3xl text-sm text-text-muted leading-relaxed">{description}</p>
+        ) : null}
+      </header>
+
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {games.length === 0 ? (
+          <EmptyState
+            icon={PackageX}
+            title="Aucun jeu pour le moment"
+            description={`Pas encore de jeu rattaché à ce ${kindLabel.toLowerCase()}.`}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {games.map((g) => (
+              <GameCardGrid key={g.id} slug={requireSlug(g)} name={g.name} assets={g.assets} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
