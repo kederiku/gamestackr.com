@@ -6,20 +6,21 @@ le contenu sans crawler le SPA en JS.
 
 URLs déclarées :
 - Routes statiques : `/`, `/browse`
-- `/games/{slug}` pour chaque Game (lastmod = updated_at)
-- `/creators/{slug}` pour chaque Creator (lastmod = updated_at)
-- `/browse?tag={id}` pour chaque Tag (lastmod = max(games.updated_at)
-  associés au tag)
+- `/games/{slug}` pour chaque Game
+- `/creators/{slug}` pour chaque Creator
+- `/genres/{slug}`, `/franchises/{slug}`, `/tags/{slug}` pour chaque taxonomy
+- `/studios/{slug}` pour chaque Company avec au moins un jeu rattaché
+- `/platforms/{slug}` pour chaque Platform avec au moins un jeu rattaché
 
-Format conforme à la spec sitemaps.org. Cache HTTP 1h côté CDN/navigateur
-pour ne pas regen à chaque crawl.
+Format conforme à la spec sitemaps.org. Cache Redis 24h + HTTP 1h.
 """
 
 from xml.sax.saxutils import escape
 
-from catalogs.models import Game, Tag
+from catalogs.models import Company, Franchise, Game, Genre, Platform, Tag
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Count
 from django.http import HttpResponse
 from streaming.models import Creator
 
@@ -65,13 +66,69 @@ def _build_sitemap_xml() -> str:
             )
         )
 
-    # Browse filtré par tag — donne aux bots des landing pages thématiques.
-    for tag in Tag.objects.only("id", "updated_at").iterator():
+    # Pages hub par taxonomy (`/genres/<slug>`, etc.) — landing pages
+    # thématiques canoniques, indexables séparément. On ne liste que celles
+    # qui ont au moins 1 jeu rattaché : sinon 1 page hub vide indexée n'apporte
+    # rien et dilue le crawl budget.
+    for genre in Genre.objects.only("slug", "updated_at").iterator():
         entries.append(
             _url_entry(
-                f"{base}/browse?tag={tag.id}",
+                f"{base}/genres/{genre.slug}",
+                genre.updated_at.date().isoformat(),
+                "weekly",
+                "0.6",
+            )
+        )
+
+    for franchise in Franchise.objects.only("slug", "updated_at").iterator():
+        entries.append(
+            _url_entry(
+                f"{base}/franchises/{franchise.slug}",
+                franchise.updated_at.date().isoformat(),
+                "weekly",
+                "0.6",
+            )
+        )
+
+    for tag in Tag.objects.only("slug", "updated_at").iterator():
+        entries.append(
+            _url_entry(
+                f"{base}/tags/{tag.slug}",
                 tag.updated_at.date().isoformat(),
                 "weekly",
+                "0.5",
+            )
+        )
+
+    # Studios / plateformes : on filtre celles avec ≥1 jeu via Count, sinon
+    # on indexerait des pages vides (Company seedée pour future utilisation,
+    # Platform sans release encore référencée, etc.).
+    for company in (
+        Company.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
+        entries.append(
+            _url_entry(
+                f"{base}/studios/{company.slug}",
+                company.updated_at.date().isoformat(),
+                "monthly",
+                "0.5",
+            )
+        )
+
+    for platform in (
+        Platform.objects.only("slug", "updated_at")
+        .annotate(n=Count("releases"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
+        entries.append(
+            _url_entry(
+                f"{base}/platforms/{platform.slug}",
+                platform.updated_at.date().isoformat(),
+                "monthly",
                 "0.5",
             )
         )

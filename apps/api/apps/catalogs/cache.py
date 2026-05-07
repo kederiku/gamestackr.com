@@ -108,7 +108,9 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #        first_release_year / parent_game dans GameSerializer.
 #   v4 → ajout Platform.release_year dans PlatformSerializer.
 #   v5 → drop `description` des serializers Genre/Franchise/Tag/Company.
-_CACHE_VERSION = 5
+#   v6 → ajout `*DetailSerializer` (description + games_count) sur retrieve
+#        des taxonomies pour les pages hub `/genres/<slug>` etc.
+_CACHE_VERSION = 6
 
 
 def _etag_from_parts(*parts: object) -> str:

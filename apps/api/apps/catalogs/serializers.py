@@ -29,14 +29,22 @@ def _absolute(request, url: str | None) -> str | None:
     return request.build_absolute_uri(url) if request else url
 
 
-# Les serializers de taxonomies n'exposent pas `description` (TextField) :
-# le frontend (web + mobile) ne lit que `name` / `slug` pour les chips, filtres
-# et autocompletes — pas de page détail dédiée par taxonomy. Économise ~5-50
-# chars × N items × N requests sur les pages browse / detail (via prefetch).
+# Les serializers list-only des taxonomies sont volontairement minimalistes :
+# le frontend ne lit que `name` / `slug` pour les chips, filtres, autocompletes.
+# La forme detail (`*DetailSerializer`) ajoute `description` + `games_count`
+# pour les pages hub `/genres/<slug>`, `/franchises/<slug>`, etc.
 class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
         fields = ("id", "name", "slug")
+
+
+class GenreDetailSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Genre
+        fields = ("id", "name", "slug", "description", "games_count")
 
 
 class FranchiseSerializer(serializers.ModelSerializer):
@@ -45,16 +53,40 @@ class FranchiseSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug")
 
 
+class FranchiseDetailSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Franchise
+        fields = ("id", "name", "slug", "description", "games_count")
+
+
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
         fields = ("id", "name", "slug")
 
 
+class TagDetailSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Tag
+        fields = ("id", "name", "slug", "description", "games_count")
+
+
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
         fields = ("id", "name", "slug")
+
+
+class CompanyDetailSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Company
+        fields = ("id", "name", "slug", "description", "games_count")
 
 
 class CompanyMiniSerializer(serializers.ModelSerializer):
@@ -71,6 +103,25 @@ class PlatformSerializer(serializers.ModelSerializer):
     class Meta:
         model = Platform
         fields = ("id", "name", "slug", "abbreviation", "manufacturer", "release_year")
+
+
+class PlatformDetailSerializer(serializers.ModelSerializer):
+    """Detail pour la page hub `/platforms/<slug>` : ajoute le compteur."""
+
+    manufacturer = CompanyMiniSerializer(read_only=True)
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Platform
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "abbreviation",
+            "manufacturer",
+            "release_year",
+            "games_count",
+        )
 
 
 class PlatformMiniSerializer(serializers.ModelSerializer):

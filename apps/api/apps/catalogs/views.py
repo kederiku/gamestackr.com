@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from django.core.cache import cache
-from django.db.models import Max, Min, Q, QuerySet
+from django.db.models import Count, Max, Min, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
@@ -35,16 +35,21 @@ from .models import (
 from .pagination import GameCursorPagination, TaxonomyPagination
 from .serializers import (
     AgeRatingSerializer,
+    CompanyDetailSerializer,
     CompanySerializer,
     ContentDescriptorSerializer,
     CountrySerializer,
+    FranchiseDetailSerializer,
     FranchiseSerializer,
     GameDetailSerializer,
     GameListSerializer,
     GameReleaseByBarcodeSerializer,
+    GenreDetailSerializer,
     GenreSerializer,
+    PlatformDetailSerializer,
     PlatformSerializer,
     RegionGroupSerializer,
+    TagDetailSerializer,
     TagSerializer,
 )
 
@@ -61,11 +66,34 @@ class _ReadOnlySlugViewSet(
 
 class _TaxonomyViewSet(_ReadOnlySlugViewSet):
     """Genres / franchises / tags / companies / platforms / ratings / descriptors :
-    peu de churn, cache long, page size large."""
+    peu de churn, cache long, page size large.
+
+    Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+    forme enrichie sur l'action retrieve (description + games_count) — sert les
+    pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+    économiser le payload sur les autocompletes / chips.
+    """
 
     pagination_class = TaxonomyPagination
     cache_max_age = 300
     cache_swr = 3600
+    # Override-able par sous-classe ; si None, retrieve utilise serializer_class.
+    detail_serializer_class: type[serializers.Serializer] | None = None
+    # Lookup M2M reverse name pour annoter `games_count` sur retrieve. Genre →
+    # `games`, Tag → `games`, Company → `games` (via GameCompany), etc.
+    # On laisse vide → pas d'annotation.
+    games_relation: str = ""
+
+    def get_serializer_class(self) -> type[serializers.Serializer]:
+        if self.action == "retrieve" and self.detail_serializer_class is not None:
+            return self.detail_serializer_class
+        return self.serializer_class
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.action == "retrieve" and self.games_relation:
+            qs = qs.annotate(games_count=Count(self.games_relation, distinct=True))
+        return qs
 
 
 class GameViewSet(_ReadOnlySlugViewSet):
@@ -211,21 +239,32 @@ class GameViewSet(_ReadOnlySlugViewSet):
 class GenreViewSet(_TaxonomyViewSet):
     queryset = Genre.objects.all()
     serializer_class = GenreSerializer
+    detail_serializer_class = GenreDetailSerializer
+    games_relation = "games"
 
 
 class FranchiseViewSet(_TaxonomyViewSet):
     queryset = Franchise.objects.all()
     serializer_class = FranchiseSerializer
+    detail_serializer_class = FranchiseDetailSerializer
+    games_relation = "games"
 
 
 class TagViewSet(_TaxonomyViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
+    detail_serializer_class = TagDetailSerializer
+    games_relation = "games"
 
 
 class CompanyViewSet(_TaxonomyViewSet):
     queryset = Company.objects.all()
     serializer_class = CompanySerializer
+    detail_serializer_class = CompanyDetailSerializer
+    # `games` sur Company = related_name de la FK GameCompany.company → des doublons
+    # possibles (un studio à plusieurs rôles sur le même jeu). On compte les jeux
+    # distincts, pas les rôles.
+    games_relation = "games__game"
     # Autocomplete browse : `/v1/companies/?search=from` → matche FromSoftware,
     # FromSoftware Inc, etc. SearchFilter de DRF fait du icontains par défaut.
     filter_backends = (DjangoFilterBackend, SearchFilter)
@@ -235,6 +274,10 @@ class CompanyViewSet(_TaxonomyViewSet):
 class PlatformViewSet(_TaxonomyViewSet):
     queryset = Platform.objects.select_related("manufacturer").all()
     serializer_class = PlatformSerializer
+    detail_serializer_class = PlatformDetailSerializer
+    # Platform.games via release_set → on compte les jeux distincts qui ont
+    # au moins une release sur cette plateforme.
+    games_relation = "releases__game"
 
 
 class AgeRatingViewSet(_TaxonomyViewSet):
