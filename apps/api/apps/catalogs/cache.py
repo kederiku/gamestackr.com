@@ -26,6 +26,12 @@ _NONE_SENTINEL = "__none__"
 # d'invalidation puissent purger tout le bucket d'un coup.
 ETAG_LIST_KEY_PREFIX = "etag:list:"
 
+# Cache de la map {countries_hash: RegionGroup.pk} pour résoudre en O(1) le
+# `matching_group` d'une release sans charger toute la table à chaque
+# sérialisation. Invalidé par signal sur post_save / m2m_changed de RegionGroup.
+REGION_GROUPS_CACHE_KEY = "region_groups:by_hash"
+_REGION_GROUPS_TTL = 3600  # 1h — la table est quasi statique (admin-driven)
+
 
 def invalidate_list_etag_cache() -> None:
     """Purge toutes les entrées `etag:list:*` du cache.
@@ -43,6 +49,37 @@ def invalidate_list_etag_cache() -> None:
         cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
     else:  # pragma: no cover — fallback test/LocMem
         cache.clear()
+
+
+def invalidate_region_groups_cache() -> None:
+    cache.delete(REGION_GROUPS_CACHE_KEY)
+
+
+def get_region_groups_by_hash() -> dict[str, int]:
+    """Map {countries_hash → RegionGroup.pk}, cachée en Redis.
+
+    Retourne juste les pk (pas les instances) pour rester sérializable dans le
+    cache et garder la mémoire bornée même si la table grossit.
+    """
+    cached = cache.get(REGION_GROUPS_CACHE_KEY)
+    if cached is not None:
+        return cached
+
+    # Import local pour éviter le cycle catalogs.cache → catalogs.models → ...
+    from .models import RegionGroup
+
+    by_hash: dict[str, int] = {}
+    # On préfère les groupes avec un drapeau dédié pour le tie-break (-flag),
+    # puis tri alpha. setdefault → premier gagnant en cas de doublon de hash.
+    for pk, hash_ in (
+        RegionGroup.objects.exclude(countries_hash="")
+        .order_by("-flag", "name")
+        .values_list("pk", "countries_hash")
+    ):
+        by_hash.setdefault(hash_, pk)
+
+    cache.set(REGION_GROUPS_CACHE_KEY, by_hash, timeout=_REGION_GROUPS_TTL)
+    return by_hash
 
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé

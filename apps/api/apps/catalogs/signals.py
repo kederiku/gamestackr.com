@@ -14,7 +14,7 @@ from django.db.models.signals import m2m_changed, post_delete, post_save, pre_sa
 from django.dispatch import receiver
 
 from . import image_processing
-from .cache import invalidate_list_etag_cache
+from .cache import invalidate_list_etag_cache, invalidate_region_groups_cache
 from .models import Asset, GameRelease, RegionGroup, ReleaseAsset, asset_storage
 
 
@@ -74,6 +74,16 @@ def _region_group_m2m_hash(sender, instance: RegionGroup, action: str, **kwargs)
     new_hash = instance.compute_countries_hash()
     RegionGroup.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
     instance.countries_hash = new_hash
+    invalidate_region_groups_cache()
+
+
+@receiver(post_save, sender=RegionGroup)
+@receiver(post_delete, sender=RegionGroup)
+def _region_group_invalidate_cache(sender, **kwargs) -> None:
+    """Tout changement (création / rename / flag swap / delete) sur un RegionGroup
+    purge le cache global des hashes pour que la résolution `matching_group` voie
+    immédiatement le nouvel état."""
+    invalidate_region_groups_cache()
 
 
 # ---------------------------------------------------------------------------

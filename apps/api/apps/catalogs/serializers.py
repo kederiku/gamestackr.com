@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
+from .cache import get_region_groups_by_hash
 from .image_processing import ASSET_VARIANT_FORMATS, variant_path
 from .models import (
     AgeRating,
@@ -262,24 +263,28 @@ class GameReleaseNestedSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(RegionGroupMiniSerializer(allow_null=True))
     def get_matching_group(self, obj: GameRelease):
-        """Cache les groupes par hash dans le contexte de sérialisation pour
-        éviter N requêtes DB sur une fiche game avec plusieurs releases.
+        """Résolution O(1) hash → group via cache Redis partagé (cf. cache.py).
 
-        La résolution unitaire est portée par `GameRelease.get_matching_region_group()`,
-        on l'utilise ici juste pour le warmup du cache (premier appel).
+        La map est cachée 1h et invalidée par signal sur RegionGroup. Pour la
+        sérialisation : 1 query (fetch du group par pk, re-utilisé dans le
+        contexte) au lieu de N par release.
         """
         if obj.is_worldwide or not obj.countries_hash:
             return None
-        groups_by_hash = self.context.get("_region_groups_by_hash")
-        if groups_by_hash is None:
-            groups_by_hash = {}
-            for group in RegionGroup.objects.exclude(countries_hash="").order_by("-flag", "name"):
-                groups_by_hash.setdefault(group.countries_hash, group)
-            self.context["_region_groups_by_hash"] = groups_by_hash
-
-        group = groups_by_hash.get(obj.countries_hash)
-        if not group:
+        groups_by_hash = get_region_groups_by_hash()
+        group_pk = groups_by_hash.get(obj.countries_hash)
+        if not group_pk:
             return None
+        # Cache local au context pour éviter 1 query par release pointant sur
+        # le même group dans la même requête (cas typique : 5 releases EU sur
+        # une fiche game → 1 fetch au lieu de 5).
+        groups_in_context = self.context.setdefault("_region_groups_by_pk", {})
+        group = groups_in_context.get(group_pk)
+        if group is None:
+            group = RegionGroup.objects.filter(pk=group_pk).first()
+            if group is None:
+                return None
+            groups_in_context[group_pk] = group
         return RegionGroupMiniSerializer(group, context=self.context).data
 
 
