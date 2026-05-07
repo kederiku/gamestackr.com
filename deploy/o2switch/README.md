@@ -95,7 +95,7 @@ DJANGO_DEBUG             False
 DJANGO_SECRET_KEY        <générer 50+ chars : python3 -c "import secrets; print(secrets.token_urlsafe(50))">
 DJANGO_ALLOWED_HOSTS     api.gamestackr.com
 DATABASE_URL             mysql://<USER>_gs:<password>@localhost:3306/<USER>_gamestackr
-REDIS_URL                redis://localhost:6379/0
+REDIS_URL                redis://:<password>@localhost:6379/0
 CORS_ALLOWED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com
 CSRF_TRUSTED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com,https://api.gamestackr.com
 YOUTUBE_API_KEY          <votre clé Google Cloud, ou laisser vide>
@@ -104,11 +104,30 @@ SENTRY_ENVIRONMENT       production
 ```
 
 > **Redis** : utilisé pour le cache Django (DRF throttle storage cross-process,
-> ETag store futur). o2switch fournit Redis 8 — vérifier le mode actif :
-> - **Port-based** (défaut récent) : `redis://localhost:6379/0`
-> - **Socket-based** (selon offre/zone) : `unix:///home/<USER>/.redis/redis.sock?db=0`
+> ETag store, sitemap, etc.). o2switch fournit Redis 8 avec **authentification
+> par mot de passe** (récupérable dans cPanel → *Bases de données → Redis*).
 >
-> Tester depuis SSH : `redis-cli ping` (port) ou `redis-cli -s ~/.redis/redis.sock ping`.
+> Format `REDIS_URL` :
+> - **Port-based** (défaut récent) : `redis://:<password>@localhost:6379/0`
+> - **Socket-based** (selon offre/zone) : `unix://:<password>@/home/<USER>/.redis/redis.sock?db=0`
+>
+> Le `:` avant `<password>` est obligatoire (Redis < 6 n'a pas de username,
+> juste un password). Si le mot de passe contient des caractères spéciaux
+> (`@`, `:`, `/`, `?`, `#`, `+`, espace…), il faut **URL-encoder** :
+>
+> ```bash
+> python3 -c "import urllib.parse; print(urllib.parse.quote('PASSWORD_BRUT', safe=''))"
+> ```
+>
+> Format UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) → pas d'encoding requis,
+> les hex et `-` sont déjà URL-safe.
+>
+> Tester depuis SSH :
+> ```bash
+> redis-cli -a 'TON_PASSWORD' ping              # port-based
+> redis-cli -s ~/.redis/redis.sock -a 'TON_PASSWORD' ping  # socket
+> # → PONG si OK, NOAUTH si auth échoue
+> ```
 
 ### 6. AutoSSL
 

@@ -144,9 +144,14 @@ ASSETS_PROCESSING_MODE = env.str("ASSETS_PROCESSING_MODE", default="sync")
 # `cache.set/get` low-level, et les futurs items qui veulent un store partagé
 # cross-process.
 #
-# REDIS_URL accepte deux schemes :
-#   - `redis://host:port/db`     (TCP, défaut Docker / o2switch port-based)
-#   - `unix:///path/to/sock?db=0` (socket, alternative o2switch shared)
+# REDIS_URL accepte deux schemes (avec ou sans password — `:` avant le
+# password est obligatoire, Redis < 6 n'a pas de username) :
+#   - `redis://host:port/db`                (TCP sans auth, défaut Docker dev)
+#   - `redis://:password@host:port/db`      (TCP avec auth, o2switch prod)
+#   - `unix:///path/to/sock?db=0`           (socket sans auth)
+#   - `unix://:password@/path/to/sock?db=0` (socket avec auth)
+# Si le password contient `@`, `:`, `/`, `?`, `#`, `+`, espace : URL-encoder.
+# Format UUID (`xxxxxxxx-xxxx-...`) = déjà URL-safe, pas d'encoding requis.
 #
 # Override settings.test : `LocMemCache` pour isoler les tests (cf. settings/test.py).
 REDIS_URL = env.str("REDIS_URL", default="redis://localhost:6379/0")
