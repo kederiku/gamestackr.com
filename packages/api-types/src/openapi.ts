@@ -1687,6 +1687,7 @@ export interface operations {
                 search?: string;
                 tag?: number[];
                 worldwide?: boolean;
+                /** @description DEPRECATED — use year_min / year_max for ranges. Kept for backward compat. */
                 year?: number;
                 year_max?: number;
                 year_min?: number;

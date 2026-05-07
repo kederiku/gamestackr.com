@@ -7,6 +7,7 @@ from PIL import Image as PILImage
 
 from . import image_processing
 from .storage import OverwriteStorage
+from .validators import validate_image_or_svg
 
 asset_storage = OverwriteStorage()
 
@@ -163,7 +164,14 @@ class AgeRating(TimeStampedModel):
     code = models.CharField(max_length=20)
     label = models.CharField(max_length=80)
     slug = models.SlugField(max_length=40, unique=True, blank=True)
-    image = models.ImageField(upload_to=_age_rating_image_path, blank=True)
+    # FileField (vs ImageField) car on accepte aussi le SVG, que Pillow ne sait
+    # pas valider. Le validator custom prend le relais : Pillow.verify() pour
+    # les rasters, sniff `<svg>` pour les vectoriels.
+    image = models.FileField(
+        upload_to=_age_rating_image_path,
+        blank=True,
+        validators=[validate_image_or_svg],
+    )
 
     class Meta:
         ordering = ("organization", "code")
@@ -185,7 +193,12 @@ class ContentDescriptor(TimeStampedModel):
     code = models.SlugField(max_length=40)
     label = models.CharField(max_length=120)
     slug = models.SlugField(max_length=60, unique=True, blank=True)
-    image = models.ImageField(upload_to=_content_descriptor_image_path, blank=True)
+    # Cf. AgeRating.image : FileField + validator pour autoriser les SVG.
+    image = models.FileField(
+        upload_to=_content_descriptor_image_path,
+        blank=True,
+        validators=[validate_image_or_svg],
+    )
 
     class Meta:
         ordering = ("organization", "code")

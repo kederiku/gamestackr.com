@@ -10,6 +10,7 @@ import pytest
 from catalogs.models import (
     AgeRating,
     Company,
+    ContentDescriptor,
     Game,
     GameAgeRating,
     GameCompany,
@@ -160,6 +161,48 @@ class TestAgeRatingAndDescriptor:
         rating.descriptors.add(descriptor_pegi_violence)
         assert game_elden_ring.age_ratings.count() == 1
         assert rating.descriptors.first() == descriptor_pegi_violence
+
+    def test_age_rating_accepts_svg_image(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        svg_bytes = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="red"/></svg>'
+        rating = AgeRating(organization="PEGI", code="16", label="PEGI 16")
+        rating.image = SimpleUploadedFile("pegi-16.svg", svg_bytes, content_type="image/svg+xml")
+        # full_clean exécute les validators custom — ne doit pas raise pour un SVG.
+        rating.full_clean()
+        rating.save()
+        assert rating.image.name.endswith(".svg")
+
+    def test_descriptor_accepts_svg_image(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg"><circle r="10"/></svg>'
+        desc = ContentDescriptor(organization="PEGI", code="violence", label="Violence")
+        desc.image = SimpleUploadedFile("violence.svg", svg_bytes, content_type="image/svg+xml")
+        desc.full_clean()
+        desc.save()
+        assert desc.image.name.endswith(".svg")
+
+    def test_age_rating_rejects_text_file_with_svg_extension(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.core.exceptions import ValidationError
+
+        # Si on ment sur l'extension, le sniff "<svg" doit catch.
+        rating = AgeRating(organization="PEGI", code="3", label="PEGI 3")
+        rating.image = SimpleUploadedFile(
+            "fake.svg", b"this is not svg", content_type="image/svg+xml"
+        )
+        with pytest.raises(ValidationError):
+            rating.full_clean()
+
+    def test_age_rating_still_accepts_png(self, make_image):
+        # Régression : on n'a pas cassé l'upload raster classique en passant
+        # de ImageField à FileField+validator.
+        rating = AgeRating(organization="ESRB", code="T", label="Teen")
+        rating.image = make_image("teen.png")
+        rating.full_clean()
+        rating.save()
+        assert rating.image.name.endswith(".png")
 
 
 @pytest.mark.django_db
