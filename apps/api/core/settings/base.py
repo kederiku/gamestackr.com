@@ -125,6 +125,15 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DJANGO_DATA_UPLOAD_MAX", default=5 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = env.int("DJANGO_FILE_UPLOAD_MAX", default=10 * 1024 * 1024)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 
+# ----- Asset processing pipeline -----
+# "sync" (default) : la génération des variantes WebP/AVIF + blurhash s'effectue
+# inline dans `_AbstractImageAsset.save()`. OK pour dev/tests/petit volume.
+# "async" : save() marque `variants_status=PENDING` et rend la main au client ;
+# le cron `process_pending_assets` (cf. management command) régénère hors-bande.
+# Recommandé en prod o2switch (Passenger) avec un cron `*/1 * * * *` qui exécute
+# `python manage.py process_pending_assets --batch-size=10 --max-runtime=50`.
+ASSETS_PROCESSING_MODE = env.str("ASSETS_PROCESSING_MODE", default="sync")
+
 # Cache Redis. Backend par défaut utilisé par DRF (throttle storage), les
 # `cache.set/get` low-level, et les futurs items qui veulent un store partagé
 # cross-process.

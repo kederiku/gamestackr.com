@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
@@ -486,6 +487,19 @@ class GameAgeRating(TimeStampedModel):
         return f"{self.game.name} — {self.age_rating}"
 
 
+class AssetVariantStatus(models.TextChoices):
+    """État du pipeline de génération des variantes pour un asset image.
+
+    - READY : variantes générées (ou aucune nécessaire). Sert depuis `variants_available`.
+    - PENDING : asset uploadé en mode async, en attente du cron `process_pending_assets`.
+    - FAILED : la génération a échoué après plusieurs tentatives — visible en admin.
+    """
+
+    READY = "READY", "Ready"
+    PENDING = "PENDING", "Pending"
+    FAILED = "FAILED", "Failed"
+
+
 class _AbstractImageAsset(TimeStampedModel):
     """Base abstraite : gère image + variantes WebP/AVIF + blurhash + redimensionnement.
 
@@ -493,6 +507,12 @@ class _AbstractImageAsset(TimeStampedModel):
     - définissent leur propre `image` (avec upload_to spécifique)
     - définissent leur FK métier (game pour Asset, release pour ReleaseAsset)
     - définissent leur `type` choices
+
+    Pipeline async :
+        Si `settings.ASSETS_PROCESSING_MODE == "async"`, save() ne génère pas les
+        variantes inline ; elle marque `variants_status = PENDING` et le cron
+        `process_pending_assets` les traite hors-bande. En "sync" (default dev/test
+        et fallback prod si pas de cron), tout est fait inline.
     """
 
     image: models.ImageField  # défini par les sous-classes (upload_to spécifique)
@@ -502,6 +522,20 @@ class _AbstractImageAsset(TimeStampedModel):
     height = models.PositiveIntegerField(default=0)
     blurhash = models.CharField(max_length=40, blank=True)
     variants_generated_at = models.DateTimeField(null=True, blank=True)
+    # Format: {"webp": [320, 640, 1280], "avif": [...]}. Évite N appels
+    # `storage.exists()` par render dans le serializer (catastrophique sur S3).
+    variants_available = models.JSONField(default=dict, blank=True)
+    variants_status = models.CharField(
+        max_length=10,
+        choices=AssetVariantStatus.choices,
+        default=AssetVariantStatus.READY,
+        db_index=True,
+    )
+    # En mode async, save() persiste l'ancien path d'image (rename type/order)
+    # pour que le cron puisse nettoyer les anciennes variantes au pickup.
+    # Vidé une fois le pickup terminé.
+    variants_pending_old_name = models.CharField(max_length=200, blank=True, default="")
+    variants_attempts = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         abstract = True
@@ -528,7 +562,19 @@ class _AbstractImageAsset(TimeStampedModel):
         # - première sauvegarde avec une image (rien encore traité)
         # - le path de l'original a changé (rename ou ré-upload) → variantes obsolètes
         if self.image and self._needs_variants(old_name):
-            self._regenerate_derivatives(old_name)
+            mode = getattr(settings, "ASSETS_PROCESSING_MODE", "sync")
+            if mode == "async":
+                # On marque pending et on rend la main au client. Le cron
+                # `process_pending_assets` régénère hors-bande. variants_pending_old_name
+                # permet au cron de nettoyer les anciennes variantes (rename).
+                self.variants_status = AssetVariantStatus.PENDING
+                self.variants_pending_old_name = old_name or ""
+                type(self).objects.filter(pk=self.pk).update(
+                    variants_status=self.variants_status,
+                    variants_pending_old_name=self.variants_pending_old_name,
+                )
+            else:
+                self._regenerate_derivatives(old_name)
 
     def _needs_variants(self, old_name: str | None) -> bool:
         if not self.variants_generated_at:
@@ -546,14 +592,22 @@ class _AbstractImageAsset(TimeStampedModel):
         ):
             pil.load()
             self.width, self.height = pil.size
-            image_processing.generate_variants(pil, self.image.name, asset_storage)
+            generated = image_processing.generate_variants(pil, self.image.name, asset_storage)
             self.blurhash = image_processing.compute_blurhash(pil)
+        self.variants_available = {
+            fmt: sorted(widths.keys()) for fmt, widths in generated.items() if widths
+        }
         self.variants_generated_at = timezone.now()
+        self.variants_status = AssetVariantStatus.READY
+        self.variants_pending_old_name = ""
         type(self).objects.filter(pk=self.pk).update(
             width=self.width,
             height=self.height,
             blurhash=self.blurhash,
+            variants_available=self.variants_available,
             variants_generated_at=self.variants_generated_at,
+            variants_status=self.variants_status,
+            variants_pending_old_name="",
         )
 
 

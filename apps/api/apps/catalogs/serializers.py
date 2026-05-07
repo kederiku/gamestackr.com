@@ -1,7 +1,7 @@
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
-from .image_processing import ASSET_VARIANT_FORMATS, ASSET_VARIANT_WIDTHS, variant_path
+from .image_processing import ASSET_VARIANT_FORMATS, variant_path
 from .models import (
     AgeRating,
     Asset,
@@ -142,14 +142,14 @@ class RegionGroupMiniSerializer(serializers.ModelSerializer):
 
 
 class _ImageAssetVariantsMixin:
-    """Logique partagée : `variants` resolver avec vérification storage.exists().
+    """Logique partagée : `variants` resolver depuis `obj.variants_available`.
 
-    On vérifie `storage.exists()` avant d'exposer chaque URL : sinon, dès qu'une
-    variante est manquante (asset créé avant qu'un format soit activé, génération
-    partielle, etc.), le `<picture>` côté web pioche le premier `<source>` annoncé,
-    fait un 404, et **ne retombe pas** sur le format suivant (spec HTML) —
-    l'image reste bloquée sur le blurhash. Le coût (~N stats par asset) est
-    négligeable face à des images cassées.
+    On lit la liste des largeurs disponibles dans le champ `variants_available`
+    (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+    storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+    HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+    = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+    additionnelle (le champ est sur la table déjà SELECTed).
 
     URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
     `image` — un client mobile a besoin de l'origine, et un client web
@@ -168,12 +168,11 @@ class _ImageAssetVariantsMixin:
             url = asset_storage.url(path)
             return request.build_absolute_uri(url) if request else url
 
+        available = obj.variants_available or {}
         return {
             fmt: {
-                str(w): absolute(path)
-                for w in ASSET_VARIANT_WIDTHS
-                if w < obj.width
-                and asset_storage.exists(path := variant_path(obj.image.name, w, fmt))
+                str(w): absolute(variant_path(obj.image.name, w, fmt))
+                for w in available.get(fmt, [])
             }
             for fmt in ASSET_VARIANT_FORMATS
         }
