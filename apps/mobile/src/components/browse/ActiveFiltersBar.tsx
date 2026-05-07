@@ -106,7 +106,16 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
           <X size={14} color={colors.text} strokeWidth={2.5} />
         </Pressable>
       ))}
-      <Pressable onPress={filters.clearAll} accessibilityLabel="Effacer tous les filtres">
+      <Pressable
+        onPress={filters.clearAll}
+        accessibilityRole="button"
+        accessibilityLabel="Effacer tous les filtres"
+        hitSlop={8}
+        // Feedback tactile : sans style/ripple, le tap passait inaperçu (pas
+        // de différence visuelle entre clic et idle).
+        android_ripple={{ color: colors.bgChip, borderless: true }}
+        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingHorizontal: 4 })}
+      >
         <Text className="font-medium text-sm text-text-muted underline">Tout effacer</Text>
       </Pressable>
     </View>

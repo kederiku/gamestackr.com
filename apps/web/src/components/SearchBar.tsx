@@ -26,6 +26,9 @@ export function SearchBar({
           if (e.key === "Escape") onChange("");
         }}
         placeholder={placeholder}
+        // aria-label explicite : un placeholder seul n'est pas annoncé
+        // par les screen readers comme un label de champ.
+        aria-label={placeholder}
         className="ml-2 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim"
       />
       {value.length > 0 ? (

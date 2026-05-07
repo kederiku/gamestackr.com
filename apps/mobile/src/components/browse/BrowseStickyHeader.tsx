@@ -54,6 +54,7 @@ export function BrowseStickyHeader({
           onPress={onOpenFilters}
           accessibilityRole="button"
           accessibilityLabel="Ouvrir les filtres"
+          hitSlop={8}
           android_ripple={{ color: colors.bgChipActive }}
           style={{
             backgroundColor: colors.bgChip,

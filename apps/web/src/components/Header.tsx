@@ -89,6 +89,8 @@ export function Header() {
                 onClick={() => setDropdownOpen((v) => !v)}
                 className="rounded-full transition-opacity hover:opacity-90"
                 aria-label="Menu utilisateur"
+                aria-expanded={dropdownOpen}
+                aria-haspopup="menu"
               >
                 <Avatar username={user.username} size="sm" />
               </button>
