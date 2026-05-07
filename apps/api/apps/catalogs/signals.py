@@ -10,10 +10,11 @@ maintenir la contrainte unique_together(game, platform, edition, countries_hash)
 en réponse aux modifications de la M2M `countries` ou du flag `is_worldwide`.
 """
 
-from django.db.models.signals import m2m_changed, post_delete, pre_save
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 
 from . import image_processing
+from .cache import invalidate_list_etag_cache
 from .models import Asset, GameRelease, RegionGroup, ReleaseAsset, asset_storage
 
 
@@ -73,3 +74,25 @@ def _region_group_m2m_hash(sender, instance: RegionGroup, action: str, **kwargs)
     new_hash = instance.compute_countries_hash()
     RegionGroup.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
     instance.countries_hash = new_hash
+
+
+# ---------------------------------------------------------------------------
+# Invalidation du cache ETag des listes quand une donnée catalogs/streaming
+# bouge. Sinon le wrapper Redis de `_list_last_updated` (TTL 60s) servirait
+# une valeur stale → l'ETag ne change pas immédiatement après un save → les
+# clients reçoivent un 304 erroné.
+#
+# On hook post_save/post_delete sans filtrer par sender, puis on filtre par
+# `app_label` dans le receiver. Plus DRY que d'enregistrer un receiver par
+# modèle (~15 modèles concernés).
+# ---------------------------------------------------------------------------
+_INVALIDATE_LIST_ETAG_APPS = {"catalogs", "streaming"}
+
+
+@receiver(post_save)
+@receiver(post_delete)
+def _invalidate_list_etag_on_catalog_change(sender, **kwargs) -> None:
+    if getattr(sender, "_meta", None) is None:
+        return
+    if sender._meta.app_label in _INVALIDATE_LIST_ETAG_APPS:
+        invalidate_list_etag_cache()

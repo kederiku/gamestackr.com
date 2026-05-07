@@ -11,9 +11,38 @@ from __future__ import annotations
 import hashlib
 from typing import ClassVar
 
+from django.core.cache import cache
 from django.db.models import Max
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date, quote_etag
+
+# Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :
+# Django `cache.get()` retourne None dans les deux cas. On encode None via
+# une chaîne dédiée et on convertit au retour.
+_LIST_LAST_UPDATED_TTL = 60  # secondes
+_NONE_SENTINEL = "__none__"
+
+# Préfixe commun aux clés de cache "ETag list" — exposé pour que les signals
+# d'invalidation puissent purger tout le bucket d'un coup.
+ETAG_LIST_KEY_PREFIX = "etag:list:"
+
+
+def invalidate_list_etag_cache() -> None:
+    """Purge toutes les entrées `etag:list:*` du cache.
+
+    Appelé par les signals post_save/delete des modèles catalogs/streaming
+    pour que l'ETag d'une liste change immédiatement quand une donnée bouge
+    (sinon le client reçoit un 304 stale jusqu'à expiration de la TTL).
+
+    Utilise `delete_pattern` (spécifique django-redis). Avec LocMemCache
+    (tests) on tombe back sur `cache.clear()` qui purge tout le cache —
+    acceptable en tests, et la suppression scoped n'est de toute façon pas
+    critique en mode local.
+    """
+    if hasattr(cache, "delete_pattern"):
+        cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
+    else:  # pragma: no cover — fallback test/LocMem
+        cache.clear()
 
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
@@ -56,7 +85,36 @@ class ETagMixin:
         return ", ".join(parts)
 
     def _list_last_updated(self, queryset):
-        # Aggregate cheap : 1 SELECT MAX(updated_at) sur la table filtrée
+        """Cache wrapper autour de `_compute_list_last_updated()`.
+
+        Stocke le résultat dans Redis pendant `_LIST_LAST_UPDATED_TTL` (60s)
+        keyed sur la classe ViewSet + query string. Lis-cache → 1 query DB
+        par minute par variante de filtres au lieu d'1 par request.
+
+        Sous-classes : override `_compute_list_last_updated` (pas cette
+        méthode) pour ajouter la logique métier d'agrégation cross-tables.
+        """
+        request = getattr(self, "request", None)
+        if request is None:
+            # Appel hors contexte HTTP (test direct du mixin) → pas de cache.
+            return self._compute_list_last_updated(queryset)
+
+        query = request.META.get("QUERY_STRING", "")
+        cache_key = f"{ETAG_LIST_KEY_PREFIX}{self.__class__.__name__}:{query}"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return None if cached == _NONE_SENTINEL else cached
+
+        result = self._compute_list_last_updated(queryset)
+        cache.set(
+            cache_key,
+            result if result is not None else _NONE_SENTINEL,
+            timeout=_LIST_LAST_UPDATED_TTL,
+        )
+        return result
+
+    def _compute_list_last_updated(self, queryset):
+        # Aggregate cheap : 1 SELECT MAX(updated_at) sur la table filtrée.
         return queryset.aggregate(m=Max("updated_at"))["m"]
 
     def list(self, request, *args, **kwargs):

@@ -147,17 +147,22 @@ class GameViewSet(_ReadOnlySlugViewSet):
         response["Cache-Control"] = "public, max-age=3600"
         return response
 
-    def _list_last_updated(self, queryset):
+    def _compute_list_last_updated(self, queryset):
         # Le ETag liste doit changer si une relation imbriquée change (ajout/edition
         # d'une release ou d'un company). On prend le max sur la table principale
         # ET sur chaque table jointe restreinte aux jeux du queryset. Les Playlists
         # sont incluses car la création/suppression d'une playlist peut faire
         # apparaître ou disparaître un DLC orphelin de la liste.
+        #
+        # Le résultat est mis en cache (Redis) par le wrapper `_list_last_updated`
+        # parent — TTL 60s. Donc en pratique cette méthode tourne au max 1×/minute
+        # par variante de filtres (sinon : 1× par request → 5 queries DB pour
+        # 100K jeux + matérialisation des `ids` en RAM).
         ids = list(queryset.values_list("pk", flat=True))
         if not ids:
-            return super()._list_last_updated(queryset)
+            return super()._compute_list_last_updated(queryset)
         candidates = [
-            super()._list_last_updated(queryset),
+            super()._compute_list_last_updated(queryset),
             GameCompany.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
             GameRelease.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
             GameAgeRating.objects.filter(game_id__in=ids).aggregate(m=Max("updated_at"))["m"],
