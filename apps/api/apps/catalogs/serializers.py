@@ -124,7 +124,10 @@ class RegionGroupSerializer(serializers.ModelSerializer):
         return _absolute(request, obj.flag.url) if obj.flag else None
 
     def get_countries(self, obj: RegionGroup) -> list[str]:
-        return list(obj.countries.values_list("code", flat=True))
+        # `obj.countries.all()` utilise le prefetch (RegionGroupViewSet le fait
+        # côté queryset). `values_list()` forcerait au contraire une nouvelle
+        # query par RegionGroup → N+1.
+        return [c.code for c in obj.countries.all()]
 
 
 class RegionGroupMiniSerializer(serializers.ModelSerializer):
@@ -259,7 +262,9 @@ class GameReleaseNestedSerializer(serializers.ModelSerializer):
         )
 
     def get_countries(self, obj: GameRelease) -> list[str]:
-        return list(obj.countries.values_list("code", flat=True))
+        # Utilise le prefetch (`releases__countries` côté ViewSet). `values_list`
+        # ferait une query par release → N+1 sur les fiches multi-release.
+        return [c.code for c in obj.countries.all()]
 
     @extend_schema_field(RegionGroupMiniSerializer(allow_null=True))
     def get_matching_group(self, obj: GameRelease):
@@ -333,7 +338,9 @@ class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
         )
 
     def get_countries(self, obj: GameRelease) -> list[str]:
-        return list(obj.countries.values_list("code", flat=True))
+        # Cf. `GameReleaseNestedSerializer.get_countries` — bypass du prefetch
+        # à éviter (1 query par appel sinon).
+        return [c.code for c in obj.countries.all()]
 
     def get_covers(self, obj: GameRelease):
         return ReleaseAssetSerializer(obj.covers.all(), many=True, context=self.context).data

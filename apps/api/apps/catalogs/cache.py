@@ -185,6 +185,18 @@ class ETagMixin:
         """
         return instance.updated_at
 
+    def get_object(self):
+        # Mémoïsation par-request : `retrieve()` ci-dessous appelle get_object()
+        # une fois (calcul ETag) puis super().retrieve() en appelle une 2e fois
+        # pour la sérialisation. Sans cache, les prefetches re-tournent (×2 le
+        # nombre de queries). On stocke sur self qui est instancié par request.
+        cached = getattr(self, "_cached_object", None)
+        if cached is not None:
+            return cached
+        cached = super().get_object()
+        self._cached_object = cached
+        return cached
+
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
         last_updated = self._instance_last_updated(instance) or instance.updated_at

@@ -187,13 +187,16 @@ class GameViewSet(_ReadOnlySlugViewSet):
         return max((c for c in candidates if c is not None), default=None)
 
     def _instance_last_updated(self, instance: Game) -> datetime:
-        candidates = [
-            instance.updated_at,
-            GameCompany.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
-            GameRelease.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
-            GameAgeRating.objects.filter(game=instance).aggregate(m=Max("updated_at"))["m"],
-        ]
-        return max((c for c in candidates if c is not None), default=instance.updated_at)
+        # Les 3 relations sont prefetchées par get_queryset() retrieve action :
+        # on calcule le max in-memory plutôt que de relancer 3 aggregates DB.
+        candidates: list[datetime] = [instance.updated_at]
+        for related in (
+            instance.companies.all(),
+            instance.releases.all(),
+            instance.age_ratings.all(),
+        ):
+            candidates.extend(r.updated_at for r in related)
+        return max(candidates)
 
 
 class GenreViewSet(_TaxonomyViewSet):
