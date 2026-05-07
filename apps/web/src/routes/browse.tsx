@@ -105,8 +105,11 @@ export default function BrowseRoute() {
 
       {/* Sticky : SearchBar + (count + pills) + actions de tri/filtres.
           bg-bg/95 + backdrop-blur masque le contenu qui passe dessous au
-          scroll, border-bottom n'apparaît visuellement qu'une fois "collé". */}
-      <div className="sticky top-0 z-20 border-bg-divider/40 border-b bg-bg/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
+          scroll, border-bottom n'apparaît visuellement qu'une fois "collé".
+          `top-14` (56px) cale la sticky JUSTE sous le `<Header>` global
+          (h-14, sticky top-0 z-30). Sans ce décalage, la sticky passerait
+          derrière le Header au scroll → SearchBar disparaît visuellement. */}
+      <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
         {/* Row 1 : SearchBar + boutons. SearchBar prend l'espace restant. */}
         <div className="flex items-center gap-2 sm:gap-3">
           <SearchBar
@@ -143,12 +146,13 @@ export default function BrowseRoute() {
       {/* Layout desktop : sidebar permanente à gauche + grille à droite.
           Mobile/tablet : grille pleine largeur, sidebar masquée (s'ouvre
           via FilterSheet).
-          `lg:top-28` (112px) cale la sidebar JUSTE sous le sticky header
-          quand l'utilisateur scroll, pour éviter qu'elle soit recouverte. */}
+          `lg:top-[10.5rem]` (168px) cale la sidebar JUSTE sous le combo
+          [Header global (56px) + sticky browse (~108px)] pour éviter
+          qu'elle soit recouverte au scroll. */}
       <div className="mt-3 flex gap-6 px-4 sm:px-6 lg:px-8">
         <aside
           aria-label="Filtres"
-          className="hidden h-[calc(100vh-9rem)] w-[260px] shrink-0 lg:sticky lg:top-28 lg:block"
+          className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-[10.5rem] lg:block"
         >
           <FilterSidebar filters={filters} />
         </aside>
