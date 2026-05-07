@@ -18,6 +18,19 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:8-alpine
+    container_name: gamestackr-redis
+    # Pas de volume persistent en dev : un cache flush ≠ data loss, on
+    # accepte que le cache reparte vide à chaque docker-compose down.
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   web:
     build:
       context: ./apps/api
@@ -26,6 +39,7 @@ services:
     env_file: ./apps/api/.env
     environment:
       DATABASE_URL: mysql://${MARIADB_USER}:${MARIADB_PASSWORD}@db:3306/${MARIADB_DATABASE}
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - ./apps/api:/app
       - venv_data:/app/.venv
@@ -33,6 +47,8 @@ services:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     command: python manage.py runserver 0.0.0.0:8000
 

@@ -112,6 +112,30 @@ if DATABASES["default"].get("ENGINE") == "django.db.backends.mysql":
         }
     )
 
+# Cache Redis. Backend par défaut utilisé par DRF (throttle storage), les
+# `cache.set/get` low-level, et les futurs items qui veulent un store partagé
+# cross-process.
+#
+# REDIS_URL accepte deux schemes :
+#   - `redis://host:port/db`     (TCP, défaut Docker / o2switch port-based)
+#   - `unix:///path/to/sock?db=0` (socket, alternative o2switch shared)
+#
+# Override settings.test : `LocMemCache` pour isoler les tests (cf. settings/test.py).
+REDIS_URL = env.str("REDIS_URL", default="redis://localhost:6379/0")
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_URL,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+        # 5 min — couvre la durée typique des throttle windows et caches list.
+        # Surchargé par appel `cache.set(key, value, timeout=...)` quand besoin.
+        "TIMEOUT": 300,
+        "KEY_PREFIX": "gamestackr",
+    }
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

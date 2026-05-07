@@ -95,10 +95,18 @@ DJANGO_DEBUG             False
 DJANGO_SECRET_KEY        <générer 50+ chars : python3 -c "import secrets; print(secrets.token_urlsafe(50))">
 DJANGO_ALLOWED_HOSTS     api.gamestackr.com
 DATABASE_URL             mysql://<USER>_gs:<password>@localhost:3306/<USER>_gamestackr
+REDIS_URL                redis://localhost:6379/0
 CORS_ALLOWED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com
 CSRF_TRUSTED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com,https://api.gamestackr.com
 YOUTUBE_API_KEY          <votre clé Google Cloud, ou laisser vide>
 ```
+
+> **Redis** : utilisé pour le cache Django (DRF throttle storage cross-process,
+> ETag store futur). o2switch fournit Redis 8 — vérifier le mode actif :
+> - **Port-based** (défaut récent) : `redis://localhost:6379/0`
+> - **Socket-based** (selon offre/zone) : `unix:///home/<USER>/.redis/redis.sock?db=0`
+>
+> Tester depuis SSH : `redis-cli ping` (port) ou `redis-cli -s ~/.redis/redis.sock ping`.
 
 ### 6. AutoSSL
 
