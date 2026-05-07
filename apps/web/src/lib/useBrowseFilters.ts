@@ -155,6 +155,36 @@ function toggleId(list: number[], id: number): number[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
+/** Retire un élément d'un FilterState. Utilisé deux fois par removeOne :
+ *  une fois sur l'applied (URL) et une fois sur le pending (pour que le
+ *  drawer reflète immédiatement le retrait depuis l'ActiveFiltersBar). */
+function removeFromState(
+  state: FilterState,
+  kind: RemovableKind,
+  id: number | undefined,
+): FilterState {
+  switch (kind) {
+    case "genre":
+      return id !== undefined
+        ? { ...state, genreIds: state.genreIds.filter((x) => x !== id) }
+        : state;
+    case "tag":
+      return id !== undefined ? { ...state, tagIds: state.tagIds.filter((x) => x !== id) } : state;
+    case "platform":
+      return id !== undefined
+        ? { ...state, platformIds: state.platformIds.filter((x) => x !== id) }
+        : state;
+    case "studio":
+      return id !== undefined
+        ? { ...state, studioIds: state.studioIds.filter((x) => x !== id) }
+        : state;
+    case "franchise":
+      return { ...state, franchiseId: undefined };
+    case "year":
+      return { ...state, yearMin: undefined, yearMax: undefined };
+  }
+}
+
 // --------------------------------------------------------------------------
 // Hook
 // --------------------------------------------------------------------------
@@ -239,31 +269,12 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
 
   const removeOne = useCallback(
     (kind: RemovableKind, id?: number) => {
-      setSearchParams((current) => {
-        const state = readApplied(current);
-        switch (kind) {
-          case "genre":
-            if (id !== undefined) state.genreIds = state.genreIds.filter((x) => x !== id);
-            break;
-          case "tag":
-            if (id !== undefined) state.tagIds = state.tagIds.filter((x) => x !== id);
-            break;
-          case "platform":
-            if (id !== undefined) state.platformIds = state.platformIds.filter((x) => x !== id);
-            break;
-          case "studio":
-            if (id !== undefined) state.studioIds = state.studioIds.filter((x) => x !== id);
-            break;
-          case "franchise":
-            state.franchiseId = undefined;
-            break;
-          case "year":
-            state.yearMin = undefined;
-            state.yearMax = undefined;
-            break;
-        }
-        return writeApplied(state);
-      });
+      // Mutation simultanée applied (URL → re-fetch grille) ET pending
+      // (drawer reflète immédiatement le retrait, sinon la checkbox du
+      // filtre supprimé via × resterait cochée jusqu'au syncPendingFromApplied
+      // suivant).
+      setSearchParams((current) => writeApplied(removeFromState(readApplied(current), kind, id)));
+      setPending((p) => removeFromState(p, kind, id));
     },
     [setSearchParams],
   );
