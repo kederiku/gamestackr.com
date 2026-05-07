@@ -8,7 +8,7 @@ from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 from users.serializers import UserSerializer
@@ -107,8 +107,14 @@ class WebRefreshView(APIView):
 
         try:
             refresh = RefreshToken(refresh_token)
-        except TokenError as exc:
-            raise InvalidToken("Refresh token invalide ou expiré.") from exc
+        except TokenError:
+            # Sans `authentication_classes`, DRF traduit InvalidToken en 403
+            # (pas de WWW-Authenticate à émettre). On retourne 401 manuellement
+            # pour cohérence avec le cas "no cookie" et la sémantique HTTP.
+            return Response(
+                {"detail": "Refresh token invalide ou expiré."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
         new_access = refresh.access_token
         response = Response({"ok": True}, status=status.HTTP_200_OK)
