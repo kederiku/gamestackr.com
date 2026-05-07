@@ -97,48 +97,58 @@ export default function BrowseRoute() {
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
-      <div className="px-4 pt-6 pb-3 sm:px-6 lg:px-8">
-        <h1 className="mb-3 font-bold text-2xl text-text sm:text-3xl">Explorer</h1>
-        <SearchBar
-          value={filters.search}
-          onChange={filters.setSearch}
-          placeholder="Rechercher un jeu"
-        />
+      {/* Titre Explorer : volontairement discret + scroll-away. Le sticky
+          header en dessous prend le relais une fois ce bloc dépassé. */}
+      <div className="px-4 pt-6 pb-2 sm:px-6 lg:px-8">
+        <h1 className="font-semibold text-text text-xl">Explorer</h1>
+      </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <p className="text-sm text-text-muted">
+      {/* Sticky : SearchBar + (count + pills) + actions de tri/filtres.
+          bg-bg/95 + backdrop-blur masque le contenu qui passe dessous au
+          scroll, border-bottom n'apparaît visuellement qu'une fois "collé". */}
+      <div className="sticky top-0 z-20 border-bg-divider/40 border-b bg-bg/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
+        {/* Row 1 : SearchBar + boutons. SearchBar prend l'espace restant. */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <SearchBar
+            value={filters.search}
+            onChange={filters.setSearch}
+            placeholder="Rechercher un jeu"
+            className="flex-1"
+          />
+          {/* Bouton "Filtres" mobile/tablet (lg:hidden) — desktop a la
+              sidebar permanente, pas besoin du bouton. */}
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="flex h-12 items-center gap-1.5 rounded-pill bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
+          >
+            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
+            <span className="hidden sm:inline">Filtres</span>
+          </button>
+          <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+        </div>
+
+        {/* Row 2 : count + filtres actifs inline. Toujours rendu (count
+            visible même quand pas de filtres). flex-wrap pour gérer
+            beaucoup de pills sans pousser le count hors écran. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="shrink-0 text-sm text-text-muted">
             {games.length} jeu{games.length > 1 ? "x" : ""}
             {hasNextPage ? "+" : ""}
           </p>
-          <div className="flex items-center gap-2">
-            {/* Bouton "Filtres" : visible UNIQUEMENT mobile/tablet (lg:hidden).
-                Sur desktop, la sidebar est toujours visible à gauche. */}
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              className="flex items-center gap-1.5 rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
-            >
-              <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
-              Filtres
-            </button>
-            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
-          </div>
+          {filters.hasActiveFilters ? <ActiveFiltersBar filters={filters} /> : null}
         </div>
-
-        {filters.hasActiveFilters ? (
-          <div className="mt-3">
-            <ActiveFiltersBar filters={filters} />
-          </div>
-        ) : null}
       </div>
 
       {/* Layout desktop : sidebar permanente à gauche + grille à droite.
           Mobile/tablet : grille pleine largeur, sidebar masquée (s'ouvre
-          via FilterSheet). */}
-      <div className="flex gap-6 px-4 sm:px-6 lg:px-8">
+          via FilterSheet).
+          `lg:top-28` (112px) cale la sidebar JUSTE sous le sticky header
+          quand l'utilisateur scroll, pour éviter qu'elle soit recouverte. */}
+      <div className="mt-3 flex gap-6 px-4 sm:px-6 lg:px-8">
         <aside
           aria-label="Filtres"
-          className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-20 lg:block"
+          className="hidden h-[calc(100vh-9rem)] w-[260px] shrink-0 lg:sticky lg:top-28 lg:block"
         >
           <FilterSidebar filters={filters} />
         </aside>
