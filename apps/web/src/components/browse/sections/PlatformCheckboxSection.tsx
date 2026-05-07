@@ -51,7 +51,6 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
                 <li key={p.id}>
                   <PlatformCheckbox
                     name={p.name}
-                    year={p.release_year ?? null}
                     checked={selectedIds.includes(p.id)}
                     onToggle={() => onToggle(p.id)}
                   />
@@ -67,12 +66,11 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
 
 interface PlatformCheckboxProps {
   name: string;
-  year: number | null;
   checked: boolean;
   onToggle: () => void;
 }
 
-function PlatformCheckbox({ name, year, checked, onToggle }: PlatformCheckboxProps) {
+function PlatformCheckbox({ name, checked, onToggle }: PlatformCheckboxProps) {
   return (
     <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-2 pl-1.5 transition-colors hover:bg-bg-chip/60">
       {/* sr-only : la checkbox native reste accessible (focus, navigation
@@ -91,7 +89,6 @@ function PlatformCheckbox({ name, year, checked, onToggle }: PlatformCheckboxPro
         {checked ? <Check size={11} strokeWidth={3} className="text-white" /> : null}
       </span>
       <span className="flex-1 text-sm text-text">{name}</span>
-      <span className="text-text-dim text-xs tabular-nums">{year ?? "—"}</span>
     </label>
   );
 }

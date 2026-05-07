@@ -48,7 +48,6 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
                 <PlatformCheckbox
                   key={p.id}
                   name={p.name}
-                  year={p.release_year ?? null}
                   checked={selectedIds.includes(p.id)}
                   onToggle={() => onToggle(p.id)}
                 />
@@ -63,19 +62,18 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
 
 interface PlatformCheckboxProps {
   name: string;
-  year: number | null;
   checked: boolean;
   onToggle: () => void;
 }
 
-function PlatformCheckbox({ name, year, checked, onToggle }: PlatformCheckboxProps) {
+function PlatformCheckbox({ name, checked, onToggle }: PlatformCheckboxProps) {
   const colors = useColors();
   return (
     <Pressable
       onPress={onToggle}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
-      accessibilityLabel={year !== null ? `${name}, sortie en ${year}` : name}
+      accessibilityLabel={name}
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
@@ -115,9 +113,6 @@ function PlatformCheckbox({ name, year, checked, onToggle }: PlatformCheckboxPro
       )}
       <Text className="flex-1 text-sm text-text" numberOfLines={1}>
         {name}
-      </Text>
-      <Text className="text-text-dim text-xs" style={{ fontVariant: ["tabular-nums"] }}>
-        {year ?? "—"}
       </Text>
     </Pressable>
   );
