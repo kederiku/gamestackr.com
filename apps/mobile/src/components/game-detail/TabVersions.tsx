@@ -2,11 +2,12 @@ import { useGroupedReleasesByPlatform } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ShieldAlert } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useCountries } from "@/api/queries";
 import { RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
+import { SmartImage } from "../SmartImage";
 import { ReleaseCard } from "./ReleaseCard";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -86,10 +87,12 @@ export function TabVersions({ game }: TabVersionsProps) {
                 className="flex-row items-start gap-3 rounded-xl bg-bg-elevated p-3"
               >
                 {r.age_rating.image ? (
-                  <Image
-                    source={{ uri: r.age_rating.image }}
-                    style={{ width: 40, height: 40, borderRadius: RADIUS.small }}
-                    resizeMode="cover"
+                  <SmartImage
+                    uri={r.age_rating.image}
+                    width={40}
+                    height={40}
+                    style={{ borderRadius: RADIUS.small }}
+                    contentFit="cover"
                   />
                 ) : (
                   <View className="size-10 items-center justify-center rounded bg-bg">

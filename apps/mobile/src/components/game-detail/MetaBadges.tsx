@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
-import { Image } from "expo-image";
 import { ShieldAlert } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { SmartImage } from "@/components/SmartImage";
 import { RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -24,9 +24,11 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
           className="flex-row items-center gap-1 rounded bg-bg-elevated px-1.5 py-0.5"
         >
           {r.age_rating.image ? (
-            <Image
-              source={{ uri: r.age_rating.image }}
-              style={{ width: 14, height: 14, borderRadius: RADIUS.micro }}
+            <SmartImage
+              uri={r.age_rating.image}
+              width={14}
+              height={14}
+              style={{ borderRadius: RADIUS.micro }}
               contentFit="cover"
             />
           ) : (
