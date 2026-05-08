@@ -17,6 +17,18 @@ RewriteEngine On
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# Sitemap.xml : généré dynamiquement par l'API Django (cf. apps/api/apps/
+# catalogs/sitemap.py). On redirige `gamestackr.com/sitemap.xml` →
+# `api.gamestackr.com/sitemap.xml` pour que :
+# - Le robots.txt puisse continuer à pointer sur `gamestackr.com/sitemap.xml`
+#   (cohérent avec les URLs `gamestackr.com/games/...` listées dans le sitemap).
+# - Les bots suivent le 301 et récupèrent le XML depuis l'API.
+# - Pas de cross-domain sitemap (qui aurait demandé une vérif additionnelle
+#   dans Google Search Console).
+# IMPORTANT : cette règle DOIT venir AVANT le fallback SPA, sinon
+# `/sitemap.xml` est intercepté et renvoie l'HTML React.
+RewriteRule ^sitemap\.xml$ https://api.gamestackr.com/sitemap.xml [R=301,L]
+
 # SPA fallback : tout ce qui n'est pas un fichier ou un dossier réel
 # est routé vers index.html, qui se charge ensuite côté client.
 RewriteCond %{REQUEST_FILENAME} !-f
