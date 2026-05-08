@@ -142,6 +142,31 @@ class AgeRatingSerializer(serializers.ModelSerializer):
         return _absolute(request, obj.image.url) if obj.image else None
 
 
+class AgeRatingDetailSerializer(serializers.ModelSerializer):
+    """Forme detail pour la page hub `/age-ratings/<slug>` : ajoute description
+    + games_count par rapport à la list. Cf. pattern Genre/Franchise/etc."""
+
+    image = serializers.SerializerMethodField()
+    games_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = AgeRating
+        fields = (
+            "id",
+            "organization",
+            "code",
+            "label",
+            "slug",
+            "description",
+            "image",
+            "games_count",
+        )
+
+    def get_image(self, obj: AgeRating) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.image.url) if obj.image else None
+
+
 class ContentDescriptorSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
 

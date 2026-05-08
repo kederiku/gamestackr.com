@@ -39,6 +39,7 @@ from .models import (
 )
 from .pagination import GameCursorPagination, TaxonomyPagination
 from .serializers import (
+    AgeRatingDetailSerializer,
     AgeRatingSerializer,
     CompanyDetailSerializer,
     CompanySerializer,
@@ -291,6 +292,10 @@ class PlatformViewSet(_TaxonomyViewSet):
 class AgeRatingViewSet(_TaxonomyViewSet):
     queryset = AgeRating.objects.all()
     serializer_class = AgeRatingSerializer
+    detail_serializer_class = AgeRatingDetailSerializer
+    # `games` = related_name de GameAgeRating.age_rating → un AgeRating est
+    # rattaché à plusieurs jeux via la table de jointure.
+    games_relation = "games"
     filter_backends = (DjangoFilterBackend,)
     filterset_fields = ("organization",)
 

@@ -777,6 +777,20 @@ export interface components {
             readonly image: string | null;
         };
         /**
+         * @description Forme detail pour la page hub `/age-ratings/<slug>` : ajoute description
+         *     + games_count par rapport à la list. Cf. pattern Genre/Franchise/etc.
+         */
+        AgeRatingDetail: {
+            readonly id: number;
+            organization: components["schemas"]["OrganizationEnum"];
+            code: string;
+            label: string;
+            slug?: string;
+            description?: string;
+            readonly image: string | null;
+            readonly games_count: number;
+        };
+        /**
          * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
          *
          *     On lit la liste des largeurs disponibles dans le champ `variants_available`
@@ -998,12 +1012,12 @@ export interface components {
         };
         /**
          * @description * `EUROPE` - Europe
-         *     * `NORTH_AMERICA` - North America
-         *     * `SOUTH_AMERICA` - South America
-         *     * `ASIA` - Asia
-         *     * `OCEANIA` - Oceania
-         *     * `AFRICA` - Africa
-         *     * `MIDDLE_EAST` - Middle East
+         *     * `NORTH_AMERICA` - Amérique du Nord
+         *     * `SOUTH_AMERICA` - Amérique du Sud
+         *     * `ASIA` - Asie
+         *     * `OCEANIA` - Océanie
+         *     * `AFRICA` - Afrique
+         *     * `MIDDLE_EAST` - Moyen-Orient
          * @enum {string}
          */
         MacroRegionEnum: "EUROPE" | "NORTH_AMERICA" | "SOUTH_AMERICA" | "ASIA" | "OCEANIA" | "AFRICA" | "MIDDLE_EAST";
@@ -1438,7 +1452,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgeRating"];
+                    "application/json": components["schemas"]["AgeRatingDetail"];
                 };
             };
         };
@@ -1574,6 +1588,7 @@ export interface operations {
     companies_list: {
         parameters: {
             query?: {
+                has_games?: boolean;
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
                 /** @description Un terme de recherche. */
@@ -1671,12 +1686,12 @@ export interface operations {
             query?: {
                 /**
                  * @description * `EUROPE` - Europe
-                 *     * `NORTH_AMERICA` - North America
-                 *     * `SOUTH_AMERICA` - South America
-                 *     * `ASIA` - Asia
-                 *     * `OCEANIA` - Oceania
-                 *     * `AFRICA` - Africa
-                 *     * `MIDDLE_EAST` - Middle East
+                 *     * `NORTH_AMERICA` - Amérique du Nord
+                 *     * `SOUTH_AMERICA` - Amérique du Sud
+                 *     * `ASIA` - Asie
+                 *     * `OCEANIA` - Océanie
+                 *     * `AFRICA` - Afrique
+                 *     * `MIDDLE_EAST` - Moyen-Orient
                  */
                 macro_region?: "AFRICA" | "ASIA" | "EUROPE" | "MIDDLE_EAST" | "NORTH_AMERICA" | "OCEANIA" | "SOUTH_AMERICA";
                 /** @description Un numéro de page de l'ensemble des résultats. */
@@ -1812,6 +1827,7 @@ export interface operations {
     games_list: {
         parameters: {
             query?: {
+                age_rating?: number;
                 /**
                  * @description * `MAIN_GAME` - Main game
                  *     * `DLC` - DLC
@@ -1827,12 +1843,12 @@ export interface operations {
                 genre?: number[];
                 /**
                  * @description * `EUROPE` - Europe
-                 *     * `NORTH_AMERICA` - North America
-                 *     * `SOUTH_AMERICA` - South America
-                 *     * `ASIA` - Asia
-                 *     * `OCEANIA` - Oceania
-                 *     * `AFRICA` - Africa
-                 *     * `MIDDLE_EAST` - Middle East
+                 *     * `NORTH_AMERICA` - Amérique du Nord
+                 *     * `SOUTH_AMERICA` - Amérique du Sud
+                 *     * `ASIA` - Asie
+                 *     * `OCEANIA` - Océanie
+                 *     * `AFRICA` - Afrique
+                 *     * `MIDDLE_EAST` - Moyen-Orient
                  */
                 macro_region?: "AFRICA" | "ASIA" | "EUROPE" | "MIDDLE_EAST" | "NORTH_AMERICA" | "OCEANIA" | "SOUTH_AMERICA";
                 /** @description Quel champ utiliser pour classer les résultats. */

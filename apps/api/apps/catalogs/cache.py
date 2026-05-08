@@ -154,7 +154,9 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #   v5 → drop `description` des serializers Genre/Franchise/Tag/Company.
 #   v6 → ajout `*DetailSerializer` (description + games_count) sur retrieve
 #        des taxonomies pour les pages hub `/genres/<slug>` etc.
-_CACHE_VERSION = 6
+#   v7 → ajout AgeRatingDetailSerializer (description + games_count) pour la
+#        page hub `/age-ratings/<slug>`.
+_CACHE_VERSION = 7
 
 
 def _etag_from_parts(*parts: object) -> str:

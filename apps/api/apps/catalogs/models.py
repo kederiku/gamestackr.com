@@ -195,6 +195,7 @@ class AgeRating(TimeStampedModel):
     code = models.CharField(max_length=20)
     label = models.CharField(max_length=80)
     slug = models.SlugField(max_length=40, unique=True, blank=True)
+    description = models.TextField(blank=True)
     # FileField (vs ImageField) car on accepte aussi le SVG, que Pillow ne sait
     # pas valider. Le validator custom prend le relais : Pillow.verify() pour
     # les rasters, sniff `<svg>` pour les vectoriels.

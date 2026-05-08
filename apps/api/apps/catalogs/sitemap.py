@@ -11,13 +11,14 @@ URLs déclarées :
 - `/genres/{slug}`, `/franchises/{slug}`, `/tags/{slug}` pour chaque taxonomy
 - `/studios/{slug}` pour chaque Company avec au moins un jeu rattaché
 - `/platforms/{slug}` pour chaque Platform avec au moins un jeu rattaché
+- `/age-ratings/{slug}` pour chaque AgeRating avec au moins un jeu rattaché
 
 Format conforme à la spec sitemaps.org. Cache Redis 24h + HTTP 1h.
 """
 
 from xml.sax.saxutils import escape
 
-from catalogs.models import Company, Franchise, Game, Genre, Platform, Tag
+from catalogs.models import AgeRating, Company, Franchise, Game, Genre, Platform, Tag
 from django.conf import settings
 from django.db.models import Count
 from django.http import HttpResponse
@@ -50,7 +51,14 @@ def _build_sitemap_xml() -> str:
     # Index taxonomies — pages-mères qui listent toutes les entrées d'une
     # taxonomy. Donnent aux bots un point d'entrée pour découvrir tous les
     # hubs en 1 click.
-    for path in ("/genres", "/franchises", "/tags", "/studios", "/platforms"):
+    for path in (
+        "/genres",
+        "/franchises",
+        "/tags",
+        "/studios",
+        "/platforms",
+        "/age-ratings",
+    ):
         entries.append(_url_entry(f"{base}{path}", None, "weekly", "0.7"))
 
     # Fiches jeu (~175 entries dans le dataset actuel ; pas de pagination
@@ -137,6 +145,23 @@ def _build_sitemap_xml() -> str:
             _url_entry(
                 f"{base}/platforms/{platform.slug}",
                 platform.updated_at.date().isoformat(),
+                "monthly",
+                "0.5",
+            )
+        )
+
+    # Hubs classifications (PEGI 18, ESRB Mature, …) — uniquement les ratings
+    # ayant au moins un jeu rattaché (sinon page hub vide qui dilue le crawl).
+    for rating in (
+        AgeRating.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
+        entries.append(
+            _url_entry(
+                f"{base}/age-ratings/{rating.slug}",
+                rating.updated_at.date().isoformat(),
                 "monthly",
                 "0.5",
             )

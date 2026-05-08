@@ -1,7 +1,7 @@
 import django_filters
 from django.db.models import Count, Q
 
-from .models import Company, Country, Franchise, Game, Genre, Platform, Tag
+from .models import AgeRating, Company, Country, Franchise, Game, Genre, Platform, Tag
 
 
 class CompanyFilter(django_filters.FilterSet):
@@ -49,6 +49,13 @@ class GameFilter(django_filters.FilterSet):
         queryset=Company.objects.all(),
         conjoined=False,
     )
+    # Filtre par classification (PEGI 18, ESRB M, USK 16, …). Va via la
+    # jointure GameAgeRating.age_rating. Sert la page hub `/age-ratings/<slug>`
+    # côté web/mobile via `useGamesByAgeRating`.
+    age_rating = django_filters.ModelChoiceFilter(
+        field_name="age_ratings__age_rating",
+        queryset=AgeRating.objects.all(),
+    )
     year = django_filters.NumberFilter(
         field_name="first_release_year",
         help_text="DEPRECATED — use year_min / year_max for ranges. Kept for backward compat.",
@@ -79,6 +86,7 @@ class GameFilter(django_filters.FilterSet):
             "tag",
             "platform",
             "company",
+            "age_rating",
             "year",
             "year_min",
             "year_max",
