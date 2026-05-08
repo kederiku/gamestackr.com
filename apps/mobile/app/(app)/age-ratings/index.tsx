@@ -34,8 +34,10 @@ export default function AgeRatingsIndexScreen() {
 
     const buckets = new Map<string, AgeRating[]>();
     for (const r of ratings) {
-      if (!buckets.has(r.organization)) buckets.set(r.organization, []);
-      buckets.get(r.organization)?.push(r);
+      // organization est un objet nested {id, code, name, slug} — group par code.
+      const orgCode = r.organization.code;
+      if (!buckets.has(orgCode)) buckets.set(orgCode, []);
+      buckets.get(orgCode)?.push(r);
     }
 
     for (const list of buckets.values()) {

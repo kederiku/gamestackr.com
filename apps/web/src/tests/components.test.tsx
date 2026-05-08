@@ -121,12 +121,26 @@ describe("MetaBadges", () => {
   // biome-ignore lint/suspicious/noExplicitAny: minimal shape — on construit
   // l'objet age_rating juste assez pour la rendre.
   const buildAgeRating = (
-    organization: string,
+    organizationCode: string,
     code: string,
     label: string,
-    slug = `${organization.toLowerCase()}-${code}`,
+    slug = `${organizationCode.toLowerCase()}-${code}`,
   ): any => ({
-    age_rating: { id: 1, organization, code, label, slug, image: null },
+    age_rating: {
+      id: 1,
+      // `organization` est désormais un objet nested {id, code, name, slug}
+      // (FK RatingOrganization). Avant c'était un string.
+      organization: {
+        id: 1,
+        code: organizationCode,
+        name: organizationCode,
+        slug: organizationCode.toLowerCase(),
+      },
+      code,
+      label,
+      slug,
+      image: null,
+    },
     descriptors: [],
   });
 

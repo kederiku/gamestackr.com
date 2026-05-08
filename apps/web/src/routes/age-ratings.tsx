@@ -33,8 +33,11 @@ export default function AgeRatingsIndexRoute() {
 
     const buckets = new Map<string, AgeRating[]>();
     for (const r of ratings) {
-      if (!buckets.has(r.organization)) buckets.set(r.organization, []);
-      buckets.get(r.organization)?.push(r);
+      // `organization` est un objet nested {id, code, name, slug} —
+      // on group par code (PEGI/ESRB/USK/CERO) pour rester compact.
+      const orgCode = r.organization.code;
+      if (!buckets.has(orgCode)) buckets.set(orgCode, []);
+      buckets.get(orgCode)?.push(r);
     }
 
     // Tri intra-bucket : code numérique en priorité (PEGI 3, 7, 12, 16, 18 ;

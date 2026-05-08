@@ -23,10 +23,10 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
     <div className="flex flex-wrap items-center gap-1.5">
       {ageRatings.map((r) => (
         <Link
-          key={`${r.age_rating.organization}-${r.age_rating.code}`}
+          key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
           to={`/age-ratings/${r.age_rating.slug}`}
           className="inline-flex items-center gap-1 rounded bg-bg-elevated/60 px-1.5 py-0.5 text-text-muted text-xs ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated hover:text-text hover:ring-bg-divider"
-          title={`${r.age_rating.organization} ${r.age_rating.code}`}
+          title={`${r.age_rating.organization.code} ${r.age_rating.code}`}
         >
           {r.age_rating.image ? (
             <img src={r.age_rating.image} alt="" className="size-3.5 rounded-sm" />

@@ -12,7 +12,7 @@ export default function AgeRatingHubRoute() {
   // affichages backend mais le label DRF le contient déjà ; on évite la
   // duplication en mettant l'organisme uniquement en sous-titre.
   const subtitleParts: string[] = [];
-  if (rating?.organization) subtitleParts.push(rating.organization);
+  if (rating?.organization) subtitleParts.push(rating.organization.code);
   if (rating?.games_count !== undefined) {
     subtitleParts.push(`${rating.games_count} jeu${rating.games_count > 1 ? "x" : ""}`);
   }

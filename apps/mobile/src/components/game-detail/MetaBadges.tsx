@@ -28,7 +28,7 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
     <View className="flex-row flex-wrap items-center gap-1.5">
       {ageRatings.map((r) => (
         <Pressable
-          key={`${r.age_rating.organization}-${r.age_rating.code}`}
+          key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
           onPress={() => {
             tapLight();
             router.push({
@@ -38,7 +38,7 @@ export function MetaBadges({ ageRatings }: MetaBadgesProps) {
           }}
           className="flex-row items-center gap-1 rounded bg-bg-elevated px-1.5 py-0.5 active:opacity-70"
           accessibilityRole="link"
-          accessibilityLabel={`${r.age_rating.organization} ${r.age_rating.code}`}
+          accessibilityLabel={`${r.age_rating.organization.code} ${r.age_rating.code}`}
         >
           {r.age_rating.image ? (
             <SmartImage

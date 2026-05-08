@@ -77,7 +77,7 @@ export function TabVersions({ game }: TabVersionsProps) {
           <div className="space-y-2">
             {game.age_ratings.map((r) => (
               <div
-                key={`${r.age_rating.organization}-${r.age_rating.code}`}
+                key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
                 className="flex items-start gap-3 rounded-xl bg-bg-elevated/60 p-3 ring-1 ring-bg-divider/40"
               >
                 {r.age_rating.image ? (
@@ -95,7 +95,7 @@ export function TabVersions({ game }: TabVersionsProps) {
                   <div className="flex flex-wrap items-baseline gap-2">
                     <span className="font-semibold text-sm text-text">{r.age_rating.label}</span>
                     <span className="text-text-dim text-xs">
-                      {r.age_rating.organization} · {r.age_rating.code}
+                      {r.age_rating.organization.code} · {r.age_rating.code}
                     </span>
                   </div>
                   {r.descriptors.length > 0 ? (

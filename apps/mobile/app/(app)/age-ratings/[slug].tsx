@@ -10,7 +10,7 @@ export default function AgeRatingHubScreen() {
   // Subtitle factuel : organisme + compteur (ex: "PEGI · 52 jeux"). Le label
   // (PEGI 18) est déjà en H1 — pas de duplication.
   const subtitleParts: string[] = [];
-  if (rating?.organization) subtitleParts.push(rating.organization);
+  if (rating?.organization) subtitleParts.push(rating.organization.code);
   if (rating?.games_count !== undefined) {
     subtitleParts.push(`${rating.games_count} jeu${rating.games_count > 1 ? "x" : ""}`);
   }
