@@ -158,7 +158,8 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #        page hub `/age-ratings/<slug>`.
 #   v8 → AgeRating.organization & ContentDescriptor.organization passent de
 #        CharField (string) à FK vers RatingOrganization (objet nested).
-_CACHE_VERSION = 8
+#   v9 → ajout `description` sur ContentDescriptor (exposé en list/nested).
+_CACHE_VERSION = 9
 
 
 def _etag_from_parts(*parts: object) -> str:

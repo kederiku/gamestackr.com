@@ -269,6 +269,7 @@ class ContentDescriptor(TimeStampedModel):
     code = models.SlugField(max_length=40)
     label = models.CharField(max_length=120)
     slug = models.SlugField(max_length=60, unique=True, blank=True)
+    description = models.TextField(blank=True)
     # Cf. AgeRating.image : FileField + validator pour autoriser les SVG.
     image = models.FileField(
         upload_to=_content_descriptor_image_path,

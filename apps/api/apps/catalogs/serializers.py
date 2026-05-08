@@ -195,7 +195,7 @@ class ContentDescriptorSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ContentDescriptor
-        fields = ("id", "organization", "code", "label", "slug", "image")
+        fields = ("id", "organization", "code", "label", "slug", "description", "image")
 
     def get_image(self, obj: ContentDescriptor) -> str | None:
         request = self.context.get("request")
