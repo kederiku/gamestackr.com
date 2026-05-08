@@ -262,13 +262,16 @@ class Country(TimeStampedModel):
     """
 
     class MacroRegion(models.TextChoices):
+        # Les valeurs (EUROPE, NORTH_AMERICA, ...) restent en anglais car elles
+        # sont utilisées comme clés stables (filtres API, querystring, fixtures).
+        # Seuls les labels d'affichage (admin, formulaire) sont en français.
         EUROPE = "EUROPE", "Europe"
-        NORTH_AMERICA = "NORTH_AMERICA", "North America"
-        SOUTH_AMERICA = "SOUTH_AMERICA", "South America"
-        ASIA = "ASIA", "Asia"
-        OCEANIA = "OCEANIA", "Oceania"
-        AFRICA = "AFRICA", "Africa"
-        MIDDLE_EAST = "MIDDLE_EAST", "Middle East"
+        NORTH_AMERICA = "NORTH_AMERICA", "Amérique du Nord"
+        SOUTH_AMERICA = "SOUTH_AMERICA", "Amérique du Sud"
+        ASIA = "ASIA", "Asie"
+        OCEANIA = "OCEANIA", "Océanie"
+        AFRICA = "AFRICA", "Afrique"
+        MIDDLE_EAST = "MIDDLE_EAST", "Moyen-Orient"
 
     code = models.CharField(max_length=2, unique=True, help_text="ISO 3166-1 alpha-2 (PL, DE...)")
     name = models.CharField(max_length=100)
