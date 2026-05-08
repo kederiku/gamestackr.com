@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchX, ShieldAlert } from "lucide-react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
@@ -119,8 +120,13 @@ describe("LoadingSpinner", () => {
 describe("MetaBadges", () => {
   // biome-ignore lint/suspicious/noExplicitAny: minimal shape — on construit
   // l'objet age_rating juste assez pour la rendre.
-  const buildAgeRating = (organization: string, code: string, label: string): any => ({
-    age_rating: { id: 1, organization, code, label, image: null },
+  const buildAgeRating = (
+    organization: string,
+    code: string,
+    label: string,
+    slug = `${organization.toLowerCase()}-${code}`,
+  ): any => ({
+    age_rating: { id: 1, organization, code, label, slug, image: null },
     descriptors: [],
   });
 
@@ -129,17 +135,25 @@ describe("MetaBadges", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("rend un badge par age_rating", () => {
+  it("rend un badge par age_rating, cliquable vers /age-ratings/<slug>", () => {
     render(
-      <MetaBadges
-        ageRatings={[
-          buildAgeRating("PEGI", "18", "PEGI 18"),
-          buildAgeRating("USK", "18", "USK 18"),
-        ]}
-      />,
+      <MemoryRouter>
+        <MetaBadges
+          ageRatings={[
+            buildAgeRating("PEGI", "18", "PEGI 18"),
+            buildAgeRating("USK", "18", "USK 18"),
+          ]}
+        />
+      </MemoryRouter>,
     );
-    expect(screen.getByText("PEGI 18")).toBeInTheDocument();
-    expect(screen.getByText("USK 18")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /PEGI 18/ })).toHaveAttribute(
+      "href",
+      "/age-ratings/pegi-18",
+    );
+    expect(screen.getByRole("link", { name: /USK 18/ })).toHaveAttribute(
+      "href",
+      "/age-ratings/usk-18",
+    );
   });
 
   it("affiche l'icône fallback ShieldAlert quand pas d'image", () => {
@@ -147,7 +161,9 @@ describe("MetaBadges", () => {
     // résolvable depuis le test (pas de side-effect si pas utilisée).
     expect(ShieldAlert).toBeDefined();
     const { container } = render(
-      <MetaBadges ageRatings={[buildAgeRating("PEGI", "18", "PEGI 18")]} />,
+      <MemoryRouter>
+        <MetaBadges ageRatings={[buildAgeRating("PEGI", "18", "PEGI 18")]} />
+      </MemoryRouter>,
     );
     // Pas d'<img> car pas d'image → seul l'icône SVG fallback
     expect(container.querySelector("img")).toBeNull();

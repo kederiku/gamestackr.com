@@ -8,11 +8,13 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
+type TaxonomyKind = "genres" | "franchises" | "tags" | "studios" | "platforms" | "age-ratings";
+
 interface TaxonomyHubPageProps {
   /** Slug courant (sert juste pour la canonical URL côté useDocumentMeta). */
   slug: string;
   /** Type d'entité — utilisé pour le path de breadcrumb intermédiaire et le label. */
-  taxonomyKind: "genres" | "franchises" | "tags" | "studios" | "platforms";
+  taxonomyKind: TaxonomyKind;
   /** Le nom affiché en H1 et title. */
   name: string | undefined;
   /** Description optionnelle (champ `description` du modèle ou copy custom). */
@@ -30,20 +32,22 @@ interface TaxonomyHubPageProps {
   headerExtra?: ReactNode;
 }
 
-const KIND_LABELS: Record<TaxonomyHubPageProps["taxonomyKind"], string> = {
+const KIND_LABELS: Record<TaxonomyKind, string> = {
   genres: "Genre",
   franchises: "Franchise",
   tags: "Tag",
   studios: "Studio",
   platforms: "Plateforme",
+  "age-ratings": "Classification",
 };
 
-const KIND_INDEX_LABELS: Record<TaxonomyHubPageProps["taxonomyKind"], string> = {
+const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
   genres: "Genres",
   franchises: "Franchises",
   tags: "Tags",
   studios: "Studios",
   platforms: "Plateformes",
+  "age-ratings": "Classifications",
 };
 
 const SITE_URL = "https://gamestackr.com";

@@ -15,6 +15,7 @@ const TAXONOMY_INDEX_LINKS = [
   { to: "/tags", label: "Tags" },
   { to: "/studios", label: "Studios" },
   { to: "/platforms", label: "Plateformes" },
+  { to: "/age-ratings", label: "Classifications" },
 ] as const;
 
 export function Footer() {
