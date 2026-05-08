@@ -13,7 +13,13 @@ import { GameCardGrid } from "@/components/GameCardGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 
-export type TaxonomyKind = "genres" | "franchises" | "tags" | "studios" | "platforms";
+export type TaxonomyKind =
+  | "genres"
+  | "franchises"
+  | "tags"
+  | "studios"
+  | "platforms"
+  | "age-ratings";
 
 interface TaxonomyHubScreenProps {
   taxonomyKind: TaxonomyKind;
@@ -38,6 +44,7 @@ const KIND_LABELS: Record<TaxonomyKind, string> = {
   tags: "Tag",
   studios: "Studio",
   platforms: "Plateforme",
+  "age-ratings": "Classification",
 };
 
 /**
