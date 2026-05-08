@@ -156,7 +156,9 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #        des taxonomies pour les pages hub `/genres/<slug>` etc.
 #   v7 → ajout AgeRatingDetailSerializer (description + games_count) pour la
 #        page hub `/age-ratings/<slug>`.
-_CACHE_VERSION = 7
+#   v8 → AgeRating.organization & ContentDescriptor.organization passent de
+#        CharField (string) à FK vers RatingOrganization (objet nested).
+_CACHE_VERSION = 8
 
 
 def _etag_from_parts(*parts: object) -> str:

@@ -21,7 +21,7 @@ from .cache import (
     _safe_cache_get,
     _safe_cache_set,
 )
-from .filters import CompanyFilter, GameFilter
+from .filters import AgeRatingFilter, CompanyFilter, ContentDescriptorFilter, GameFilter
 from .models import (
     AgeRating,
     Company,
@@ -297,14 +297,14 @@ class AgeRatingViewSet(_TaxonomyViewSet):
     # rattaché à plusieurs jeux via la table de jointure.
     games_relation = "games"
     filter_backends = (DjangoFilterBackend,)
-    filterset_fields = ("organization",)
+    filterset_class = AgeRatingFilter
 
 
 class ContentDescriptorViewSet(_TaxonomyViewSet):
     queryset = ContentDescriptor.objects.all()
     serializer_class = ContentDescriptorSerializer
     filter_backends = (DjangoFilterBackend,)
-    filterset_fields = ("organization",)
+    filterset_class = ContentDescriptorFilter
 
 
 class CountryViewSet(_TaxonomyViewSet):

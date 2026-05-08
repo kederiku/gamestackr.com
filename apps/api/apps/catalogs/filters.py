@@ -1,7 +1,38 @@
 import django_filters
 from django.db.models import Count, Q
 
-from .models import AgeRating, Company, Country, Franchise, Game, Genre, Platform, Tag
+from .models import (
+    AgeRating,
+    Company,
+    ContentDescriptor,
+    Country,
+    Franchise,
+    Game,
+    Genre,
+    Platform,
+    Tag,
+)
+
+
+class AgeRatingFilter(django_filters.FilterSet):
+    """Filtre pour `/v1/age-ratings/`. `?organization=PEGI` (code court)
+    fonctionne malgré le FK : on filtre par `organization__code`."""
+
+    organization = django_filters.CharFilter(field_name="organization__code")
+
+    class Meta:
+        model = AgeRating
+        fields = ("organization",)
+
+
+class ContentDescriptorFilter(django_filters.FilterSet):
+    """Idem AgeRatingFilter pour ContentDescriptor."""
+
+    organization = django_filters.CharFilter(field_name="organization__code")
+
+    class Meta:
+        model = ContentDescriptor
+        fields = ("organization",)
 
 
 class CompanyFilter(django_filters.FilterSet):

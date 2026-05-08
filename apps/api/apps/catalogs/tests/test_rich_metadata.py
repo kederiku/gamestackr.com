@@ -149,10 +149,10 @@ class TestAgeRatingAndDescriptor:
     def test_descriptor_slug_composite(self, descriptor_pegi_violence):
         assert descriptor_pegi_violence.slug == "pegi-violence"
 
-    def test_unique_together_on_organization_code(self):
-        AgeRating.objects.create(organization="PEGI", code="18", label="PEGI 18")
+    def test_unique_together_on_organization_code(self, organization_pegi):
+        AgeRating.objects.create(organization=organization_pegi, code="18", label="PEGI 18")
         with pytest.raises(IntegrityError):
-            AgeRating.objects.create(organization="PEGI", code="18", label="duplicate")
+            AgeRating.objects.create(organization=organization_pegi, code="18", label="duplicate")
 
     def test_game_age_rating_with_descriptors(
         self, game_elden_ring, age_rating_pegi_18, descriptor_pegi_violence
@@ -162,43 +162,43 @@ class TestAgeRatingAndDescriptor:
         assert game_elden_ring.age_ratings.count() == 1
         assert rating.descriptors.first() == descriptor_pegi_violence
 
-    def test_age_rating_accepts_svg_image(self):
+    def test_age_rating_accepts_svg_image(self, organization_pegi):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         svg_bytes = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="red"/></svg>'
-        rating = AgeRating(organization="PEGI", code="16", label="PEGI 16")
+        rating = AgeRating(organization=organization_pegi, code="16", label="PEGI 16")
         rating.image = SimpleUploadedFile("pegi-16.svg", svg_bytes, content_type="image/svg+xml")
         # full_clean exécute les validators custom — ne doit pas raise pour un SVG.
         rating.full_clean()
         rating.save()
         assert rating.image.name.endswith(".svg")
 
-    def test_descriptor_accepts_svg_image(self):
+    def test_descriptor_accepts_svg_image(self, organization_pegi):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg"><circle r="10"/></svg>'
-        desc = ContentDescriptor(organization="PEGI", code="violence", label="Violence")
+        desc = ContentDescriptor(organization=organization_pegi, code="violence", label="Violence")
         desc.image = SimpleUploadedFile("violence.svg", svg_bytes, content_type="image/svg+xml")
         desc.full_clean()
         desc.save()
         assert desc.image.name.endswith(".svg")
 
-    def test_age_rating_rejects_text_file_with_svg_extension(self):
+    def test_age_rating_rejects_text_file_with_svg_extension(self, organization_pegi):
         from django.core.exceptions import ValidationError
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         # Si on ment sur l'extension, le sniff "<svg" doit catch.
-        rating = AgeRating(organization="PEGI", code="3", label="PEGI 3")
+        rating = AgeRating(organization=organization_pegi, code="3", label="PEGI 3")
         rating.image = SimpleUploadedFile(
             "fake.svg", b"this is not svg", content_type="image/svg+xml"
         )
         with pytest.raises(ValidationError):
             rating.full_clean()
 
-    def test_age_rating_still_accepts_png(self, make_image):
+    def test_age_rating_still_accepts_png(self, make_image, organization_esrb):
         # Régression : on n'a pas cassé l'upload raster classique en passant
         # de ImageField à FileField+validator.
-        rating = AgeRating(organization="ESRB", code="T", label="Teen")
+        rating = AgeRating(organization=organization_esrb, code="T", label="Teen")
         rating.image = make_image("teen.png")
         rating.full_clean()
         rating.save()
@@ -340,7 +340,9 @@ class TestGameSerializers:
         assert ("PUBLISHER", "bandai-namco") in roles
         assert body["releases"][0]["platform"]["slug"] == "playstation-5"
         rating_body = body["age_ratings"][0]
-        assert rating_body["age_rating"]["organization"] == "PEGI"
+        # `organization` est désormais un objet nested {id, code, name, slug}
+        # (FK RatingOrganization au lieu de l'ancien CharField string).
+        assert rating_body["age_rating"]["organization"]["code"] == "PEGI"
         assert rating_body["age_rating"]["code"] == "18"
         assert rating_body["descriptors"][0]["code"] == "violence"
         assert body["parent_game"] is None

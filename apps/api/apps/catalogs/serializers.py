@@ -16,6 +16,7 @@ from .models import (
     GameRelease,
     Genre,
     Platform,
+    RatingOrganization,
     RegionGroup,
     ReleaseAsset,
     Tag,
@@ -130,8 +131,28 @@ class PlatformMiniSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "abbreviation")
 
 
+class RatingOrganizationMiniSerializer(serializers.ModelSerializer):
+    """Forme compacte de l'organisme (PEGI, ESRB...) imbriquée dans
+    AgeRating / ContentDescriptor. Le frontend lit `r.organization.code`
+    pour les badges courts et `.name` pour les tooltips."""
+
+    class Meta:
+        model = RatingOrganization
+        fields = ("id", "code", "name", "slug")
+
+
+class RatingOrganizationSerializer(serializers.ModelSerializer):
+    """Forme complète exposée sur `/v1/rating-organizations/` pour l'admin
+    et les futures pages d'index."""
+
+    class Meta:
+        model = RatingOrganization
+        fields = ("id", "code", "name", "slug", "description", "website_url")
+
+
 class AgeRatingSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    organization = RatingOrganizationMiniSerializer(read_only=True)
 
     class Meta:
         model = AgeRating
@@ -147,6 +168,7 @@ class AgeRatingDetailSerializer(serializers.ModelSerializer):
     + games_count par rapport à la list. Cf. pattern Genre/Franchise/etc."""
 
     image = serializers.SerializerMethodField()
+    organization = RatingOrganizationMiniSerializer(read_only=True)
     games_count = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -169,6 +191,7 @@ class AgeRatingDetailSerializer(serializers.ModelSerializer):
 
 class ContentDescriptorSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    organization = RatingOrganizationMiniSerializer(read_only=True)
 
     class Meta:
         model = ContentDescriptor

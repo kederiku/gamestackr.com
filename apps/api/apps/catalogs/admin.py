@@ -14,6 +14,7 @@ from .models import (
     GameRelease,
     Genre,
     Platform,
+    RatingOrganization,
     RegionGroup,
     ReleaseAsset,
     Tag,
@@ -108,11 +109,19 @@ class PlatformAdmin(admin.ModelAdmin):
     autocomplete_fields = ("manufacturer",)
 
 
+@admin.register(RatingOrganization)
+class RatingOrganizationAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "slug", "website_url")
+    search_fields = ("code", "name", "slug")
+    prepopulated_fields = {"slug": ("code",)}
+
+
 @admin.register(AgeRating)
 class AgeRatingAdmin(admin.ModelAdmin):
     list_display = ("organization", "code", "label", "slug")
     list_filter = ("organization",)
     search_fields = ("code", "label", "slug")
+    autocomplete_fields = ("organization",)
 
 
 @admin.register(ContentDescriptor)
@@ -120,6 +129,7 @@ class ContentDescriptorAdmin(admin.ModelAdmin):
     list_display = ("organization", "code", "label", "slug")
     list_filter = ("organization",)
     search_fields = ("code", "label", "slug")
+    autocomplete_fields = ("organization",)
 
 
 @admin.register(Asset)

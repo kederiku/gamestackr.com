@@ -168,21 +168,52 @@ class Platform(_SluggedModel):
         ordering = ("name",)
 
 
-class _RatingOrganization(models.TextChoices):
-    PEGI = "PEGI", "PEGI"
-    ESRB = "ESRB", "ESRB"
-    USK = "USK", "USK"
-    CERO = "CERO", "CERO"
+class RatingOrganization(TimeStampedModel):
+    """Organisme de classification des jeux (PEGI, ESRB, USK, CERO, ACB...).
+
+    Ancien `_RatingOrganization` enum hardcodé — désormais une vraie table
+    pour permettre à l'admin d'ajouter de nouveaux organismes sans
+    modifier le code (ACB Australie, GRAC Corée, ClassInd Brésil, etc.).
+
+    Le `code` est utilisé comme identifiant compact dans l'UI (badges
+    "PEGI 18"), `name` pour les tooltips/longs labels, `slug` pour les
+    URLs futures.
+    """
+
+    code = models.CharField(
+        max_length=8,
+        unique=True,
+        help_text="Identifiant court de l'organisme (PEGI, ESRB, USK, CERO, ACB...)",
+    )
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=20, unique=True, blank=True)
+    description = models.TextField(blank=True)
+    website_url = models.URLField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ("code",)
+
+    def __str__(self) -> str:
+        return self.code
+
+    def save(self, *args, **kwargs):
+        # Normalisation : code toujours en MAJ (PEGI), slug en min depuis code.
+        self.code = self.code.upper()
+        if not self.slug:
+            self.slug = self.code.lower()
+        super().save(*args, **kwargs)
 
 
 def _age_rating_image_path(instance: "AgeRating", filename: str) -> str:
     ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
-    return f"age_ratings/{instance.organization.lower()}-{slugify(instance.code)}.{ext}"
+    org_slug = instance.organization.code.lower() if instance.organization_id else "unknown"
+    return f"age_ratings/{org_slug}-{slugify(instance.code)}.{ext}"
 
 
 def _content_descriptor_image_path(instance: "ContentDescriptor", filename: str) -> str:
     ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
-    return f"content_descriptors/{instance.organization.lower()}-{instance.code}.{ext}"
+    org_slug = instance.organization.code.lower() if instance.organization_id else "unknown"
+    return f"content_descriptors/{org_slug}-{instance.code}.{ext}"
 
 
 class AgeRating(TimeStampedModel):
@@ -191,7 +222,11 @@ class AgeRating(TimeStampedModel):
     Pré-remplie via seed_catalog. Le logo est stocké UNE fois ici, pas dupliqué sur chaque jeu.
     """
 
-    organization = models.CharField(max_length=8, choices=_RatingOrganization.choices)
+    organization = models.ForeignKey(
+        RatingOrganization,
+        on_delete=models.PROTECT,
+        related_name="age_ratings",
+    )
     code = models.CharField(max_length=20)
     label = models.CharField(max_length=80)
     slug = models.SlugField(max_length=40, unique=True, blank=True)
@@ -206,7 +241,7 @@ class AgeRating(TimeStampedModel):
     )
 
     class Meta:
-        ordering = ("organization", "code")
+        ordering = ("organization__code", "code")
         constraints = (
             models.UniqueConstraint(
                 fields=("organization", "code"),
@@ -215,18 +250,22 @@ class AgeRating(TimeStampedModel):
         )
 
     def __str__(self) -> str:
-        return self.label or f"{self.organization} {self.code}"
+        return self.label or f"{self.organization.code} {self.code}"
 
     def save(self, *args, **kwargs):
-        if not self.slug:
-            self.slug = f"{self.organization.lower()}-{slugify(self.code)}"
+        if not self.slug and self.organization_id:
+            self.slug = f"{self.organization.code.lower()}-{slugify(self.code)}"
         super().save(*args, **kwargs)
 
 
 class ContentDescriptor(TimeStampedModel):
     """Référence : un descripteur de contenu (PEGI violence, ESRB blood, ...) avec icône."""
 
-    organization = models.CharField(max_length=8, choices=_RatingOrganization.choices)
+    organization = models.ForeignKey(
+        RatingOrganization,
+        on_delete=models.PROTECT,
+        related_name="content_descriptors",
+    )
     code = models.SlugField(max_length=40)
     label = models.CharField(max_length=120)
     slug = models.SlugField(max_length=60, unique=True, blank=True)
@@ -238,7 +277,7 @@ class ContentDescriptor(TimeStampedModel):
     )
 
     class Meta:
-        ordering = ("organization", "code")
+        ordering = ("organization__code", "code")
         constraints = (
             models.UniqueConstraint(
                 fields=("organization", "code"),
@@ -247,11 +286,11 @@ class ContentDescriptor(TimeStampedModel):
         )
 
     def __str__(self) -> str:
-        return f"{self.organization} — {self.label}"
+        return f"{self.organization.code} — {self.label}"
 
     def save(self, *args, **kwargs):
-        if not self.slug:
-            self.slug = f"{self.organization.lower()}-{self.code}"
+        if not self.slug and self.organization_id:
+            self.slug = f"{self.organization.code.lower()}-{self.code}"
         super().save(*args, **kwargs)
 
 

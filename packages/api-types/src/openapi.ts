@@ -770,7 +770,7 @@ export interface components {
     schemas: {
         AgeRating: {
             readonly id: number;
-            organization: components["schemas"]["OrganizationEnum"];
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
             code: string;
             label: string;
             slug?: string;
@@ -782,7 +782,7 @@ export interface components {
          */
         AgeRatingDetail: {
             readonly id: number;
-            organization: components["schemas"]["OrganizationEnum"];
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
             code: string;
             label: string;
             slug?: string;
@@ -863,7 +863,7 @@ export interface components {
         };
         ContentDescriptor: {
             readonly id: number;
-            organization: components["schemas"]["OrganizationEnum"];
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
             code: string;
             label: string;
             slug?: string;
@@ -1021,14 +1021,6 @@ export interface components {
          * @enum {string}
          */
         MacroRegionEnum: "EUROPE" | "NORTH_AMERICA" | "SOUTH_AMERICA" | "ASIA" | "OCEANIA" | "AFRICA" | "MIDDLE_EAST";
-        /**
-         * @description * `PEGI` - PEGI
-         *     * `ESRB` - ESRB
-         *     * `USK` - USK
-         *     * `CERO` - CERO
-         * @enum {string}
-         */
-        OrganizationEnum: "PEGI" | "ESRB" | "USK" | "CERO";
         PaginatedAgeRatingList: {
             /** @example 123 */
             count: number;
@@ -1252,6 +1244,18 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description Forme compacte de l'organisme (PEGI, ESRB...) imbriquée dans
+         *     AgeRating / ContentDescriptor. Le frontend lit `r.organization.code`
+         *     pour les badges courts et `.name` pour les tooltips.
+         */
+        RatingOrganizationMini: {
+            readonly id: number;
+            /** @description Identifiant court de l'organisme (PEGI, ESRB, USK, CERO, ACB...) */
+            code: string;
+            name: string;
+            slug?: string;
+        };
         RegionGroup: {
             slug: string;
             name: string;
@@ -1410,13 +1414,7 @@ export interface operations {
     age_ratings_list: {
         parameters: {
             query?: {
-                /**
-                 * @description * `PEGI` - PEGI
-                 *     * `ESRB` - ESRB
-                 *     * `USK` - USK
-                 *     * `CERO` - CERO
-                 */
-                organization?: "CERO" | "ESRB" | "PEGI" | "USK";
+                organization?: string;
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
             };
@@ -1634,13 +1632,7 @@ export interface operations {
     content_descriptors_list: {
         parameters: {
             query?: {
-                /**
-                 * @description * `PEGI` - PEGI
-                 *     * `ESRB` - ESRB
-                 *     * `USK` - USK
-                 *     * `CERO` - CERO
-                 */
-                organization?: "CERO" | "ESRB" | "PEGI" | "USK";
+                organization?: string;
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
             };

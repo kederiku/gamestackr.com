@@ -11,6 +11,7 @@ from catalogs.models import (
     Game,
     Genre,
     Platform,
+    RatingOrganization,
     Tag,
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -163,18 +164,40 @@ def platform_pc(db) -> Platform:
 
 
 @pytest.fixture
-def age_rating_pegi_18(db) -> AgeRating:
-    return AgeRating.objects.create(organization="PEGI", code="18", label="PEGI 18")
+def organization_pegi(db) -> RatingOrganization:
+    obj, _ = RatingOrganization.objects.get_or_create(
+        code="PEGI", defaults={"name": "Pan European Game Information"}
+    )
+    return obj
 
 
 @pytest.fixture
-def age_rating_esrb_m(db) -> AgeRating:
-    return AgeRating.objects.create(organization="ESRB", code="M", label="Mature 17+")
+def organization_esrb(db) -> RatingOrganization:
+    obj, _ = RatingOrganization.objects.get_or_create(
+        code="ESRB", defaults={"name": "Entertainment Software Rating Board"}
+    )
+    return obj
 
 
 @pytest.fixture
-def descriptor_pegi_violence(db) -> ContentDescriptor:
-    return ContentDescriptor.objects.create(organization="PEGI", code="violence", label="Violence")
+def age_rating_pegi_18(db, organization_pegi) -> AgeRating:
+    return AgeRating.objects.create(
+        organization=organization_pegi, code="18", label="PEGI 18"
+    )
+
+
+@pytest.fixture
+def age_rating_esrb_m(db, organization_esrb) -> AgeRating:
+    return AgeRating.objects.create(
+        organization=organization_esrb, code="M", label="Mature 17+"
+    )
+
+
+@pytest.fixture
+def descriptor_pegi_violence(db, organization_pegi) -> ContentDescriptor:
+    return ContentDescriptor.objects.create(
+        organization=organization_pegi, code="violence", label="Violence"
+    )
 
 
 @pytest.fixture
