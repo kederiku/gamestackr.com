@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { RADIUS } from "@/lib/theme";
 import { useColors, useShadow } from "@/lib/useThemeSync";
 import type { LightboxCover } from "../CoverLightbox";
+import { SmartImage } from "../SmartImage";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];
@@ -133,10 +134,13 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
   if (release.matching_group?.flag) {
     return (
       <View className="flex-row items-center gap-1.5">
-        <Image
-          source={{ uri: release.matching_group.flag }}
-          style={{ width: 14, height: 10, borderRadius: RADIUS.micro }}
+        <SmartImage
+          uri={release.matching_group.flag}
+          width={14}
+          height={10}
+          style={{ borderRadius: RADIUS.micro }}
           contentFit="cover"
+          accessibilityLabel={release.matching_group.name}
         />
         <Text className="text-sm text-text-muted">{release.matching_group.name}</Text>
       </View>
@@ -150,11 +154,14 @@ function GeoBadge({ release, countriesByCode }: GeoBadgeProps) {
       {codes.map((code) => {
         const country = countriesByCode.get(code);
         return country?.flag ? (
-          <Image
+          <SmartImage
             key={code}
-            source={{ uri: country.flag }}
-            style={{ width: 14, height: 10, borderRadius: RADIUS.micro }}
+            uri={country.flag}
+            width={14}
+            height={10}
+            style={{ borderRadius: RADIUS.micro }}
             contentFit="cover"
+            accessibilityLabel={country.name}
           />
         ) : (
           <Text

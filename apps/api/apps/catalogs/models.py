@@ -274,7 +274,13 @@ class Country(TimeStampedModel):
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=10, unique=True, blank=True)
     macro_region = models.CharField(max_length=20, choices=MacroRegion.choices)
-    flag = models.ImageField(upload_to=country_flag_upload_to, blank=True)
+    # FileField (pas ImageField) pour autoriser les SVG en plus des rasters.
+    # Cf. AgeRating.image pour le pattern. Validator sniff la signature SVG.
+    flag = models.FileField(
+        upload_to=country_flag_upload_to,
+        blank=True,
+        validators=[validate_image_or_svg],
+    )
 
     class Meta:
         ordering = ("name",)
@@ -315,9 +321,12 @@ class RegionGroup(TimeStampedModel):
         db_index=True,
         help_text="Codes pays triés joints par '-'. Recalculé via signal pour matching O(1).",
     )
-    flag = models.ImageField(
+    # Cf. Country.flag — FileField + validator pour autoriser les SVG (drapeau
+    # de l'UE, etc.) en plus des PNG/JPEG.
+    flag = models.FileField(
         upload_to=region_group_flag_upload_to,
         blank=True,
+        validators=[validate_image_or_svg],
         help_text=(
             "Drapeau dédié du groupe (ex: 🇪🇺 pour EU). Si rempli, le frontend "
             "l'affiche au lieu des drapeaux pays individuels. Si vide, fallback "
