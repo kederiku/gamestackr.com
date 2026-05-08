@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type {
+  AgeRating,
+  AgeRatingDetail,
   ApiFetch,
   AuthAdapter,
   Company,
@@ -139,6 +141,16 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  function useGamesByAgeRating(id: number | undefined) {
+    return useQuery({
+      queryKey: ["games", "by-age-rating", id],
+      queryFn: () =>
+        fetcher<PaginatedGames>(`/v1/games/?age_rating=${id}&ordering=-created_at`),
+      enabled: id !== undefined,
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   // ---------- Taxonomies (detail) — pour les pages hub /genres/<slug> etc.
   // Le retrieve expose `description` + `games_count`, list reste minimaliste.
 
@@ -182,6 +194,26 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     return useQuery({
       queryKey: ["platforms", "detail", slug],
       queryFn: () => fetcher<PlatformDetail>(`/v1/platforms/${encodeURIComponent(slug ?? "")}/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useAgeRatings() {
+    // Liste complète des classifications PEGI/ESRB/USK/CERO. Volume très
+    // raisonnable (~21 ratings), staleTime catalog → 1 fetch.
+    return useQuery({
+      queryKey: ["age-ratings", "all"],
+      queryFn: () => fetchAllPages<AgeRating>(fetcher, "/v1/age-ratings/?ordering=organization,code"),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  function useAgeRating(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["age-ratings", "detail", slug],
+      queryFn: () =>
+        fetcher<AgeRatingDetail>(`/v1/age-ratings/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -383,6 +415,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useGamesByTag,
     useGamesByCompany,
     useGamesByPlatform,
+    useGamesByAgeRating,
     useGenres,
     useGenre,
     useFranchises,
@@ -392,6 +425,8 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useCountries,
     usePlatforms,
     usePlatform,
+    useAgeRatings,
+    useAgeRating,
     useGameYearRange,
     useCompanies,
     useStudios,

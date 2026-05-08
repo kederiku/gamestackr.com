@@ -18,6 +18,7 @@ export type CompanyDetail = components["schemas"]["CompanyDetail"];
 export type Platform = components["schemas"]["Platform"];
 export type PlatformDetail = components["schemas"]["PlatformDetail"];
 export type AgeRating = components["schemas"]["AgeRating"];
+export type AgeRatingDetail = components["schemas"]["AgeRatingDetail"];
 export type ContentDescriptor = components["schemas"]["ContentDescriptor"];
 export type Country = components["schemas"]["Country"];
 export type RegionGroup = components["schemas"]["RegionGroup"];

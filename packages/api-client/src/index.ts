@@ -1,5 +1,7 @@
 export { createApiHooks, type GameYearRange } from "./hooks";
 export type {
+  AgeRating,
+  AgeRatingDetail,
   ApiFetch,
   Asset,
   AuthAdapter,
