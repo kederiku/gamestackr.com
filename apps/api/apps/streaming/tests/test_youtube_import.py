@@ -343,6 +343,37 @@ def test_service_raises_when_api_key_missing(witcher_playlist, settings):
         import_playlist_videos(witcher_playlist, "PL_x")
 
 
+@respx.mock
+@pytest.mark.django_db
+def test_service_handles_emoji_in_youtube_title(witcher_playlist, yt_key):
+    """Les titres YouTube peuvent contenir des emojis 4-bytes UTF-8 (🎮, 🔥…).
+    L'import doit les stocker tels quels sans 500. Régression : sur o2switch
+    en prod, les tables `streaming_*` n'étaient pas en utf8mb4 par défaut →
+    erreur 1366 'Incorrect string value' à l'INSERT. Cf. migration 0002 qui
+    convertit les tables vers utf8mb4."""
+    items = [
+        _make_item(video_id="emoji_aaa", position=0, title="🎮 Let's Play Episode 1 🔥"),
+        _make_item(video_id="emoji_bbb", position=1, title="✨ Final Boss 👑"),
+    ]
+    respx.get(PLAYLIST_ITEMS_URL).mock(
+        return_value=Response(200, json=_playlist_items_payload(items))
+    )
+    respx.get(VIDEOS_URL).mock(
+        return_value=Response(
+            200,
+            json=_videos_payload({"emoji_aaa": "PT5M", "emoji_bbb": "PT12M"}),
+        )
+    )
+
+    result = import_playlist_videos(witcher_playlist, "PL_test")
+
+    assert result.created == 2
+    aaa = witcher_playlist.videos.get(youtube_id="emoji_aaa")
+    assert aaa.subtitle == "🎮 Let's Play Episode 1 🔥"
+    bbb = witcher_playlist.videos.get(youtube_id="emoji_bbb")
+    assert bbb.subtitle == "✨ Final Boss 👑"
+
+
 # ---------- 4. Vue admin (POST sur l'URL custom) ----------
 
 
