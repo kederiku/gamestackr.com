@@ -434,6 +434,17 @@ class Game(_SluggedModel):
             models.Index(fields=["category", "first_release_year"]),
         )
 
+    def __str__(self) -> str:
+        # Format admin-friendly : "Nom (année)" pour distinguer rapidement
+        # les jeux qui partagent un même titre à des époques différentes
+        # (ex: 'Tomb Raider (1996)' vs 'Tomb Raider (2013)'). Affiché dans
+        # l'autocomplete admin (ex: PlaylistAdmin → game), les inlines, les
+        # list_filter, etc. Le frontend lit `game.name` directement, donc
+        # ce changement n'a aucun impact côté API/UI utilisateur.
+        if self.first_release_year:
+            return f"{self.name} ({self.first_release_year})"
+        return self.name
+
 
 class GameCompany(TimeStampedModel):
     """Jointure Game ↔ Company avec rôle. Une même Company peut être à plusieurs rôles sur un même jeu."""
