@@ -88,10 +88,17 @@ export default function BrowseScreen() {
         }}
         onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
         onEndReachedThreshold={0.5}
-        windowSize={5}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
-        removeClippedSubviews
+        // PAS de `removeClippedSubviews` ni `windowSize` agressif : combiné
+        // avec `stickyHeaderIndices={[0]}`, ces optims cassent le hit-testing
+        // des Pressable du sticky header après un scroll (le natif détache
+        // les vues "clippées" et oublie de réattacher correctement les
+        // listeners — bug RN documenté). Symptôme : on tap sur "Filtres" ou
+        // sur le menu de tri après avoir scrollé → rien ne se passe.
+        // À ~175 jeux le gain mémoire est marginal — on garde la liste
+        // virtualisée via `initialNumToRender` / `maxToRenderPerBatch` qui
+        // ne touchent pas au hit-testing.
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
