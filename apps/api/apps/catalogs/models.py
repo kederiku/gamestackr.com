@@ -397,6 +397,7 @@ class Game(_SluggedModel):
         DLC = "DLC", "DLC"
         EXPANSION = "EXPANSION", "Expansion"
         REMAKE = "REMAKE", "Remake"
+        COLLECTION = "COLLECTION", "Collection"
 
     class Status(models.TextChoices):
         RELEASED = "RELEASED", "Released"
@@ -425,6 +426,26 @@ class Game(_SluggedModel):
     genres = models.ManyToManyField(Genre, related_name="games", blank=True)
     franchises = models.ManyToManyField(Franchise, related_name="games", blank=True)
     tags = models.ManyToManyField(Tag, related_name="games", blank=True)
+
+    # M2M self-référentielle asymétrique : un Game de catégorie COLLECTION
+    # référence les Games qu'il contient (ex: 'UNCHARTED Collection' →
+    # Uncharted 1, 2, 3). Asymétrique car la relation n'est pas réciproque
+    # (Uncharted 1 est *contenu dans* la Collection, pas l'inverse). Le
+    # reverse `part_of_collections` permet à un jeu de remonter ses
+    # collections parents (un même jeu peut être dans plusieurs
+    # collections — ex: Mass Effect 1 dans 'ME Trilogy' *et* 'ME Legendary
+    # Edition'). Pas de contrainte DB pour limiter aux Games de catégorie
+    # COLLECTION : validation côté admin/UI (cohérent avec `parent_game`).
+    included_games = models.ManyToManyField(
+        "self",
+        symmetrical=False,
+        blank=True,
+        related_name="part_of_collections",
+        help_text=(
+            "Jeux inclus dans cette compilation (ex: 'UNCHARTED Collection' "
+            "→ Uncharted 1, 2, 3). Réservé aux jeux de catégorie Collection."
+        ),
+    )
 
     class Meta:
         ordering = ("name",)

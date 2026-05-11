@@ -1783,6 +1783,12 @@ GAMES: list[dict] = [
         "platforms": ["pc", "ps4", "xbox-one"],
         "pegi": "18",
         "esrb": "M",
+        "category": "COLLECTION",
+        "included_games_slugs": [
+            "mass-effect",
+            "mass-effect-2",
+            "mass-effect-3",
+        ],
     },
     # Dragon Age
     {
@@ -1874,6 +1880,26 @@ GAMES: list[dict] = [
         "platforms": ["pc", "xbox-360", "ps3", "ps4", "xbox-one", "switch", "ios", "mac"],
         "pegi": "18",
         "esrb": "M",
+    },
+    {
+        "name": "BioShock: The Collection",
+        "description": (
+            "Remastered bundle gathering Rapture and Columbia into a single "
+            "definitive package across BioShock and BioShock Infinite."
+        ),
+        "genres": ["FPS", "Adventure", "Horror"],
+        "franchise": "BioShock",
+        "developers": ["blind-squirrel-games"],
+        "publishers": ["2k-games"],
+        "year": 2016,
+        "platforms": ["pc", "ps4", "xbox-one", "switch"],
+        "pegi": "18",
+        "esrb": "M",
+        "category": "COLLECTION",
+        "included_games_slugs": [
+            "bioshock",
+            "bioshock-infinite",
+        ],
     },
     # Diablo
     {
@@ -2178,6 +2204,18 @@ GAMES: list[dict] = [
     },
     # Uncharted
     {
+        "name": "Uncharted: Drake's Fortune",
+        "description": "Treasure-hunter Nathan Drake's debut, on the trail of El Dorado.",
+        "genres": ["Action-Adventure", "Action"],
+        "franchise": "Uncharted",
+        "developers": ["naughty-dog"],
+        "publishers": ["sony-interactive-entertainment"],
+        "year": 2007,
+        "platforms": ["ps3"],
+        "pegi": "16",
+        "esrb": "T",
+    },
+    {
         "name": "Uncharted 2: Among Thieves",
         "description": "Globe-trotting Nathan Drake adventure widely considered a classic.",
         "genres": ["Action-Adventure", "Action"],
@@ -2188,6 +2226,39 @@ GAMES: list[dict] = [
         "platforms": ["ps3", "ps4", "ps5", "pc"],
         "pegi": "16",
         "esrb": "T",
+    },
+    {
+        "name": "Uncharted 3: Drake's Deception",
+        "description": "Globe-spanning quest for the lost city of Iram of the Pillars.",
+        "genres": ["Action-Adventure", "Action"],
+        "franchise": "Uncharted",
+        "developers": ["naughty-dog"],
+        "publishers": ["sony-interactive-entertainment"],
+        "year": 2011,
+        "platforms": ["ps3"],
+        "pegi": "16",
+        "esrb": "T",
+    },
+    {
+        "name": "Uncharted: The Nathan Drake Collection",
+        "description": (
+            "Remastered PS4 compilation bundling the first three Uncharted "
+            "adventures of Nathan Drake."
+        ),
+        "genres": ["Action-Adventure", "Action"],
+        "franchise": "Uncharted",
+        "developers": ["bluepoint-games"],
+        "publishers": ["sony-interactive-entertainment"],
+        "year": 2015,
+        "platforms": ["ps4"],
+        "pegi": "16",
+        "esrb": "T",
+        "category": "COLLECTION",
+        "included_games_slugs": [
+            "uncharted-drakes-fortune",
+            "uncharted-2-among-thieves",
+            "uncharted-3-drakes-deception",
+        ],
     },
     {
         "name": "Uncharted: The Lost Legacy",

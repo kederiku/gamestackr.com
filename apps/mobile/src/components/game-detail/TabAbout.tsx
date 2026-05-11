@@ -117,6 +117,23 @@ export function TabAbout({ game }: TabAboutProps) {
         </View>
       ) : null}
 
+      {game.part_of_collections && game.part_of_collections.length > 0 ? (
+        <View className="mt-5">
+          <Text className="mb-2 text-sm text-text-muted">Aussi disponible dans</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {game.part_of_collections.map((c) => (
+              <Chip
+                key={c.id}
+                label={c.name}
+                onPress={() =>
+                  router.push({ pathname: "/games/[slug]", params: { slug: c.slug ?? "" } })
+                }
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       {game.children && game.children.length > 0 ? (
         <View className="mt-5">
           <Text className="mb-2 text-sm text-text-muted">DLC & extensions</Text>

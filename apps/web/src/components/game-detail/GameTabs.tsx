@@ -1,17 +1,25 @@
-import { useRef } from "react";
+import type { components } from "@gamestackr/api-types";
+import { useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useUrlTab } from "@/lib/useUrlTab";
 
-export type GameTabId = "playlists" | "about" | "versions";
+export type GameTabId = "games" | "playlists" | "about" | "versions";
 
-const TABS = ["playlists", "about", "versions"] as const satisfies readonly GameTabId[];
 const LABELS: Record<GameTabId, string> = {
+  games: "Jeux inclus",
   playlists: "Playlists",
   about: "À propos",
   versions: "Versions",
 };
 
 interface GameTabsProps {
+  /** Game requis pour décider de la visibilité conditionnelle des tabs
+   * (ex: ajouter "Jeux inclus" pour une COLLECTION, masquer "Playlists"
+   * pour une COLLECTION sans playlist propre). */
+  game: components["schemas"]["GameDetail"];
+  /** Composant à rendre quand l'onglet `games` est actif (uniquement
+   * affiché pour les COLLECTION non vides). */
+  games: React.ReactNode;
   /** Composant à rendre quand l'onglet `playlists` est actif. */
   playlists: React.ReactNode;
   about: React.ReactNode;
@@ -27,17 +35,31 @@ interface GameTabsProps {
  * On ne démonte pas les sous-arbres au switch (display:none vs unmount) :
  * react-query garde déjà le cache, et garder le DOM monté évite une re-anim
  * d'entrée à chaque switch. */
-export function GameTabs({ playlists, about, versions }: GameTabsProps) {
-  const { active, select, isActive } = useUrlTab<GameTabId>(TABS);
+export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
+  // Composition dynamique :
+  // - COLLECTION → "Jeux inclus" en 1er (focus produit), puis Playlists
+  //   seulement si le jeu a des playlists propres (sinon onglet vide qui
+  //   donnerait l'impression de bug).
+  // - Autres catégories → tabs classiques (Playlists, À propos, Versions).
+  const tabs = useMemo<readonly [GameTabId, ...GameTabId[]]>(() => {
+    if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
+      const hasPlaylists = (game.playlists_count ?? 0) > 0;
+      return hasPlaylists
+        ? ["games", "playlists", "about", "versions"]
+        : ["games", "about", "versions"];
+    }
+    return ["playlists", "about", "versions"];
+  }, [game.category, game.included_games, game.playlists_count]);
+
+  const { active, select, isActive } = useUrlTab<GameTabId>(tabs);
   const listRef = useRef<HTMLDivElement>(null);
 
   const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const i = TABS.indexOf(active);
-    const next =
-      e.key === "ArrowRight" ? (i + 1) % TABS.length : (i - 1 + TABS.length) % TABS.length;
-    const target = TABS[next];
+    const i = tabs.indexOf(active);
+    const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length;
+    const target = tabs[next];
     if (!target) return;
     select(target);
     // Focus visuel : on déplace le focus sur le bouton du nouvel onglet.
@@ -54,7 +76,7 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
         ref={listRef}
       >
         <div className="flex gap-1">
-          {TABS.map((id) => (
+          {tabs.map((id) => (
             <button
               key={id}
               type="button"
@@ -80,9 +102,16 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
       </div>
 
       <div className="mx-auto mt-4 max-w-4xl px-4 sm:px-6 lg:px-8">
-        <div role="tabpanel" id="game-tab-panel-playlists" hidden={!isActive("playlists")}>
-          {playlists}
-        </div>
+        {tabs.includes("games") ? (
+          <div role="tabpanel" id="game-tab-panel-games" hidden={!isActive("games")}>
+            {games}
+          </div>
+        ) : null}
+        {tabs.includes("playlists") ? (
+          <div role="tabpanel" id="game-tab-panel-playlists" hidden={!isActive("playlists")}>
+            {playlists}
+          </div>
+        ) : null}
         <div role="tabpanel" id="game-tab-panel-about" hidden={!isActive("about")}>
           {about}
         </div>

@@ -34,6 +34,7 @@ from catalogs.models import (
     GameRelease,
     Genre,
     Platform,
+    RatingOrganization,
     RegionGroup,
     Tag,
 )
@@ -520,22 +521,43 @@ class Command(BaseCommand):
             platforms_by_slug[entry["slug"]] = platform
         self.stdout.write(f"→ {len(platforms_by_slug)} platforms en place")
 
-        # 4. Age ratings (référence)
+        # 4. Age ratings (référence). Depuis 0019, `organization` est une FK
+        # vers `RatingOrganization` (pré-seedée par la migration 0019). On
+        # résout l'org par code avant le get_or_create de l'AgeRating.
+        orgs_by_code = {o.code: o for o in RatingOrganization.objects.all()}
         ratings_by_key: dict[tuple[str, str], AgeRating] = {}
         for entry in AGE_RATINGS_DATA:
+            org = orgs_by_code.get(entry["organization"])
+            if not org:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"⚠ RatingOrganization manquant: {entry['organization']} "
+                        f"(rating {entry['code']})"
+                    )
+                )
+                continue
             rating, _ = AgeRating.objects.get_or_create(
-                organization=entry["organization"],
+                organization=org,
                 code=entry["code"],
                 defaults={"label": entry["label"]},
             )
             ratings_by_key[(entry["organization"], entry["code"])] = rating
         self.stdout.write(f"→ {len(ratings_by_key)} age ratings en place")
 
-        # 5. Content descriptors (référence)
+        # 5. Content descriptors (référence) — même refactor FK que les age ratings.
         descriptors_by_key: dict[tuple[str, str], ContentDescriptor] = {}
         for entry in CONTENT_DESCRIPTORS_DATA:
+            org = orgs_by_code.get(entry["organization"])
+            if not org:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"⚠ RatingOrganization manquant: {entry['organization']} "
+                        f"(descriptor {entry['code']})"
+                    )
+                )
+                continue
             descriptor, _ = ContentDescriptor.objects.get_or_create(
-                organization=entry["organization"],
+                organization=org,
                 code=entry["code"],
                 defaults={"label": entry["label"]},
             )
@@ -616,6 +638,29 @@ class Command(BaseCommand):
             if parent and game.parent_game_id != parent.id:
                 game.parent_game = parent
                 game.save(update_fields=["parent_game"])
+
+        # 7ter. Passe 3 : résolution de `included_games` pour les COLLECTION.
+        # On lit `included_games_slugs` sur l'entrée, on .set() la M2M idempo-
+        # tente (remplace l'état actuel par la liste exacte). Si un slug
+        # référencé n'existe pas, on log un warning sans bloquer.
+        for entry in GAMES:
+            included_slugs = entry.get("included_games_slugs")
+            if not included_slugs:
+                continue
+            game = games_by_slug[slugify(entry["name"])]
+            included = []
+            for slug in included_slugs:
+                target = games_by_slug.get(slug)
+                if not target:
+                    self.stdout.write(
+                        self.style.WARNING(
+                            f"⚠ included_games_slugs introuvable: {slug} "
+                            f"(collection {entry['name']})"
+                        )
+                    )
+                    continue
+                included.append(target)
+            game.included_games.set(included)
 
         # 8. Companies / Releases / Age ratings par jeu
         # On ne supprime pas en bloc : on upsert. Pour les companies, on s'appuie

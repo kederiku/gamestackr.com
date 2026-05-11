@@ -159,7 +159,9 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #   v8 → AgeRating.organization & ContentDescriptor.organization passent de
 #        CharField (string) à FK vers RatingOrganization (objet nested).
 #   v9 → ajout `description` sur ContentDescriptor (exposé en list/nested).
-_CACHE_VERSION = 9
+#  v10 → catégorie COLLECTION + champs `included_games` / `part_of_collections`
+#        / `playlists_count` sur GameDetail ; GameMini enrichi avec `assets`.
+_CACHE_VERSION = 10
 
 
 def _etag_from_parts(*parts: object) -> str:

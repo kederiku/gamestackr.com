@@ -66,7 +66,11 @@ class GameAdmin(admin.ModelAdmin):
     )
     prepopulated_fields = {"slug": ("name",)}
     filter_horizontal = ("genres", "franchises", "tags")
-    autocomplete_fields = ("parent_game",)
+    # `included_games` en autocomplete (et non filter_horizontal) : le widget
+    # M2M par défaut charge TOUS les Games dans deux listes, ce qui devient
+    # lent à mesure que le catalogue grandit. L'autocomplete utilise
+    # `search_fields = ("name", "slug")` ci-dessus pour la recherche AJAX.
+    autocomplete_fields = ("parent_game", "included_games")
     inlines = (AssetInline, GameCompanyInline, GameReleaseInline, GameAgeRatingInline)
 
 

@@ -1,14 +1,15 @@
 import { useTabs } from "@gamestackr/api-client";
-import { useCallback, useEffect, useRef } from "react";
+import type { components } from "@gamestackr/api-types";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { runOnJS } from "react-native-reanimated";
 import { tapLight } from "@/lib/haptics";
 
-export type GameTabId = "playlists" | "about" | "versions";
+export type GameTabId = "games" | "playlists" | "about" | "versions";
 
-const TABS = ["playlists", "about", "versions"] as const satisfies readonly GameTabId[];
 const LABELS: Record<GameTabId, string> = {
+  games: "Jeux inclus",
   playlists: "Playlists",
   about: "À propos",
   versions: "Versions",
@@ -20,6 +21,13 @@ const SWIPE_DISTANCE_THRESHOLD = 60;
 const SWIPE_VELOCITY_THRESHOLD = 400;
 
 interface GameTabsProps {
+  /** Game requis pour décider de la visibilité conditionnelle des tabs
+   * (ex: ajouter "Jeux inclus" pour une COLLECTION, masquer "Playlists"
+   * pour une COLLECTION sans playlist propre). */
+  game: components["schemas"]["GameDetail"];
+  /** Composant à rendre quand l'onglet `games` est actif (uniquement
+   * affiché pour les COLLECTION non vides). */
+  games: React.ReactNode;
   playlists: React.ReactNode;
   about: React.ReactNode;
   versions: React.ReactNode;
@@ -32,8 +40,22 @@ interface GameTabsProps {
  * Mobile-only : swipe horizontal sur la zone du panel pour passer à l'onglet
  * suivant/précédent. La gesture utilise activeOffsetX pour ne s'activer que
  * sur un mouvement initial horizontal (le scroll vertical reste prioritaire). */
-export function GameTabs({ playlists, about, versions }: GameTabsProps) {
-  const { active, select, isActive } = useTabs<GameTabId>(TABS, "playlists");
+export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
+  // Mirror du web. Composition dynamique :
+  // - COLLECTION non vide → "Jeux inclus" en 1er (focus produit), puis
+  //   Playlists si la collection a des playlists propres.
+  // - Autres catégories → tabs classiques.
+  const tabs = useMemo<readonly [GameTabId, ...GameTabId[]]>(() => {
+    if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
+      const hasPlaylists = (game.playlists_count ?? 0) > 0;
+      return hasPlaylists
+        ? ["games", "playlists", "about", "versions"]
+        : ["games", "about", "versions"];
+    }
+    return ["playlists", "about", "versions"];
+  }, [game.category, game.included_games, game.playlists_count]);
+
+  const { active, select, isActive } = useTabs<GameTabId>(tabs, tabs[0]);
   const activeRef = useRef(active);
 
   useEffect(() => {
@@ -42,26 +64,26 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
 
   const handleSwipeEnd = useCallback(
     (translationX: number, velocityX: number) => {
-      const i = TABS.indexOf(activeRef.current);
+      const i = tabs.indexOf(activeRef.current);
       const goNext =
         translationX <= -SWIPE_DISTANCE_THRESHOLD || velocityX <= -SWIPE_VELOCITY_THRESHOLD;
       const goPrev =
         translationX >= SWIPE_DISTANCE_THRESHOLD || velocityX >= SWIPE_VELOCITY_THRESHOLD;
-      if (goNext && i < TABS.length - 1) {
-        const next = TABS[i + 1];
+      if (goNext && i < tabs.length - 1) {
+        const next = tabs[i + 1];
         if (next) {
           tapLight();
           select(next);
         }
       } else if (goPrev && i > 0) {
-        const prev = TABS[i - 1];
+        const prev = tabs[i - 1];
         if (prev) {
           tapLight();
           select(prev);
         }
       }
     },
-    [select],
+    [select, tabs],
   );
 
   // activeOffsetX([-15, 15]) : la gesture n'est reconnue que si le doigt bouge
@@ -82,7 +104,7 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
         accessibilityRole="tablist"
         className="flex-row gap-1 border-bg-divider/50 border-b px-4"
       >
-        {TABS.map((id) => (
+        {tabs.map((id) => (
           <Pressable
             key={id}
             accessibilityRole="tab"
@@ -105,7 +127,12 @@ export function GameTabs({ playlists, about, versions }: GameTabsProps) {
 
       <GestureDetector gesture={swipe}>
         <View className="mt-4 px-4">
-          <View style={{ display: active === "playlists" ? "flex" : "none" }}>{playlists}</View>
+          {tabs.includes("games") ? (
+            <View style={{ display: active === "games" ? "flex" : "none" }}>{games}</View>
+          ) : null}
+          {tabs.includes("playlists") ? (
+            <View style={{ display: active === "playlists" ? "flex" : "none" }}>{playlists}</View>
+          ) : null}
           <View style={{ display: active === "about" ? "flex" : "none" }}>{about}</View>
           <View style={{ display: active === "versions" ? "flex" : "none" }}>{versions}</View>
         </View>

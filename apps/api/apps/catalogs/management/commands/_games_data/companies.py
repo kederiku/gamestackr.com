@@ -98,6 +98,7 @@ COMPANIES_DATA: list[dict] = [
     {"slug": "intercept-games", "name": "Intercept Games"},
     {"slug": "private-division", "name": "Private Division"},
     {"slug": "bluepoint-games", "name": "Bluepoint Games"},
+    {"slug": "blind-squirrel-games", "name": "Blind Squirrel Games"},
     {"slug": "creative-assembly", "name": "Creative Assembly"},
     {"slug": "creative-assembly-sega", "name": "Creative Assembly"},
     {"slug": "motive-studio", "name": "Motive Studio"},

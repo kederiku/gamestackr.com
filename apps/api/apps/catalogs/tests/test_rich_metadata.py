@@ -225,6 +225,86 @@ class TestGameExtensions:
         assert children == [game_shadow_of_erdtree]
 
 
+@pytest.mark.django_db
+class TestGameCollections:
+    """Compilations / collections (UNCHARTED: The Nathan Drake Collection)."""
+
+    def test_collection_contains_included_games(self):
+        coll = Game.objects.create(name="UNCHARTED Collection", category="COLLECTION")
+        u1 = Game.objects.create(name="Uncharted 1")
+        u2 = Game.objects.create(name="Uncharted 2")
+        u3 = Game.objects.create(name="Uncharted 3")
+        coll.included_games.add(u1, u2, u3)
+        assert set(coll.included_games.values_list("name", flat=True)) == {
+            "Uncharted 1",
+            "Uncharted 2",
+            "Uncharted 3",
+        }
+
+    def test_reverse_part_of_collections(self):
+        coll = Game.objects.create(name="UNCHARTED Collection", category="COLLECTION")
+        u1 = Game.objects.create(name="Uncharted 1")
+        coll.included_games.add(u1)
+        # Reverse : depuis le jeu contenu, on remonte ses compilations parents.
+        assert list(u1.part_of_collections.values_list("name", flat=True)) == [
+            "UNCHARTED Collection"
+        ]
+
+    def test_same_game_in_multiple_collections(self):
+        # Cas Mass Effect 1 → présent dans ME Trilogy ET ME Legendary Edition.
+        # Validation que la M2M permet la cardinalité plusieurs-à-plusieurs.
+        me1 = Game.objects.create(name="Mass Effect")
+        trilogy = Game.objects.create(name="Mass Effect Trilogy", category="COLLECTION")
+        legendary = Game.objects.create(
+            name="Mass Effect Legendary Edition", category="COLLECTION"
+        )
+        trilogy.included_games.add(me1)
+        legendary.included_games.add(me1)
+        parents = set(me1.part_of_collections.values_list("name", flat=True))
+        assert parents == {"Mass Effect Trilogy", "Mass Effect Legendary Edition"}
+
+
+@pytest.mark.django_db
+class TestGameCollectionEndpoints:
+    """API : la fiche Detail expose included_games / part_of_collections et
+    playlists_count ; la list inclut bien les COLLECTION sans playlist."""
+
+    def test_detail_exposes_included_games_and_reverse(self, api_client):
+        coll = Game.objects.create(name="UNCHARTED Collection", category="COLLECTION")
+        u1 = Game.objects.create(name="Uncharted 1")
+        u2 = Game.objects.create(name="Uncharted 2")
+        coll.included_games.add(u1, u2)
+
+        # Fiche collection : liste les jeux inclus.
+        response = api_client.get(f"/v1/games/{coll.slug}/")
+        assert response.status_code == 200
+        body = response.json()
+        included_slugs = {g["slug"] for g in body["included_games"]}
+        assert included_slugs == {u1.slug, u2.slug}
+        assert body["part_of_collections"] == []
+
+        # Fiche d'un jeu contenu : remonte la compilation parent.
+        response = api_client.get(f"/v1/games/{u1.slug}/")
+        body = response.json()
+        parents = [g["slug"] for g in body["part_of_collections"]]
+        assert parents == [coll.slug]
+
+    def test_detail_exposes_playlists_count(self, api_client, game_elden_ring):
+        creator = Creator.objects.create(name="Test", channel_url="https://yt/test")
+        Playlist.objects.create(name="A", creator=creator, game=game_elden_ring)
+        Playlist.objects.create(name="B", creator=creator, game=game_elden_ring)
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        assert response.json()["playlists_count"] == 2
+
+    def test_empty_collection_visible_in_list(self, api_client):
+        # Une COLLECTION sans playlist propre doit rester dans le browse :
+        # c'est un produit commercial notable même sans contenu créateur.
+        Game.objects.create(name="UNCHARTED Collection", category="COLLECTION")
+        response = api_client.get("/v1/games/")
+        slugs = {g["slug"] for g in response.json()["results"]}
+        assert "uncharted-collection" in slugs
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------

@@ -406,11 +406,30 @@ class GameAgeRatingNestedSerializer(serializers.ModelSerializer):
 
 
 class GameMiniSerializer(serializers.ModelSerializer):
-    """Forme ultra-compacte pour parent_game / children."""
+    """Forme compacte pour parent_game / children / included_games /
+    part_of_collections.
+
+    Inclut un `assets` filtré aux HERO pour permettre aux clients de rendre
+    une `<GameCardGrid>` (image + nom) dans les sections "Jeux inclus" /
+    "Aussi disponible dans" sans round-trip supplémentaire. Le filtre HERO
+    est appliqué en Python à partir du prefetch existant (`assets` sur le
+    queryset retrieve) → pas de N+1.
+    """
+
+    assets = serializers.SerializerMethodField()
 
     class Meta:
         model = Game
-        fields = ("id", "name", "slug", "category")
+        fields = ("id", "name", "slug", "category", "assets")
+
+    @extend_schema_field(AssetSerializer(many=True))
+    def get_assets(self, obj: Game):
+        # `obj.assets.all()` est servi par le prefetch côté view ; on filtre
+        # en Python pour ne renvoyer que les HERO (suffisant pour la card).
+        from .models import Asset
+
+        heroes = [a for a in obj.assets.all() if a.type == Asset.Type.HERO]
+        return AssetSerializer(heroes, many=True, context=self.context).data
 
 
 class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
@@ -511,6 +530,12 @@ class GameDetailSerializer(serializers.ModelSerializer):
     age_ratings = GameAgeRatingNestedSerializer(many=True, read_only=True)
     parent_game = GameMiniSerializer(read_only=True)
     children = GameMiniSerializer(many=True, read_only=True)
+    included_games = GameMiniSerializer(many=True, read_only=True)
+    part_of_collections = GameMiniSerializer(many=True, read_only=True)
+    # Annoté côté view (Count("playlists", distinct=True)). Permet au
+    # frontend de masquer le tab Playlists d'une collection sans playlist
+    # propre sans round-trip supplémentaire.
+    playlists_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Game
@@ -531,6 +556,9 @@ class GameDetailSerializer(serializers.ModelSerializer):
             "age_ratings",
             "parent_game",
             "children",
+            "included_games",
+            "part_of_collections",
+            "playlists_count",
             "created_at",
             "updated_at",
         )

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GameHero } from "@/components/game-detail/GameHero";
 import { GameTabs } from "@/components/game-detail/GameTabs";
 import { TabAbout } from "@/components/game-detail/TabAbout";
+import { TabGames } from "@/components/game-detail/TabGames";
 import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
 import { TabVersions } from "@/components/game-detail/TabVersions";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -77,6 +78,8 @@ export default function GameDetailRoute() {
       <Breadcrumbs items={breadcrumbs} />
       <GameHero game={game} />
       <GameTabs
+        game={game}
+        games={<TabGames game={game} />}
         playlists={<TabPlaylists gameId={game.id} />}
         about={<TabAbout game={game} />}
         versions={<TabVersions game={game} />}

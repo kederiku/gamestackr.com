@@ -840,9 +840,10 @@ export interface components {
          *     * `DLC` - DLC
          *     * `EXPANSION` - Expansion
          *     * `REMAKE` - Remake
+         *     * `COLLECTION` - Collection
          * @enum {string}
          */
-        CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE";
+        CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
         Company: {
             readonly id: number;
             name: string;
@@ -867,6 +868,7 @@ export interface components {
             code: string;
             label: string;
             slug?: string;
+            description?: string;
             readonly image: string | null;
         };
         Country: {
@@ -946,17 +948,30 @@ export interface components {
             readonly age_ratings: components["schemas"]["GameAgeRatingNested"][];
             readonly parent_game: components["schemas"]["GameMini"];
             readonly children: components["schemas"]["GameMini"][];
+            readonly included_games: components["schemas"]["GameMini"][];
+            readonly part_of_collections: components["schemas"]["GameMini"][];
+            readonly playlists_count: number;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description Forme ultra-compacte pour parent_game / children. */
+        /**
+         * @description Forme compacte pour parent_game / children / included_games /
+         *     part_of_collections.
+         *
+         *     Inclut un `assets` filtré aux HERO pour permettre aux clients de rendre
+         *     une `<GameCardGrid>` (image + nom) dans les sections "Jeux inclus" /
+         *     "Aussi disponible dans" sans round-trip supplémentaire. Le filtre HERO
+         *     est appliqué en Python à partir du prefetch existant (`assets` sur le
+         *     queryset retrieve) → pas de N+1.
+         */
         GameMini: {
             readonly id: number;
             name: string;
             slug?: string;
             category?: components["schemas"]["CategoryEnum"];
+            readonly assets: components["schemas"]["Asset"][];
         };
         /**
          * @description Forme imbriquée d'une GameRelease pour la fiche detail.
@@ -1825,8 +1840,9 @@ export interface operations {
                  *     * `DLC` - DLC
                  *     * `EXPANSION` - Expansion
                  *     * `REMAKE` - Remake
+                 *     * `COLLECTION` - Collection
                  */
-                category?: "DLC" | "EXPANSION" | "MAIN_GAME" | "REMAKE";
+                category?: "COLLECTION" | "DLC" | "EXPANSION" | "MAIN_GAME" | "REMAKE";
                 company?: number[];
                 country?: string[];
                 /** @description La valeur du curseur de pagination. */

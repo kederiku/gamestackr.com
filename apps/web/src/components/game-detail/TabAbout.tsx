@@ -111,6 +111,26 @@ export function TabAbout({ game }: TabAboutProps) {
         </section>
       ) : null}
 
+      {game.part_of_collections && game.part_of_collections.length > 0 ? (
+        <section>
+          <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
+            Aussi disponible dans
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {game.part_of_collections.map((c) => (
+              <li key={c.id}>
+                <Link
+                  to={`/games/${c.slug}`}
+                  className="block rounded-lg bg-bg-elevated/60 px-3 py-2 text-sm ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated"
+                >
+                  <span className="font-medium text-text">{c.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {game.children && game.children.length > 0 ? (
         <section>
           <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">

@@ -137,27 +137,41 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # On adapte le prefetch au cas d'usage : la liste n'a pas besoin de
         # franchises/tags/companies/age_ratings (pas exposés par GameListSerializer).
         if self.action == "retrieve":
-            return Game.objects.select_related("parent_game").prefetch_related(
-                "genres",
-                "franchises",
-                "tags",
-                "assets",
-                "children",
-                "companies__company",
-                "releases__platform__manufacturer",
-                "releases__countries",
-                "releases__covers",
-                "age_ratings__age_rating",
-                "age_ratings__descriptors",
+            return (
+                Game.objects.select_related("parent_game")
+                .prefetch_related(
+                    "genres",
+                    "franchises",
+                    "tags",
+                    "assets",
+                    # `children` / `included_games` / `part_of_collections`
+                    # passent par GameMiniSerializer qui lit `assets` (filtré
+                    # HERO). On prefetch les assets de ces relations sinon
+                    # chaque card relancerait une query.
+                    "children__assets",
+                    "parent_game__assets",
+                    "included_games__assets",
+                    "part_of_collections__assets",
+                    "companies__company",
+                    "releases__platform__manufacturer",
+                    "releases__countries",
+                    "releases__covers",
+                    "age_ratings__age_rating",
+                    "age_ratings__descriptors",
+                )
+                .annotate(playlists_count=Count("playlists", distinct=True))
             )
         # Liste : on cache les non-MAIN_GAME orphelins (= DLC/expansion/remake
         # sans aucune playlist). Sur les listes home et browse, ces "items
         # secondaires" sans contenu créateur ne sont pas pertinents pour la
-        # découverte. La fiche détail (action retrieve) reste accessible
-        # directement par slug.
+        # découverte. Les COLLECTION sont des produits commerciaux notables
+        # qu'on garde visibles même sans playlist propre. La fiche détail
+        # (action retrieve) reste accessible directement par slug pour les
+        # autres catégories.
         return (
             Game.objects.filter(
-                Q(category=Game.Category.MAIN_GAME) | Q(playlists__isnull=False)
+                Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
+                | Q(playlists__isnull=False)
             )
             .prefetch_related(
                 "genres",
