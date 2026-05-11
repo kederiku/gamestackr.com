@@ -960,11 +960,12 @@ export interface components {
          * @description Forme compacte pour parent_game / children / included_games /
          *     part_of_collections.
          *
-         *     Inclut un `assets` filtré aux HERO pour permettre aux clients de rendre
-         *     une `<GameCardGrid>` (image + nom) dans les sections "Jeux inclus" /
-         *     "Aussi disponible dans" sans round-trip supplémentaire. Le filtre HERO
-         *     est appliqué en Python à partir du prefetch existant (`assets` sur le
-         *     queryset retrieve) → pas de N+1.
+         *     Expose `assets` pour permettre aux clients de rendre une `<GameCardGrid>`
+         *     (image + nom) dans les sections "Jeux inclus" / "Aussi disponible dans"
+         *     sans round-trip supplémentaire. On laisse l'AssetSerializer renvoyer
+         *     tous les types (LIBRARY, HERO, LOGO…) : le composant frontend choisit
+         *     selon son contexte (`GameCardGrid` portrait → LIBRARY, hero détail →
+         *     HERO). Le prefetch sur les querysets retrieve évite le N+1.
          */
         GameMini: {
             readonly id: number;

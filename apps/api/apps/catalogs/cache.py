@@ -161,7 +161,10 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #   v9 → ajout `description` sur ContentDescriptor (exposé en list/nested).
 #  v10 → catégorie COLLECTION + champs `included_games` / `part_of_collections`
 #        / `playlists_count` sur GameDetail ; GameMini enrichi avec `assets`.
-_CACHE_VERSION = 10
+#  v11 → GameMini.assets ne filtre plus sur HERO : les cards portrait
+#        (GameCardGrid) lisent LIBRARY, le hero détail lit HERO. Renvoyer
+#        tous les types laisse le frontend choisir selon le contexte.
+_CACHE_VERSION = 11
 
 
 def _etag_from_parts(*parts: object) -> str:
