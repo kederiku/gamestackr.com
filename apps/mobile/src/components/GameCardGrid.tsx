@@ -20,7 +20,8 @@ function GameCardGridComponent({ slug, name, assets, width }: GameCardGridProps)
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={`Ouvrir ${name}`}
+      accessibilityHint="Affiche la fiche détaillée du jeu"
       onPress={() => {
         tapLight();
         router.push(`/games/${slug}`);

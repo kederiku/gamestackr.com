@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { tapLight } from "@/lib/haptics";
 import { ANIMATION_DURATIONS, RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -49,7 +50,10 @@ export function FilterSection({
       }}
     >
       <Pressable
-        onPress={() => setOpen((v) => !v)}
+        onPress={() => {
+          tapLight();
+          setOpen((v) => !v);
+        }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${title}, ${selectedCount} sélectionné${selectedCount > 1 ? "s" : ""}`}

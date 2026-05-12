@@ -117,9 +117,9 @@ export function ScreenHeader({
               router.replace("/(app)/(tabs)");
             }
           }}
-          className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-black/50 active:opacity-70"
+          className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-black/50 active:opacity-70"
         >
-          <ChevronLeft size={22} color="white" strokeWidth={2.5} />
+          <ChevronLeft size={24} color="white" strokeWidth={2.5} />
         </Pressable>
       ) : null}
 

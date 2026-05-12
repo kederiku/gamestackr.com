@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
-import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMe } from "@/api/queries";
@@ -32,6 +32,21 @@ export default function ProfileScreen() {
 
   const handleLogin = () => {
     router.push({ pathname: "/login", params: { next: "/(app)/(tabs)/profile" } });
+  };
+
+  const handleLogout = () => {
+    tapMedium();
+    Alert.alert("Se déconnecter", "Voulez-vous vraiment vous déconnecter ?", [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Se déconnecter",
+        style: "destructive",
+        onPress: () => {
+          void logout();
+          toast.show("Déconnecté", "success");
+        },
+      },
+    ]);
   };
 
   return (
@@ -155,11 +170,7 @@ export default function ProfileScreen() {
                 testID="logout-button"
                 accessibilityRole="button"
                 accessibilityLabel="Se déconnecter"
-                onPress={() => {
-                  tapMedium();
-                  void logout();
-                  toast.show("Déconnecté", "success");
-                }}
+                onPress={handleLogout}
                 className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
               >
                 <LogOut size={18} color={colors.text} strokeWidth={2} />

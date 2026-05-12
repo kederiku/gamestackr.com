@@ -12,6 +12,7 @@ import { Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ANIMATION_DURATIONS } from "@/lib/theme";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 
 type ToastVariant = "success" | "error" | "info";
@@ -39,6 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const insets = useSafeAreaInsets();
   const colors = useColors();
+  const reduceMotion = useReduceMotionEnabled();
 
   const variantConfig: Record<ToastVariant, { icon: typeof CheckCircle2; color: string }> = {
     success: { icon: CheckCircle2, color: colors.success },
@@ -83,8 +85,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <Animated.View
               key={t.id}
-              entering={FadeInDown.duration(ANIMATION_DURATIONS.fast)}
-              exiting={FadeOutDown.duration(ANIMATION_DURATIONS.fast)}
+              entering={reduceMotion ? undefined : FadeInDown.duration(ANIMATION_DURATIONS.fast)}
+              exiting={reduceMotion ? undefined : FadeOutDown.duration(ANIMATION_DURATIONS.fast)}
               className="flex-row items-center gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 shadow-lg"
               style={{ maxWidth: "90%" }}
             >
