@@ -6,6 +6,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ApiError } from "@/api/client";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { Carousel } from "@/components/Carousel";
@@ -24,7 +25,7 @@ export default function GameDetailScreen() {
   const router = useRouter();
   const colors = useColors();
   const scheme = useEffectiveColorScheme();
-  const { data: game, isLoading, isError, refetch, isRefetching } = useGame(slug);
+  const { data: game, isLoading, isError, error, refetch, isRefetching } = useGame(slug);
 
   // SharedValue conduit par le scroll handler (worklet UI thread). Utilisé par
   // ScreenHeader pour interpoler l'opacité du fond + apparition du titre une
@@ -52,15 +53,28 @@ export default function GameDetailScreen() {
   }
 
   if (isError || !game) {
+    // 404 = jeu inexistant (slug invalide, supprimé) → pas de retry, retour
+    // direct. Erreur réseau / 5xx → retry pertinent.
+    const isNotFound = error instanceof ApiError && error.status === 404;
+    const title = isNotFound ? "Jeu introuvable" : "Impossible de charger le jeu";
+    const description = isNotFound
+      ? "Ce jeu n'existe pas ou a été supprimé."
+      : "Vérifiez votre connexion et réessayez.";
+    const goBack = () => {
+      if (router.canGoBack()) router.back();
+      else router.replace("/(app)/(tabs)");
+    };
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-bg px-8">
-        <Text className="text-center font-semibold text-lg text-text">Jeu introuvable</Text>
-        <Text className="mt-2 text-center text-sm text-text-muted">
-          Le contenu n'a pas pu être chargé.
-        </Text>
+        <Text className="text-center font-semibold text-lg text-text">{title}</Text>
+        <Text className="mt-2 text-center text-sm text-text-muted">{description}</Text>
         <View className="mt-6 w-full max-w-xs gap-3">
-          <Button label="Réessayer" onPress={() => refetch()} />
-          <Button label="Retour à l'accueil" variant="secondary" onPress={() => router.back()} />
+          {!isNotFound ? <Button label="Réessayer" onPress={() => refetch()} /> : null}
+          <Button
+            label="Retour à l'accueil"
+            variant={isNotFound ? "primary" : "secondary"}
+            onPress={goBack}
+          />
         </View>
       </SafeAreaView>
     );

@@ -2,6 +2,7 @@ import "../global.css";
 
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiError } from "@/api/client";
 import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
@@ -25,8 +26,20 @@ colorScheme.set("dark");
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      // Retry seulement sur erreurs réseau / 5xx. 4xx (404, 403, 401…) sont
+      // déterministes — retry inutile et masque le vrai problème (UX figé sur
+      // skeleton). 2 tentatives suffisent (la 3ᵉ est généralement futile).
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+          return false;
+        }
+        return failureCount < 2;
+      },
       staleTime: STALE_TIMES.user,
+      gcTime: 5 * 60 * 1000,
+      // Au retour online (OfflineBanner détecte la reco), refetch les queries
+      // marquées stale pour éviter d'afficher du contenu obsolète.
+      refetchOnReconnect: "always",
     },
   },
 });
