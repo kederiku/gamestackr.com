@@ -1,13 +1,13 @@
 import { type Href, useLocalSearchParams, useRouter } from "expo-router";
-import { Gamepad2 } from "lucide-react-native";
+import { Eye, EyeOff, Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLogin } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
-import { notifyError, notifySuccess } from "@/lib/haptics";
+import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function LoginScreen() {
@@ -18,9 +18,12 @@ export default function LoginScreen() {
   const passwordRef = useRef<TextInput>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const login = useLogin();
 
   const handleSubmit = () => {
+    setErrorMessage(null);
     login.mutate(
       { username, password },
       {
@@ -32,10 +35,27 @@ export default function LoginScreen() {
         },
         onError: () => {
           notifyError();
+          // Erreur inline + toast : le toast disparaît après 2.5s, l'inline
+          // reste visible tant que l'utilisateur n'a pas modifié les champs.
+          setErrorMessage("Identifiants incorrects");
           toast.show("Identifiants incorrects", "error");
         },
       },
     );
+  };
+
+  const togglePasswordVisible = () => {
+    tapLight();
+    setPasswordVisible((v) => !v);
+  };
+
+  const onChangeCredential = (
+    setter: (value: string) => void,
+  ): ((value: string) => void) => {
+    return (value) => {
+      if (errorMessage) setErrorMessage(null);
+      setter(value);
+    };
   };
 
   return (
@@ -61,7 +81,7 @@ export default function LoginScreen() {
             <TextInput
               testID="login-username"
               value={username}
-              onChangeText={setUsername}
+              onChangeText={onChangeCredential(setUsername)}
               autoCapitalize="none"
               autoCorrect={false}
               autoFocus
@@ -71,27 +91,54 @@ export default function LoginScreen() {
               blurOnSubmit={false}
               onSubmitEditing={() => passwordRef.current?.focus()}
               placeholder="admin"
-              placeholderTextColor="#525252"
+              placeholderTextColor={colors.textDim}
               className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
             />
           </View>
 
           <View>
             <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
-            <TextInput
-              ref={passwordRef}
-              testID="login-password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              textContentType="password"
-              returnKeyType="done"
-              onSubmitEditing={handleSubmit}
-              placeholder="••••••••"
-              placeholderTextColor="#525252"
-              className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
-            />
+            <View className="relative">
+              <TextInput
+                ref={passwordRef}
+                testID="login-password"
+                value={password}
+                onChangeText={onChangeCredential(setPassword)}
+                secureTextEntry={!passwordVisible}
+                autoComplete="password"
+                textContentType="password"
+                returnKeyType="done"
+                onSubmitEditing={handleSubmit}
+                placeholder="••••••••"
+                placeholderTextColor={colors.textDim}
+                className="h-12 rounded-xl bg-bg-elevated px-4 pr-12 text-base text-text"
+              />
+              <Pressable
+                testID="login-password-toggle"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                }
+                accessibilityState={{ selected: passwordVisible }}
+                onPress={togglePasswordVisible}
+                hitSlop={8}
+                className="absolute top-0 right-0 h-12 w-12 items-center justify-center"
+              >
+                {passwordVisible ? (
+                  <EyeOff size={20} color={colors.textMuted} strokeWidth={2} />
+                ) : (
+                  <Eye size={20} color={colors.textMuted} strokeWidth={2} />
+                )}
+              </Pressable>
+            </View>
+            {errorMessage ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                className="mt-2 text-danger text-sm"
+              >
+                {errorMessage}
+              </Text>
+            ) : null}
           </View>
 
           <View className="mt-8">

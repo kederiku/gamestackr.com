@@ -16,7 +16,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GradientButton } from "@/components/GradientButton";
 import { tapLight } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
-import { useColors } from "@/lib/useThemeSync";
+import {
+  GRADIENT_COLORS_DARK,
+  GRADIENT_COLORS_LIGHT,
+  GRADIENT_END,
+  GRADIENT_START,
+} from "@/lib/theme";
+import { useColors, useEffectiveColorScheme } from "@/lib/useThemeSync";
 
 interface Slide {
   icon: LucideIcon;
@@ -48,6 +54,8 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const colors = useColors();
+  const scheme = useEffectiveColorScheme();
+  const gradientColors = scheme === "dark" ? GRADIENT_COLORS_DARK : GRADIENT_COLORS_LIGHT;
   const [index, setIndex] = useState(0);
   const listRef = useRef<FlatList<Slide>>(null);
   const setOnboardingCompleted = usePreferencesStore((s) => s.setOnboardingCompleted);
@@ -102,9 +110,9 @@ export default function OnboardingScreen() {
           return (
             <View style={{ width }} className="items-center justify-center px-8">
               <LinearGradient
-                colors={["#3b82f6", "#a855f7"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+                colors={[...gradientColors]}
+                start={GRADIENT_START}
+                end={GRADIENT_END}
                 style={{
                   width: 120,
                   height: 120,

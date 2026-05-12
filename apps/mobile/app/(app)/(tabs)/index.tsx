@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -18,6 +19,8 @@ export default function HomeScreen() {
   const loadMore = useHomeStore((s) => s.loadMore);
   const reset = useHomeStore((s) => s.reset);
   const colors = useColors();
+  const queryClient = useQueryClient();
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Persist middleware hydrate de manière asynchrone : on attend la rehydratation
   // avant d'auto-générer pour ne pas écraser un ordre persisté.
@@ -37,10 +40,20 @@ export default function HomeScreen() {
 
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
+    setIsRefreshing(true);
     reset();
     if (tags) {
       generate(tags.map((t) => ({ id: t.id, name: t.name })));
+    }
+    // invalidateQueries retourne une promise qui resolve quand les queries
+    // actives matchant la clé ont refetch. Sans ça, RefreshControl recevait
+    // refreshing=false dès le tap, et l'utilisateur n'avait aucun feedback
+    // que le rechargement était en cours.
+    try {
+      await queryClient.invalidateQueries({ queryKey: ["games", "infinite"] });
+    } finally {
+      setIsRefreshing(false);
     }
   };
 
@@ -56,7 +69,7 @@ export default function HomeScreen() {
         ListEmptyComponent={rowOrder === null ? <HomeSkeleton /> : null}
         refreshControl={
           <RefreshControl
-            refreshing={false}
+            refreshing={isRefreshing}
             onRefresh={onRefresh}
             tintColor={colors.accentTo}
             colors={[colors.accentTo]}

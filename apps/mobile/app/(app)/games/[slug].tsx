@@ -1,6 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, Text, View } from "react-native";
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Button } from "@/components/Button";
@@ -21,6 +25,14 @@ export default function GameDetailScreen() {
   const colors = useColors();
   const scheme = useEffectiveColorScheme();
   const { data: game, isLoading, isError, refetch, isRefetching } = useGame(slug);
+
+  // SharedValue conduit par le scroll handler (worklet UI thread). Utilisé par
+  // ScreenHeader pour interpoler l'opacité du fond + apparition du titre une
+  // fois que l'utilisateur a scrollé sous le hero.
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
   const primaryFranchise = game?.franchises?.[0];
   const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
@@ -64,10 +76,12 @@ export default function GameDetailScreen() {
           du hero en light mode, on accepte la subtle illisibilité — le
           gradient applique du dégradé sombre côté bas, pas haut. */}
       <StatusBar style={scheme === "dark" ? "light" : "dark"} translucent />
-      <ScreenHeader transparent showBack />
-      <ScrollView
+      <ScreenHeader transparent showBack title={game.name} scrollY={scrollY} />
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -94,7 +108,7 @@ export default function GameDetailScreen() {
             <Carousel games={otherFranchiseGames} />
           </View>
         ) : null}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

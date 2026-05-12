@@ -28,6 +28,8 @@ module.exports = {
           muted: "rgb(var(--color-text-muted) / <alpha-value>)",
           dim: "rgb(var(--color-text-dim) / <alpha-value>)",
         },
+        success: "rgb(var(--color-success) / <alpha-value>)",
+        danger: "rgb(var(--color-danger) / <alpha-value>)",
       },
     },
   },

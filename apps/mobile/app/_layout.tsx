@@ -9,8 +9,11 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAuthStore } from "@/auth/store";
+import { OfflineBanner } from "@/components/OfflineBanner";
+import { RootErrorBoundary } from "@/components/RootErrorBoundary";
 import { ThemeBoundary } from "@/components/ThemeBoundary";
 import { ToastProvider, useToast } from "@/components/Toast";
+import { setupOnlineManager } from "@/lib/network";
 import { usePreferencesStore } from "@/lib/preferences";
 import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
 
@@ -89,16 +92,21 @@ export default function RootLayout() {
     hydratePreferences();
   }, [hydrateAuth, hydratePreferences]);
 
+  useEffect(() => setupOnlineManager(), []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <ToastProvider>
-            <ThemedStatusBarAndStack />
-            <OnboardingGate />
-            <SessionExpiredToast />
-          </ToastProvider>
-        </QueryClientProvider>
+        <RootErrorBoundary queryClient={queryClient}>
+          <QueryClientProvider client={queryClient}>
+            <ToastProvider>
+              <ThemedStatusBarAndStack />
+              <OfflineBanner />
+              <OnboardingGate />
+              <SessionExpiredToast />
+            </ToastProvider>
+          </QueryClientProvider>
+        </RootErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -1,5 +1,13 @@
 import { CheckCircle2, Info, XCircle } from "lucide-react-native";
-import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,6 +33,10 @@ const TOAST_DURATION_MS = 2500;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
+  // Map<id, timer> : permet de clear le setTimeout d'un toast si le provider
+  // unmount avant les 2500ms (sinon : warning "set state on unmounted component"
+  // + accumulation de timers si spam de toasts).
+  const timersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const insets = useSafeAreaInsets();
   const colors = useColors();
 
@@ -37,9 +49,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, variant: ToastVariant = "info") => {
     const id = ++idRef.current;
     setToasts((prev) => [...prev, { id, message, variant }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
+      timersRef.current.delete(id);
     }, TOAST_DURATION_MS);
+    timersRef.current.set(id, timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
   }, []);
 
   return (
