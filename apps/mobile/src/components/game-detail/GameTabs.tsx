@@ -1,10 +1,11 @@
 import { useTabs } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { runOnJS } from "react-native-reanimated";
+import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { tapLight } from "@/lib/haptics";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 
 export type GameTabId = "games" | "playlists" | "about" | "versions";
 
@@ -41,6 +42,7 @@ interface GameTabsProps {
  * suivant/précédent. La gesture utilise activeOffsetX pour ne s'activer que
  * sur un mouvement initial horizontal (le scroll vertical reste prioritaire). */
 export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
+  const reduceMotion = useReduceMotionEnabled();
   // Mirror du web. Composition dynamique :
   // - COLLECTION non vide → "Jeux inclus" en 1er (focus produit), puis
   //   Playlists si la collection a des playlists propres.
@@ -58,8 +60,17 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
   const { active, select, isActive } = useTabs<GameTabId>(tabs, tabs[0]);
   const activeRef = useRef(active);
 
+  // Lazy-mount : un panel est monté la 1ʳᵉ fois qu'il devient actif puis
+  // gardé monté (display swap) pour préserver son état au switch. Évite que
+  // les 4 panels lancent leurs queries React Query au boot de l'écran.
+  const [mountedTabs, setMountedTabs] = useState<readonly GameTabId[]>(() => [tabs[0]]);
+
   useEffect(() => {
     activeRef.current = active;
+  }, [active]);
+
+  useEffect(() => {
+    setMountedTabs((prev) => (prev.includes(active) ? prev : [...prev, active]));
   }, [active]);
 
   const handleSwipeEnd = useCallback(
@@ -98,6 +109,25 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
       runOnJS(handleSwipeEnd)(e.translationX, e.velocityX);
     });
 
+  // Render d'un panel : monté seulement si déjà actif au moins une fois.
+  // FadeIn 120ms appliqué à la 1ʳᵉ révélation (puis no-op au prochain switch
+  // car le panel reste monté, display swap). Skip animation si reduceMotion.
+  const renderPanel = (id: GameTabId, content: ReactNode) => {
+    const visible = active === id;
+    const hasBeenActive = mountedTabs.includes(id);
+    if (!visible && !hasBeenActive) return null;
+    const inner = reduceMotion ? (
+      content
+    ) : (
+      <Animated.View entering={FadeIn.duration(120)}>{content}</Animated.View>
+    );
+    return (
+      <View key={id} style={{ display: visible ? "flex" : "none" }}>
+        {inner}
+      </View>
+    );
+  };
+
   return (
     <View className="mt-7">
       <View
@@ -127,14 +157,10 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
 
       <GestureDetector gesture={swipe}>
         <View className="mt-4 px-4">
-          {tabs.includes("games") ? (
-            <View style={{ display: active === "games" ? "flex" : "none" }}>{games}</View>
-          ) : null}
-          {tabs.includes("playlists") ? (
-            <View style={{ display: active === "playlists" ? "flex" : "none" }}>{playlists}</View>
-          ) : null}
-          <View style={{ display: active === "about" ? "flex" : "none" }}>{about}</View>
-          <View style={{ display: active === "versions" ? "flex" : "none" }}>{versions}</View>
+          {tabs.includes("games") ? renderPanel("games", games) : null}
+          {tabs.includes("playlists") ? renderPanel("playlists", playlists) : null}
+          {renderPanel("about", about)}
+          {renderPanel("versions", versions)}
         </View>
       </GestureDetector>
     </View>

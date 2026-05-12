@@ -1,6 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
@@ -12,6 +12,26 @@ interface TabAboutProps {
 }
 
 const TAGS_COLLAPSED_LIMIT = 6;
+
+/** Lien inline vers la page d'un studio. Extrait + memoized pour éviter
+ * la recréation de la closure `onPress` à chaque render parent (un re-render
+ * du parent recréait sinon une closure par developer/publisher). */
+const CompanyLink = memo(function CompanyLink({ slug, name }: { slug: string; name: string }) {
+  const router = useRouter();
+  const onPress = useCallback(() => {
+    router.push({ pathname: "/studios/[slug]", params: { slug } });
+  }, [router, slug]);
+  return (
+    <Text
+      className="text-text"
+      accessibilityRole="link"
+      accessibilityLabel={`Voir le studio ${name}`}
+      onPress={onPress}
+    >
+      {name}
+    </Text>
+  );
+});
 
 /** Onglet "À propos" : taxonomie + studios + DLC. Mirror du composant web. */
 export function TabAbout({ game }: TabAboutProps) {
@@ -76,17 +96,7 @@ export function TabAbout({ game }: TabAboutProps) {
                 {developers.map((c, i) => (
                   <Text key={c.company.id}>
                     {i > 0 ? ", " : null}
-                    <Text
-                      className="text-text"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/studios/[slug]",
-                          params: { slug: c.company.slug ?? "" },
-                        })
-                      }
-                    >
-                      {c.company.name}
-                    </Text>
+                    <CompanyLink slug={c.company.slug ?? ""} name={c.company.name} />
                   </Text>
                 ))}
               </>
@@ -98,17 +108,7 @@ export function TabAbout({ game }: TabAboutProps) {
                 {publishers.map((c, i) => (
                   <Text key={c.company.id}>
                     {i > 0 ? ", " : null}
-                    <Text
-                      className="text-text"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/studios/[slug]",
-                          params: { slug: c.company.slug ?? "" },
-                        })
-                      }
-                    >
-                      {c.company.name}
-                    </Text>
+                    <CompanyLink slug={c.company.slug ?? ""} name={c.company.name} />
                   </Text>
                 ))}
               </>
