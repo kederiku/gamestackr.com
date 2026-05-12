@@ -20,6 +20,19 @@ type Asset = components["schemas"]["Asset"];
 const ITEM_LENGTH = CARD_WIDTH + CARD_GAP;
 const PREFETCH_AHEAD = 4;
 
+// Stables hors composant : pas de capture du render parent → pas de
+// recréation par render du Carousel (utilisé 7-8× sur Home).
+const carouselKeyExtractor = (item: Game, index: number) => `${index}-${item.id}`;
+const carouselGetItemLayout = (_: ArrayLike<Game> | null | undefined, index: number) => ({
+  length: ITEM_LENGTH,
+  offset: ITEM_LENGTH * index,
+  index,
+});
+const CarouselItemSeparator = () => <View style={{ width: CARD_GAP }} />;
+const carouselRenderItem = ({ item }: { item: Game }) => (
+  <GameCard slug={requireSlug(item)} name={item.name} assets={item.assets} width={CARD_WIDTH} />
+);
+
 interface CarouselProps {
   games: Game[];
   isLoading?: boolean;
@@ -171,16 +184,9 @@ export function Carousel({
       data={renderedItems}
       // Key composite : en mode loop on rend 3× le même array, donc l'id seul
       // n'est pas unique. On préfixe avec l'index global.
-      keyExtractor={(item, index) => `${index}-${item.id}`}
-      renderItem={({ item }) => (
-        <GameCard
-          slug={requireSlug(item)}
-          name={item.name}
-          assets={item.assets}
-          width={CARD_WIDTH}
-        />
-      )}
-      ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
+      keyExtractor={carouselKeyExtractor}
+      renderItem={carouselRenderItem}
+      ItemSeparatorComponent={CarouselItemSeparator}
       contentContainerStyle={{ paddingHorizontal: 16 }}
       showsHorizontalScrollIndicator={false}
       // Volontairement PAS de removeClippedSubviews : avec le triple-buffer du
@@ -195,11 +201,7 @@ export function Carousel({
       onMomentumScrollEnd={handleScrollSettled}
       onScrollEndDrag={handleScrollSettled}
       onContentSizeChange={handleContentSizeChange}
-      getItemLayout={(_, index) => ({
-        length: ITEM_LENGTH,
-        offset: ITEM_LENGTH * index,
-        index,
-      })}
+      getItemLayout={carouselGetItemLayout}
       onViewableItemsChanged={onViewableItemsChanged}
       viewabilityConfig={VIEWABILITY_CONFIG}
     />

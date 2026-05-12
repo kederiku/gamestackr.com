@@ -1,8 +1,8 @@
 import { X } from "lucide-react-native";
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useCompanies, useFranchises, useGenres, usePlatforms, useTags } from "@/api/queries";
-import type { useBrowseFilters } from "@/lib/useBrowseFilters";
+import type { RemovableKind, useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors } from "@/lib/useThemeSync";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -15,14 +15,56 @@ interface ActivePill {
   key: string;
   category: string;
   label: string;
-  onRemove: () => void;
+  kind: RemovableKind;
+  id?: number;
 }
+
+/** Pill extrait + memoized : sans ça, chaque toggle dans Browse re-créait
+ *  une closure onRemove pour chacune des N pills (visible avec 8+ filtres).
+ *  `onRemove` est stable (useCallback dans useBrowseFilters), `kind`/`id`
+ *  sont primitives → memo skip le re-render des pills inchangées. */
+const FilterPill = memo(function FilterPill({
+  category,
+  label,
+  kind,
+  id,
+  onRemove,
+  bgColor,
+  iconColor,
+}: {
+  category: string;
+  label: string;
+  kind: RemovableKind;
+  id?: number;
+  onRemove: (kind: RemovableKind, id?: number) => void;
+  bgColor: string;
+  iconColor: string;
+}) {
+  const handlePress = useCallback(() => {
+    onRemove(kind, id);
+  }, [onRemove, kind, id]);
+  return (
+    <Pressable
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={`Retirer le filtre ${category} ${label}`}
+      className="flex-row items-center gap-2 rounded-full px-3 py-1.5"
+      style={{ backgroundColor: bgColor }}
+    >
+      <Text className="font-semibold text-accent-to text-xs uppercase tracking-wider">
+        {category}
+      </Text>
+      <Text className="font-medium text-sm text-text">{label}</Text>
+      <X size={14} color={iconColor} strokeWidth={2.5} />
+    </Pressable>
+  );
+});
 
 /** Affiche les filtres appliqués sous forme de pills tappables. Click pill →
  *  retrait LIVE de l'item correspondant via removeOne. Bouton "Tout effacer"
  *  → clearAll. */
 export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
-  const { applied } = filters;
+  const { applied, removeOne, clearAll } = filters;
   const colors = useColors();
 
   const { data: genres } = useGenres();
@@ -41,7 +83,8 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: `genre-${id}`,
         category: "Genre",
         label: lookup(genres, id),
-        onRemove: () => filters.removeOne("genre", id),
+        kind: "genre",
+        id,
       });
     }
     for (const id of applied.platformIds) {
@@ -49,7 +92,8 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: `platform-${id}`,
         category: "Plateforme",
         label: lookup(platforms, id),
-        onRemove: () => filters.removeOne("platform", id),
+        kind: "platform",
+        id,
       });
     }
     for (const id of applied.tagIds) {
@@ -57,7 +101,8 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: `tag-${id}`,
         category: "Tag",
         label: lookup(tags, id),
-        onRemove: () => filters.removeOne("tag", id),
+        kind: "tag",
+        id,
       });
     }
     for (const id of applied.studioIds) {
@@ -65,7 +110,8 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: `studio-${id}`,
         category: "Studio",
         label: lookup(studios, id),
-        onRemove: () => filters.removeOne("studio", id),
+        kind: "studio",
+        id,
       });
     }
     if (applied.franchiseId !== undefined) {
@@ -73,7 +119,8 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: `franchise-${applied.franchiseId}`,
         category: "Franchise",
         label: lookup(franchises, applied.franchiseId),
-        onRemove: () => filters.removeOne("franchise"),
+        kind: "franchise",
+        id: applied.franchiseId,
       });
     }
     if (applied.yearMin !== undefined || applied.yearMax !== undefined) {
@@ -81,33 +128,32 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
         key: "year-range",
         category: "Année",
         label: `${applied.yearMin ?? "…"} — ${applied.yearMax ?? "…"}`,
-        onRemove: () => filters.removeOne("year"),
+        kind: "year",
       });
     }
     return out;
-  }, [applied, genres, platforms, tags, studios, franchises, filters]);
+  }, [applied, genres, platforms, tags, studios, franchises]);
 
   if (pills.length === 0) return null;
+
+  const pillBgColor = `${colors.accentMuted}4D`;
 
   return (
     <View className="flex-row flex-wrap items-center gap-2">
       {pills.map((p) => (
-        <Pressable
+        <FilterPill
           key={p.key}
-          onPress={p.onRemove}
-          accessibilityLabel={`Retirer le filtre ${p.category} ${p.label}`}
-          className="flex-row items-center gap-2 rounded-full px-3 py-1.5"
-          style={{ backgroundColor: `${colors.accentMuted}4D` }}
-        >
-          <Text className="font-semibold text-accent-to text-xs uppercase tracking-wider">
-            {p.category}
-          </Text>
-          <Text className="font-medium text-sm text-text">{p.label}</Text>
-          <X size={14} color={colors.text} strokeWidth={2.5} />
-        </Pressable>
+          category={p.category}
+          label={p.label}
+          kind={p.kind}
+          id={p.id}
+          onRemove={removeOne}
+          bgColor={pillBgColor}
+          iconColor={colors.text}
+        />
       ))}
       <Pressable
-        onPress={filters.clearAll}
+        onPress={clearAll}
         accessibilityRole="button"
         accessibilityLabel="Effacer tous les filtres"
         hitSlop={8}
