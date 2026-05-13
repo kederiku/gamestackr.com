@@ -15,6 +15,12 @@ export default function TabsLayout() {
       }}
       screenOptions={{
         headerShown: false,
+        // lazy: Browse et Profile ne chargent leur tree qu'à la 1ʳᵉ
+        // activation — pas de fetch React Query parallèles au boot.
+        // freezeOnBlur: suspend les renders des écrans hors focus (React
+        // Navigation 7) — réduit CPU pour l'écran actif.
+        lazy: true,
+        freezeOnBlur: true,
         tabBarStyle: {
           backgroundColor: colors.bgElevated,
           borderTopColor: colors.bgChip,

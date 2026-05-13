@@ -1,11 +1,18 @@
 import { useTabs } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { tapLight } from "@/lib/haptics";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
+import { useColors } from "@/lib/useThemeSync";
 
 export type GameTabId = "games" | "playlists" | "about" | "versions";
 
@@ -43,6 +50,7 @@ interface GameTabsProps {
  * sur un mouvement initial horizontal (le scroll vertical reste prioritaire). */
 export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
   const reduceMotion = useReduceMotionEnabled();
+  const colors = useColors();
   // Mirror du web. Composition dynamique :
   // - COLLECTION non vide → "Jeux inclus" en 1er (focus produit), puis
   //   Playlists si la collection a des playlists propres.
@@ -72,6 +80,45 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
   useEffect(() => {
     setMountedTabs((prev) => (prev.includes(active) ? prev : [...prev, active]));
   }, [active]);
+
+  // Underline animé : on mesure chaque tab via onLayout (x relatif au tablist
+  // parent + width), puis on spring un Animated.View unique vers la position
+  // du tab actif. Pattern Spotify / Apple Music / Instagram / X.
+  const [tabLayouts, setTabLayouts] = useState<
+    Partial<Record<GameTabId, { x: number; width: number }>>
+  >({});
+  const indicatorX = useSharedValue(0);
+  const indicatorWidth = useSharedValue(0);
+
+  const handleTabLayout = useCallback(
+    (id: GameTabId, e: LayoutChangeEvent) => {
+      const { x, width } = e.nativeEvent.layout;
+      setTabLayouts((prev) => {
+        const existing = prev[id];
+        if (existing && existing.x === x && existing.width === width) return prev;
+        return { ...prev, [id]: { x, width } };
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const target = tabLayouts[active];
+    if (!target) return;
+    if (reduceMotion || indicatorWidth.value === 0) {
+      // Première mesure ou reduce motion : pas d'animation, set direct.
+      indicatorX.value = target.x;
+      indicatorWidth.value = target.width;
+    } else {
+      indicatorX.value = withSpring(target.x, { damping: 18, stiffness: 200 });
+      indicatorWidth.value = withSpring(target.width, { damping: 18, stiffness: 200 });
+    }
+  }, [active, tabLayouts, reduceMotion, indicatorX, indicatorWidth]);
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: indicatorX.value }],
+    width: indicatorWidth.value,
+  }));
 
   const handleSwipeEnd = useCallback(
     (translationX: number, velocityX: number) => {
@@ -143,16 +190,31 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
               tapLight();
               select(id);
             }}
-            className="relative px-3 py-3"
+            onLayout={(e) => handleTabLayout(id, e)}
+            className="px-3 py-3"
           >
             <Text className={`font-medium text-sm ${isActive(id) ? "text-text" : "text-text-dim"}`}>
               {LABELS[id]}
             </Text>
-            {isActive(id) ? (
-              <View className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-accent-from" />
-            ) : null}
           </Pressable>
         ))}
+        {/* Underline unique animé : translateX + width spring vers la
+            position du tab actif. Position absolue par rapport au tablist
+            View (un seul élément monté, pas un par tab). */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: colors.accentFrom,
+            },
+            indicatorStyle,
+          ]}
+        />
       </View>
 
       <GestureDetector gesture={swipe}>
