@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { PackageX } from "lucide-react-native";
-import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";
@@ -32,15 +33,17 @@ const KIND_DESCRIPTIONS: Record<TaxonomyIndexScreenProps["taxonomyKind"], string
   studios: "Tous les studios et éditeurs ayant au moins un jeu.",
 };
 
+/** Offset (px) auquel le sticky header révèle le titre. Calé sur la fin du
+ *  hero (paddingTop ~80 + H1 + description + count ≈ 160-180px). */
+const HERO_REVEAL_AT = 140;
+
 /**
  * Mirror RN de la `<TaxonomyIndexPage>` web. Liste alphabétiquement toutes
  * les entrées d'une taxonomy, chaque entrée navigue vers son hub
- * `/genres/<slug>` etc. via `router.push`.
+ * `/genres/<slug>` etc.
  *
- * On utilise `FlatList` avec une seule colonne et un rendu chip-like pour
- * que le scroll soit fluide même sur 500+ tags. Sur une seconde
- * implémentation on pourra grouper par première lettre si la liste devient
- * dense.
+ * Header parallax : H1 dans la zone hero (scrolle avec le contenu), nom
+ * compact dans le sticky header en haut (révélé au scroll).
  */
 export function TaxonomyIndexScreen({
   taxonomyKind,
@@ -51,6 +54,11 @@ export function TaxonomyIndexScreen({
   const router = useRouter();
   const pluralLabel = KIND_PLURAL_LABELS[taxonomyKind];
   const description = KIND_DESCRIPTIONS[taxonomyKind];
+
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
   if (isLoading) {
     return (
@@ -81,20 +89,29 @@ export function TaxonomyIndexScreen({
     .filter((it): it is TaxonomyEntry & { slug: string } => Boolean(it.slug))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
+  const Hero = (
+    <View className="px-4 pt-20 pb-4">
+      <Text className="font-bold text-3xl text-text">{pluralLabel}</Text>
+      <Text className="mt-2 text-sm text-text-muted">{description}</Text>
+      <Text className="mt-1 text-text-dim text-xs">
+        {sorted.length} entrée{sorted.length > 1 ? "s" : ""}
+      </Text>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader showBack title={pluralLabel} />
-      <FlatList
+      <ScreenHeader
+        transparent
+        showBack
+        title={pluralLabel}
+        scrollY={scrollY}
+        revealAt={HERO_REVEAL_AT}
+      />
+      <Animated.FlatList
         data={sorted}
         keyExtractor={(item) => String(item.id)}
-        ListHeaderComponent={
-          <View className="px-4 pt-2 pb-4">
-            <Text className="text-sm text-text-muted">{description}</Text>
-            <Text className="mt-1 text-text-dim text-xs">
-              {sorted.length} entrée{sorted.length > 1 ? "s" : ""}
-            </Text>
-          </View>
-        }
+        ListHeaderComponent={Hero}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => {
@@ -107,6 +124,8 @@ export function TaxonomyIndexScreen({
             <Text className="text-text-dim text-xs">›</Text>
           </Pressable>
         )}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         ListEmptyComponent={
           <View className="items-center px-6 pt-16">
             <EmptyState

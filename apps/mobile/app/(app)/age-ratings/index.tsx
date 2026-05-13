@@ -3,11 +3,15 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { PackageX, ShieldAlert } from "lucide-react-native";
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useAgeRatings } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";
+
+/** Offset (px) auquel le sticky header révèle le titre "Classifications". */
+const HERO_REVEAL_AT = 140;
 
 interface OrganizationGroup {
   organization: string;
@@ -22,6 +26,10 @@ interface OrganizationGroup {
 export default function AgeRatingsIndexScreen() {
   const router = useRouter();
   const { data: ratings, isLoading, isError } = useAgeRatings();
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
   const groups = useMemo<OrganizationGroup[]>(() => {
     if (!ratings) return [];
@@ -79,10 +87,21 @@ export default function AgeRatingsIndexScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader showBack title="Classifications" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View className="px-4 pt-2 pb-4">
-          <Text className="text-sm text-text-muted">
+      <ScreenHeader
+        transparent
+        showBack
+        title="Classifications"
+        scrollY={scrollY}
+        revealAt={HERO_REVEAL_AT}
+      />
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: 32 }}
+      >
+        <View className="px-4 pt-20 pb-4">
+          <Text className="font-bold text-3xl text-text">Classifications</Text>
+          <Text className="mt-2 text-sm text-text-muted">
             Toutes les classifications d'âge des jeux, regroupées par organisme.
           </Text>
           <Text className="mt-1 text-text-dim text-xs">
@@ -129,7 +148,7 @@ export default function AgeRatingsIndexScreen() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

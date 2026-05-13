@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
+import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   Extrapolation,
@@ -13,6 +14,13 @@ import { useColors } from "@/lib/useThemeSync";
 
 interface ScreenHeaderProps {
   title?: string;
+  /** Slot custom pour le titre (avatar + nom, badge, etc.). Si fourni, remplace
+   *  le rendu texte de `title`. Soumis à la même animation parallax que
+   *  `title` quand `scrollY` est fourni. */
+  titleNode?: ReactNode;
+  /** Slot custom à droite du header (bouton action, icône, etc.). Suit la
+   *  même animation parallax que le titre (fade in à `revealAt`). */
+  trailingNode?: ReactNode;
   showBack?: boolean;
   transparent?: boolean;
   /** Si fourni (avec `transparent`), le header devient parallax : fond
@@ -28,6 +36,8 @@ const REVEAL_AT_DEFAULT = 200;
 
 export function ScreenHeader({
   title,
+  titleNode,
+  trailingNode,
   showBack = false,
   transparent = false,
   scrollY,
@@ -123,13 +133,18 @@ export function ScreenHeader({
         </Pressable>
       ) : null}
 
-      {/* Titre statique (mode non-parallax) ou animé (mode parallax). */}
-      {title && !isParallax ? (
+      {/* Titre / titleNode : statique (mode non-parallax) ou animé fade-in
+          (mode parallax). titleNode prend la priorité sur title si fourni. */}
+      {titleNode && !isParallax ? <View className="flex-1">{titleNode}</View> : null}
+      {titleNode && isParallax ? (
+        <Animated.View style={[{ flex: 1 }, titleStyle]}>{titleNode}</Animated.View>
+      ) : null}
+      {!titleNode && title && !isParallax ? (
         <Text numberOfLines={1} className="flex-1 font-bold text-text text-xl">
           {title}
         </Text>
       ) : null}
-      {title && isParallax ? (
+      {!titleNode && title && isParallax ? (
         <Animated.Text
           numberOfLines={1}
           style={[{ color: colors.text }, titleStyle]}
@@ -137,6 +152,14 @@ export function ScreenHeader({
         >
           {title}
         </Animated.Text>
+      ) : null}
+
+      {/* Trailing slot (boutons action, etc.). Fade-in synchro avec le titre
+          en mode parallax — apparaît au même moment que le titre pour la
+          cohérence visuelle. */}
+      {trailingNode && !isParallax ? <View className="ml-3">{trailingNode}</View> : null}
+      {trailingNode && isParallax ? (
+        <Animated.View style={[{ marginLeft: 12 }, titleStyle]}>{trailingNode}</Animated.View>
       ) : null}
     </View>
   );

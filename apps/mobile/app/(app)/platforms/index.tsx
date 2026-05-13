@@ -2,11 +2,15 @@ import type { Platform } from "@gamestackr/api-client";
 import { useRouter } from "expo-router";
 import { Gamepad2, PackageX } from "lucide-react-native";
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { usePlatforms } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";
+
+/** Offset (px) auquel le sticky header révèle le titre "Plateformes". */
+const HERO_REVEAL_AT = 140;
 
 interface ManufacturerGroup {
   /** Pseudo-id : pk Company quand connu, 0 pour le bucket "sans constructeur". */
@@ -26,6 +30,10 @@ interface ManufacturerGroup {
 export default function PlatformsIndexScreen() {
   const router = useRouter();
   const { data: platforms, isLoading, isError } = usePlatforms();
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
   const groups = useMemo<ManufacturerGroup[]>(() => {
     if (!platforms) return [];
@@ -86,10 +94,21 @@ export default function PlatformsIndexScreen() {
 
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader showBack title="Plateformes" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View className="px-4 pt-2 pb-4">
-          <Text className="text-sm text-text-muted">
+      <ScreenHeader
+        transparent
+        showBack
+        title="Plateformes"
+        scrollY={scrollY}
+        revealAt={HERO_REVEAL_AT}
+      />
+      <Animated.ScrollView
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: 32 }}
+      >
+        <View className="px-4 pt-20 pb-4">
+          <Text className="font-bold text-3xl text-text">Plateformes</Text>
+          <Text className="mt-2 text-sm text-text-muted">
             Toutes les plateformes de jeu, regroupées par constructeur.
           </Text>
           <Text className="mt-1 text-text-dim text-xs">
@@ -150,7 +169,7 @@ export default function PlatformsIndexScreen() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

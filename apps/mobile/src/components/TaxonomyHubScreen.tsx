@@ -1,7 +1,8 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
 import { PackageX } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { ActivityIndicator, FlatList, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -41,11 +42,17 @@ const KIND_LABELS: Record<TaxonomyKind, string> = {
   "age-ratings": "Classification",
 };
 
+/** Offset (px) auquel le sticky header révèle le nom de la taxonomy. Calé
+ *  pour matcher la fin de la zone hero (kind label + H1 + subtitle). Sans
+ *  description, le H1 disparait ~120px ; avec description, il sort plus tard
+ *  mais le reveal anticipé reste cohérent visuellement. */
+const HERO_REVEAL_AT = 120;
+
 /**
- * Mirror RN du composant web `<TaxonomyHubPage>`. Affiche la fiche d'une
- * taxonomy avec son nom (h1), description, compteur de jeux et la grille
- * des jeux rattachés. Header avec bouton retour natif (pas de breadcrumb
- * visible — convention mobile).
+ * Mirror RN du composant web `<TaxonomyHubPage>`. Hero scrollable avec le H1
+ * + description + compteur, suivi d'une grille 2 colonnes des jeux. Header
+ * parallax : transparent au-dessus du hero, révèle le nom de la taxonomy
+ * quand l'utilisateur scrolle au-delà (pattern game detail).
  */
 export function TaxonomyHubScreen({
   taxonomyKind,
@@ -61,6 +68,11 @@ export function TaxonomyHubScreen({
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
   const kindLabel = KIND_LABELS[taxonomyKind];
+
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
 
   if (isLoading) {
     return (
@@ -91,66 +103,67 @@ export function TaxonomyHubScreen({
     subtitle ??
     (gamesCount !== undefined ? `${gamesCount} jeu${gamesCount > 1 ? "x" : ""}` : undefined);
 
-  const ListHeader = (
-    <View>
-      <ScreenHeader showBack />
-      <View className="px-4 pt-2 pb-5">
-        {headerExtra ? <View className="mb-3">{headerExtra}</View> : null}
-        <Text className="font-semibold text-accent-to text-xs uppercase tracking-wider">
-          {kindLabel}
-        </Text>
-        <Text className="mt-1 font-bold text-3xl text-text">{name}</Text>
-        {headerSubtitle ? (
-          <Text className="mt-1.5 text-sm text-text-muted">{headerSubtitle}</Text>
-        ) : null}
-        {description && description.trim().length > 0 ? (
-          <Text className="mt-3 text-sm text-text-muted leading-5">{description}</Text>
-        ) : null}
-      </View>
+  // Hero rendu en ListHeaderComponent : scroll avec la grille, sort de l'écran
+  // pendant que le sticky header reveal en haut. paddingTop calé pour passer
+  // sous le sticky header absolute (safe area + back button).
+  const Hero = (
+    <View className="px-4 pt-20 pb-5">
+      {headerExtra ? <View className="mb-3">{headerExtra}</View> : null}
+      <Text className="font-semibold text-accent-to text-xs uppercase tracking-wider">
+        {kindLabel}
+      </Text>
+      <Text className="mt-1 font-bold text-3xl text-text">{name}</Text>
+      {headerSubtitle ? (
+        <Text className="mt-1.5 text-sm text-text-muted">{headerSubtitle}</Text>
+      ) : null}
+      {description && description.trim().length > 0 ? (
+        <Text className="mt-3 text-sm text-text-muted leading-5">{description}</Text>
+      ) : null}
     </View>
   );
 
-  if (games.length === 0) {
-    return (
-      <View className="flex-1 bg-bg">
-        {ListHeader}
-        <View className="flex-1 items-center justify-center px-6">
-          <EmptyState
-            icon={PackageX}
-            title="Aucun jeu pour le moment"
-            description={`Pas encore de jeu rattaché à ce ${kindLabel.toLowerCase()}.`}
-          />
-        </View>
-      </View>
-    );
-  }
-
   return (
     <View className="flex-1 bg-bg">
-      <FlatList
-        data={games}
-        keyExtractor={(item) => String(item.id)}
-        numColumns={2}
-        renderItem={({ item }) => (
-          <GameCardGrid
-            slug={requireSlug(item)}
-            name={item.name}
-            assets={item.assets}
-            width={cardWidth}
-          />
-        )}
-        ListHeaderComponent={ListHeader}
-        columnWrapperStyle={{
-          gap: GRID_GAP,
-          justifyContent: "flex-start",
-          paddingHorizontal: GRID_PADDING,
-        }}
-        contentContainerStyle={{ gap: 16, paddingBottom: 32 }}
-        windowSize={5}
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
-        removeClippedSubviews
-      />
+      <ScreenHeader transparent showBack title={name} scrollY={scrollY} revealAt={HERO_REVEAL_AT} />
+      {games.length === 0 ? (
+        <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
+          {Hero}
+          <View className="items-center px-6 pt-10">
+            <EmptyState
+              icon={PackageX}
+              title="Aucun jeu pour le moment"
+              description={`Pas encore de jeu rattaché à ce ${kindLabel.toLowerCase()}.`}
+            />
+          </View>
+        </Animated.ScrollView>
+      ) : (
+        <Animated.FlatList
+          data={games}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={2}
+          renderItem={({ item }) => (
+            <GameCardGrid
+              slug={requireSlug(item)}
+              name={item.name}
+              assets={item.assets}
+              width={cardWidth}
+            />
+          )}
+          ListHeaderComponent={Hero}
+          columnWrapperStyle={{
+            gap: GRID_GAP,
+            justifyContent: "flex-start",
+            paddingHorizontal: GRID_PADDING,
+          }}
+          contentContainerStyle={{ gap: 16, paddingBottom: 32 }}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          windowSize={5}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          removeClippedSubviews
+        />
+      )}
     </View>
   );
 }
