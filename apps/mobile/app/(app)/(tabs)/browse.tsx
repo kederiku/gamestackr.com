@@ -40,27 +40,22 @@ export default function BrowseScreen() {
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 
-  // Compteur préformaté pour le sticky header. Hoist hors du JSX du
-  // ListHeaderComponent pour éviter de recalculer à chaque render de la
-  // FlatList.
+  // Compteur préformaté pour le header. Évite de recalculer à chaque render.
   const countLabel = `${games.length} jeu${games.length > 1 ? "x" : ""}${hasNextPage ? "+" : ""}`;
 
-  // ListHeaderComponent avec stickyHeaderIndices={[0]} : RN colle le
-  // header au top du viewport au scroll. Suppression du titre "Explorer"
-  // (le tab bar du bas affiche déjà "Explorer", redondant).
-  const ListHeader = useCallback(
-    () => (
-      <BrowseStickyHeader
-        filters={filters}
-        countLabel={countLabel}
-        onOpenFilters={() => setSheetOpen(true)}
-      />
-    ),
-    [filters, countLabel],
-  );
+  const openFilters = useCallback(() => setSheetOpen(true), []);
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
+      {/* Header fixe en sibling de la FlatList — PAS via ListHeaderComponent
+          + stickyHeaderIndices. Avant : useBrowseFilters retourne un nouvel
+          objet à chaque render, donc useCallback([filters,...]) recréait la
+          fonction ListHeader à chaque keystroke, RN unmount/remount le
+          header sticky, la TextInput de SearchBar perd son focus → clavier
+          fermé à chaque lettre. Le sibling fixe est visuellement
+          équivalent (le sticky était de toute façon constamment visible)
+          et élimine au passage le bug RN sticky + removeClippedSubviews. */}
+      <BrowseStickyHeader filters={filters} countLabel={countLabel} onOpenFilters={openFilters} />
       <FlatList
         ref={listRef}
         data={games}
@@ -74,8 +69,6 @@ export default function BrowseScreen() {
             width={cardWidth}
           />
         )}
-        ListHeaderComponent={ListHeader}
-        stickyHeaderIndices={[0]}
         columnWrapperStyle={{
           gap: GRID_GAP,
           justifyContent: "flex-start",
@@ -83,6 +76,7 @@ export default function BrowseScreen() {
         }}
         contentContainerStyle={{
           gap: 16,
+          paddingTop: 16,
           paddingBottom: 32,
           flexGrow: 1,
         }}
@@ -90,15 +84,13 @@ export default function BrowseScreen() {
         onEndReachedThreshold={0.5}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
-        // PAS de `removeClippedSubviews` ni `windowSize` agressif : combiné
-        // avec `stickyHeaderIndices={[0]}`, ces optims cassent le hit-testing
-        // des Pressable du sticky header après un scroll (le natif détache
-        // les vues "clippées" et oublie de réattacher correctement les
-        // listeners — bug RN documenté). Symptôme : on tap sur "Filtres" ou
-        // sur le menu de tri après avoir scrollé → rien ne se passe.
-        // À ~175 jeux le gain mémoire est marginal — on garde la liste
-        // virtualisée via `initialNumToRender` / `maxToRenderPerBatch` qui
-        // ne touchent pas au hit-testing.
+        // Clavier : quand l'utilisateur a tapé dans SearchBar, le default
+        // RN ("never") mange le 1er tap sur les boutons Filtres/Tri pour
+        // dismiss le clavier. "handled" permet aux Pressable d'intercepter
+        // directement. "on-drag" dismiss le clavier au scroll (pattern iOS
+        // Photos / Twitter / Spotify search).
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
