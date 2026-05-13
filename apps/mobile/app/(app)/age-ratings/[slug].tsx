@@ -1,10 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useAgeRating, useGamesByAgeRating } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function AgeRatingHubScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug);
+  const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug || undefined);
   const { data: gamesData, isLoading: isGamesLoading } = useGamesByAgeRating(rating?.id);
 
   // Subtitle factuel : organisme + compteur (ex: "PEGI · 52 jeux"). Le label
@@ -14,6 +14,8 @@ export default function AgeRatingHubScreen() {
   if (rating?.games_count !== undefined) {
     subtitleParts.push(`${rating.games_count} jeu${rating.games_count > 1 ? "x" : ""}`);
   }
+
+  if (!slug) return <Redirect href="/(app)/age-ratings" />;
 
   return (
     <TaxonomyHubScreen

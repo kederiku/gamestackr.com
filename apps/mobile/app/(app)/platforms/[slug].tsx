@@ -1,10 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useGamesByPlatform, usePlatform } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function PlatformHubScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug);
+  const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug || undefined);
   const { data: gamesData, isLoading: isGamesLoading } = useGamesByPlatform(platform?.id);
 
   // Subtitle factuel : constructeur · année de sortie · n jeux. Pas de
@@ -15,6 +15,8 @@ export default function PlatformHubScreen() {
   if (platform?.games_count !== undefined) {
     subtitleParts.push(`${platform.games_count} jeu${platform.games_count > 1 ? "x" : ""}`);
   }
+
+  if (!slug) return <Redirect href="/(app)/platforms" />;
 
   return (
     <TaxonomyHubScreen

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { ExternalLink, PackageX } from "lucide-react-native";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useCreator, usePlaylistsByCreator } from "@/api/queries";
@@ -12,8 +12,11 @@ import { useColors } from "@/lib/useThemeSync";
 export default function CreatorScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const colors = useColors();
-  const { data: creator, isLoading, isError } = useCreator(slug);
+  const { data: creator, isLoading, isError } = useCreator(slug || undefined);
   const { data: playlistsData, isError: isPlaylistsError } = usePlaylistsByCreator(creator?.id);
+
+  // Pas d'index /creators — fallback sur l'accueil si slug absent.
+  if (!slug) return <Redirect href="/(app)/(tabs)" />;
 
   if (isLoading) {
     return <CreatorSkeleton />;

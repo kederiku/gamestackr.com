@@ -34,11 +34,18 @@ export default function VideoPlayerScreen() {
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
 
-  // Verrouille l'orientation en landscape pendant que cette page est montée
+  // Au mount : autoriser toutes les orientations (l'app est verrouillée en
+  // portrait par app.json, on lève la contrainte sur cette page seulement).
+  // Au unmount : restaurer le verrou portrait pour le reste de l'app.
+  // .catch sur les deux : sur tablette Android avec rotation système
+  // verrouillée, lockAsync peut rejeter — on laisse silencieusement le device
+  // décider, le layout responsive ci-dessous gère les deux cas.
   useEffect(() => {
-    void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+    void ScreenOrientation.unlockAsync().catch(() => undefined);
     return () => {
-      void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+      void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
+        () => undefined,
+      );
     };
   }, []);
 
@@ -60,7 +67,23 @@ export default function VideoPlayerScreen() {
   if (isError || !playlist) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
-        <EmptyState icon={PackageX} title="Playlist introuvable" />
+        <EmptyState
+          icon={PackageX}
+          title="Playlist introuvable"
+          action={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retour"
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace("/(app)/(tabs)");
+              }}
+              className="mt-2 rounded-full bg-bg-chip px-4 py-2 active:opacity-70"
+            >
+              <Text className="font-semibold text-sm text-text">Retour</Text>
+            </Pressable>
+          }
+        />
       </View>
     );
   }
@@ -69,71 +92,116 @@ export default function VideoPlayerScreen() {
   if (!currentVideo) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
-        <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" />
+        <EmptyState
+          icon={PackageX}
+          title="Vidéo introuvable dans cette playlist"
+          action={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retour"
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace("/(app)/(tabs)");
+              }}
+              className="mt-2 rounded-full bg-bg-chip px-4 py-2 active:opacity-70"
+            >
+              <Text className="font-semibold text-sm text-text">Retour</Text>
+            </Pressable>
+          }
+        />
       </View>
     );
   }
 
-  // Dimensions du player (en landscape) : limité par la largeur dispo (60% écran)
-  // ET par la hauteur écran. On respecte le ratio 16:9.
-  const leftWidth = windowWidth * PLAYER_RATIO - SIDE_PADDING * 2;
-  const playerWidth = Math.min(leftWidth, (windowHeight - SIDE_PADDING * 2) * (16 / 9));
+  const isLandscape = windowWidth > windowHeight;
+  const backButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Retour"
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/(app)/(tabs)");
+      }}
+      style={{ top: insets.top + 16, left: insets.left + 16 }}
+      className="absolute z-20 size-10 items-center justify-center rounded-full bg-black/60 active:opacity-70"
+    >
+      <ChevronLeft size={22} color="white" strokeWidth={2.5} />
+    </Pressable>
+  );
+
+  const meta = (
+    <View>
+      <View className="flex-row items-center gap-2">
+        <CreatorAvatar
+          name={playlist.creator.name}
+          avatarUrl={playlist.creator.avatar_url}
+          size={28}
+        />
+        <Text className="text-text-muted text-xs">{playlist.creator.name}</Text>
+      </View>
+      <Text className="mt-1 font-bold text-base text-text" numberOfLines={1}>
+        {playlist.game.name}
+      </Text>
+      <Text className="mt-0.5 text-text-dim text-xs">
+        {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
+        {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
+      </Text>
+    </View>
+  );
+
+  if (isLandscape) {
+    // Layout paysage : 60% player gauche, 40% liste droite (pattern YouTube
+    // landscape sur tablette).
+    const leftWidth = windowWidth * PLAYER_RATIO - SIDE_PADDING * 2;
+    const playerWidth = Math.min(leftWidth, (windowHeight - SIDE_PADDING * 2) * (16 / 9));
+    const playerHeight = playerWidth * (9 / 16);
+
+    return (
+      <View className="flex-1 flex-row bg-bg">
+        {backButton}
+        <View
+          style={{ width: windowWidth * PLAYER_RATIO }}
+          className="items-center justify-center bg-black"
+        >
+          <VideoEmbed
+            youtubeId={currentVideo.youtube_id}
+            width={playerWidth}
+            height={playerHeight}
+          />
+        </View>
+        <View className="flex-1 border-bg-divider border-l">
+          <View className="border-bg-divider border-b px-4 py-3">{meta}</View>
+          <ScrollView contentContainerStyle={{ padding: 12 }}>
+            <VideoStackedList
+              videos={playlist.videos}
+              currentVideoId={currentVideo.youtube_id}
+              onSelect={handleSwitch}
+            />
+          </ScrollView>
+        </View>
+      </View>
+    );
+  }
+
+  // Layout portrait : player full-width 16:9 en haut (sous la status bar +
+  // bouton retour), liste scrollable en dessous. Pattern YouTube mobile.
+  const playerWidth = windowWidth;
   const playerHeight = playerWidth * (9 / 16);
 
   return (
-    <View className="flex-1 flex-row bg-bg">
-      {/* Bouton retour absolu en haut-gauche */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Retour"
-        onPress={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.replace("/(app)/(tabs)");
-          }
-        }}
-        style={{ top: insets.top + 16, left: insets.left + 16 }}
-        className="absolute z-20 size-10 items-center justify-center rounded-full bg-black/60 active:opacity-70"
-      >
-        <ChevronLeft size={22} color="white" strokeWidth={2.5} />
-      </Pressable>
-
-      {/* Player à gauche, dimensions calculées */}
-      <View
-        style={{ width: windowWidth * PLAYER_RATIO }}
-        className="items-center justify-center bg-black"
-      >
+    <View className="flex-1 bg-bg">
+      {backButton}
+      <View style={{ marginTop: insets.top, width: playerWidth }} className="bg-black">
         <VideoEmbed youtubeId={currentVideo.youtube_id} width={playerWidth} height={playerHeight} />
       </View>
-
-      {/* Liste à droite (~40%) */}
-      <View className="flex-1 border-bg-divider border-l">
-        <View className="border-bg-divider border-b px-4 py-3">
-          <View className="flex-row items-center gap-2">
-            <CreatorAvatar
-              name={playlist.creator.name}
-              avatarUrl={playlist.creator.avatar_url}
-              size={28}
-            />
-            <Text className="text-text-muted text-xs">{playlist.creator.name}</Text>
-          </View>
-          <Text className="mt-1 font-bold text-base text-text" numberOfLines={1}>
-            {playlist.game.name}
-          </Text>
-          <Text className="mt-0.5 text-text-dim text-xs">
-            {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
-            {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
-          </Text>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 12 }}>
-          <VideoStackedList
-            videos={playlist.videos}
-            currentVideoId={currentVideo.youtube_id}
-            onSelect={handleSwitch}
-          />
-        </ScrollView>
-      </View>
+      <View className="border-bg-divider border-b px-4 py-3">{meta}</View>
+      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: insets.bottom + 16 }}>
+        <VideoStackedList
+          videos={playlist.videos}
+          currentVideoId={currentVideo.youtube_id}
+          onSelect={handleSwitch}
+        />
+      </ScrollView>
     </View>
   );
 }

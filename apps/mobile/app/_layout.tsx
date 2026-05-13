@@ -2,13 +2,13 @@ import "../global.css";
 
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ApiError } from "@/api/client";
-import { type Href, Stack, useRouter, useSegments } from "expo-router";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/auth/store";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RootErrorBoundary } from "@/components/RootErrorBoundary";
@@ -17,6 +17,7 @@ import { ToastProvider, useToast } from "@/components/Toast";
 import { setupOnlineManager } from "@/lib/network";
 import { usePreferencesStore } from "@/lib/preferences";
 import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
+import { OnboardingGate } from "@/onboarding/OnboardingGate";
 
 // Bootstrap : applique dark immédiatement (avant hydration des prefs) pour
 // éviter un flash light. useThemeSync prend ensuite le relais selon le réglage
@@ -55,24 +56,6 @@ function SessionExpiredToast() {
       clearSessionExpired();
     }
   }, [sessionExpired, clearSessionExpired, toast]);
-
-  return null;
-}
-
-function OnboardingGate() {
-  const router = useRouter();
-  const segments = useSegments();
-  const hydrated = usePreferencesStore((s) => s.hydrated);
-  const completed = usePreferencesStore((s) => s.onboardingCompleted);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (completed) return;
-    const onOnboarding = (segments[0] as string | undefined) === "onboarding";
-    if (!onOnboarding) {
-      router.replace("/onboarding" as Href);
-    }
-  }, [hydrated, completed, segments, router]);
 
   return null;
 }

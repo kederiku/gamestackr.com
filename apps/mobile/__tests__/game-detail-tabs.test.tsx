@@ -15,8 +15,9 @@ jest.mock("expo-router", () => ({
 // Mock @/api/queries : fournit usePlaylistsByGame + useCountries minimaux,
 // sans toucher au fetcher. Les tests qui veulent contrôler le retour
 // data/isLoading le redéfinissent via mockReturnValue.
+const mockUsePlaylistsByGame = jest.fn(() => ({ data: { results: [] }, isLoading: false }));
 jest.mock("@/api/queries", () => ({
-  usePlaylistsByGame: jest.fn(() => ({ data: { results: [] }, isLoading: false })),
+  usePlaylistsByGame: () => mockUsePlaylistsByGame(),
   useCountries: jest.fn(() => ({ data: [] })),
 }));
 
@@ -34,8 +35,7 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: helpers de fixture, on construit
-// la forme minimale exigée par chaque composant.
+// biome-ignore lint/suspicious/noExplicitAny: helper de fixture — forme minimale exigée par chaque composant
 const buildGame = (overrides: Record<string, unknown> = {}): any => ({
   id: 1,
   slug: "test-game",
@@ -90,11 +90,46 @@ describe("TabAbout (mobile)", () => {
 // ---------------------------------------------------------------------------
 
 describe("TabPlaylists (mobile)", () => {
+  beforeEach(() => {
+    mockUsePlaylistsByGame.mockReset();
+    mockUsePlaylistsByGame.mockReturnValue({ data: { results: [] }, isLoading: false });
+  });
+
   it("affiche un empty state quand aucune playlist", async () => {
     render(<TabPlaylists gameId={1} />, { wrapper });
     await waitFor(() => {
       expect(screen.getByText("Pas encore de playlists")).toBeTruthy();
     });
+  });
+
+  it("affiche un skeleton (pas l'empty state) pendant le loading", () => {
+    mockUsePlaylistsByGame.mockReturnValue({ data: undefined, isLoading: true });
+    render(<TabPlaylists gameId={1} />, { wrapper });
+    // L'empty state ne doit pas apparaître tant que la query charge.
+    expect(screen.queryByText("Pas encore de playlists")).toBeNull();
+  });
+
+  it("rend PlaylistsSection quand des playlists sont disponibles", async () => {
+    mockUsePlaylistsByGame.mockReturnValue({
+      data: {
+        results: [
+          {
+            id: 42,
+            name: "Best of run",
+            creator: { id: 1, name: "Alice", slug: "alice", avatar_url: null },
+            created_at: "2024-01-01T00:00:00Z",
+            videos: [],
+          },
+        ],
+      },
+      isLoading: false,
+    });
+    render(<TabPlaylists gameId={1} />, { wrapper });
+    await waitFor(() => {
+      // PlaylistsSection rend le header "Let's play" + le tri.
+      expect(screen.getByText("Let's play")).toBeTruthy();
+    });
+    expect(screen.queryByText("Pas encore de playlists")).toBeNull();
   });
 });
 
