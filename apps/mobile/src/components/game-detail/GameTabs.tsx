@@ -1,7 +1,7 @@
 import { useTabs } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -33,6 +33,13 @@ const SWIPE_VELOCITY_THRESHOLD = 400;
 // spring désynchronisait l'underline du texte (qui change instantanément
 // au tap) et donnait un effet "à la ramasse".
 const TIMING_CONFIG = { duration: 200, easing: Easing.bezier(0.4, 0, 0.2, 1) };
+
+// Géométrie du tablist. Les Pressables sont équidistribués (flex-1) pour
+// pouvoir calculer leur position en JS sans dépendre de onLayout
+// asynchrone — l'underline est alors strictement aligné quel que soit
+// l'ordre de mesure des tabs.
+const TABLIST_PADDING_X = 16; // px-4 sur le View tablist
+const TAB_GAP = 4; // gap-1 entre les Pressables
 
 interface GameTabsProps {
   /** Game requis pour décider de la visibilité conditionnelle des tabs
@@ -102,26 +109,14 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     }
   }, [activeIndex, screenWidth, reduceMotion, translateX]);
 
-  // === Layouts des onglets pour interpoler l'underline ===
-  // Stockés dans des sharedValue<number[]> (indexés par position dans
-  // `tabs`) pour pouvoir être lus depuis useAnimatedStyle (worklet).
-  const tabXs = useSharedValue<number[]>([]);
-  const tabWidths = useSharedValue<number[]>([]);
-
-  const handleTabLayout = useCallback(
-    (index: number, e: LayoutChangeEvent) => {
-      const { x, width } = e.nativeEvent.layout;
-      const xs = [...tabXs.value];
-      const ws = [...tabWidths.value];
-      while (xs.length <= index) xs.push(0);
-      while (ws.length <= index) ws.push(0);
-      if (xs[index] === x && ws[index] === width) return;
-      xs[index] = x;
-      ws[index] = width;
-      tabXs.value = xs;
-      tabWidths.value = ws;
-    },
-    [tabXs, tabWidths],
+  // === Géométrie de l'underline (calculée en JS, pas de mesure async) ===
+  // Tabs équidistribués → la largeur de chaque tab = (screenWidth - padding
+  // gauche/droite - somme des gaps) / nTabs. La position X du tab i =
+  // padding + i * (tabWidth + gap). Calcul déterministe, exempt du race
+  // d'ordre des onLayout.
+  const tabWidth = useMemo(
+    () => (screenWidth - TABLIST_PADDING_X * 2 - TAB_GAP * (tabs.length - 1)) / tabs.length,
+    [screenWidth, tabs.length],
   );
 
   // === Mount strategy ===
@@ -207,21 +202,15 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     transform: [{ translateX: translateX.value }],
   }));
 
-  // Position fractionnaire entre les onglets (0..nTabs-1). Permet
-  // d'interpoler la position de l'underline entre les deux tabs adjacents
-  // au fur et à mesure que le contenu glisse.
+  // Position fractionnaire entre les onglets (0..nTabs-1). L'underline
+  // glisse en continu pendant le swipe puisque tabWidth et tabXAt sont
+  // constants pour un screenWidth + tabs.length donnés.
   const indicatorStyle = useAnimatedStyle(() => {
     const fractional = -translateX.value / screenWidth;
-    const lo = Math.max(0, Math.floor(fractional));
-    const hi = Math.min(tabs.length - 1, Math.ceil(fractional));
-    const t = fractional - lo;
-    const xLo = tabXs.value[lo] ?? 0;
-    const xHi = tabXs.value[hi] ?? 0;
-    const wLo = tabWidths.value[lo] ?? 0;
-    const wHi = tabWidths.value[hi] ?? 0;
+    const x = TABLIST_PADDING_X + fractional * (tabWidth + TAB_GAP);
     return {
-      transform: [{ translateX: xLo + (xHi - xLo) * t }],
-      width: wLo + (wHi - wLo) * t,
+      transform: [{ translateX: x }],
+      width: tabWidth,
     };
   });
 
@@ -234,7 +223,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
         accessibilityRole="tablist"
         className="flex-row gap-1 border-bg-divider/50 border-b px-4"
       >
-        {tabs.map((id, idx) => (
+        {tabs.map((id) => (
           <Pressable
             key={id}
             accessibilityRole="tab"
@@ -243,8 +232,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
               tapLight();
               select(id);
             }}
-            onLayout={(e) => handleTabLayout(idx, e)}
-            className="px-3 py-3"
+            className="flex-1 items-center px-3 py-3"
           >
             <Text className={`font-medium text-sm ${isActive(id) ? "text-text" : "text-text-dim"}`}>
               {LABELS[id]}
