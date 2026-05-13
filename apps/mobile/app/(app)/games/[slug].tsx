@@ -1,14 +1,21 @@
+import type { components } from "@gamestackr/api-types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useMemo, useState } from "react";
 import { RefreshControl, Text, View } from "react-native";
-import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { Carousel } from "@/components/Carousel";
 import { GameHero } from "@/components/game-detail/GameHero";
-import { GameTabs } from "@/components/game-detail/GameTabs";
+import { GameTablist, GameTabsPanels, useGameTabsState } from "@/components/game-detail/GameTabs";
 import { TabAbout } from "@/components/game-detail/TabAbout";
 import { TabGames } from "@/components/game-detail/TabGames";
 import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
@@ -17,20 +24,13 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
 import { useColors, useEffectiveColorScheme } from "@/lib/useThemeSync";
 
+type GameDetail = components["schemas"]["GameDetail"];
+type GameLite = components["schemas"]["Game"];
+
 export default function GameDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
-  const colors = useColors();
-  const scheme = useEffectiveColorScheme();
   const { data: game, isLoading, isError, error, refetch, isRefetching } = useGame(slug);
-
-  // SharedValue conduit par le scroll handler (worklet UI thread). Utilisé par
-  // ScreenHeader pour interpoler l'opacité du fond + apparition du titre une
-  // fois que l'utilisateur a scrollé sous le hero.
-  const scrollY = useSharedValue(0);
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    scrollY.value = event.contentOffset.y;
-  });
 
   const primaryFranchise = game?.franchises?.[0];
   const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
@@ -50,8 +50,6 @@ export default function GameDetailScreen() {
   }
 
   if (isError || !game) {
-    // 404 = jeu inexistant (slug invalide, supprimé) → pas de retry, retour
-    // direct. Erreur réseau / 5xx → retry pertinent.
     const isNotFound = error instanceof ApiError && error.status === 404;
     const title = isNotFound ? "Jeu introuvable" : "Impossible de charger le jeu";
     const description = isNotFound
@@ -80,14 +78,118 @@ export default function GameDetailScreen() {
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
 
   return (
+    <GameDetailContent
+      game={game}
+      otherFranchiseGames={otherFranchiseGames}
+      primaryFranchiseName={primaryFranchise?.name ?? null}
+      refetch={refetch}
+      isRefetching={isRefetching}
+    />
+  );
+}
+
+interface GameDetailContentProps {
+  game: GameDetail;
+  otherFranchiseGames: GameLite[];
+  primaryFranchiseName: string | null;
+  refetch: () => void;
+  isRefetching: boolean;
+}
+
+/** Sous-composant rendu uniquement quand `game` est chargé. Sépare la logique
+ *  d'hydratation/erreur du parent et permet d'appeler `useGameTabsState(game)`
+ *  sans violer les Rules of Hooks. */
+function GameDetailContent({
+  game,
+  otherFranchiseGames,
+  primaryFranchiseName,
+  refetch,
+  isRefetching,
+}: GameDetailContentProps) {
+  const insets = useSafeAreaInsets();
+  const colors = useColors();
+  const scheme = useEffectiveColorScheme();
+
+  // Scroll Y partagé entre ScreenHeader (parallax bg + title fade) et l'overlay
+  // sticky du tablist (toggle visibility au passage du seuil).
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+
+  // Hauteur du ScreenHeader. Initial = estimation (insets.top + paddingTop 12
+  // + back button 44 + paddingBottom 12 = insets.top + 68) → l'overlay sticky
+  // tablist se positionne déjà correctement au 1ᵉʳ render. Raffiné ensuite via
+  // onLayout du ScreenHeader.
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(insets.top + 68);
+
+  // Position Y du tablist in-flow dans le scroll content. Mesurée par onLayout
+  // sur son wrapper → définit le seuil à partir duquel l'overlay sticky devient
+  // visible (= quand le tablist in-flow passe sous le ScreenHeader).
+  const [tablistInflowY, setTablistInflowY] = useState(0);
+
+  // Toggle JS state pour la visibilité de l'overlay sticky. Pas une animation
+  // per-frame mais un on/off binaire → 0 vibration, 0 frame lag. Pivoté par
+  // useAnimatedReaction qui détecte le passage du seuil sur l'UI thread.
+  const [stickyActive, setStickyActive] = useState(false);
+
+  const tabsState = useGameTabsState(game);
+
+  const revealAt = useMemo(
+    () => Math.max(0, tablistInflowY - stickyHeaderHeight),
+    [tablistInflowY, stickyHeaderHeight],
+  );
+
+  // useAnimatedReaction tourne sur l'UI thread, détecte la traversée du seuil
+  // et envoie un seul setState JS quand l'état change. Pas d'appel JS par
+  // frame de scroll.
+  useAnimatedReaction(
+    () => tablistInflowY > 0 && scrollY.value >= revealAt,
+    (current, previous) => {
+      if (current !== previous) {
+        runOnJS(setStickyActive)(current);
+      }
+    },
+    [tablistInflowY, revealAt],
+  );
+
+  return (
     <View className="flex-1 bg-bg">
-      {/* StatusBar adaptée au theme : "light" en dark mode (icônes blanches
-          sur fond sombre), "dark" en light mode (icônes noires lisibles
-          quand on a scrollé sous le hero, sur le bg blanc). Pour le top
-          du hero en light mode, on accepte la subtle illisibilité — le
-          gradient applique du dégradé sombre côté bas, pas haut. */}
+      {/* StatusBar : "light" en dark mode (icônes blanches lisibles sur fond
+          sombre — du hero au top, ou du header opaque une fois scrollé). */}
       <StatusBar style={scheme === "dark" ? "light" : "dark"} translucent />
-      <ScreenHeader transparent showBack title={game.name} scrollY={scrollY} />
+
+      {/* ScreenHeader sticky toujours visible. Au top : transparent (image du
+          hero visible derrière), titre invisible. En scrollant : fond et titre
+          fade in selon scrollY (parallax interne au composant). */}
+      <ScreenHeader
+        transparent
+        showBack
+        title={game.name}
+        scrollY={scrollY}
+        onHeightChange={setStickyHeaderHeight}
+      />
+
+      {/* Overlay sticky du tablist. Posé juste sous le ScreenHeader (top =
+          hauteur mesurée du header). Position FIXE, jamais animée → pas de
+          vibration. Toggle opacity + pointerEvents en JS state, pivoté par
+          useAnimatedReaction quand le tablist in-flow va passer sous le
+          header. Au moment du switch, l'in-flow est exactement à la même
+          position que l'overlay → handoff invisible. */}
+      <View
+        pointerEvents={stickyActive ? "auto" : "none"}
+        style={{
+          position: "absolute",
+          top: stickyHeaderHeight,
+          left: 0,
+          right: 0,
+          zIndex: 9,
+          opacity: stickyActive ? 1 : 0,
+        }}
+      >
+        <GameTablist state={tabsState} />
+      </View>
+
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 32 }}
@@ -103,18 +205,25 @@ export default function GameDetailScreen() {
         }
       >
         <GameHero game={game} />
-        <GameTabs
-          game={game}
+
+        {/* Tablist in-flow à sa position naturelle. onLayout capture sa Y
+            dans le scroll content → seuil de bascule vers l'overlay sticky. */}
+        <View onLayout={(e) => setTablistInflowY(e.nativeEvent.layout.y)}>
+          <GameTablist state={tabsState} />
+        </View>
+
+        <GameTabsPanels
+          state={tabsState}
           games={<TabGames game={game} />}
           playlists={<TabPlaylists gameId={game.id} />}
           about={<TabAbout game={game} />}
           versions={<TabVersions game={game} />}
         />
 
-        {otherFranchiseGames.length > 0 && primaryFranchise ? (
+        {otherFranchiseGames.length > 0 && primaryFranchiseName ? (
           <View className="mt-8">
             <Text className="mb-3 px-4 font-bold text-lg text-text">
-              Plus de {primaryFranchise.name}
+              Plus de {primaryFranchiseName}
             </Text>
             <Carousel games={otherFranchiseGames} />
           </View>

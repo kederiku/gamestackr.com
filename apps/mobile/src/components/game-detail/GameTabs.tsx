@@ -6,6 +6,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -48,35 +49,26 @@ const TAB_GAP = 4; // gap-1 entre les Pressables
 // récent, en-deçà d'une 1ʳᵉ interaction utilisateur typique.
 const PRELOAD_REMAINING_TABS_MS = 300;
 
-interface GameTabsProps {
-  /** Game requis pour décider de la visibilité conditionnelle des tabs
-   * (ex: ajouter "Jeux inclus" pour une COLLECTION, masquer "Playlists"
-   * pour une COLLECTION sans playlist propre). */
-  game: components["schemas"]["GameDetail"];
-  games: ReactNode;
-  playlists: ReactNode;
-  about: ReactNode;
-  versions: ReactNode;
+type GameDetail = components["schemas"]["GameDetail"];
+
+export interface GameTabsState {
+  tabs: readonly [GameTabId, ...GameTabId[]];
+  active: GameTabId;
+  activeIndex: number;
+  select: (id: GameTabId) => void;
+  isActive: (id: GameTabId) => boolean;
+  /** SharedValue de la position horizontale du container des panels, utilisée
+   *  par le tablist pour positionner l'underline en continu pendant le swipe. */
+  translateX: SharedValue<number>;
 }
 
-/** Onglets de la fiche détail jeu, pattern Material Top Tabs / Apple Music.
- *
- * - Tap → le contenu glisse horizontalement vers sa position (timing
- *   200ms, easing Material). L'underline et la hauteur du container
- *   suivent en temps réel par interpolation.
- * - Swipe → les contenus glissent ensemble en suivant le doigt (preview
- *   du panel voisin). Au release : commit si seuil dépassé, sinon
- *   spring-back.
- * - La hauteur du container s'adapte au panel visible (mesurée par
- *   onLayout + interpolée pendant la transition) → pas de vide en bas
- *   quand le panel actif est plus court que ses voisins.
- * - Mount strategy en deux phases : au boot, on monte l'actif + voisins
- *   (queries critiques en parallèle, lazy pour le reste). Après 300ms,
- *   on monte aussi les non-voisins en arrière-plan → un tap distant
- *   plus tard glisse vers un panel déjà rempli. */
-export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
+/** Hook partagé entre `<GameTablist>` et `<GameTabsPanels>`. Hoisté à ce
+ *  niveau pour permettre d'utiliser ScrollView.stickyHeaderIndices côté
+ *  consommateur (tablist sticky natif) : il faut que le tablist soit un
+ *  enfant direct de la ScrollView, ce qui impose de le séparer des panels.
+ *  Toute la logique tabs/translateX vit ici. */
+export function useGameTabsState(game: GameDetail): GameTabsState {
   const reduceMotion = useReduceMotionEnabled();
-  const colors = useColors();
   const { width: screenWidth } = useWindowDimensions();
 
   // Mirror du web. Composition dynamique :
@@ -96,7 +88,8 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
   const { active, select, isActive } = useTabs<GameTabId>(tabs, tabs[0]);
   const activeIndex = tabs.indexOf(active);
 
-  // === Translation horizontale du container des panels ===
+  // Translation horizontale du container des panels. Pilotée par : (a) tap sur
+  // un tab → useEffect ci-dessous, (b) pan gesture → onUpdate dans Panels.
   const translateX = useSharedValue(0);
 
   useEffect(() => {
@@ -108,37 +101,126 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     }
   }, [activeIndex, screenWidth, reduceMotion, translateX]);
 
-  // === Géométrie de l'underline (calculée en JS) ===
+  return { tabs, active, activeIndex, select, isActive, translateX };
+}
+
+interface GameTablistProps {
+  state: GameTabsState;
+}
+
+/** Tablist seul (sans les panels). Doit être un ENFANT DIRECT de la
+ *  ScrollView parent pour pouvoir bénéficier de `stickyHeaderIndices`
+ *  (sticky natif → sync parfait avec le scroll, zéro vibration).
+ *
+ *  bg-bg : quand le tablist est en mode sticky natif, les panels scrollent
+ *  en-dessous. Sans background, on verrait le contenu à travers. */
+export function GameTablist({ state }: GameTablistProps) {
+  const colors = useColors();
+  const { width: screenWidth } = useWindowDimensions();
+  const { tabs, isActive, select, translateX } = state;
+
   const tabWidth = useMemo(
     () => (screenWidth - TABLIST_PADDING_X * 2 - TAB_GAP * (tabs.length - 1)) / tabs.length,
     [screenWidth, tabs.length],
   );
 
-  // === Hauteurs des panels (mesurées via onLayout, interpolées) ===
-  // Stockées dans un sharedValue<number[]> pour pouvoir interpoler la
-  // hauteur du container en continu pendant le swipe (transition fluide
-  // entre des panels de hauteurs très différentes — ex: TabAbout court
-  // vs TabGames avec 24 cards).
-  const tabHeights = useSharedValue<number[]>([]);
+  // Position fractionnaire entre les onglets (0..nTabs-1). L'underline glisse
+  // en continu pendant le swipe puisque tabWidth est constant pour un
+  // screenWidth + tabs.length donnés. C'est le même `translateX` que les
+  // panels → underline et slide restent synchros.
+  const indicatorStyle = useAnimatedStyle(() => {
+    const fractional = -translateX.value / screenWidth;
+    const x = TABLIST_PADDING_X + fractional * (tabWidth + TAB_GAP);
+    return { transform: [{ translateX: x }], width: tabWidth };
+  });
 
-  const handlePanelLayout = useCallback(
-    (index: number, e: LayoutChangeEvent) => {
-      const { height } = e.nativeEvent.layout;
-      const arr = [...tabHeights.value];
-      while (arr.length <= index) arr.push(0);
-      if (arr[index] === height) return;
-      arr[index] = height;
-      tabHeights.value = arr;
-    },
-    [tabHeights],
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{ backgroundColor: colors.bg }}
+      className="flex-row gap-1 border-bg-divider/50 border-b px-4"
+    >
+      {tabs.map((id) => (
+        <Pressable
+          key={id}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isActive(id) }}
+          onPress={() => {
+            tapLight();
+            select(id);
+          }}
+          className="flex-1 items-center px-3 py-3"
+        >
+          <Text className={`font-medium text-sm ${isActive(id) ? "text-text" : "text-text-dim"}`}>
+            {LABELS[id]}
+          </Text>
+        </Pressable>
+      ))}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            height: 2,
+            borderRadius: 1,
+            backgroundColor: colors.accentFrom,
+          },
+          indicatorStyle,
+        ]}
+      />
+    </View>
   );
+}
+
+interface GameTabsPanelsProps {
+  state: GameTabsState;
+  games: ReactNode;
+  playlists: ReactNode;
+  about: ReactNode;
+  versions: ReactNode;
+}
+
+/** Panels swipables. Contient le pan gesture, la stratégie de mount
+ *  progressif, et la mesure des hauteurs.
+ *
+ *  Pattern Material Top Tabs / Apple Music :
+ *  - Tap → glissement horizontal vers la position cible (timing 200ms,
+ *    easing Material). Sans rebond — le rebond spring désynchroniserait
+ *    l'underline.
+ *  - Swipe → les contenus glissent en suivant le doigt. Au release :
+ *    commit si seuil dépassé, sinon spring-back.
+ *  - Hauteur du container = hauteur du panel actif (mesurée via onLayout).
+ *    Snap au switch (pas de morphing) pour éviter les soucis de layout avec
+ *    `height` animée + Reanimated v4 + Fabric.
+ *  - Mount strategy 2 phases : actif + voisins immédiats au boot (queries
+ *    en parallèle), tous après 300ms (préchargement non-adjacents). */
+export function GameTabsPanels({ state, games, playlists, about, versions }: GameTabsPanelsProps) {
+  const { width: screenWidth } = useWindowDimensions();
+  const { tabs, active, activeIndex, select, translateX } = state;
+
+  // === Hauteurs des panels (mesurées via onLayout) ===
+  // En React state pour que la hauteur du container soit en STYLE STATIQUE
+  // (Yoga peut layout correctement les enfants suivants). Tentative
+  // précédente avec `useSharedValue + height animée` causait du clipping
+  // par interaction Reanimated v4 + Fabric.
+  const [tabHeights, setTabHeights] = useState<number[]>([]);
+
+  const handlePanelLayout = useCallback((index: number, e: LayoutChangeEvent) => {
+    const { height } = e.nativeEvent.layout;
+    setTabHeights((prev) => {
+      const arr = [...prev];
+      while (arr.length <= index) arr.push(0);
+      // Hausses ET baisses acceptées : PlaylistAccordion qui se referme réduit
+      // légitimement la hauteur du panel, on doit suivre.
+      if (arr[index] === height) return prev;
+      arr[index] = height;
+      return arr;
+    });
+  }, []);
 
   // === Mount strategy ===
-  // Phase 1 (immédiate) : actif + voisins immédiats montés (queries
-  // critiques en parallèle au boot).
-  // Phase 2 (préchargement après 300ms) : on étend visitedTabs à tous
-  // les tabs. Aucune pop sur tap distant ultérieur, queries en
-  // arrière-plan pendant que l'utilisateur regarde le contenu initial.
   const [visitedTabs, setVisitedTabs] = useState<readonly GameTabId[]>(() => [tabs[0]]);
 
   useEffect(() => {
@@ -224,99 +306,42 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
       }
     });
 
-  // === Animated styles ===
-  // Le container interpole simultanément translateX (position) et
-  // height (hauteur du panel visible). Pendant un swipe entre 2 panels
-  // de tailles très différentes, le container morph de h(lo) vers h(hi)
-  // en continu — pas de saut, pas de vide en bas.
-  const containerStyle = useAnimatedStyle(() => {
-    const fractional = -translateX.value / screenWidth;
-    const lo = Math.max(0, Math.floor(fractional));
-    const hi = Math.min(tabs.length - 1, Math.ceil(fractional));
-    const t = fractional - lo;
-    const hLo = tabHeights.value[lo] ?? 0;
-    const hHi = tabHeights.value[hi] ?? 0;
-    const interpolated = hLo + (hHi - hLo) * t;
-    return {
-      transform: [{ translateX: translateX.value }],
-      // Si la hauteur n'est pas encore mesurée (0), on laisse le natural
-      // flex height. Sinon on force la hauteur interpolée.
-      height: interpolated > 0 ? interpolated : undefined,
-    };
-  });
+  // Le container slide horizontalement via translateX. Hauteur en style
+  // statique = hauteur du panel actif (snap au switch).
+  const containerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
 
-  // Position fractionnaire entre les onglets (0..nTabs-1). L'underline
-  // glisse en continu pendant le swipe puisque tabWidth est constant
-  // pour un screenWidth + tabs.length donnés.
-  const indicatorStyle = useAnimatedStyle(() => {
-    const fractional = -translateX.value / screenWidth;
-    const x = TABLIST_PADDING_X + fractional * (tabWidth + TAB_GAP);
-    return {
-      transform: [{ translateX: x }],
-      width: tabWidth,
-    };
-  });
+  const containerHeight = useMemo(() => {
+    const activeHeight = tabHeights[activeIndex];
+    if (!activeHeight) return undefined;
+    return activeHeight;
+  }, [tabHeights, activeIndex]);
 
-  // === Render ===
   const panelByTab: Record<GameTabId, ReactNode> = { games, playlists, about, versions };
 
+  // overflow:hidden : seul le panel actif est visible, les voisins sont
+  // juste hors-cadre (translateX horizontal).
   return (
-    <View className="mt-7">
-      <View
-        accessibilityRole="tablist"
-        className="flex-row gap-1 border-bg-divider/50 border-b px-4"
-      >
-        {tabs.map((id) => (
-          <Pressable
-            key={id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive(id) }}
-            onPress={() => {
-              tapLight();
-              select(id);
-            }}
-            className="flex-1 items-center px-3 py-3"
-          >
-            <Text className={`font-medium text-sm ${isActive(id) ? "text-text" : "text-text-dim"}`}>
-              {LABELS[id]}
-            </Text>
-          </Pressable>
-        ))}
+    <View style={{ width: screenWidth, overflow: "hidden" }} className="mt-4">
+      <GestureDetector gesture={swipe}>
         <Animated.View
-          pointerEvents="none"
           style={[
-            {
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              height: 2,
-              borderRadius: 1,
-              backgroundColor: colors.accentFrom,
-            },
-            indicatorStyle,
+            { flexDirection: "row", alignItems: "flex-start", height: containerHeight },
+            containerStyle,
           ]}
-        />
-      </View>
-
-      {/* overflow:hidden : seul le panel actif est visible, les voisins
-          sont juste hors-cadre. */}
-      <View style={{ width: screenWidth, overflow: "hidden" }} className="mt-4">
-        <GestureDetector gesture={swipe}>
-          <Animated.View
-            style={[{ flexDirection: "row", alignItems: "flex-start" }, containerStyle]}
-          >
-            {tabs.map((id, idx) => (
-              <View
-                key={id}
-                style={{ width: screenWidth, paddingHorizontal: 16 }}
-                onLayout={(e) => handlePanelLayout(idx, e)}
-              >
-                {mountedTabs.has(id) ? panelByTab[id] : null}
-              </View>
-            ))}
-          </Animated.View>
-        </GestureDetector>
-      </View>
+        >
+          {tabs.map((id, idx) => (
+            <View
+              key={id}
+              style={{ width: screenWidth, paddingHorizontal: 16 }}
+              onLayout={(e) => handlePanelLayout(idx, e)}
+            >
+              {mountedTabs.has(id) ? panelByTab[id] : null}
+            </View>
+          ))}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }

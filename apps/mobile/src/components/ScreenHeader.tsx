@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -30,6 +30,10 @@ interface ScreenHeaderProps {
   /** Offset (px) auquel le header devient totalement opaque + le titre
    *  apparaît. Ignoré si `scrollY` n'est pas fourni. Default 200. */
   revealAt?: number;
+  /** Callback appelé avec la hauteur rendue (mesurée) du header. Utile pour
+   *  positionner du contenu juste en-dessous (ex: tablist sticky du
+   *  game-detail). */
+  onHeightChange?: (height: number) => void;
 }
 
 const REVEAL_AT_DEFAULT = 200;
@@ -42,11 +46,16 @@ export function ScreenHeader({
   transparent = false,
   scrollY,
   revealAt = REVEAL_AT_DEFAULT,
+  onHeightChange,
 }: ScreenHeaderProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const isParallax = transparent && scrollY !== undefined;
+
+  const handleLayout = onHeightChange
+    ? (e: LayoutChangeEvent) => onHeightChange(e.nativeEvent.layout.height)
+    : undefined;
 
   // Worklet : interpole l'opacité du fond entre 0 (top) et 1 (revealAt).
   const backgroundStyle = useAnimatedStyle(() => {
@@ -74,6 +83,7 @@ export function ScreenHeader({
 
   return (
     <View
+      onLayout={handleLayout}
       className={`flex-row items-center px-4 ${transparent ? "" : "bg-bg"}`}
       style={
         transparent
