@@ -62,6 +62,7 @@ export const {
   usePrefetchGame,
   usePlaylistsByGame,
   usePlaylistsByCreator,
+  usePlaylistsByCreatorInfinite,
   useCreator,
   usePlaylist,
   useGamesInfinite,

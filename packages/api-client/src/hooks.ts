@@ -144,8 +144,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useGamesByAgeRating(id: number | undefined) {
     return useQuery({
       queryKey: ["games", "by-age-rating", id],
-      queryFn: () =>
-        fetcher<PaginatedGames>(`/v1/games/?age_rating=${id}&ordering=-created_at`),
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?age_rating=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
     });
@@ -204,7 +203,8 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     // raisonnable (~21 ratings), staleTime catalog → 1 fetch.
     return useQuery({
       queryKey: ["age-ratings", "all"],
-      queryFn: () => fetchAllPages<AgeRating>(fetcher, "/v1/age-ratings/?ordering=organization,code"),
+      queryFn: () =>
+        fetchAllPages<AgeRating>(fetcher, "/v1/age-ratings/?ordering=organization,code"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -212,8 +212,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useAgeRating(slug: string | undefined) {
     return useQuery({
       queryKey: ["age-ratings", "detail", slug],
-      queryFn: () =>
-        fetcher<AgeRatingDetail>(`/v1/age-ratings/${encodeURIComponent(slug ?? "")}/`),
+      queryFn: () => fetcher<AgeRatingDetail>(`/v1/age-ratings/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -292,8 +291,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     // Cache séparé pour ne pas marcher sur celui de `useCompanies`.
     return useQuery({
       queryKey: ["companies", "with-games"],
-      queryFn: () =>
-        fetchAllPages<Company>(fetcher, "/v1/companies/?has_games=true&ordering=name"),
+      queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?has_games=true&ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
   }
@@ -336,6 +334,26 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
       queryFn: () => fetcher<PaginatedPlaylists>(`/v1/playlists/?creator=${creatorId}`),
       enabled: Boolean(creatorId),
       staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  /** Version infinite pour les pages creator avec beaucoup de playlists.
+   *  Suit la même stratégie que useGamesInfinite : la 1ère page est demandée
+   *  via path query, les suivantes via `next` cursor du serveur. */
+  function usePlaylistsByCreatorInfinite(creatorId: number | undefined) {
+    return useInfiniteQuery({
+      queryKey: ["playlists", "by-creator", "infinite", creatorId],
+      queryFn: ({ pageParam }: { pageParam?: string }) => {
+        const url = pageParam
+          ? extractRelativePath(pageParam)
+          : `/v1/playlists/?creator=${creatorId}`;
+        return fetcher<PaginatedPlaylists>(url);
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      enabled: Boolean(creatorId),
+      staleTime: STALE_TIMES.catalog,
+      placeholderData: keepPreviousData,
     });
   }
 
@@ -435,6 +453,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePrefetchGame,
     usePlaylistsByGame,
     usePlaylistsByCreator,
+    usePlaylistsByCreatorInfinite,
     useCreator,
     usePlaylist,
     useGamesInfinite,
