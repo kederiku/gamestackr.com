@@ -154,13 +154,17 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     [select],
   );
 
-  // activeOffsetX([-15, 15]) : la gesture n'est reconnue que si le doigt
-  // bouge horizontalement de 15px. failOffsetY([-10, 10]) : si le geste
-  // est d'abord vertical (>10px), il échoue → la ScrollView parente
-  // prend le relais sans conflit.
+  // activeOffsetX([-10, 10]) : la gesture devient active dès 10px
+  // horizontaux. Plus bas que 15 pour "voler" le touch aux Pressables
+  // enfants (Chips, accordion headers, cards) avant qu'ils ne confirment
+  // leur tap — sinon le Pressable RN capte les ~15 premiers pixels et
+  // résiste au cancel, ce qui empêchait le swipe sur les zones avec des
+  // composants interactifs. failOffsetY([-15, 15]) : tolère plus de
+  // jitter vertical avant d'échouer (sinon un doigt qui drift en
+  // diagonal légèrement perd le swipe).
   const swipe = Gesture.Pan()
-    .activeOffsetX([-15, 15])
-    .failOffsetY([-10, 10])
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-15, 15])
     .onUpdate((e) => {
       "worklet";
       const base = -activeIndex * screenWidth;
