@@ -103,4 +103,57 @@ describe("apiFetch", () => {
       status: 404,
     });
   });
+
+  it("abort la requête et throw une ApiError 'Timeout' si fetch dépasse timeoutMs", async () => {
+    jest.useFakeTimers();
+    // Mock fetch qui résout via le signal AbortController : on simule un fetch
+    // natif qui supporte AbortSignal — le rejet AbortError vient du signal.
+    mockedFetch.mockImplementation((_url: string, init: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          const err = new Error("Aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    });
+
+    const promise = apiFetch("/v1/games/", { auth: false, timeoutMs: 100 });
+
+    // Avance le timer pour déclencher l'abort.
+    jest.advanceTimersByTime(150);
+
+    await expect(promise).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      message: expect.stringContaining("Timeout"),
+    });
+
+    jest.useRealTimers();
+  });
+
+  it("respecte un signal externe (RQ cancel) sans le ré-emballer en Timeout", async () => {
+    const externalController = new AbortController();
+    mockedFetch.mockImplementation((_url: string, init: RequestInit) => {
+      return new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          const err = new Error("Aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    });
+
+    const promise = apiFetch("/v1/games/", {
+      auth: false,
+      timeoutMs: 60_000,
+      signal: externalController.signal,
+    });
+
+    // Abort externe (ex: navigation away) avant le timeout.
+    externalController.abort();
+
+    // Doit propager AbortError natif (pas notre ApiError Timeout).
+    await expect(promise).rejects.toMatchObject({ name: "AbortError" });
+  });
 });

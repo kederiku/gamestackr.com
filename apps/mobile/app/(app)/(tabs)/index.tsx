@@ -17,15 +17,21 @@ export default function HomeScreen() {
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
-  const reset = useHomeStore((s) => s.reset);
   const colors = useColors();
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Persist middleware hydrate de manière asynchrone : on attend la rehydratation
   // avant d'auto-générer pour ne pas écraser un ordre persisté.
+  // Re-check hasHydrated() à l'intérieur du useEffect : si l'hydratation se
+  // termine entre le render initial et le firing du useEffect, le callback
+  // onFinishHydration ne firerait jamais → skeleton infini.
   const [hydrated, setHydrated] = useState(() => useHomeStore.persist.hasHydrated());
   useEffect(() => {
+    if (useHomeStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
     const unsub = useHomeStore.persist.onFinishHydration(() => setHydrated(true));
     return () => unsub();
   }, []);
@@ -42,10 +48,9 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setIsRefreshing(true);
-    reset();
-    if (tags) {
-      generate(tags.map((t) => ({ id: t.id, name: t.name })));
-    }
+    // On NE re-shuffle PAS l'ordre des rows : l'utilisateur tire pour
+    // rafraîchir les données, pas pour réorganiser sa home. Un futur bouton
+    // "Réorganiser" appellera reset() + generate() explicitement.
     // invalidateQueries retourne une promise qui resolve quand les queries
     // actives matchant la clé ont refetch. Sans ça, RefreshControl recevait
     // refreshing=false dès le tap, et l'utilisateur n'avait aucun feedback

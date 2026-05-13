@@ -16,14 +16,59 @@ export class ApiError extends Error {
 interface FetchOptions extends Omit<RequestInit, "headers"> {
   headers?: Record<string, string>;
   auth?: boolean;
+  /** Timeout en ms avant abort. Défaut : `DEFAULT_TIMEOUT_MS`. Passer 0 ou
+   *  Infinity pour désactiver (ex: long-polling). */
+  timeoutMs?: number;
   _retried?: boolean;
+}
+
+/** Timeout par défaut. 10 s couvre les requêtes lentes (3G, cold cache backend)
+ *  sans laisser l'utilisateur bloqué indéfiniment sur un skeleton (le natif
+ *  fetch RN attend ~60-120 s sans signal). */
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+/** Wrap fetch avec un AbortController qui se déclenche après `timeoutMs`. Si
+ *  le signal de l'appelant abort avant le timeout, on respecte aussi son
+ *  abort (chained). */
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit & { timeoutMs?: number },
+): Promise<Response> {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: externalSignal, ...rest } = init;
+
+  // 0 / Infinity → pas de timeout (cas explicite).
+  if (!timeoutMs || timeoutMs === Number.POSITIVE_INFINITY) {
+    return fetch(url, { ...rest, signal: externalSignal });
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  // Si l'appelant fournit déjà un signal (ex: RQ cancel sur navigation),
+  // on chaîne : son abort déclenche aussi le nôtre.
+  const externalAbortListener = () => controller.abort();
+  externalSignal?.addEventListener("abort", externalAbortListener);
+
+  try {
+    return await fetch(url, { ...rest, signal: controller.signal });
+  } catch (err) {
+    // AbortError : peut venir de notre timeout OU du signal externe.
+    // Re-throw en TimeoutError côté nous pour que ApiError soit clair.
+    if (err instanceof Error && err.name === "AbortError" && !externalSignal?.aborted) {
+      throw new ApiError(`Timeout après ${timeoutMs}ms`, 0, null);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", externalAbortListener);
+  }
 }
 
 async function refreshAccessToken(): Promise<string | null> {
   const refresh = await getRefreshToken();
   if (!refresh) return null;
 
-  const response = await fetch(`${API_URL}/v1/auth/token/refresh/`, {
+  const response = await fetchWithTimeout(`${API_URL}/v1/auth/token/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refresh }),
@@ -44,7 +89,7 @@ async function refreshAccessToken(): Promise<string | null> {
 }
 
 export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
-  const { auth = true, headers = {}, _retried = false, ...rest } = options;
+  const { auth = true, headers = {}, _retried = false, timeoutMs, ...rest } = options;
 
   const finalHeaders: Record<string, string> = {
     "Content-Type": "application/json",
@@ -56,9 +101,10 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     if (access) finalHeaders.Authorization = `Bearer ${access}`;
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetchWithTimeout(`${API_URL}${path}`, {
     ...rest,
     headers: finalHeaders,
+    timeoutMs,
   });
 
   if (response.status === 401 && auth && !_retried) {
