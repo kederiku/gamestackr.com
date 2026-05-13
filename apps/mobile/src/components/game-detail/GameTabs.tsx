@@ -1,7 +1,7 @@
 import { useTabs } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -41,6 +41,13 @@ const TIMING_CONFIG = { duration: 200, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 const TABLIST_PADDING_X = 16; // px-4 sur le View tablist
 const TAB_GAP = 4; // gap-1 entre les Pressables
 
+// Délai avant de monter proactivement les tabs non encore visités. Laisse
+// le contenu initial se rendre (1ʳᵉ paint + queries du tab actif) puis
+// monte les autres en arrière-plan pour éliminer la pop au tap sur un
+// tab non-adjacent. Mesuré : 300ms = au-delà du 1ʳᵉ paint sur device
+// récent, en-deçà d'une 1ʳᵉ interaction utilisateur typique.
+const PRELOAD_REMAINING_TABS_MS = 300;
+
 interface GameTabsProps {
   /** Game requis pour décider de la visibilité conditionnelle des tabs
    * (ex: ajouter "Jeux inclus" pour une COLLECTION, masquer "Playlists"
@@ -54,33 +61,27 @@ interface GameTabsProps {
 
 /** Onglets de la fiche détail jeu, pattern Material Top Tabs / Apple Music.
  *
- * Comportement attendu (industrie mobile) :
- * - Tap sur un onglet → le contenu spring-slide horizontalement vers sa
- *   position. L'underline suit en temps réel via interpolation.
- * - Swipe horizontal → les contenus glissent ensemble en suivant le doigt
- *   (preview du panel voisin pendant le drag). L'underline glisse aussi.
- *   Au release : commit au tab voisin si on a dépassé le seuil, sinon
- *   spring-back à la position initiale.
- *
- * Implémentation :
- * - Un container `Animated.View flex-row` de largeur `nTabs × screenWidth`
- *   avec translateX piloté par sharedValue. Chaque panel occupe
- *   exactement screenWidth (overflow hidden sur le parent).
- * - Underline animé via interpolation : on stocke {x, width} de chaque
- *   onglet dans des sharedValue<number[]> (mises à jour par onLayout) et
- *   on calcule lo/hi adjacents à partir de la position fractionnaire
- *   `-translateX / screenWidth`.
- * - Mount strategy : on garde monté tout tab déjà visité (préservation
- *   d'état) ET les voisins immédiats de l'actif (preview swipe ne montre
- *   pas du vide). Les non-voisins jamais visités restent null. */
+ * - Tap → le contenu glisse horizontalement vers sa position (timing
+ *   200ms, easing Material). L'underline et la hauteur du container
+ *   suivent en temps réel par interpolation.
+ * - Swipe → les contenus glissent ensemble en suivant le doigt (preview
+ *   du panel voisin). Au release : commit si seuil dépassé, sinon
+ *   spring-back.
+ * - La hauteur du container s'adapte au panel visible (mesurée par
+ *   onLayout + interpolée pendant la transition) → pas de vide en bas
+ *   quand le panel actif est plus court que ses voisins.
+ * - Mount strategy en deux phases : au boot, on monte l'actif + voisins
+ *   (queries critiques en parallèle, lazy pour le reste). Après 300ms,
+ *   on monte aussi les non-voisins en arrière-plan → un tap distant
+ *   plus tard glisse vers un panel déjà rempli. */
 export function GameTabs({ game, games, playlists, about, versions }: GameTabsProps) {
   const reduceMotion = useReduceMotionEnabled();
   const colors = useColors();
   const { width: screenWidth } = useWindowDimensions();
 
   // Mirror du web. Composition dynamique :
-  // - COLLECTION non vide → "Jeux inclus" en 1er (focus produit), puis
-  //   Playlists si la collection a des playlists propres.
+  // - COLLECTION non vide → "Jeux inclus" en 1er, puis Playlists si la
+  //   collection a des playlists propres.
   // - Autres catégories → tabs classiques.
   const tabs = useMemo<readonly [GameTabId, ...GameTabId[]]>(() => {
     if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
@@ -95,9 +96,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
   const { active, select, isActive } = useTabs<GameTabId>(tabs, tabs[0]);
   const activeIndex = tabs.indexOf(active);
 
-  // === Translation du container des panels ===
-  // Le container flex-row a une largeur de `nTabs × screenWidth`. Sa
-  // position X dans la fenêtre est `-activeIndex × screenWidth` au repos.
+  // === Translation horizontale du container des panels ===
   const translateX = useSharedValue(0);
 
   useEffect(() => {
@@ -109,26 +108,54 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     }
   }, [activeIndex, screenWidth, reduceMotion, translateX]);
 
-  // === Géométrie de l'underline (calculée en JS, pas de mesure async) ===
-  // Tabs équidistribués → la largeur de chaque tab = (screenWidth - padding
-  // gauche/droite - somme des gaps) / nTabs. La position X du tab i =
-  // padding + i * (tabWidth + gap). Calcul déterministe, exempt du race
-  // d'ordre des onLayout.
+  // === Géométrie de l'underline (calculée en JS) ===
   const tabWidth = useMemo(
     () => (screenWidth - TABLIST_PADDING_X * 2 - TAB_GAP * (tabs.length - 1)) / tabs.length,
     [screenWidth, tabs.length],
   );
 
+  // === Hauteurs des panels (mesurées via onLayout, interpolées) ===
+  // Stockées dans un sharedValue<number[]> pour pouvoir interpoler la
+  // hauteur du container en continu pendant le swipe (transition fluide
+  // entre des panels de hauteurs très différentes — ex: TabAbout court
+  // vs TabGames avec 24 cards).
+  const tabHeights = useSharedValue<number[]>([]);
+
+  const handlePanelLayout = useCallback(
+    (index: number, e: LayoutChangeEvent) => {
+      const { height } = e.nativeEvent.layout;
+      const arr = [...tabHeights.value];
+      while (arr.length <= index) arr.push(0);
+      if (arr[index] === height) return;
+      arr[index] = height;
+      tabHeights.value = arr;
+    },
+    [tabHeights],
+  );
+
   // === Mount strategy ===
-  // visitedTabs : tabs déjà actifs au moins une fois (préserver l'état).
-  // mounted = visited ∪ {active-1, active, active+1} pour que le swipe
-  // preview ne montre pas un panel vide. Les tabs ni voisins ni visités
-  // restent unmounted (queries React Query non lancées au boot).
+  // Phase 1 (immédiate) : actif + voisins immédiats montés (queries
+  // critiques en parallèle au boot).
+  // Phase 2 (préchargement après 300ms) : on étend visitedTabs à tous
+  // les tabs. Aucune pop sur tap distant ultérieur, queries en
+  // arrière-plan pendant que l'utilisateur regarde le contenu initial.
   const [visitedTabs, setVisitedTabs] = useState<readonly GameTabId[]>(() => [tabs[0]]);
 
   useEffect(() => {
     setVisitedTabs((prev) => (prev.includes(active) ? prev : [...prev, active]));
   }, [active]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setVisitedTabs((prev) => {
+        if (prev.length >= tabs.length) return prev;
+        const set = new Set(prev);
+        for (const id of tabs) set.add(id);
+        return Array.from(set);
+      });
+    }, PRELOAD_REMAINING_TABS_MS);
+    return () => clearTimeout(timer);
+  }, [tabs]);
 
   const mountedTabs = useMemo(() => {
     const set = new Set<GameTabId>(visitedTabs);
@@ -157,11 +184,8 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
   // activeOffsetX([-10, 10]) : la gesture devient active dès 10px
   // horizontaux. Plus bas que 15 pour "voler" le touch aux Pressables
   // enfants (Chips, accordion headers, cards) avant qu'ils ne confirment
-  // leur tap — sinon le Pressable RN capte les ~15 premiers pixels et
-  // résiste au cancel, ce qui empêchait le swipe sur les zones avec des
-  // composants interactifs. failOffsetY([-15, 15]) : tolère plus de
-  // jitter vertical avant d'échouer (sinon un doigt qui drift en
-  // diagonal légèrement perd le swipe).
+  // leur tap. failOffsetY([-15, 15]) : tolère le jitter vertical avant
+  // d'échouer (sinon un doigt qui drift en diagonale perd le swipe).
   const swipe = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .failOffsetY([-15, 15])
@@ -171,8 +195,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
       let next = base + e.translationX;
       const min = -(tabs.length - 1) * screenWidth;
       const max = 0;
-      // Résistance aux extrémités : on amortit le drag à 30% au-delà du
-      // 1er ou du dernier tab pour signaler la limite sans la bloquer net.
+      // Résistance 30% aux extrémités (overscroll feeling iOS).
       if (next > max) next = max + (next - max) * 0.3;
       if (next < min) next = min + (next - min) * 0.3;
       translateX.value = next;
@@ -202,13 +225,29 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     });
 
   // === Animated styles ===
-  const containerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
-  }));
+  // Le container interpole simultanément translateX (position) et
+  // height (hauteur du panel visible). Pendant un swipe entre 2 panels
+  // de tailles très différentes, le container morph de h(lo) vers h(hi)
+  // en continu — pas de saut, pas de vide en bas.
+  const containerStyle = useAnimatedStyle(() => {
+    const fractional = -translateX.value / screenWidth;
+    const lo = Math.max(0, Math.floor(fractional));
+    const hi = Math.min(tabs.length - 1, Math.ceil(fractional));
+    const t = fractional - lo;
+    const hLo = tabHeights.value[lo] ?? 0;
+    const hHi = tabHeights.value[hi] ?? 0;
+    const interpolated = hLo + (hHi - hLo) * t;
+    return {
+      transform: [{ translateX: translateX.value }],
+      // Si la hauteur n'est pas encore mesurée (0), on laisse le natural
+      // flex height. Sinon on force la hauteur interpolée.
+      height: interpolated > 0 ? interpolated : undefined,
+    };
+  });
 
   // Position fractionnaire entre les onglets (0..nTabs-1). L'underline
-  // glisse en continu pendant le swipe puisque tabWidth et tabXAt sont
-  // constants pour un screenWidth + tabs.length donnés.
+  // glisse en continu pendant le swipe puisque tabWidth est constant
+  // pour un screenWidth + tabs.length donnés.
   const indicatorStyle = useAnimatedStyle(() => {
     const fractional = -translateX.value / screenWidth;
     const x = TABLIST_PADDING_X + fractional * (tabWidth + TAB_GAP);
@@ -259,18 +298,19 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
         />
       </View>
 
-      {/* Carousel paginé custom. overflow:hidden : seul le panel actif
-          est visible, les voisins sont juste hors-cadre prêts à apparaître
-          au swipe. alignItems:flex-start : chaque panel garde sa hauteur
-          naturelle (sinon flex-row stretch tous les panels à la hauteur
-          du plus grand, mais c'est le comportement qu'on veut). */}
+      {/* overflow:hidden : seul le panel actif est visible, les voisins
+          sont juste hors-cadre. */}
       <View style={{ width: screenWidth, overflow: "hidden" }} className="mt-4">
         <GestureDetector gesture={swipe}>
           <Animated.View
             style={[{ flexDirection: "row", alignItems: "flex-start" }, containerStyle]}
           >
-            {tabs.map((id) => (
-              <View key={id} style={{ width: screenWidth, paddingHorizontal: 16 }}>
+            {tabs.map((id, idx) => (
+              <View
+                key={id}
+                style={{ width: screenWidth, paddingHorizontal: 16 }}
+                onLayout={(e) => handlePanelLayout(idx, e)}
+              >
                 {mountedTabs.has(id) ? panelByTab[id] : null}
               </View>
             ))}
