@@ -4,10 +4,11 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { tapLight } from "@/lib/haptics";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
@@ -27,8 +28,11 @@ const LABELS: Record<GameTabId, string> = {
 const SWIPE_DISTANCE_THRESHOLD = 60;
 const SWIPE_VELOCITY_THRESHOLD = 400;
 
-// Spring config commune : transition rapide mais douce (~300ms).
-const SPRING_CONFIG = { damping: 22, stiffness: 180 };
+// Timing config commune : 200ms, easing "standard" Material (utilisée par
+// Apple Music / Spotify / Material Top Tabs). Sans rebond — le rebond
+// spring désynchronisait l'underline du texte (qui change instantanément
+// au tap) et donnait un effet "à la ramasse".
+const TIMING_CONFIG = { duration: 200, easing: Easing.bezier(0.4, 0, 0.2, 1) };
 
 interface GameTabsProps {
   /** Game requis pour décider de la visibilité conditionnelle des tabs
@@ -94,7 +98,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
     if (reduceMotion) {
       translateX.value = target;
     } else {
-      translateX.value = withSpring(target, SPRING_CONFIG);
+      translateX.value = withTiming(target, TIMING_CONFIG);
     }
   }, [activeIndex, screenWidth, reduceMotion, translateX]);
 
@@ -191,7 +195,7 @@ export function GameTabs({ game, games, playlists, about, versions }: GameTabsPr
         targetIndex = activeIndex - 1;
       }
       const targetX = -targetIndex * screenWidth;
-      translateX.value = withSpring(targetX, { ...SPRING_CONFIG, velocity: vx });
+      translateX.value = withTiming(targetX, TIMING_CONFIG);
       if (targetIndex !== activeIndex) {
         const targetId = tabs[targetIndex];
         if (targetId) runOnJS(commitTab)(targetId);
