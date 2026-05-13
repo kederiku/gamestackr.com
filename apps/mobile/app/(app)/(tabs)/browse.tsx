@@ -21,6 +21,14 @@ import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors } from "@/lib/useThemeSync";
 
+// Hauteur approximative d'une card (image portrait 2/3 + marge + 2 lignes texte).
+// Légère imprécision OK : permet à RN de skipper la mesure et accélère le
+// scroll sur catalogues à plusieurs centaines de jeux. cardWidth dépend du
+// windowWidth — la callback recalcule pour chaque dimension de l'écran.
+const TEXT_BLOCK_HEIGHT = 48; // mt-2 (8px) + 2 lignes text-sm (~40px)
+const ROW_VERTICAL_GAP = 16; // contentContainerStyle.gap
+const LIST_PADDING_TOP = 16;
+
 export default function BrowseScreen() {
   const colors = useColors();
   const { width: windowWidth } = useWindowDimensions();
@@ -44,6 +52,36 @@ export default function BrowseScreen() {
   const countLabel = `${games.length} jeu${games.length > 1 ? "x" : ""}${hasNextPage ? "+" : ""}`;
 
   const openFilters = useCallback(() => setSheetOpen(true), []);
+
+  // Lock synchrone contre les double-fires de onEndReached. RQ's
+  // isFetchingNextPage ne passe à true qu'au prochain commit React — entre
+  // le tap et ce commit, RN peut firer le callback 2-3 fois sur scroll
+  // rapide, déclenchant autant de pages parallèles.
+  const fetchingRef = useRef(false);
+  const handleEndReached = useCallback(() => {
+    if (fetchingRef.current || !hasNextPage || isFetchingNextPage) return;
+    fetchingRef.current = true;
+    void fetchNextPage().finally(() => {
+      fetchingRef.current = false;
+    });
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // Card height = image portrait (aspect 2/3 → cardWidth × 1.5) + bloc texte.
+  // Recalculé à chaque changement de cardWidth (rotation, foldable).
+  const itemHeight = useMemo(() => cardWidth * 1.5 + TEXT_BLOCK_HEIGHT, [cardWidth]);
+  const getItemLayout = useCallback(
+    (_: ArrayLike<unknown> | null | undefined, index: number) => {
+      // numColumns=2 : 2 items partagent la même row. Items à l'index 2N et
+      // 2N+1 ont le même offset Y (= top de la row).
+      const row = Math.floor(index / 2);
+      return {
+        length: itemHeight,
+        offset: LIST_PADDING_TOP + row * (itemHeight + ROW_VERTICAL_GAP),
+        index,
+      };
+    },
+    [itemHeight],
+  );
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-bg">
@@ -80,8 +118,9 @@ export default function BrowseScreen() {
           paddingBottom: 32,
           flexGrow: 1,
         }}
-        onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
+        onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
+        getItemLayout={getItemLayout}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         // Clavier : quand l'utilisateur a tapé dans SearchBar, le default
