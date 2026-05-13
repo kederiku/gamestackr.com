@@ -49,9 +49,7 @@ export default function LoginScreen() {
     setPasswordVisible((v) => !v);
   };
 
-  const onChangeCredential = (
-    setter: (value: string) => void,
-  ): ((value: string) => void) => {
+  const onChangeCredential = (setter: (value: string) => void): ((value: string) => void) => {
     return (value) => {
       if (errorMessage) setErrorMessage(null);
       setter(value);
@@ -132,10 +130,7 @@ export default function LoginScreen() {
               </Pressable>
             </View>
             {errorMessage ? (
-              <Text
-                accessibilityLiveRegion="polite"
-                className="mt-2 text-danger text-sm"
-              >
+              <Text accessibilityLiveRegion="polite" className="mt-2 text-danger text-sm">
                 {errorMessage}
               </Text>
             ) : null}

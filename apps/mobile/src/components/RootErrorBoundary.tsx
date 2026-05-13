@@ -64,7 +64,10 @@ export class RootErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
 
     return (
-      <SafeAreaView edges={["top", "bottom"]} className="flex-1 items-center justify-center bg-bg px-6">
+      <SafeAreaView
+        edges={["top", "bottom"]}
+        className="flex-1 items-center justify-center bg-bg px-6"
+      >
         <View className="mb-6 size-16 items-center justify-center rounded-full bg-bg-elevated">
           <AlertTriangle size={32} color="#ef4444" strokeWidth={2} />
         </View>

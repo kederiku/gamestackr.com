@@ -1,12 +1,6 @@
 import { useRouter } from "expo-router";
 import { PackageX } from "lucide-react-native";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";

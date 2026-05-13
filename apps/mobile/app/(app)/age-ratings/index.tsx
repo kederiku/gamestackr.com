@@ -3,13 +3,7 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { PackageX, ShieldAlert } from "lucide-react-native";
 import { useMemo } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useAgeRatings } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";

@@ -2,13 +2,7 @@ import type { Platform } from "@gamestackr/api-client";
 import { useRouter } from "expo-router";
 import { Gamepad2, PackageX } from "lucide-react-native";
 import { useMemo } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { usePlatforms } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";

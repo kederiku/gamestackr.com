@@ -9,8 +9,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { ANIMATION_DURATIONS } from "@/lib/theme";
-import { useColors } from "@/lib/useThemeSync";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
+import { useColors } from "@/lib/useThemeSync";
 
 interface SkeletonProps {
   className?: string;

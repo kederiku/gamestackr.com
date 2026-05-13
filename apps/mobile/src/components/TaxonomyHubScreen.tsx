@@ -1,13 +1,7 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
 import { PackageX } from "lucide-react-native";
 import type { ReactNode } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Text, useWindowDimensions, View } from "react-native";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";

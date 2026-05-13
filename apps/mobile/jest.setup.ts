@@ -44,6 +44,7 @@ jest.mock("react-native-reanimated", () => {
     useAnimatedScrollHandler: () => () => undefined,
     withTiming: (v: unknown) => v,
     withSpring: (v: unknown) => v,
+    withRepeat: (v: unknown) => v,
     runOnJS:
       (fn: (...args: unknown[]) => unknown) =>
       (...args: unknown[]) =>
