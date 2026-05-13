@@ -26,6 +26,7 @@ function GameCardGridComponent({ slug, name, assets, width }: GameCardGridProps)
         tapLight();
         router.push(`/games/${slug}`);
       }}
+      unstable_pressDelay={0}
       style={{ width }}
       className="active:opacity-70"
     >

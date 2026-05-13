@@ -187,8 +187,16 @@ export function Carousel({
       keyExtractor={carouselKeyExtractor}
       renderItem={carouselRenderItem}
       ItemSeparatorComponent={CarouselItemSeparator}
-      contentContainerStyle={{ paddingHorizontal: 16 }}
+      contentContainerStyle={{ paddingHorizontal: 20 }}
       showsHorizontalScrollIndicator={false}
+      // Snap-to-item (pattern iOS Photos / App Store / Spotify) : le scroll
+      // s'arrête en alignement de card au lieu de drift mid-item. Compatible
+      // avec le triple-buffer : le natif snap au plus proche, puis le
+      // handleScrollSettled téléporte silencieusement dans le bloc central
+      // si on a dépassé.
+      snapToInterval={ITEM_LENGTH}
+      snapToAlignment="start"
+      decelerationRate="fast"
       // Volontairement PAS de removeClippedSubviews : avec le triple-buffer du
       // seamless loop, un flick rapide unmount des items qu'on snap-télétransporte
       // dans la frame suivante, ce qui produit un blanc visible. Le coût mémoire

@@ -26,6 +26,11 @@ function GameCardComponent({ slug, name, assets, width = 140 }: GameCardProps) {
         tapLight();
         router.push(`/games/${slug}`);
       }}
+      // Pressable retarde onPressIn de ~130ms par défaut quand le composant
+      // est dans un ScrollView/FlatList pour laisser la priorité au scroll
+      // gesture. On l'annule pour un feedback opacity immédiat (acceptable
+      // car le swipe horizontal du carousel reste capté par la FlatList parent).
+      unstable_pressDelay={0}
       style={{ width }}
       className="active:opacity-70"
     >
