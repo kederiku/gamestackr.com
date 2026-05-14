@@ -40,6 +40,7 @@ django==5.2.13 \
     #   django-filter
     #   django-redis
     #   django-structlog
+    #   django-unfold
     #   djangorestframework
     #   djangorestframework-simplejwt
     #   drf-spectacular
@@ -73,6 +74,10 @@ django-redis==6.0.0 \
 django-structlog==10.0.0 \
     --hash=sha256:4e3fa4a930697fb9b649470e389419bb73b916a1ecf4f4bf2f8727f5cbfdb002 \
     --hash=sha256:4f9db3cb7b308df6aa4afe1353d9c19d5bac757022ddbbb5c24f3d0d6a91a240
+    # via gamestackr-core
+django-unfold==0.91.0 \
+    --hash=sha256:486a468ec4788e0668a9e73686796b04450709171af4ac213b6d229a8015676a \
+    --hash=sha256:98543cf149f9b363ad83c77747ff7e9e89323324b10e6afa4d3a672cb0c4f86d
     # via gamestackr-core
 djangorestframework==3.17.1 \
     --hash=sha256:a6def5f447fe78ff853bff1d47a3c59bf38f5434b031780b351b0c73a62db1a5 \

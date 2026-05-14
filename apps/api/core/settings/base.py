@@ -9,6 +9,7 @@ from pathlib import Path
 
 import environ
 import structlog
+from django.urls import reverse_lazy
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -36,7 +37,13 @@ FRONTEND_URL = env("FRONTEND_URL")
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
 
+# `unfold` et ses contribs DOIVENT précéder `django.contrib.admin` pour que les
+# templates du thème soient résolus en priorité. Aucun modèle DB ajouté par unfold.
 DJANGO_APPS = [
+    "unfold",
+    "unfold.contrib.filters",
+    "unfold.contrib.forms",
+    "unfold.contrib.inlines",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -91,7 +98,9 @@ ROOT_URLCONF = "core.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # `apps/api/templates` : héberge les overrides admin (dashboard, custom
+        # change_form). DIRS prime sur APP_DIRS pour la résolution.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -263,6 +272,160 @@ SIMPLE_JWT = {
 
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_CREDENTIALS = True
+
+# --- Unfold admin theme (https://unfoldadmin.com/) ---
+# Aucune migration DB. Pour personnaliser les libellés / icônes / dashboard, voir
+# `core.admin.dashboard`. Les icônes utilisent les Material Symbols
+# (https://fonts.google.com/icons).
+UNFOLD = {
+    "SITE_TITLE": "Gamestackr Admin",
+    "SITE_HEADER": "Gamestackr",
+    "SITE_SUBHEADER": "Back-office catalog & streaming",
+    "SITE_SYMBOL": "stadia_controller",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "SHOW_BACK_BUTTON": True,
+    "THEME": None,  # None = respect du pref user (light/dark/system)
+    "BORDER_RADIUS": "8px",
+    "DASHBOARD_CALLBACK": "core.admin.dashboard.dashboard_callback",
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Catalog",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Jeux",
+                        "icon": "videogame_asset",
+                        "link": reverse_lazy("admin:catalogs_game_changelist"),
+                    },
+                    {
+                        "title": "Releases",
+                        "icon": "rocket_launch",
+                        "link": reverse_lazy("admin:catalogs_gamerelease_changelist"),
+                    },
+                    {
+                        "title": "Companies",
+                        "icon": "business",
+                        "link": reverse_lazy("admin:catalogs_company_changelist"),
+                    },
+                    {
+                        "title": "Genres",
+                        "icon": "category",
+                        "link": reverse_lazy("admin:catalogs_genre_changelist"),
+                    },
+                    {
+                        "title": "Franchises",
+                        "icon": "auto_stories",
+                        "link": reverse_lazy("admin:catalogs_franchise_changelist"),
+                    },
+                    {
+                        "title": "Tags",
+                        "icon": "sell",
+                        "link": reverse_lazy("admin:catalogs_tag_changelist"),
+                    },
+                    {
+                        "title": "Plateformes",
+                        "icon": "memory",
+                        "link": reverse_lazy("admin:catalogs_platform_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Médias",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Assets jeux",
+                        "icon": "image",
+                        "link": reverse_lazy("admin:catalogs_asset_changelist"),
+                    },
+                    {
+                        "title": "Jaquettes (Release covers)",
+                        "icon": "collections",
+                        "link": reverse_lazy("admin:catalogs_releaseasset_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Streaming",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Créateurs",
+                        "icon": "person_pin",
+                        "link": reverse_lazy("admin:streaming_creator_changelist"),
+                    },
+                    {
+                        "title": "Playlists",
+                        "icon": "playlist_play",
+                        "link": reverse_lazy("admin:streaming_playlist_changelist"),
+                    },
+                    {
+                        "title": "Vidéos",
+                        "icon": "smart_display",
+                        "link": reverse_lazy("admin:streaming_video_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Géographie",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Pays",
+                        "icon": "flag",
+                        "link": reverse_lazy("admin:catalogs_country_changelist"),
+                    },
+                    {
+                        "title": "Groupes régionaux",
+                        "icon": "public",
+                        "link": reverse_lazy("admin:catalogs_regiongroup_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Classifications PEGI/ESRB",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Organismes",
+                        "icon": "verified",
+                        "link": reverse_lazy("admin:catalogs_ratingorganization_changelist"),
+                    },
+                    {
+                        "title": "Age ratings",
+                        "icon": "shield_person",
+                        "link": reverse_lazy("admin:catalogs_agerating_changelist"),
+                    },
+                    {
+                        "title": "Descripteurs de contenu",
+                        "icon": "warning",
+                        "link": reverse_lazy("admin:catalogs_contentdescriptor_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Utilisateurs & accès",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Utilisateurs",
+                        "icon": "group",
+                        "link": reverse_lazy("admin:auth_user_changelist"),
+                    },
+                    {
+                        "title": "Groupes",
+                        "icon": "groups",
+                        "link": reverse_lazy("admin:auth_group_changelist"),
+                    },
+                ],
+            },
+        ],
+    },
+}
 
 # --- Logging structuré (structlog) ---
 # Stdlib logging produit du JSON via ProcessorFormatter ; structlog ajoute

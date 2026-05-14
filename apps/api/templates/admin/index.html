@@ -1,0 +1,141 @@
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+    {% component "unfold/components/container.html" %}
+
+        {# ---------- Catalog ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Catalog</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-4 mb-8">
+
+            {% component "unfold/components/card.html" with title="Jeux total" %}
+                {% component "unfold/components/title.html" %}
+                    {{ ds_games_total|default:0 }}
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    Toutes catégories confondues
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Releases" %}
+                {% component "unfold/components/title.html" %}
+                    {{ ds_releases_total|default:0 }}
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    +{{ ds_releases_recent_7d|default:0 }} sur les 7 derniers jours
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Playlists" %}
+                {% component "unfold/components/title.html" %}
+                    {{ ds_playlists_total|default:0 }}
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    Sources de contenu vidéo
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Vidéos" %}
+                {% component "unfold/components/title.html" %}
+                    {{ ds_videos_total|default:0 }}
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    +{{ ds_videos_recent_30d|default:0 }} sur les 30 derniers jours
+                {% endcomponent %}
+            {% endcomponent %}
+
+        </div>
+
+        {# ---------- Médias / Pipeline ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Pipeline médias</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 mb-8">
+
+            {% component "unfold/components/card.html" with title="Assets total" %}
+                {% component "unfold/components/title.html" %}
+                    {{ ds_assets_total|default:0 }}
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    Hero, library, screenshots, jaquettes…
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="À régénérer (PENDING)" %}
+                {% component "unfold/components/title.html" %}
+                    <span class="{% if ds_assets_pending %}text-orange-500{% endif %}">{{ ds_assets_pending|default:0 }}</span>
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    <a href="{{ ds_links.assets_pending }}" class="underline">Voir la liste →</a>
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="En échec (FAILED)" %}
+                {% component "unfold/components/title.html" %}
+                    <span class="{% if ds_assets_failed %}text-red-500{% endif %}">{{ ds_assets_failed|default:0 }}</span>
+                {% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    <a href="{{ ds_links.assets_failed }}" class="underline">Inspecter →</a>
+                {% endcomponent %}
+            {% endcomponent %}
+
+        </div>
+
+        {# ---------- Répartition jeux ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Répartition des jeux</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mb-8">
+
+            {% component "unfold/components/card.html" with title="Par catégorie" %}
+                <ul class="text-sm">
+                    {% for category, n in ds_games_by_category.items %}
+                        <li class="flex justify-between py-1 border-b border-base-200 dark:border-base-800 last:border-0">
+                            <span>{{ category }}</span>
+                            <span class="font-mono">{{ n }}</span>
+                        </li>
+                    {% empty %}
+                        <li class="text-font-subtle-light dark:text-font-subtle-dark">Aucun jeu pour l'instant</li>
+                    {% endfor %}
+                </ul>
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Par status" %}
+                <ul class="text-sm">
+                    {% for status, n in ds_games_by_status.items %}
+                        <li class="flex justify-between py-1 border-b border-base-200 dark:border-base-800 last:border-0">
+                            <span>{{ status }}</span>
+                            <span class="font-mono">{{ n }}</span>
+                        </li>
+                    {% empty %}
+                        <li class="text-font-subtle-light dark:text-font-subtle-dark">Aucun jeu pour l'instant</li>
+                    {% endfor %}
+                </ul>
+            {% endcomponent %}
+
+        </div>
+
+        {# ---------- Quick links ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Raccourcis data quality</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 mb-8">
+            {% component "unfold/components/card.html" with title="Jeux sans description" %}
+                {% component "unfold/components/text.html" %}
+                    <a href="{{ ds_links.games_no_description }}" class="underline">Compléter →</a>
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Assets en attente" %}
+                {% component "unfold/components/text.html" %}
+                    <a href="{{ ds_links.assets_pending }}" class="underline">Pipeline → forcer cron</a>
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Assets en échec" %}
+                {% component "unfold/components/text.html" %}
+                    <a href="{{ ds_links.assets_failed }}" class="underline">Diagnostiquer →</a>
+                {% endcomponent %}
+            {% endcomponent %}
+        </div>
+
+    {% endcomponent %}
+{% endblock %}

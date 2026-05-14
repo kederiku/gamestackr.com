@@ -1,8 +1,14 @@
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import Http404, HttpResponseRedirect
 from django.urls import path, reverse
+from unfold.admin import ModelAdmin, TabularInline
+from unfold.decorators import display
+
+from core.admin.mixins import UpdatedAtOrderingMixin
+from core.admin.widgets import thumbnail_from_url, youtube_video_link
 
 from .models import Creator, Playlist, Video
 from .services import import_playlist_videos
@@ -14,32 +20,55 @@ from .youtube import (
 )
 
 
-class VideoInline(admin.TabularInline):
+class VideoInline(TabularInline):
     model = Video
     extra = 1
     fields = ("order", "youtube_id", "duration_seconds", "title", "subtitle", "thumbnail_url")
     ordering = ("order",)
+    show_change_link = True
 
 
 @admin.register(Creator)
-class CreatorAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "channel_url", "updated_at")
+class CreatorAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+    list_display = ("avatar_thumb", "name", "slug", "channel_link", "updated_at")
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
 
+    @display(description="Avatar")
+    def avatar_thumb(self, obj):
+        return thumbnail_from_url(obj.avatar_url, size=40)
+
+    @display(description="Chaîne YouTube")
+    def channel_link(self, obj):
+        # `channel_url` est validé en URLField au save : safe pour un <a href>.
+        from django.utils.html import format_html
+
+        if not obj.channel_url:
+            return "—"
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener noreferrer">Ouvrir ↗</a>',
+            obj.channel_url,
+        )
+
 
 @admin.register(Playlist)
-class PlaylistAdmin(admin.ModelAdmin):
+class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     list_display = ("name", "creator", "game", "video_count", "updated_at")
     list_filter = ("creator", "game")
     search_fields = ("name", "creator__name", "game__name")
     autocomplete_fields = ("creator", "game")
     inlines = (VideoInline,)
+    list_select_related = ("creator", "game")
     change_form_template = "admin/streaming/playlist/change_form.html"
 
-    @admin.display(description="Vidéos", ordering="videos__count")
+    def get_queryset(self, request):
+        # Annote videos__count en 1 query au lieu d'1 SQL par ligne pour
+        # PlaylistAdmin.video_count(). Critique sur changelist large.
+        return super().get_queryset(request).annotate(_videos_total=Count("videos"))
+
+    @display(description="Vidéos", ordering="_videos_total")
     def video_count(self, obj):
-        return obj.videos.count()
+        return getattr(obj, "_videos_total", obj.videos.count())
 
     def get_urls(self):
         urls = super().get_urls()
@@ -108,8 +137,25 @@ class PlaylistAdmin(admin.ModelAdmin):
 
 
 @admin.register(Video)
-class VideoAdmin(admin.ModelAdmin):
-    list_display = ("title", "playlist", "order", "youtube_id", "duration_seconds")
+class VideoAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+    list_display = (
+        "thumb",
+        "title",
+        "playlist",
+        "order",
+        "youtube_link_display",
+        "duration_seconds",
+    )
     list_filter = ("playlist__creator", "playlist__game")
     search_fields = ("title", "subtitle", "youtube_id", "playlist__name")
     autocomplete_fields = ("playlist",)
+    list_select_related = ("playlist", "playlist__creator", "playlist__game")
+    list_editable = ("order",)
+
+    @display(description="Aperçu")
+    def thumb(self, obj):
+        return thumbnail_from_url(obj.thumbnail_url, size=48)
+
+    @display(description="YouTube")
+    def youtube_link_display(self, obj):
+        return youtube_video_link(obj.youtube_id)
