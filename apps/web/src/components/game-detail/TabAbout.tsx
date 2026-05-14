@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import {
   type AlternativeName,
+  groupAlternativeNames,
+  hasAnyAlternativeName,
   KIND_LABELS,
 } from "@/lib/alternative-names";
 import { Chip } from "../Chip";
@@ -39,6 +41,8 @@ export function TabAbout({ game }: TabAboutProps) {
   const alternativeNames = (
     game as unknown as { alternative_names?: AlternativeName[] }
   ).alternative_names;
+  const groupedAltNames = groupAlternativeNames(alternativeNames);
+  const showAltNamesSection = hasAnyAlternativeName(groupedAltNames);
 
   return (
     <div className="space-y-5">
@@ -141,28 +145,75 @@ export function TabAbout({ game }: TabAboutProps) {
         </section>
       ) : null}
 
-      {alternativeNames && alternativeNames.length > 0 ? (
+      {showAltNamesSection ? (
         <section>
-          <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
+          <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
             Aussi connu sous
           </h2>
-          <ul className="space-y-1.5">
-            {alternativeNames.map((alt) => (
-              <li
-                key={`${alt.kind}-${alt.language}-${alt.name}`}
-                className="flex flex-wrap items-baseline gap-x-2 text-sm"
-              >
-                <span className="inline-block min-w-[5.5rem] rounded bg-bg-elevated px-2 py-0.5 text-text-muted text-xs">
-                  {KIND_LABELS[alt.kind]}
-                  {alt.language ? ` · ${alt.language.toUpperCase()}` : ""}
-                </span>
-                <span className="font-medium text-text">{alt.name}</span>
-                {alt.comment ? (
-                  <span className="text-text-dim text-xs italic">— {alt.comment}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+
+          {/* --- Acronymes : pills compactes inline (gain de scroll) --- */}
+          {groupedAltNames.aliases.length > 0 ? (
+            <div className="mb-4">
+              <h3 className="mb-1.5 text-text-dim text-xs">Acronymes</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {groupedAltNames.aliases.map((alt) => (
+                  <span
+                    key={`${alt.kind}-${alt.language}-${alt.name}`}
+                    title={alt.comment || undefined}
+                    className="inline-flex items-center rounded-full bg-bg-elevated px-2.5 py-0.5 font-medium font-mono text-text text-xs ring-1 ring-bg-divider/40"
+                  >
+                    {alt.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {/* --- Localizations : lignes pleines, kind italique en small caps --- */}
+          {groupedAltNames.localizations.length > 0 ? (
+            <div className="mb-4">
+              <h3 className="mb-1.5 text-text-dim text-xs">Dans d'autres langues</h3>
+              <ul className="space-y-1.5">
+                {groupedAltNames.localizations.map((alt) => (
+                  <li
+                    key={`${alt.kind}-${alt.language}-${alt.name}`}
+                    className="flex flex-wrap items-baseline gap-x-2 text-sm"
+                  >
+                    <span className="font-medium text-text">« {alt.name} »</span>
+                    <span className="text-text-dim text-xs">
+                      {KIND_LABELS[alt.kind].toLowerCase()}
+                      {alt.language ? ` · ${alt.language}` : ""}
+                    </span>
+                    {alt.comment ? (
+                      <span className="basis-full text-text-dim text-xs italic">
+                        {alt.comment}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {/* --- Historical : section dédiée pour bien séparer la temporalité --- */}
+          {groupedAltNames.historical.length > 0 ? (
+            <div>
+              <h3 className="mb-1.5 text-text-dim text-xs">Anciennement</h3>
+              <ul className="space-y-1.5">
+                {groupedAltNames.historical.map((alt) => (
+                  <li
+                    key={`${alt.kind}-${alt.language}-${alt.name}`}
+                    className="text-sm"
+                  >
+                    <span className="font-medium text-text">« {alt.name} »</span>
+                    {alt.comment ? (
+                      <span className="text-text-dim text-xs italic"> — {alt.comment}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

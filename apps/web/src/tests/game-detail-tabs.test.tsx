@@ -97,24 +97,90 @@ describe("TabAbout", () => {
 
   // ---------------- Section "Aussi connu sous" ----------------
 
-  it("rend la section 'Aussi connu sous' avec tous les alias typés", () => {
+  it("groupe les alias par catégorie : Acronymes / Dans d'autres langues / Anciennement", () => {
     const game = buildGame({
       name: "Baldur's Gate 3",
       alternative_names: [
         { name: "BG3", kind: "ALIAS", language: "", comment: "Acronyme communautaire" },
         { name: "Baldur's Gate III", kind: "LOCALIZED", language: "fr", comment: "" },
+        {
+          name: "Baldur's Gate III: Beta",
+          kind: "HISTORICAL",
+          language: "",
+          comment: "Nom du build pré-release",
+        },
       ],
     });
     render(withQueryClientAndRouter(<TabAbout game={game} />));
+    // Section parente
     expect(screen.getByText("Aussi connu sous")).toBeInTheDocument();
-    expect(screen.getByText("BG3")).toBeInTheDocument();
-    expect(screen.getByText("Baldur's Gate III")).toBeInTheDocument();
-    // Badge kind ALIAS (sans langue)
-    expect(screen.getByText("Alias")).toBeInTheDocument();
-    // Badge kind LOCALIZED + langue uppercase
-    expect(screen.getByText(/Localisation.*FR/i)).toBeInTheDocument();
-    // Commentaire libre
-    expect(screen.getByText(/Acronyme communautaire/i)).toBeInTheDocument();
+    // Les 3 sous-titres sémantiques sont rendus
+    expect(screen.getByRole("heading", { name: "Acronymes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dans d'autres langues" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Anciennement" })).toBeInTheDocument();
+  });
+
+  it("rend les ALIAS en pills compactes avec le commentaire en tooltip (title attr)", () => {
+    const game = buildGame({
+      alternative_names: [
+        { name: "BG3", kind: "ALIAS", language: "", comment: "Acronyme communautaire" },
+        { name: "RDR2", kind: "ALIAS", language: "", comment: "" },
+      ],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    // Le nom est visible
+    const bg3 = screen.getByText("BG3");
+    expect(bg3).toBeInTheDocument();
+    expect(screen.getByText("RDR2")).toBeInTheDocument();
+    // Le commentaire est passé en `title` (tooltip natif), pas en texte visible
+    // → gain de scroll vertical sur les acronymes courts.
+    expect(bg3).toHaveAttribute("title", "Acronyme communautaire");
+  });
+
+  it("rend les LOCALIZATIONS avec guillemets typographiques + meta lowercase", () => {
+    const game = buildGame({
+      alternative_names: [
+        {
+          name: "Wiedźmin 3: Dziki Gon",
+          kind: "ORIGINAL",
+          language: "pl",
+          comment: "Titre polonais original",
+        },
+      ],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    // Le titre étranger est encadré de guillemets « »
+    expect(screen.getByText("« Wiedźmin 3: Dziki Gon »")).toBeInTheDocument();
+    // Le kind + langue est rendu en lowercase (style discret « nom original · pl »)
+    expect(screen.getByText(/nom original.*pl/i)).toBeInTheDocument();
+    // Le commentaire est visible (vs tooltip pour les ALIAS)
+    expect(screen.getByText(/Titre polonais original/i)).toBeInTheDocument();
+  });
+
+  it("rend les HISTORICAL avec guillemets + comment inline", () => {
+    const game = buildGame({
+      alternative_names: [
+        {
+          name: "Counter-Strike: Global Offensive",
+          kind: "HISTORICAL",
+          language: "",
+          comment: "Nom de l'app jusqu'au 27 septembre 2023",
+        },
+      ],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.getByText("« Counter-Strike: Global Offensive »")).toBeInTheDocument();
+    expect(screen.getByText(/Nom de l'app jusqu'au 27 septembre 2023/i)).toBeInTheDocument();
+  });
+
+  it("ne rend que la sous-section Acronymes quand seuls des ALIAS existent", () => {
+    const game = buildGame({
+      alternative_names: [{ name: "BG3", kind: "ALIAS", language: "", comment: "" }],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.getByRole("heading", { name: "Acronymes" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dans d'autres langues" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Anciennement" })).not.toBeInTheDocument();
   });
 
   it("ne rend PAS la section 'Aussi connu sous' quand aucun alias", () => {
@@ -131,7 +197,7 @@ describe("TabAbout", () => {
     expect(screen.queryByText("Aussi connu sous")).not.toBeInTheDocument();
   });
 
-  it("affiche correctement un alias japonais (kanji) avec sa langue", () => {
+  it("affiche correctement un alias japonais (kanji) entre guillemets", () => {
     const game = buildGame({
       alternative_names: [
         {
@@ -143,9 +209,10 @@ describe("TabAbout", () => {
       ],
     });
     render(withQueryClientAndRouter(<TabAbout game={game} />));
-    expect(screen.getByText("ゼルダの伝説 ティアーズ オブ ザ キングダム")).toBeInTheDocument();
-    // Badge contient kind + langue uppercase
-    expect(screen.getByText(/Nom original.*JA/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("« ゼルダの伝説 ティアーズ オブ ザ キングダム »"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/nom original.*ja/i)).toBeInTheDocument();
   });
 });
 

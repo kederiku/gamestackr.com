@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   type AlternativeName,
   getOriginalName,
+  groupAlternativeNames,
+  hasAnyAlternativeName,
   KIND_LABELS,
 } from "@/lib/alternative-names";
 
@@ -76,5 +78,87 @@ describe("getOriginalName", () => {
     ];
     const result = getOriginalName(list, "The Witcher");
     expect(result?.name).toBe("Wiedźmin");
+  });
+});
+
+describe("groupAlternativeNames", () => {
+  it("retourne 3 buckets vides quand l'input est undefined", () => {
+    const result = groupAlternativeNames(undefined);
+    expect(result.aliases).toEqual([]);
+    expect(result.localizations).toEqual([]);
+    expect(result.historical).toEqual([]);
+  });
+
+  it("retourne 3 buckets vides quand l'input est null", () => {
+    expect(groupAlternativeNames(null)).toEqual({
+      aliases: [],
+      localizations: [],
+      historical: [],
+    });
+  });
+
+  it("classe ALIAS dans aliases", () => {
+    const list: AlternativeName[] = [
+      { name: "BG3", kind: "ALIAS", language: "", comment: "" },
+      { name: "RDR2", kind: "ALIAS", language: "", comment: "" },
+    ];
+    const result = groupAlternativeNames(list);
+    expect(result.aliases).toHaveLength(2);
+    expect(result.localizations).toHaveLength(0);
+  });
+
+  it("classe ORIGINAL, LOCALIZED et ROMANIZATION dans localizations", () => {
+    const list: AlternativeName[] = [
+      { name: "Wiedźmin", kind: "ORIGINAL", language: "pl", comment: "" },
+      { name: "Pokémon Écarlate", kind: "LOCALIZED", language: "fr", comment: "" },
+      { name: "Sukāretto", kind: "ROMANIZATION", language: "ja", comment: "" },
+    ];
+    const result = groupAlternativeNames(list);
+    expect(result.localizations).toHaveLength(3);
+    expect(result.aliases).toHaveLength(0);
+    expect(result.historical).toHaveLength(0);
+  });
+
+  it("classe HISTORICAL dans historical", () => {
+    const list: AlternativeName[] = [
+      { name: "CS:GO", kind: "HISTORICAL", language: "", comment: "Avant le rebrand CS2" },
+    ];
+    const result = groupAlternativeNames(list);
+    expect(result.historical).toHaveLength(1);
+    expect(result.aliases).toHaveLength(0);
+    expect(result.localizations).toHaveLength(0);
+  });
+
+  it("préserve l'ordre serveur à l'intérieur de chaque bucket", () => {
+    // Important : le serveur renvoie les alias par Meta.ordering du modèle
+    // (game, kind, language, name). Le frontend ne re-trie pas — on respecte
+    // l'ordre envoyé pour rester déterministe.
+    const list: AlternativeName[] = [
+      { name: "ZZZ", kind: "ALIAS", language: "", comment: "" },
+      { name: "AAA", kind: "ALIAS", language: "", comment: "" },
+    ];
+    const result = groupAlternativeNames(list);
+    expect(result.aliases.map((a) => a.name)).toEqual(["ZZZ", "AAA"]);
+  });
+});
+
+describe("hasAnyAlternativeName", () => {
+  it("retourne false si les 3 buckets sont vides", () => {
+    expect(hasAnyAlternativeName({ aliases: [], localizations: [], historical: [] })).toBe(
+      false,
+    );
+  });
+
+  it("retourne true dès qu'au moins un bucket contient une entrée", () => {
+    const alias: AlternativeName = { name: "BG3", kind: "ALIAS", language: "", comment: "" };
+    expect(
+      hasAnyAlternativeName({ aliases: [alias], localizations: [], historical: [] }),
+    ).toBe(true);
+    expect(
+      hasAnyAlternativeName({ aliases: [], localizations: [alias], historical: [] }),
+    ).toBe(true);
+    expect(
+      hasAnyAlternativeName({ aliases: [], localizations: [], historical: [alias] }),
+    ).toBe(true);
   });
 });

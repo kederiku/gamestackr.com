@@ -43,9 +43,56 @@ export const KIND_LABELS: Record<AlternativeNameKind, string> = {
  */
 export function getOriginalName(
   alternativeNames: AlternativeName[] | undefined | null,
-  currentName: string
+  currentName: string,
 ): AlternativeName | null {
   const original = alternativeNames?.find((alt) => alt.kind === "ORIGINAL");
   if (!original || original.name === currentName) return null;
   return original;
+}
+
+/**
+ * Regroupe les noms alternatifs par catégorie sémantique pour la section
+ * « Aussi connu sous » de la page détail.
+ *
+ * - `aliases` (ALIAS) : acronymes/abréviations communautaires courts → render
+ *   en pills compactes inline (pattern « tag », gain de scroll vertical).
+ * - `localizations` (ORIGINAL + LOCALIZED + ROMANIZATION) : titres dans
+ *   d'autres langues → render en lignes pleines (long, contextuel) avec
+ *   guillemets typographiques pour les titres étrangers.
+ * - `historical` (HISTORICAL) : anciens titres → section dédiée pour bien
+ *   séparer la temporalité.
+ *
+ * L'ordre interne préserve celui du serveur (Meta.ordering du modèle Django).
+ */
+export interface GroupedAlternativeNames {
+  aliases: AlternativeName[];
+  localizations: AlternativeName[];
+  historical: AlternativeName[];
+}
+
+export function groupAlternativeNames(
+  alternativeNames: AlternativeName[] | undefined | null,
+): GroupedAlternativeNames {
+  const result: GroupedAlternativeNames = {
+    aliases: [],
+    localizations: [],
+    historical: [],
+  };
+  if (!alternativeNames) return result;
+  for (const alt of alternativeNames) {
+    if (alt.kind === "ALIAS") result.aliases.push(alt);
+    else if (alt.kind === "HISTORICAL") result.historical.push(alt);
+    else result.localizations.push(alt); // ORIGINAL / LOCALIZED / ROMANIZATION
+  }
+  return result;
+}
+
+/** True si au moins une des 3 catégories contient quelque chose. Permet de
+ * masquer toute la section « Aussi connu sous » d'un coup. */
+export function hasAnyAlternativeName(grouped: GroupedAlternativeNames): boolean {
+  return (
+    grouped.aliases.length > 0 ||
+    grouped.localizations.length > 0 ||
+    grouped.historical.length > 0
+  );
 }

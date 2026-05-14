@@ -50,3 +50,44 @@ export function getOriginalName(
   if (!original || original.name === currentName) return null;
   return original;
 }
+
+/**
+ * Regroupe les noms alternatifs par catégorie sémantique pour la section
+ * « Aussi connu sous » du tab détail mobile (mirror du helper web).
+ *
+ * - `aliases` (ALIAS) : acronymes courts → pills compactes inline
+ * - `localizations` (ORIGINAL + LOCALIZED + ROMANIZATION) : titres dans
+ *   d'autres langues → lignes pleines avec guillemets typographiques
+ * - `historical` (HISTORICAL) : anciens titres → section dédiée
+ */
+export interface GroupedAlternativeNames {
+  aliases: AlternativeName[];
+  localizations: AlternativeName[];
+  historical: AlternativeName[];
+}
+
+export function groupAlternativeNames(
+  alternativeNames: AlternativeName[] | undefined | null,
+): GroupedAlternativeNames {
+  const result: GroupedAlternativeNames = {
+    aliases: [],
+    localizations: [],
+    historical: [],
+  };
+  if (!alternativeNames) return result;
+  for (const alt of alternativeNames) {
+    if (alt.kind === "ALIAS") result.aliases.push(alt);
+    else if (alt.kind === "HISTORICAL") result.historical.push(alt);
+    else result.localizations.push(alt);
+  }
+  return result;
+}
+
+/** True si au moins une des 3 catégories est non vide. */
+export function hasAnyAlternativeName(grouped: GroupedAlternativeNames): boolean {
+  return (
+    grouped.aliases.length > 0 ||
+    grouped.localizations.length > 0 ||
+    grouped.historical.length > 0
+  );
+}

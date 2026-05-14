@@ -2,7 +2,12 @@ import type { components } from "@gamestackr/api-types";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { type AlternativeName, KIND_LABELS } from "@/lib/alternativeNames";
+import {
+  type AlternativeName,
+  groupAlternativeNames,
+  hasAnyAlternativeName,
+  KIND_LABELS,
+} from "@/lib/alternativeNames";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -54,6 +59,8 @@ export function TabAbout({ game }: TabAboutProps) {
   const alternativeNames = (
     game as unknown as { alternative_names?: AlternativeName[] }
   ).alternative_names;
+  const groupedAltNames = groupAlternativeNames(alternativeNames);
+  const showAltNamesSection = hasAnyAlternativeName(groupedAltNames);
 
   return (
     <View>
@@ -141,26 +148,66 @@ export function TabAbout({ game }: TabAboutProps) {
         </View>
       ) : null}
 
-      {alternativeNames && alternativeNames.length > 0 ? (
+      {showAltNamesSection ? (
         <View className="mt-5">
-          <Text className="mb-2 text-sm text-text-muted">Aussi connu sous</Text>
-          <View className="gap-1.5">
-            {alternativeNames.map((alt) => (
-              <View
-                key={`${alt.kind}-${alt.language}-${alt.name}`}
-                className="flex-row flex-wrap items-baseline gap-x-2"
-              >
-                <Text className="rounded bg-bg-elevated px-2 py-0.5 text-text-muted text-xs">
-                  {KIND_LABELS[alt.kind]}
-                  {alt.language ? ` · ${alt.language.toUpperCase()}` : ""}
-                </Text>
-                <Text className="font-medium text-sm text-text">{alt.name}</Text>
-                {alt.comment ? (
-                  <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
-                ) : null}
+          <Text className="mb-3 text-sm text-text-muted">Aussi connu sous</Text>
+
+          {/* --- Acronymes : pills compactes inline --- */}
+          {groupedAltNames.aliases.length > 0 ? (
+            <View className="mb-4">
+              <Text className="mb-1.5 text-text-dim text-xs">Acronymes</Text>
+              <View className="flex-row flex-wrap gap-1.5">
+                {groupedAltNames.aliases.map((alt) => (
+                  <View
+                    key={`${alt.kind}-${alt.language}-${alt.name}`}
+                    className="rounded-full bg-bg-elevated px-2.5 py-0.5"
+                  >
+                    <Text className="font-medium font-mono text-text text-xs">{alt.name}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
+            </View>
+          ) : null}
+
+          {/* --- Localizations : lignes pleines avec guillemets typo --- */}
+          {groupedAltNames.localizations.length > 0 ? (
+            <View className="mb-4">
+              <Text className="mb-1.5 text-text-dim text-xs">Dans d'autres langues</Text>
+              <View className="gap-2">
+                {groupedAltNames.localizations.map((alt) => (
+                  <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+                    <View className="flex-row flex-wrap items-baseline gap-x-2">
+                      <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+                      <Text className="text-text-dim text-xs">
+                        {KIND_LABELS[alt.kind].toLowerCase()}
+                        {alt.language ? ` · ${alt.language}` : ""}
+                      </Text>
+                    </View>
+                    {alt.comment ? (
+                      <Text className="text-text-dim text-xs italic">{alt.comment}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* --- Historical : section dédiée --- */}
+          {groupedAltNames.historical.length > 0 ? (
+            <View>
+              <Text className="mb-1.5 text-text-dim text-xs">Anciennement</Text>
+              <View className="gap-1.5">
+                {groupedAltNames.historical.map((alt) => (
+                  <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+                    <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+                    {alt.comment ? (
+                      <Text className="text-text-dim text-xs italic">{alt.comment}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </View>
       ) : null}
 

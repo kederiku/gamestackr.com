@@ -86,24 +86,67 @@ describe("TabAbout (mobile)", () => {
 
   // ---------------- Section "Aussi connu sous" ----------------
 
-  it("rend la section 'Aussi connu sous' avec tous les alias typés", () => {
+  it("groupe les alias par catégorie : Acronymes / Dans d'autres langues / Anciennement", () => {
     const game = buildGame({
       name: "Baldur's Gate 3",
       alternative_names: [
-        { name: "BG3", kind: "ALIAS", language: "", comment: "Acronyme communautaire" },
+        { name: "BG3", kind: "ALIAS", language: "", comment: "" },
         { name: "Baldur's Gate III", kind: "LOCALIZED", language: "fr", comment: "" },
+        {
+          name: "Baldur's Gate III: Beta",
+          kind: "HISTORICAL",
+          language: "",
+          comment: "Build pré-release",
+        },
       ],
     });
     render(<TabAbout game={game} />, { wrapper });
     expect(screen.getByText("Aussi connu sous")).toBeTruthy();
+    // Les 3 sous-titres sémantiques
+    expect(screen.getByText("Acronymes")).toBeTruthy();
+    expect(screen.getByText("Dans d'autres langues")).toBeTruthy();
+    expect(screen.getByText("Anciennement")).toBeTruthy();
+  });
+
+  it("rend les ALIAS en pills compactes (sans badge kind, implicite par la sous-section)", () => {
+    const game = buildGame({
+      alternative_names: [
+        { name: "BG3", kind: "ALIAS", language: "", comment: "" },
+        { name: "RDR2", kind: "ALIAS", language: "", comment: "" },
+      ],
+    });
+    render(<TabAbout game={game} />, { wrapper });
     expect(screen.getByText("BG3")).toBeTruthy();
-    expect(screen.getByText("Baldur's Gate III")).toBeTruthy();
-    // Badge kind ALIAS (sans langue)
-    expect(screen.getByText("Alias")).toBeTruthy();
-    // Badge kind LOCALIZED + langue uppercase
-    expect(screen.getByText(/Localisation.*FR/i)).toBeTruthy();
-    // Commentaire libre
-    expect(screen.getByText(/Acronyme communautaire/i)).toBeTruthy();
+    expect(screen.getByText("RDR2")).toBeTruthy();
+    // Pas de badge "Alias" rendu : la sous-section "Acronymes" donne le contexte
+    expect(screen.queryByText("Alias")).toBeNull();
+  });
+
+  it("rend les LOCALIZATIONS avec guillemets typographiques + meta lowercase", () => {
+    const game = buildGame({
+      alternative_names: [
+        {
+          name: "Wiedźmin 3: Dziki Gon",
+          kind: "ORIGINAL",
+          language: "pl",
+          comment: "Titre polonais original",
+        },
+      ],
+    });
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.getByText("« Wiedźmin 3: Dziki Gon »")).toBeTruthy();
+    expect(screen.getByText(/nom original.*pl/i)).toBeTruthy();
+    expect(screen.getByText(/Titre polonais original/i)).toBeTruthy();
+  });
+
+  it("ne rend que la sous-section Acronymes quand seuls des ALIAS existent", () => {
+    const game = buildGame({
+      alternative_names: [{ name: "BG3", kind: "ALIAS", language: "", comment: "" }],
+    });
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.getByText("Acronymes")).toBeTruthy();
+    expect(screen.queryByText("Dans d'autres langues")).toBeNull();
+    expect(screen.queryByText("Anciennement")).toBeNull();
   });
 
   it("ne rend PAS la section 'Aussi connu sous' quand aucun alias", () => {
@@ -113,14 +156,12 @@ describe("TabAbout (mobile)", () => {
   });
 
   it("ne rend PAS la section 'Aussi connu sous' quand alternative_names est absent (legacy API)", () => {
-    // Régression : avant l'ajout du champ sur le serializer, alternative_names
-    // pouvait être absent. Le composant ne doit pas crasher.
     const game = buildGame({});
     render(<TabAbout game={game} />, { wrapper });
     expect(screen.queryByText("Aussi connu sous")).toBeNull();
   });
 
-  it("affiche correctement un alias japonais (kanji) avec sa langue", () => {
+  it("affiche correctement un alias japonais (kanji) entre guillemets", () => {
     const game = buildGame({
       alternative_names: [
         {
@@ -132,8 +173,8 @@ describe("TabAbout (mobile)", () => {
       ],
     });
     render(<TabAbout game={game} />, { wrapper });
-    expect(screen.getByText("ゼルダの伝説 ティアーズ オブ ザ キングダム")).toBeTruthy();
-    expect(screen.getByText(/Nom original.*JA/i)).toBeTruthy();
+    expect(screen.getByText("« ゼルダの伝説 ティアーズ オブ ザ キングダム »")).toBeTruthy();
+    expect(screen.getByText(/nom original.*ja/i)).toBeTruthy();
   });
 });
 
