@@ -925,6 +925,20 @@ export interface components {
             readonly age_rating: components["schemas"]["AgeRating"];
             readonly descriptors: components["schemas"]["ContentDescriptor"][];
         };
+        /**
+         * @description Forme compacte pour la liste `alternative_names` du GameDetailSerializer.
+         *
+         *     Utilisée par le frontend pour afficher le sous-titre H1 « aka <original> »
+         *     et la section « À propos » qui liste tous les noms typés (localisés, alias,
+         *     romanisations…).
+         */
+        GameAlternativeName: {
+            name: string;
+            kind: components["schemas"]["KindEnum"];
+            language?: string;
+            /** @description Note libre, ex: « Sortie japonaise originale », « Acronyme communautaire » */
+            comment?: string;
+        };
         /** @description Imbrication Company+rôle pour la fiche Game (detail). */
         GameCompanyNested: {
             role: components["schemas"]["RoleEnum"];
@@ -950,6 +964,7 @@ export interface components {
             readonly children: components["schemas"]["GameMini"][];
             readonly included_games: components["schemas"]["GameMini"][];
             readonly part_of_collections: components["schemas"]["GameMini"][];
+            readonly alternative_names: components["schemas"]["GameAlternativeName"][];
             readonly playlists_count: number;
             /** Format: date-time */
             readonly created_at: string;
@@ -1026,6 +1041,15 @@ export interface components {
             description?: string;
             readonly games_count: number;
         };
+        /**
+         * @description * `ORIGINAL` - Nom original
+         *     * `LOCALIZED` - Nom localisé
+         *     * `ROMANIZATION` - Romanisation
+         *     * `ALIAS` - Acronyme / Alias
+         *     * `HISTORICAL` - Ancien titre
+         * @enum {string}
+         */
+        KindEnum: "ORIGINAL" | "LOCALIZED" | "ROMANIZATION" | "ALIAS" | "HISTORICAL";
         /**
          * @description * `EUROPE` - Europe
          *     * `NORTH_AMERICA` - Amérique du Nord
