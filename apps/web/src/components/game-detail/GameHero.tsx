@@ -4,6 +4,10 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import {
+  type AlternativeName,
+  getOriginalName,
+} from "@/lib/alternative-names";
 import { HERO_HEIGHT } from "@/lib/dimensions";
 import { GameImage } from "../GameImage";
 import { MetaBadges } from "./MetaBadges";
@@ -32,6 +36,14 @@ export function GameHero({ game }: GameHeroProps) {
 
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const primaryStudio = developers[0]?.company.name;
+
+  // `alternative_names` est exposé par GameDetailSerializer mais pas encore
+  // typé dans api-types (régénérer via `make gen-types` après le déploiement
+  // backend). On caste vers le type local en attendant.
+  const alternativeNames = (
+    game as unknown as { alternative_names?: AlternativeName[] }
+  ).alternative_names;
+  const originalName = getOriginalName(alternativeNames, game.name);
 
   const parentLabel =
     game.category === "DLC" || game.category === "EXPANSION"
@@ -92,6 +104,11 @@ export function GameHero({ game }: GameHeroProps) {
         ) : null}
 
         <h1 className="text-shadow-hero font-bold text-3xl text-text sm:text-4xl">{game.name}</h1>
+        {originalName ? (
+          <p className="mt-1 text-sm text-text-muted italic">
+            aka <span className="not-italic">{originalName.name}</span>
+          </p>
+        ) : null}
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-muted">
           {game.first_release_year ? <span>{game.first_release_year}</span> : null}

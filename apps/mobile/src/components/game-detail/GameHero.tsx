@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { type AlternativeName, getOriginalName } from "@/lib/alternativeNames";
 import { useColors } from "@/lib/useThemeSync";
 import { GameImage } from "../GameImage";
 import { MetaBadges } from "./MetaBadges";
@@ -26,6 +27,14 @@ export function GameHero({ game }: GameHeroProps) {
 
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const primaryStudio = developers[0]?.company.name;
+
+  // `alternative_names` est exposé par GameDetailSerializer mais pas encore
+  // typé dans api-types (régénérer via `make gen-types` après le déploiement
+  // backend). On caste vers le type local en attendant.
+  const alternativeNames = (
+    game as unknown as { alternative_names?: AlternativeName[] }
+  ).alternative_names;
+  const originalName = getOriginalName(alternativeNames, game.name);
 
   const parentLabel =
     game.category === "DLC" || game.category === "EXPANSION"
@@ -74,6 +83,11 @@ export function GameHero({ game }: GameHeroProps) {
         ) : null}
 
         <Text className="font-bold text-3xl text-text">{game.name}</Text>
+        {originalName ? (
+          <Text className="mt-1 text-sm text-text-muted italic">
+            aka <Text className="not-italic">{originalName.name}</Text>
+          </Text>
+        ) : null}
 
         <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
           {game.first_release_year ? (

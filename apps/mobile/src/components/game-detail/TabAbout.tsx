@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
+import { type AlternativeName, KIND_LABELS } from "@/lib/alternativeNames";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -47,6 +48,12 @@ export function TabAbout({ game }: TabAboutProps) {
   const allTags = (game.tags ?? []).map((t) => ({ id: t.id, slug: t.slug, label: t.name }));
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAGS_COLLAPSED_LIMIT);
   const hiddenTagsCount = allTags.length - visibleTags.length;
+
+  // `alternative_names` pas encore typé dans api-types (régénérer via
+  // `make gen-types`). Cast vers le type local en attendant.
+  const alternativeNames = (
+    game as unknown as { alternative_names?: AlternativeName[] }
+  ).alternative_names;
 
   return (
     <View>
@@ -129,6 +136,29 @@ export function TabAbout({ game }: TabAboutProps) {
                   router.push({ pathname: "/games/[slug]", params: { slug: c.slug ?? "" } })
                 }
               />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {alternativeNames && alternativeNames.length > 0 ? (
+        <View className="mt-5">
+          <Text className="mb-2 text-sm text-text-muted">Aussi connu sous</Text>
+          <View className="gap-1.5">
+            {alternativeNames.map((alt) => (
+              <View
+                key={`${alt.kind}-${alt.language}-${alt.name}`}
+                className="flex-row flex-wrap items-baseline gap-x-2"
+              >
+                <Text className="rounded bg-bg-elevated px-2 py-0.5 text-text-muted text-xs">
+                  {KIND_LABELS[alt.kind]}
+                  {alt.language ? ` · ${alt.language.toUpperCase()}` : ""}
+                </Text>
+                <Text className="font-medium text-sm text-text">{alt.name}</Text>
+                {alt.comment ? (
+                  <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+                ) : null}
+              </View>
             ))}
           </View>
         </View>
