@@ -40,6 +40,23 @@ class HasReleasesFilter(admin.SimpleListFilter):
         return queryset
 
 
+class PublishedFilter(admin.SimpleListFilter):
+    """Filtre brouillon vs publié — `published_at` IS NULL = brouillon."""
+
+    title = "État de publication"
+    parameter_name = "published_state"
+
+    def lookups(self, request, model_admin):
+        return (("published", "Publié"), ("draft", "Brouillon"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "published":
+            return queryset.filter(published_at__isnull=False)
+        if self.value() == "draft":
+            return queryset.filter(published_at__isnull=True)
+        return queryset
+
+
 class MissingDescriptionFilter(admin.SimpleListFilter):
     """Aide à la data quality : repérer les jeux avec description vide."""
 

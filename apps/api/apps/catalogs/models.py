@@ -5,6 +5,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 from PIL import Image as PILImage
+from simple_history.models import HistoricalRecords
 
 from . import image_processing
 from .storage import OverwriteStorage
@@ -109,10 +110,16 @@ class _SluggedModel(TimeStampedModel):
         super().save(*args, **kwargs)
 
 
+# Tuple partagé : timestamps auto-mutés à exclure de toutes les Historical*
+# tables (sinon chaque save() crée une version où seul updated_at change).
+_HISTORY_EXCLUDED_TIMESTAMPS = ["created_at", "updated_at"]
+
+
 class Genre(_SluggedModel):
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     description = models.TextField(blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("name",)
@@ -122,6 +129,7 @@ class Franchise(_SluggedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     description = models.TextField(blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("name",)
@@ -131,6 +139,7 @@ class Tag(_SluggedModel):
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     description = models.TextField(blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("name",)
@@ -142,6 +151,7 @@ class Company(_SluggedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     description = models.TextField(blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("name",)
@@ -163,6 +173,7 @@ class Platform(_SluggedModel):
     # constructeur dans le filtre browse (PS5 avant PS4 avant PS3...). Null
     # pour les plateformes "perpétuelles" type PC.
     release_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("name",)
@@ -189,6 +200,7 @@ class RatingOrganization(TimeStampedModel):
     slug = models.SlugField(max_length=20, unique=True, blank=True)
     description = models.TextField(blank=True)
     website_url = models.URLField(max_length=500, blank=True)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("code",)
@@ -239,6 +251,7 @@ class AgeRating(TimeStampedModel):
         blank=True,
         validators=[validate_image_or_svg],
     )
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("organization__code", "code")
@@ -276,6 +289,7 @@ class ContentDescriptor(TimeStampedModel):
         blank=True,
         validators=[validate_image_or_svg],
     )
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
     class Meta:
         ordering = ("organization__code", "code")
@@ -447,6 +461,26 @@ class Game(_SluggedModel):
         ),
     )
 
+    # Workflow draft → published. NULL = brouillon (modifiable, invisible côté API
+    # publique quand le filtre y sera activé). Renseigné = horodatage de la
+    # publication. Permet d'éditer un Game sereinement avant de l'exposer.
+    # Filtre API non actif par défaut (à activer manuellement via
+    # `Game.objects.filter(published_at__isnull=False)` dans les ViewSets quand
+    # tu veux enforcer) — les jeux existants conservent leur visibilité grâce
+    # à la data migration qui leur set published_at = created_at.
+    published_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Date de publication. Vide = brouillon (admin uniquement).",
+    )
+
+    # Historique des modifications : qui a changé quoi quand (consultable depuis
+    # l'admin via SimpleHistoryAdmin). Ne suit pas les M2M (genres/franchises/tags
+    # /included_games) — c'est une limitation de simple_history. Suivre `created_at`
+    # / `updated_at` est inutile (la version horodate déjà la modif).
+    history = HistoricalRecords(excluded_fields=["created_at", "updated_at"])
+
     class Meta:
         ordering = ("name",)
         # Indispensable pour la cursor pagination (-created_at, -pk) à grande échelle.
@@ -554,6 +588,10 @@ class GameRelease(TimeStampedModel):
         help_text="EAN-13 / UPC-A / JAN. Unique globalement quand renseigné.",
     )
 
+    # Historique simple_history. Exclut les champs auto-mutés (countries_hash
+    # recalculé par signal, timestamps) pour ne pas créer une version par tick.
+    history = HistoricalRecords(excluded_fields=["countries_hash", "created_at", "updated_at"])
+
     class Meta:
         ordering = ("release_date", "platform__name")
         constraints = (
@@ -567,8 +605,7 @@ class GameRelease(TimeStampedModel):
             # avant le premier `add()` sur la M2M countries (cf. signals.py).
             models.CheckConstraint(
                 condition=(
-                    models.Q(is_worldwide=True, countries_hash="WW")
-                    | models.Q(is_worldwide=False)
+                    models.Q(is_worldwide=True, countries_hash="WW") | models.Q(is_worldwide=False)
                 ),
                 name="release_worldwide_iff_hash_ww",
             ),
@@ -776,6 +813,25 @@ class Asset(_AbstractImageAsset):
     type = models.CharField(max_length=20, choices=Type.choices)
     image = models.ImageField(upload_to=asset_upload_to, storage=asset_storage)
 
+    # Historique : on suit qui a uploadé/changé quelle image. On exclut tous les
+    # champs auto-calculés du pipeline image (variants_*, blurhash, width/height,
+    # variants_pending_old_name) pour que l'historique reste lisible — sinon
+    # chaque passage du cron `process_pending_assets` crée 2 entrées (PENDING→READY).
+    history = HistoricalRecords(
+        excluded_fields=[
+            "width",
+            "height",
+            "blurhash",
+            "variants_available",
+            "variants_status",
+            "variants_attempts",
+            "variants_pending_old_name",
+            "variants_generated_at",
+            "created_at",
+            "updated_at",
+        ],
+    )
+
     class Meta:
         ordering = ("type", "order")
         indexes = (models.Index(fields=["game", "type", "order"]),)
@@ -800,6 +856,24 @@ class ReleaseAsset(_AbstractImageAsset):
     release = models.ForeignKey("GameRelease", on_delete=models.CASCADE, related_name="covers")
     type = models.CharField(max_length=20, choices=Type.choices)
     image = models.ImageField(upload_to=release_asset_upload_to, storage=asset_storage)
+
+    # Historique : même politique d'exclusion qu'Asset — on ignore tous les champs
+    # auto-mutés par le pipeline image (variants_*, blurhash, dimensions) sinon
+    # chaque tick du cron `process_pending_assets` créerait une entrée.
+    history = HistoricalRecords(
+        excluded_fields=[
+            "width",
+            "height",
+            "blurhash",
+            "variants_available",
+            "variants_status",
+            "variants_attempts",
+            "variants_pending_old_name",
+            "variants_generated_at",
+            "created_at",
+            "updated_at",
+        ],
+    )
 
     class Meta:
         ordering = ("type", "order")

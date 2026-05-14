@@ -37,6 +37,14 @@ FRONTEND_URL = env("FRONTEND_URL")
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
 
+# URL de base de l'admin (sans / initial ni final). Permet de "cacher" l'admin
+# derrière un path non-deviné en prod (defense in depth contre les bots qui
+# scannent /admin/). Override via DJANGO_ADMIN_URL en prod (cPanel env var).
+# Ex: DJANGO_ADMIN_URL="manage-7f3a9b2c"
+# ⚠️ Si tu changes cette valeur en prod, mets aussi à jour le bloc .htaccess
+# (cf. deploy/o2switch/deploy.sh) si tu y avais un Require/Deny ciblant /admin/.
+ADMIN_URL = env.str("DJANGO_ADMIN_URL", default="admin")
+
 # `unfold` et ses contribs DOIVENT précéder `django.contrib.admin` pour que les
 # templates du thème soient résolus en priorité. Aucun modèle DB ajouté par unfold.
 DJANGO_APPS = [
@@ -44,6 +52,8 @@ DJANGO_APPS = [
     "unfold.contrib.filters",
     "unfold.contrib.forms",
     "unfold.contrib.inlines",
+    "unfold.contrib.import_export",
+    "unfold.contrib.simple_history",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -61,6 +71,8 @@ THIRD_PARTY_APPS = [
     "corsheaders",
     "django_filters",
     "django_structlog",
+    "import_export",
+    "simple_history",
 ]
 
 LOCAL_APPS: list[str] = [
@@ -91,6 +103,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # simple_history : doit être APRÈS AuthenticationMiddleware pour avoir
+    # `request.user` disponible (sinon les enregistrements historiques sont
+    # créés avec history_user=NULL → on perd la traçabilité du "qui").
+    "simple_history.middleware.HistoryRequestMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"

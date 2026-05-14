@@ -1,12 +1,28 @@
 from django import forms
 from django.contrib import admin, messages
+from django.db.models import Exists, OuterRef
+from django.shortcuts import redirect
+from django.urls import reverse_lazy
+from django.utils.html import format_html
+from simple_history.admin import SimpleHistoryAdmin
 from unfold.admin import ModelAdmin, TabularInline
-from unfold.decorators import display
+from unfold.decorators import action, display
+from unfold.enums import ActionVariant
 
-from core.admin.mixins import UpdatedAtOrderingMixin
+from core.admin.history import HistoryReadabilityMixin
+from core.admin.mixins import (
+    ExtraOnCreateOnlyInline,
+    UnfoldImportExportMixin,
+    UpdatedAtOrderingMixin,
+)
 from core.admin.widgets import image_thumb
 
-from .admin_filters import HasAssetsFilter, HasReleasesFilter, MissingDescriptionFilter
+from .admin_filters import (
+    HasAssetsFilter,
+    HasReleasesFilter,
+    MissingDescriptionFilter,
+    PublishedFilter,
+)
 from .models import (
     AgeRating,
     Asset,
@@ -27,6 +43,10 @@ from .models import (
     Tag,
 )
 
+# `admin.site` est un singleton — set ici, propagé partout. "—" plutôt que "-"
+# est plus joli typographiquement pour les FK / fields nullables.
+admin.site.empty_value_display = "—"
+
 # Mapping centralisé : un seul endroit où mapper status -> couleur badge.
 # Réutilisé par AssetAdmin et ReleaseAssetAdmin.
 VARIANTS_STATUS_LABELS = {
@@ -41,43 +61,43 @@ VARIANTS_STATUS_LABELS = {
 # ----------------------------------------------------------------------
 
 
-class AssetInline(TabularInline):
+class AssetInline(ExtraOnCreateOnlyInline, TabularInline):
     model = Asset
-    extra = 1
     fields = ("type", "image", "alt_text", "order", "variants_status")
     readonly_fields = ("variants_status",)
     show_change_link = True  # accès au change form pour gérer width/height/blurhash
+    tab = True  # rend l'inline en onglet (cf. unfold)
 
 
-class GameCompanyInline(TabularInline):
+class GameCompanyInline(ExtraOnCreateOnlyInline, TabularInline):
     model = GameCompany
-    extra = 1
     autocomplete_fields = ("company",)
     fields = ("role", "company")
+    tab = True
 
 
-class GameReleaseInline(TabularInline):
+class GameReleaseInline(ExtraOnCreateOnlyInline, TabularInline):
     model = GameRelease
-    extra = 1
     autocomplete_fields = ("platform",)
     fields = ("platform", "edition", "is_worldwide", "release_date", "status", "barcode")
     show_change_link = True
+    tab = True
 
 
-class GameAgeRatingInline(TabularInline):
+class GameAgeRatingInline(ExtraOnCreateOnlyInline, TabularInline):
     model = GameAgeRating
-    extra = 1
     autocomplete_fields = ("age_rating",)
     filter_horizontal = ("descriptors",)
     fields = ("age_rating", "descriptors")
+    tab = True
 
 
-class ReleaseAssetInline(TabularInline):
+class ReleaseAssetInline(ExtraOnCreateOnlyInline, TabularInline):
     model = ReleaseAsset
-    extra = 1
     fields = ("type", "image", "alt_text", "order", "variants_status")
     readonly_fields = ("variants_status",)
     show_change_link = True
+    tab = True
 
 
 # ----------------------------------------------------------------------
@@ -86,15 +106,65 @@ class ReleaseAssetInline(TabularInline):
 
 
 @admin.register(Game)
-class GameAdmin(UpdatedAtOrderingMixin, ModelAdmin):
-    list_display = ("name", "slug", "category", "show_status", "first_release_year", "updated_at")
+class GameAdmin(UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin):
+    list_display = (
+        "name",
+        "slug",
+        "category",
+        "show_status",
+        "show_publication",
+        "first_release_year",
+        "data_quality",
+        "updated_at",
+    )
     search_fields = ("name", "slug")
+    search_help_text = "Recherche par nom ou slug. Astuce : essaie aussi les filtres latéraux."
+    compressed_fields = True  # formulaire compact (cf. unfold)
+    warn_unsaved_form = True  # avertit si on quitte la page avec des modifs
+
+    def get_queryset(self, request):
+        # Annote 2 booléens (Exists subqueries) pour `data_quality` SANS N+1.
+        # Une seule query SQL pour tout le changelist (50+ rows).
+        qs = super().get_queryset(request)
+        return qs.annotate(
+            _has_assets=Exists(Asset.objects.filter(game_id=OuterRef("pk"))),
+            _has_releases=Exists(GameRelease.objects.filter(game_id=OuterRef("pk"))),
+        )
+
+    @display(description="Qualité")
+    def data_quality(self, obj):
+        # Chip coloré qui résume les "trous" du jeu : assets, releases, description.
+        # Vert = complet, orange = 1 manque, rouge = 2+ manques.
+        missing = []
+        if not getattr(obj, "_has_assets", True):
+            missing.append("assets")
+        if not getattr(obj, "_has_releases", True):
+            missing.append("releases")
+        if not (obj.description or "").strip():
+            missing.append("description")
+        if not missing:
+            return format_html(
+                '<span style="background:#16a34a22;color:#16a34a;padding:2px 8px;'
+                'border-radius:4px;font-size:.85em">✓ Complet</span>'
+            )
+        color = "#ea580c" if len(missing) == 1 else "#dc2626"
+        bg = "#ea580c22" if len(missing) == 1 else "#dc262622"
+        return format_html(
+            '<span style="background:{};color:{};padding:2px 8px;border-radius:4px;'
+            'font-size:.85em" title="Manquant : {}">⚠ {}</span>',
+            bg,
+            color,
+            ", ".join(missing),
+            ", ".join(missing),
+        )
+
     # `RelatedOnlyFieldListFilter` n'affiche que les valeurs effectivement
     # liées à un Game, donc le sidebar scale avec l'usage et non avec la
     # taille des tables (utile pour `tags` qui peut grandir).
     list_filter = (
         "category",
         "status",
+        PublishedFilter,
         ("genres", admin.RelatedOnlyFieldListFilter),
         ("franchises", admin.RelatedOnlyFieldListFilter),
         ("tags", admin.RelatedOnlyFieldListFilter),
@@ -113,10 +183,11 @@ class GameAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     save_on_top = True
     list_per_page = 50
     list_select_related = ("parent_game",)
-    actions = ("regenerate_all_variants",)
+    actions = ("regenerate_all_variants", "publish_now", "unpublish_now")
     fieldsets = (
         ("Identité", {"fields": ("name", "slug", "category", "status", "first_release_year")}),
         ("Description", {"fields": ("description",)}),
+        ("Publication", {"fields": ("published_at",)}),
         (
             "Relations",
             {
@@ -142,6 +213,33 @@ class GameAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     def show_status(self, obj):
         return obj.status, obj.get_status_display()
 
+    @display(
+        description="Publication",
+        ordering="published_at",
+        label={True: "success", False: "warning"},
+    )
+    def show_publication(self, obj):
+        # Pour le filtre de label : True = publié (vert), False = brouillon (orange).
+        if obj.published_at:
+            return True, f"Publié {obj.published_at:%d/%m/%y}"
+        return False, "Brouillon"
+
+    @admin.action(description="Publier maintenant")
+    def publish_now(self, request, queryset):
+        from django.utils import timezone
+
+        # On ne ré-écrit pas les `published_at` déjà fixés (préserve l'horodatage
+        # de publication initial — utile pour le tri "publié récemment").
+        updated = queryset.filter(published_at__isnull=True).update(published_at=timezone.now())
+        self.message_user(request, f"{updated} jeu(x) publié(s).", level=messages.SUCCESS)
+
+    @admin.action(description="Repasser en brouillon")
+    def unpublish_now(self, request, queryset):
+        updated = queryset.update(published_at=None)
+        self.message_user(
+            request, f"{updated} jeu(x) repassé(s) en brouillon.", level=messages.WARNING
+        )
+
     @admin.action(description="Régénérer toutes les variantes d'assets")
     def regenerate_all_variants(self, request, queryset):
         # Force la régénération en passant variants_status=PENDING sur tous les
@@ -165,11 +263,19 @@ class GameAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 # ----------------------------------------------------------------------
 
 
-class _SluggedTaxonomyAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class _SluggedTaxonomyAdmin(
+    UpdatedAtOrderingMixin,
+    HistoryReadabilityMixin,
+    SimpleHistoryAdmin,
+    ModelAdmin,
+    UnfoldImportExportMixin,
+):
     """Base partagée pour les taxonomies simples (Genre, Franchise, Tag, Company).
 
     Toutes ces tables ont le même pattern admin : `name` + `slug` auto-rempli.
-    Évite de copier-coller 5 classes ModelAdmin identiques."""
+    Évite de copier-coller 5 classes ModelAdmin identiques. Import/export CSV
+    activé : utile pour seed depuis Google Sheet. Historique simple_history
+    activé : on suit les modifications de chaque taxonomie."""
 
     list_display = ("name", "slug")
     search_fields = ("name", "slug")
@@ -197,7 +303,13 @@ class CompanyAdmin(_SluggedTaxonomyAdmin):
 
 
 @admin.register(Platform)
-class PlatformAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class PlatformAdmin(
+    UpdatedAtOrderingMixin,
+    HistoryReadabilityMixin,
+    SimpleHistoryAdmin,
+    ModelAdmin,
+    UnfoldImportExportMixin,
+):
     list_display = ("name", "abbreviation", "manufacturer", "release_year", "slug")
     search_fields = ("name", "abbreviation", "slug")
     list_filter = ("manufacturer",)
@@ -212,14 +324,18 @@ class PlatformAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 
 @admin.register(RatingOrganization)
-class RatingOrganizationAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class RatingOrganizationAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
     list_display = ("code", "name", "slug", "website_url")
     search_fields = ("code", "name", "slug")
     prepopulated_fields = {"slug": ("code",)}
 
 
 @admin.register(AgeRating)
-class AgeRatingAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class AgeRatingAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
     list_display = ("logo_thumb", "organization", "code", "label", "slug")
     list_filter = ("organization",)
     search_fields = ("code", "label", "slug")
@@ -233,7 +349,9 @@ class AgeRatingAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 
 @admin.register(ContentDescriptor)
-class ContentDescriptorAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class ContentDescriptorAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
     list_display = ("icon_thumb", "organization", "code", "label", "slug")
     list_filter = ("organization",)
     search_fields = ("code", "label", "slug")
@@ -287,7 +405,7 @@ _mark_for_regeneration.short_description = "Marquer pour régénération des var
 
 
 @admin.register(Asset)
-class AssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class AssetAdmin(UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin):
     list_display = ("thumb", "game", "type", "order", "show_variants_status", "updated_at")
     list_filter = ("type", VariantsStatusFilter)
     search_fields = ("game__name",)
@@ -306,6 +424,9 @@ class AssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
         "updated_at",
     )
     actions = (_mark_for_regeneration,)
+    actions_row = ("regenerate_one",)
+    # Évite le COUNT(*) sur la pagination (peut peser sur les grosses tables).
+    show_full_result_count = False
 
     @display(description="Aperçu")
     def thumb(self, obj):
@@ -314,6 +435,18 @@ class AssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     @display(description="Variantes", ordering="variants_status", label=VARIANTS_STATUS_LABELS)
     def show_variants_status(self, obj):
         return obj.variants_status, obj.get_variants_status_display()
+
+    @action(
+        description="Régénérer",
+        url_path="regenerate-one",
+        icon="refresh",
+        variant=ActionVariant.WARNING,
+    )
+    def regenerate_one(self, request, object_id: int):
+        # Action 1-clic par ligne : pas besoin de cocher + dérouler le menu.
+        Asset.objects.filter(pk=object_id).update(variants_status=AssetVariantStatus.PENDING)
+        messages.success(request, "Asset marqué pour régénération.")
+        return redirect(reverse_lazy("admin:catalogs_asset_changelist"))
 
 
 # ----------------------------------------------------------------------
@@ -414,7 +547,9 @@ class GameReleaseAdminForm(forms.ModelForm):
 
 
 @admin.register(GameRelease)
-class GameReleaseAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class GameReleaseAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
     form = GameReleaseAdminForm
     list_display = (
         "game",
@@ -426,16 +561,29 @@ class GameReleaseAdmin(UpdatedAtOrderingMixin, ModelAdmin):
         "barcode",
     )
     list_filter = ("platform", "is_worldwide", "status", "countries__macro_region")
-    search_fields = ("game__name", "barcode", "edition", "countries__code", "countries__name")
+    # `=barcode` (préfixe `=`) = match exact, indexable. Permet de scanner un
+    # EAN-13 et trouver instantanément la release sans LIKE '%...%'.
+    search_fields = ("=barcode", "game__name", "edition", "countries__code", "countries__name")
+    search_help_text = (
+        "Scan EAN/UPC pour match exact, ou recherche partielle par jeu/édition/code pays."
+    )
     autocomplete_fields = ("game", "platform")
     filter_horizontal = ("countries",)
     inlines = (ReleaseAssetInline,)
     list_select_related = ("game", "platform")
     date_hierarchy = "release_date"
     save_on_top = True
+    compressed_fields = True
+    warn_unsaved_form = True
     list_per_page = 50
     readonly_fields = ("countries_hash", "created_at", "updated_at")
     actions = ("mark_as_released",)
+
+    def get_queryset(self, request):
+        # `geography_display` itère sur countries → sans prefetch, 1 query par
+        # ligne. Avec, 1 query agrégée pour TOUS les pays de TOUTES les rows.
+        return super().get_queryset(request).prefetch_related("countries")
+
     fieldsets = (
         ("Identité", {"fields": ("game", "platform", "edition", "barcode")}),
         ("Géographie", {"fields": ("is_worldwide", "countries", "apply_region_group")}),
@@ -471,13 +619,14 @@ class GameReleaseAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     def geography_display(self, obj):
         # Mondial → "🌍 Worldwide". Sinon liste compactée des codes pays. Limite
         # à 6 codes pour ne pas exploser le changelist ; le détail est dans le
-        # change form.
+        # change form. On itère sur `obj.countries.all()` (pas `.values_list`)
+        # pour bénéficier du prefetch_related défini dans get_queryset.
         if obj.is_worldwide:
             return "🌍 Worldwide"
-        codes = list(obj.countries.values_list("code", flat=True)[:7])
+        codes = [c.code for c in obj.countries.all()]
         if not codes:
             return "—"
-        if len(codes) == 7:
+        if len(codes) > 7:
             return ", ".join(codes[:6]) + " …"
         return ", ".join(codes)
 
@@ -493,7 +642,7 @@ class GameReleaseAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 
 @admin.register(Country)
-class CountryAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class CountryAdmin(UpdatedAtOrderingMixin, ModelAdmin, UnfoldImportExportMixin):
     list_display = ("flag_thumb", "code", "name", "macro_region", "slug")
     list_filter = ("macro_region",)
     search_fields = ("code", "name", "slug")
@@ -505,7 +654,7 @@ class CountryAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 
 @admin.register(RegionGroup)
-class RegionGroupAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class RegionGroupAdmin(UpdatedAtOrderingMixin, ModelAdmin, UnfoldImportExportMixin):
     list_display = ("flag_thumb", "slug", "name", "countries_count", "has_flag")
     search_fields = ("slug", "name")
     filter_horizontal = ("countries",)
@@ -525,7 +674,9 @@ class RegionGroupAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 
 @admin.register(ReleaseAsset)
-class ReleaseAssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+class ReleaseAssetAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
     list_display = (
         "thumb",
         "release",
@@ -535,7 +686,9 @@ class ReleaseAssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
         "updated_at",
     )
     list_filter = ("type", VariantsStatusFilter)
-    search_fields = ("release__game__name", "release__barcode")
+    # `=release__barcode` : match exact pour le scan EAN.
+    search_fields = ("=release__barcode", "release__game__name")
+    search_help_text = "Scan EAN/UPC (match exact) ou recherche par nom de jeu."
     autocomplete_fields = ("release",)
     list_select_related = ("release", "release__game")
     list_editable = ("order",)
@@ -551,6 +704,8 @@ class ReleaseAssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
         "updated_at",
     )
     actions = (_mark_for_regeneration,)
+    actions_row = ("regenerate_one",)
+    show_full_result_count = False
 
     @display(description="Aperçu")
     def thumb(self, obj):
@@ -559,3 +714,14 @@ class ReleaseAssetAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     @display(description="Variantes", ordering="variants_status", label=VARIANTS_STATUS_LABELS)
     def show_variants_status(self, obj):
         return obj.variants_status, obj.get_variants_status_display()
+
+    @action(
+        description="Régénérer",
+        url_path="regenerate-one",
+        icon="refresh",
+        variant=ActionVariant.WARNING,
+    )
+    def regenerate_one(self, request, object_id: int):
+        ReleaseAsset.objects.filter(pk=object_id).update(variants_status=AssetVariantStatus.PENDING)
+        messages.success(request, "Cover marquée pour régénération.")
+        return redirect(reverse_lazy("admin:catalogs_releaseasset_changelist"))

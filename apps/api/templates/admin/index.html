@@ -83,6 +83,22 @@
 
         </div>
 
+        {# ---------- Charts ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Activité (12 derniers mois)</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mb-8">
+
+            {% component "unfold/components/card.html" with title="Releases créées par mois" %}
+                {% component "unfold/components/chart/bar.html" with data=ds_releases_chart height=240 %}
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="Vidéos importées (6 mois)" %}
+                {% component "unfold/components/chart/line.html" with data=ds_videos_chart height=240 %}
+                {% endcomponent %}
+            {% endcomponent %}
+
+        </div>
+
         {# ---------- Répartition jeux ---------- #}
         <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Répartition des jeux</h2>
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mb-8">
@@ -113,6 +129,31 @@
                 </ul>
             {% endcomponent %}
 
+        </div>
+
+        {# ---------- Activité récente (audit log toutes tables) ---------- #}
+        <h2 class="font-medium text-lg text-font-important-light dark:text-font-important-dark mb-4">Activité récente</h2>
+        <div class="mb-8">
+            {% component "unfold/components/card.html" with title="20 derniers changements (toutes tables historisées)" %}
+                <ul class="text-sm divide-y divide-base-200 dark:divide-base-800">
+                    {% for it in ds_recent_activity %}
+                        <li class="py-2 flex items-center gap-3">
+                            <span class="w-5 text-center" title="{% if it.type == '+' %}Création{% elif it.type == '-' %}Suppression{% else %}Modification{% endif %}">
+                                {% if it.type == "+" %}✦{% elif it.type == "-" %}🗑{% else %}✏{% endif %}
+                            </span>
+                            <a href="{{ it.url }}" class="flex-1 hover:underline">{{ it.label }}</a>
+                            {% if it.reason %}
+                                <span class="text-font-subtle-light dark:text-font-subtle-dark italic" title="Raison : {{ it.reason }}">« {{ it.reason|truncatechars:30 }} »</span>
+                            {% endif %}
+                            <span class="text-font-subtle-light dark:text-font-subtle-dark whitespace-nowrap">
+                                {{ it.user }} · il y a {{ it.date|timesince }}
+                            </span>
+                        </li>
+                    {% empty %}
+                        <li class="py-2 text-font-subtle-light dark:text-font-subtle-dark">Aucune activité récente.</li>
+                    {% endfor %}
+                </ul>
+            {% endcomponent %}
         </div>
 
         {# ---------- Quick links ---------- #}

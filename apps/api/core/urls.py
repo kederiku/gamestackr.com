@@ -51,7 +51,8 @@ urlpatterns = [
     path("readiness", readiness, name="readiness"),
     # SEO : sitemap.xml dynamique servi à la racine (les bots cherchent /sitemap.xml).
     path("sitemap.xml", sitemap_view, name="sitemap"),
-    path("admin/", admin.site.urls),
+    # Admin URL paramétrée par env (cf. settings.ADMIN_URL). Default "admin/".
+    path(f"{settings.ADMIN_URL}/", admin.site.urls),
     path("v1/auth/token/", _ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("v1/auth/token/refresh/", _ThrottledTokenRefreshView.as_view(), name="token_refresh"),
     path("v1/auth/token/verify/", _ThrottledTokenVerifyView.as_view(), name="token_verify"),

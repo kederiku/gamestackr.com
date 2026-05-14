@@ -7,7 +7,7 @@ from django.urls import path, reverse
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import display
 
-from core.admin.mixins import UpdatedAtOrderingMixin
+from core.admin.mixins import ExtraOnCreateOnlyInline, UpdatedAtOrderingMixin
 from core.admin.widgets import thumbnail_from_url, youtube_video_link
 
 from .models import Creator, Playlist, Video
@@ -20,12 +20,12 @@ from .youtube import (
 )
 
 
-class VideoInline(TabularInline):
+class VideoInline(ExtraOnCreateOnlyInline, TabularInline):
     model = Video
-    extra = 1
     fields = ("order", "youtube_id", "duration_seconds", "title", "subtitle", "thumbnail_url")
     ordering = ("order",)
     show_change_link = True
+    tab = True
 
 
 @admin.register(Creator)
@@ -56,9 +56,12 @@ class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     list_display = ("name", "creator", "game", "video_count", "updated_at")
     list_filter = ("creator", "game")
     search_fields = ("name", "creator__name", "game__name")
+    search_help_text = "Recherche par nom de playlist, créateur ou jeu."
     autocomplete_fields = ("creator", "game")
     inlines = (VideoInline,)
     list_select_related = ("creator", "game")
+    compressed_fields = True
+    warn_unsaved_form = True
     change_form_template = "admin/streaming/playlist/change_form.html"
 
     def get_queryset(self, request):
@@ -147,10 +150,13 @@ class VideoAdmin(UpdatedAtOrderingMixin, ModelAdmin):
         "duration_seconds",
     )
     list_filter = ("playlist__creator", "playlist__game")
-    search_fields = ("title", "subtitle", "youtube_id", "playlist__name")
+    # `=youtube_id` : 11 chars exactes, indexable. Match instantané.
+    search_fields = ("title", "subtitle", "=youtube_id", "playlist__name")
+    search_help_text = "Recherche par titre, sous-titre, ID YouTube exact, ou nom de playlist."
     autocomplete_fields = ("playlist",)
     list_select_related = ("playlist", "playlist__creator", "playlist__game")
     list_editable = ("order",)
+    show_full_result_count = False
 
     @display(description="Aperçu")
     def thumb(self, obj):
