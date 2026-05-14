@@ -30,6 +30,7 @@ from catalogs.models import (
     Franchise,
     Game,
     GameAgeRating,
+    GameAlternativeName,
     GameCompany,
     GameRelease,
     Genre,
@@ -45,6 +46,7 @@ from streaming.models import Creator, Playlist, Video
 
 from ._games_data import (
     AGE_RATINGS_DATA,
+    ALTERNATIVE_NAMES_DATA,
     COMPANIES_DATA,
     CONTENT_DESCRIPTORS_DATA,
     CREATORS_DATA,
@@ -434,9 +436,7 @@ class Command(BaseCommand):
                             "subtitle": "",
                             "duration_seconds": duration,
                             "order": v_idx,
-                            "thumbnail_url": (
-                                f"https://i.ytimg.com/vi/{youtube_id}/hqdefault.jpg"
-                            ),
+                            "thumbnail_url": (f"https://i.ytimg.com/vi/{youtube_id}/hqdefault.jpg"),
                         },
                     )
                     if video_created:
@@ -779,6 +779,25 @@ class Command(BaseCommand):
                 )
                 if was_created:
                     n_ratings += 1
+
+        # 8bis. GameAlternativeName : enrichissement multi-noms (alias, traductions,
+        # romanisations) pour ~20 jeux représentatifs. Lookup par slug → on
+        # skip silencieusement les entrées orphelines (game retiré du seed).
+        n_alt_names = 0
+        for slug, kind, name, language, comment in ALTERNATIVE_NAMES_DATA:
+            game = games_by_slug.get(slug)
+            if game is None:
+                continue
+            _, was_created = GameAlternativeName.objects.get_or_create(
+                game=game,
+                kind=kind,
+                language=language,
+                name=name,
+                defaults={"comment": comment},
+            )
+            if was_created:
+                n_alt_names += 1
+        self.stdout.write(f"→ {n_alt_names} noms alternatifs créés")
 
         # 9. Streaming : creators + playlists + videos pour 80% des jeux.
         n_creators_new, n_playlists_new, n_videos_new = self._seed_streaming(games_by_slug)

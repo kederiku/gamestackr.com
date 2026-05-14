@@ -3,6 +3,7 @@
 Préserve l'API historique (`from ._games_data import GAMES, GENRE_NAMES, ...`)
 après le split en sous-fichiers par catégorie."""
 
+from .alternative_names import ALTERNATIVE_NAMES_DATA
 from .companies import COMPANIES_DATA
 from .games import GAMES
 from .platforms import PLATFORMS_DATA
@@ -12,6 +13,7 @@ from .taxonomy import GENRE_NAMES, TAG_NAMES
 
 __all__ = [
     "AGE_RATINGS_DATA",
+    "ALTERNATIVE_NAMES_DATA",
     "COMPANIES_DATA",
     "CONTENT_DESCRIPTORS_DATA",
     "CREATORS_DATA",
