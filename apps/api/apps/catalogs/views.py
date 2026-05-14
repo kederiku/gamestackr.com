@@ -106,7 +106,12 @@ class GameViewSet(_ReadOnlySlugViewSet):
     queryset = Game.objects.all()
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_class = GameFilter
-    search_fields = ("name", "description")
+    # Recherche étendue aux noms alternatifs : taper « BG3 » trouve « Baldur's
+    # Gate 3 » (via un ALIAS), taper « The Plucky Squire » trouve « Le Vaillant
+    # Petit Page » (via le ORIGINAL). Le join JOIN potentiel sur alternative_names
+    # crée des doublons quand plusieurs alias matchent — `filter_queryset()`
+    # ci-dessous fait déjà `.distinct()` donc pas de surprise.
+    search_fields = ("name", "description", "alternative_names__name")
     ordering_fields = ("name", "created_at", "updated_at", "first_release_year")
     ordering = ("-created_at", "-pk")
     pagination_class = GameCursorPagination
@@ -158,6 +163,9 @@ class GameViewSet(_ReadOnlySlugViewSet):
                     "releases__covers",
                     "age_ratings__age_rating",
                     "age_ratings__descriptors",
+                    # Liste des noms alternatifs (original, traductions, alias…)
+                    # pour le sous-titre H1 et la section « À propos ».
+                    "alternative_names",
                 )
                 .annotate(playlists_count=Count("playlists", distinct=True))
             )

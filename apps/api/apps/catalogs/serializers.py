@@ -12,6 +12,7 @@ from .models import (
     Franchise,
     Game,
     GameAgeRating,
+    GameAlternativeName,
     GameCompany,
     GameRelease,
     Genre,
@@ -405,6 +406,18 @@ class GameAgeRatingNestedSerializer(serializers.ModelSerializer):
         fields = ("age_rating", "descriptors")
 
 
+class GameAlternativeNameSerializer(serializers.ModelSerializer):
+    """Forme compacte pour la liste `alternative_names` du GameDetailSerializer.
+
+    Utilisée par le frontend pour afficher le sous-titre H1 « aka <original> »
+    et la section « À propos » qui liste tous les noms typés (localisés, alias,
+    romanisations…)."""
+
+    class Meta:
+        model = GameAlternativeName
+        fields = ("name", "kind", "language", "comment")
+
+
 class GameMiniSerializer(serializers.ModelSerializer):
     """Forme compacte pour parent_game / children / included_games /
     part_of_collections.
@@ -524,6 +537,7 @@ class GameDetailSerializer(serializers.ModelSerializer):
     children = GameMiniSerializer(many=True, read_only=True)
     included_games = GameMiniSerializer(many=True, read_only=True)
     part_of_collections = GameMiniSerializer(many=True, read_only=True)
+    alternative_names = GameAlternativeNameSerializer(many=True, read_only=True)
     # Annoté côté view (Count("playlists", distinct=True)). Permet au
     # frontend de masquer le tab Playlists d'une collection sans playlist
     # propre sans round-trip supplémentaire.
@@ -550,6 +564,7 @@ class GameDetailSerializer(serializers.ModelSerializer):
             "children",
             "included_games",
             "part_of_collections",
+            "alternative_names",
             "playlists_count",
             "created_at",
             "updated_at",

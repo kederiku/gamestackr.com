@@ -33,6 +33,7 @@ from .models import (
     Franchise,
     Game,
     GameAgeRating,
+    GameAlternativeName,
     GameCompany,
     GameRelease,
     Genre,
@@ -96,6 +97,13 @@ class ReleaseAssetInline(ExtraOnCreateOnlyInline, TabularInline):
     model = ReleaseAsset
     fields = ("type", "image", "alt_text", "order", "variants_status")
     readonly_fields = ("variants_status",)
+    show_change_link = True
+    tab = True
+
+
+class GameAlternativeNameInline(ExtraOnCreateOnlyInline, TabularInline):
+    model = GameAlternativeName
+    fields = ("kind", "language", "name", "comment")
     show_change_link = True
     tab = True
 
@@ -178,7 +186,13 @@ class GameAdmin(UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAd
     # M2M par défaut charge TOUS les Games dans deux listes, ce qui devient
     # lent à mesure que le catalogue grandit.
     autocomplete_fields = ("parent_game", "included_games")
-    inlines = (AssetInline, GameCompanyInline, GameReleaseInline, GameAgeRatingInline)
+    inlines = (
+        AssetInline,
+        GameCompanyInline,
+        GameReleaseInline,
+        GameAgeRatingInline,
+        GameAlternativeNameInline,
+    )
     readonly_fields = ("created_at", "updated_at")
     save_on_top = True
     list_per_page = 50
@@ -725,3 +739,22 @@ class ReleaseAssetAdmin(
         ReleaseAsset.objects.filter(pk=object_id).update(variants_status=AssetVariantStatus.PENDING)
         messages.success(request, "Cover marquée pour régénération.")
         return redirect(reverse_lazy("admin:catalogs_releaseasset_changelist"))
+
+
+# ----------------------------------------------------------------------
+# Game alternative names (noms alternatifs : original, localisés, alias)
+# ----------------------------------------------------------------------
+
+
+@admin.register(GameAlternativeName)
+class GameAlternativeNameAdmin(
+    UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAdmin, ModelAdmin
+):
+    list_display = ("name", "game", "kind", "language", "comment", "updated_at")
+    list_filter = ("kind", "language")
+    search_fields = ("name", "game__name")
+    search_help_text = "Recherche par nom alternatif ou par nom de jeu."
+    autocomplete_fields = ("game",)
+    list_select_related = ("game",)
+    compressed_fields = True
+    warn_unsaved_form = True

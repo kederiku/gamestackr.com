@@ -438,6 +438,11 @@ UNFOLD = {
                         "icon": "memory",
                         "link": reverse_lazy("admin:catalogs_platform_changelist"),
                     },
+                    {
+                        "title": "Noms alternatifs",
+                        "icon": "translate",
+                        "link": reverse_lazy("admin:catalogs_gamealternativename_changelist"),
+                    },
                 ],
             },
             {
