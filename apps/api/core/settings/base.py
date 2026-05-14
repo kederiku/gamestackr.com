@@ -225,33 +225,79 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SENTRY_DSN = env.str("SENTRY_DSN", default="")
 if SENTRY_DSN:
     import logging
+    import tomllib
 
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.httpx import HttpxIntegration
     from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.redis import RedisIntegration
 
     # Critique sur le plan gratuit (5 000 events/mois) : on drop les classes
-    # d'erreurs garanties bruyantes — bots qui scannent /admin/, /wp-admin/,
-    # /.env etc. (Http404), Host header attacks (DisallowedHost), CSRF échoué
-    # par un client mal configuré (PermissionDenied serait fait par après mais
-    # rare). Si tu débugs un vrai 404 : check directement les logs Passenger.
+    # d'erreurs garanties bruyantes :
+    # - Http404 : bots qui scannent /admin/, /wp-admin/, /.env, etc.
+    # - DisallowedHost : Host header attacks
+    # - SuspiciousOperation : famille Django qui couvre les attaques générales
+    # - BrokenPipeError / ConnectionResetError : client qui ferme avant la fin
+    #   de la réponse (très commun avec mobile networks). Pas un bug serveur.
+    # Si tu débugs un vrai 404 : check directement les logs Passenger.
     _SENTRY_IGNORED_EXCEPTIONS = (
         "Http404",
         "DisallowedHost",
+        "SuspiciousOperation",
+        "BrokenPipeError",
+        "ConnectionResetError",
     )
 
+    def _resolve_release() -> str | None:
+        """Source la release dans cet ordre :
+        1. SENTRY_RELEASE env var (override explicite)
+        2. Fichier .release écrit par deploy.sh à chaque rsync (SHA git court)
+        3. None → Sentry n'attache pas de release tag (acceptable en dev/CI).
+        """
+        explicit = env.str("SENTRY_RELEASE", default="")
+        if explicit:
+            return explicit
+        release_file = BASE_DIR / ".release"
+        if release_file.is_file():
+            return release_file.read_text(encoding="utf-8").strip() or None
+        return None
+
+    def _resolve_app_version() -> str:
+        """Lit `version` depuis pyproject.toml. Cached one-shot au boot."""
+        try:
+            with open(BASE_DIR / "pyproject.toml", "rb") as f:
+                return tomllib.load(f).get("project", {}).get("version", "unknown")
+        except (OSError, tomllib.TOMLDecodeError):
+            return "unknown"
+
+    _APP_VERSION = _resolve_app_version()
+
     def _sentry_before_send(event, hint):
+        # 1) Filtrer les exceptions bruyantes (bots, client disconnect, etc.)
         if "exc_info" in hint:
             exc_type = hint["exc_info"][0]
             if exc_type and exc_type.__name__ in _SENTRY_IGNORED_EXCEPTIONS:
                 return None
-        # Drop aussi les transactions sur les health probes (bruit garanti
-        # côté monitoring LB / cron). Pas critique en traces_sample_rate=0
-        # mais sécurise si on monte plus tard.
+        # 2) Drop les transactions sur les health probes (bruit monitoring LB).
         if event.get("type") == "transaction":
             url = event.get("request", {}).get("url", "")
             if url.endswith("/health") or url.endswith("/readiness"):
                 return None
+        # 3) Bridge structlog contextvars → Sentry tags. Permet de filtrer un
+        # event Sentry par `request_id` et de retrouver les logs JSON Passenger
+        # correspondants (corrélation cross-system gratuite).
+        try:
+            import structlog as _structlog
+
+            ctx = _structlog.contextvars.get_contextvars()
+        except Exception:
+            ctx = {}
+        tags = event.setdefault("tags", {})
+        tags["app_version"] = _APP_VERSION
+        for key in ("request_id", "user_id"):
+            if ctx.get(key) is not None:
+                tags[key] = str(ctx[key])
         return event
 
     sentry_sdk.init(
@@ -264,13 +310,28 @@ if SENTRY_DSN:
             # chaque ERROR log : les vraies exceptions remontent déjà via
             # DjangoIntegration, sinon double-counting.
             LoggingIntegration(level=logging.INFO, event_level=None),
+            # Auto-instrumente le client redis-py (utilisé par django-redis).
+            # Les hits/miss/errors apparaissent comme breadcrumbs avant un
+            # crash → utile pour spotter une panne Redis silencieuse.
+            RedisIntegration(),
+            # Auto-instrumente httpx (utilisé par apps/streaming/youtube.py).
+            # Les erreurs upstream YouTube API deviennent visibles sans
+            # logging custom.
+            HttpxIntegration(),
         ],
         environment=env.str("SENTRY_ENVIRONMENT", default="development"),
-        release=env.str("SENTRY_RELEASE", default=None),
+        release=_resolve_release(),
         traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
         # Anti-PII : pas d'IP, cookies, headers user-agent identifiables
         # envoyés. Conforme RGPD par défaut.
         send_default_pii=False,
+        # Plan gratuit : chaque session HTTP serait comptée comme un envoi
+        # supplémentaire (release health). On désactive — pas utilisé.
+        auto_session_tracking=False,
+        # Default 100 ; on baisse à 50 pour économiser la bande passante par
+        # event sans perdre le contexte récent (les anciens breadcrumbs sont
+        # rarement utiles pour débugger un crash récent).
+        max_breadcrumbs=50,
         before_send=_sentry_before_send,
     )
 

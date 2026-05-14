@@ -217,6 +217,21 @@ CURRENT_STEP="rsync"
 step 1 "rsync apps/api/ → $SSH_TARGET:$O2SWITCH_PATH/"
 step_start
 
+# Capture le SHA git court avant le rsync. Écrit dans `.release` qui est
+# rsync vers le serveur, lu par core/settings/base.py au boot Sentry pour
+# tagger automatiquement chaque event avec la release qui l'a introduit.
+# Fallback "unknown" si on n'est pas dans un repo git (déploiement depuis
+# une archive par ex.). Le fichier est gitignored (cf. .gitignore racine).
+GIT_SHA=$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+GIT_DIRTY=""
+if git -C "$REPO_ROOT" diff --quiet HEAD 2>/dev/null; then
+    :
+else
+    GIT_DIRTY="-dirty"
+fi
+echo "${GIT_SHA}${GIT_DIRTY}" > "$API_DIR/.release"
+sub "Release tag : ${BOLD}${GIT_SHA}${GIT_DIRTY}${RESET} (écrit dans .release)"
+
 RSYNC_OPTS=(
     -av --delete --human-readable --stats
     --exclude=.venv/

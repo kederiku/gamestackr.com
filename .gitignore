@@ -85,6 +85,9 @@ apps/mobile/ios/
 
 # ---- Deploy o2switch ----
 deploy/o2switch/.env.deploy
+# Fichier .release généré par deploy.sh à chaque rsync (SHA git court).
+# Lu par settings.py au boot pour set SENTRY_RELEASE → release tracking auto.
+apps/api/.release
 
 # ---- IDE ----
 .idea/
