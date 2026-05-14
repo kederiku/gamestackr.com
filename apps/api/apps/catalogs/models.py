@@ -501,6 +501,72 @@ class Game(_SluggedModel):
         return self.name
 
 
+class GameAlternativeName(TimeStampedModel):
+    """Nom alternatif d'un jeu : nom original (avant traduction), traduction
+    localisée, romanisation, alias communautaire, ancien titre.
+
+    `Game.name` reste le titre principal d'affichage (listes, cartes, H1, SEO,
+    slug — comportement inchangé). Cette table enrichit la donnée pour :
+    - la page de détail (sous-titre H1 « aka <nom original> » + section
+      « À propos » listant tous les noms typés)
+    - la recherche (taper « BG3 » trouve « Baldur's Gate 3 » via un ALIAS,
+      taper « The Plucky Squire » trouve « Le Vaillant Petit Page » via le
+      ORIGINAL)
+
+    Le « nom original » est juste `kind=ORIGINAL` (pas un champ séparé sur Game)
+    pour avoir une seule mécanique à maintenir : un Game peut avoir 0 entrée
+    ORIGINAL (le name principal EST déjà l'original) ou 1 (le name principal
+    est une traduction).
+    """
+
+    class Kind(models.TextChoices):
+        ORIGINAL = "ORIGINAL", "Nom original"
+        LOCALIZED = "LOCALIZED", "Nom localisé"
+        ROMANIZATION = "ROMANIZATION", "Romanisation"
+        ALIAS = "ALIAS", "Acronyme / Alias"
+        HISTORICAL = "HISTORICAL", "Ancien titre"
+
+    game = models.ForeignKey(
+        Game,
+        on_delete=models.CASCADE,
+        related_name="alternative_names",
+    )
+    name = models.CharField(max_length=200)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    # Code ISO 639-1 (fr, en, ja, de…). Optionnel : un ALIAS « BG3 » ou une
+    # ROMANIZATION technique n'ont pas forcément de langue spécifique.
+    language = models.CharField(max_length=8, blank=True, default="")
+    comment = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Note libre, ex: « Sortie japonaise originale », « Acronyme communautaire »",
+    )
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
+
+    class Meta:
+        ordering = ("game", "kind", "language", "name")
+        indexes = (
+            models.Index(fields=["game", "kind"]),
+            # Index sur `name` pour le coût du `LIKE %term%` ajouté dans
+            # GameViewSet.search_fields = (..., "alternative_names__name").
+            models.Index(fields=["name"]),
+        )
+        constraints = (
+            # Empêche les doublons exacts (même alias en double sur le même
+            # jeu). Autorise plusieurs LOCALIZED dans la même langue (rare
+            # mais légitime : sous-titre vs titre court vs forme longue).
+            models.UniqueConstraint(
+                fields=("game", "kind", "language", "name"),
+                name="unique_game_alt_name",
+            ),
+        )
+
+    def __str__(self) -> str:
+        suffix = f" [{self.language}]" if self.language else ""
+        return f"{self.name}{suffix} ({self.get_kind_display()})"
+
+
 class GameCompany(TimeStampedModel):
     """Jointure Game ↔ Company avec rôle. Une même Company peut être à plusieurs rôles sur un même jeu."""
 
