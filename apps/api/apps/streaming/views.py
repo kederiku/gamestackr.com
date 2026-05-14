@@ -40,11 +40,19 @@ class PlaylistViewSet(
     totaux corrects sans parcourir l'array.
     """
 
-    queryset = Playlist.objects.select_related("creator", "game").prefetch_related(
-        "videos",
-        "game__genres",
-        "game__franchises",
-        "game__assets",
+    # Les playlists désactivées (`is_visible=False`) sont filtrées dès le
+    # queryset de base : invisibles dans la list ET 404 sur le détail (cf.
+    # decision : préserver les bookmarks n'est pas voulu, on cache complètement).
+    # L'admin Django n'utilise pas ce queryset → reste tout visible.
+    queryset = (
+        Playlist.objects.filter(is_visible=True)
+        .select_related("creator", "game")
+        .prefetch_related(
+            "videos",
+            "game__genres",
+            "game__franchises",
+            "game__assets",
+        )
     )
     serializer_class = PlaylistSerializer
     permission_classes = (AllowAny,)
@@ -60,8 +68,12 @@ class PlaylistViewSet(
         Permet aux clients de consommer une playlist longue (200+ épisodes)
         sans charger toute la liste d'un coup. Utilise la pagination par défaut
         de DRF (PageNumberPagination, PAGE_SIZE=20).
+
+        Cascade visibilité : on filtre par `playlist__is_visible=True` pour
+        garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
+        client pourrait deviner l'id playlist et consulter ses vidéos).
         """
-        playlist = get_object_or_404(Playlist.objects.only("id"), pk=pk)
+        playlist = get_object_or_404(Playlist.objects.only("id").filter(is_visible=True), pk=pk)
         qs = playlist.videos.all().order_by("order", "id")
         page = self.paginate_queryset(qs)
         if page is not None:

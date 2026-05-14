@@ -167,19 +167,27 @@ class GameViewSet(_ReadOnlySlugViewSet):
                     # pour le sous-titre H1 et la section « À propos ».
                     "alternative_names",
                 )
-                .annotate(playlists_count=Count("playlists", distinct=True))
+                # Compte les playlists VISIBLES uniquement (cohérence avec le
+                # filtrage côté PlaylistViewSet qui masque les is_visible=False).
+                # Sinon le badge UI « 5 playlists » serait incohérent avec ce
+                # qui s'affiche réellement dans le tab Playlists.
+                .annotate(
+                    playlists_count=Count(
+                        "playlists", filter=Q(playlists__is_visible=True), distinct=True
+                    )
+                )
             )
         # Liste : on cache les non-MAIN_GAME orphelins (= DLC/expansion/remake
-        # sans aucune playlist). Sur les listes home et browse, ces "items
-        # secondaires" sans contenu créateur ne sont pas pertinents pour la
-        # découverte. Les COLLECTION sont des produits commerciaux notables
-        # qu'on garde visibles même sans playlist propre. La fiche détail
-        # (action retrieve) reste accessible directement par slug pour les
-        # autres catégories.
+        # sans aucune playlist VISIBLE). Sur les listes home et browse, ces
+        # "items secondaires" sans contenu créateur visible ne sont pas
+        # pertinents pour la découverte. Les COLLECTION sont des produits
+        # commerciaux notables qu'on garde visibles même sans playlist propre.
+        # La fiche détail (action retrieve) reste accessible directement par
+        # slug pour les autres catégories.
         return (
             Game.objects.filter(
                 Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
-                | Q(playlists__isnull=False)
+                | Q(playlists__is_visible=True)
             )
             .prefetch_related(
                 "genres",

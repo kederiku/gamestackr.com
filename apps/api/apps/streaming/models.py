@@ -20,6 +20,12 @@ class Playlist(TimeStampedModel):
     name = models.CharField(max_length=200)
     creator = models.ForeignKey(Creator, on_delete=models.CASCADE, related_name="playlists")
     game = models.ForeignKey("catalogs.Game", on_delete=models.CASCADE, related_name="playlists")
+    # Permet de masquer une playlist côté API publique sans la supprimer
+    # (modération, vidéos privées en masse, contenu obsolète à retirer
+    # temporairement). Les vidéos d'une playlist non visible sont également
+    # filtrées (cascade applicative dans les ViewSets — pas de champ sur Video).
+    # `db_index=True` car filtré sur tous les list endpoints publics.
+    is_visible = models.BooleanField(default=True, db_index=True)
 
     class Meta:
         ordering = ("-created_at",)

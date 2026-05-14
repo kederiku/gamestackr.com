@@ -53,8 +53,8 @@ class CreatorAdmin(UpdatedAtOrderingMixin, ModelAdmin):
 
 @admin.register(Playlist)
 class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
-    list_display = ("name", "creator", "game", "video_count", "updated_at")
-    list_filter = ("creator", "game")
+    list_display = ("name", "creator", "game", "video_count", "show_visibility", "updated_at")
+    list_filter = ("is_visible", "creator", "game")
     search_fields = ("name", "creator__name", "game__name")
     search_help_text = "Recherche par nom de playlist, créateur ou jeu."
     autocomplete_fields = ("creator", "game")
@@ -62,16 +62,58 @@ class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
     list_select_related = ("creator", "game")
     compressed_fields = True
     warn_unsaved_form = True
+    actions = ("hide_selected", "show_selected")
     change_form_template = "admin/streaming/playlist/change_form.html"
 
     def get_queryset(self, request):
         # Annote videos__count en 1 query au lieu d'1 SQL par ligne pour
         # PlaylistAdmin.video_count(). Critique sur changelist large.
+        # NB : on n'override pas le filtre is_visible — l'admin doit voir
+        # toutes les playlists (sinon impossible de les réactiver).
         return super().get_queryset(request).annotate(_videos_total=Count("videos"))
 
     @display(description="Vidéos", ordering="_videos_total")
     def video_count(self, obj):
         return getattr(obj, "_videos_total", obj.videos.count())
+
+    @display(
+        description="Visible",
+        ordering="is_visible",
+        label={True: "success", False: "danger"},
+    )
+    def show_visibility(self, obj):
+        # Tuple (key, label) : `label=` choisit la couleur, le 2e élément
+        # est le rendu visible. Une playlist non visible est invisible côté
+        # API publique (404 sur le détail, exclue des listings).
+        if obj.is_visible:
+            return True, "Visible"
+        return False, "Désactivée"
+
+    @admin.action(description="Désactiver les playlists sélectionnées")
+    def hide_selected(self, request, queryset):
+        # Bulk update direct (pas de save() loop) → 1 UPDATE SQL atomique.
+        # NB : ne déclenche pas les signaux post_save, donc pas d'entrée
+        # HistoricalPlaylist (pas de simple_history sur ce modèle pour
+        # l'instant). updated_at est néanmoins bumpé automatiquement.
+        from django.utils import timezone
+
+        updated = queryset.update(is_visible=False, updated_at=timezone.now())
+        self.message_user(
+            request,
+            f"{updated} playlist(s) désactivée(s) — invisible(s) côté API publique.",
+            level=messages.SUCCESS,
+        )
+
+    @admin.action(description="Réactiver les playlists sélectionnées")
+    def show_selected(self, request, queryset):
+        from django.utils import timezone
+
+        updated = queryset.update(is_visible=True, updated_at=timezone.now())
+        self.message_user(
+            request,
+            f"{updated} playlist(s) réactivée(s).",
+            level=messages.SUCCESS,
+        )
 
     def get_urls(self):
         urls = super().get_urls()
