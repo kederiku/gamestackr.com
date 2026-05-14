@@ -220,28 +220,58 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # DSN absent → Sentry désactivé (dev/CI). Set SENTRY_DSN pour l'activer en
 # preview/staging/prod via cPanel → Setup Python App → Environment Variables.
 # `traces_sample_rate=0` par défaut : pas de transactions APM (peut être bruité
-# / coûteux en plan gratuit). À monter à 0.1-0.2 si on veut du performance
-# monitoring sur prod.
+# / coûteux en plan gratuit Sentry — 100 transactions/mois). À monter à 0.01
+# (1%) si on veut du sampling de perf monitoring.
 SENTRY_DSN = env.str("SENTRY_DSN", default="")
 if SENTRY_DSN:
+    import logging
+
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
     from sentry_sdk.integrations.logging import LoggingIntegration
+
+    # Critique sur le plan gratuit (5 000 events/mois) : on drop les classes
+    # d'erreurs garanties bruyantes — bots qui scannent /admin/, /wp-admin/,
+    # /.env etc. (Http404), Host header attacks (DisallowedHost), CSRF échoué
+    # par un client mal configuré (PermissionDenied serait fait par après mais
+    # rare). Si tu débugs un vrai 404 : check directement les logs Passenger.
+    _SENTRY_IGNORED_EXCEPTIONS = (
+        "Http404",
+        "DisallowedHost",
+    )
+
+    def _sentry_before_send(event, hint):
+        if "exc_info" in hint:
+            exc_type = hint["exc_info"][0]
+            if exc_type and exc_type.__name__ in _SENTRY_IGNORED_EXCEPTIONS:
+                return None
+        # Drop aussi les transactions sur les health probes (bruit garanti
+        # côté monitoring LB / cron). Pas critique en traces_sample_rate=0
+        # mais sécurise si on monte plus tard.
+        if event.get("type") == "transaction":
+            url = event.get("request", {}).get("url", "")
+            if url.endswith("/health") or url.endswith("/readiness"):
+                return None
+        return event
 
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         integrations=[
             DjangoIntegration(),
-            # `event_level=None` → on n'envoie pas chaque ERROR log à Sentry
-            # (déjà envoyé via les exception handlers). `level=INFO` capture
-            # les logs INFO+ comme breadcrumbs.
-            LoggingIntegration(level=None, event_level=None),
+            # Breadcrumbs depuis tous les logs INFO+ (utile pour reconstituer
+            # le contexte avant un crash : « avant l'erreur, on a logué A puis
+            # B... »). `event_level=None` pour ne PAS créer un event Sentry à
+            # chaque ERROR log : les vraies exceptions remontent déjà via
+            # DjangoIntegration, sinon double-counting.
+            LoggingIntegration(level=logging.INFO, event_level=None),
         ],
         environment=env.str("SENTRY_ENVIRONMENT", default="development"),
         release=env.str("SENTRY_RELEASE", default=None),
         traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
-        # Exclut les health probes des breadcrumbs et events (bruit garanti).
+        # Anti-PII : pas d'IP, cookies, headers user-agent identifiables
+        # envoyés. Conforme RGPD par défaut.
         send_default_pii=False,
+        before_send=_sentry_before_send,
     )
 
 REST_FRAMEWORK = {

@@ -33,6 +33,20 @@ def _serve_media_with_cache(request, path):
     return response
 
 
+def _sentry_debug(request):
+    """Force une 500 pour vérifier que Sentry capture bien depuis Passenger.
+
+    Réservé aux superusers (autres → 404, pour que les bots ne voient rien).
+    Une fois Sentry validé, on peut laisser cet endpoint en place (zéro coût
+    si pas hit, et utile pour re-tester après un changement d'infra)."""
+    from django.http import Http404
+
+    if not (request.user.is_authenticated and request.user.is_superuser):
+        raise Http404
+    division_by_zero = 1 / 0  # noqa: F841 — ce qu'on veut ici
+    return None
+
+
 class _ThrottledTokenObtainPairView(TokenObtainPairView):
     throttle_scope = "auth"
 
@@ -51,6 +65,9 @@ urlpatterns = [
     path("readiness", readiness, name="readiness"),
     # SEO : sitemap.xml dynamique servi à la racine (les bots cherchent /sitemap.xml).
     path("sitemap.xml", sitemap_view, name="sitemap"),
+    # Endpoint test Sentry — superuser only (404 sinon). Force une 500 que
+    # Sentry doit capturer si le DSN est bien chargé par Passenger.
+    path("sentry-debug/", _sentry_debug, name="sentry-debug"),
     # Admin URL paramétrée par env (cf. settings.ADMIN_URL). Default "admin/".
     path(f"{settings.ADMIN_URL}/", admin.site.urls),
     path("v1/auth/token/", _ThrottledTokenObtainPairView.as_view(), name="token_obtain_pair"),
