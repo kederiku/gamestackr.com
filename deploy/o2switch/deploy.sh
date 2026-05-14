@@ -311,6 +311,18 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteRule ^static/(.*)\$ staticfiles/\$1 [L]
 RewriteRule ^media/(.*)\$  media/\$1       [L]
 
+# Anti-bot : bloque (403) au niveau Apache les paths admin classiques que les
+# bots scannent en boucle (Django ne reçoit même pas la requête → économie
+# CPU/mémoire Passenger + logs Sentry propres). Le vrai admin tourne sur un
+# path obscur défini par DJANGO_ADMIN_URL côté Django (cf. core/settings/base.py
+# et core/urls.py), JAMAIS référencé ici. \$ doit être échappé pour bash mais
+# pas par Apache à la lecture du .htaccess.
+RewriteRule ^admin/?(\$|/) - [F,L]
+RewriteRule ^wp-admin/?(\$|/) - [F,L]
+RewriteRule ^wp-login\\.php\$ - [F,L]
+RewriteRule ^phpmyadmin/?(\$|/) - [F,L]
+RewriteRule ^xmlrpc\\.php\$ - [F,L]
+
 # Defense in depth : interdit l'accès direct au code source / configs.
 <FilesMatch \"\\.(py|pyc|toml|lock|md|sqlite3?)\$\">
     Require all denied
