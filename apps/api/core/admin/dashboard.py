@@ -4,7 +4,7 @@ Enrichit le contexte du template `templates/admin/index.html` avec les stats
 métier. Mis en cache Redis 2 min pour éviter de réquêter à chaque refresh."""
 
 import json
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from django.core.cache import cache
 from django.db.models import Count, Q
@@ -12,7 +12,15 @@ from django.db.models.functions import TruncMonth
 from django.urls import reverse
 from django.utils import timezone
 
-_CACHE_KEY = "admin:dashboard:v1"
+# `TruncMonth` sans `tzinfo` génère côté SQL un `CONVERT_TZ(field, '+00:00',
+# settings.TIME_ZONE)` (ex: 'Europe/Paris'). Sur les hébergements MySQL/MariaDB
+# où les tables `mysql.time_zone*` ne sont pas chargées (cas o2switch shared),
+# `CONVERT_TZ()` retourne NULL → ValueError au fetch (« Database returned an
+# invalid datetime value... »). On bucketise donc en UTC : pas de CONVERT_TZ
+# nécessaire. Décalage tolérable (1-2h à minuit) pour des stats mensuelles.
+_DASHBOARD_BUCKET_TZ = UTC
+
+_CACHE_KEY = "admin:dashboard:v2"  # bump : invalidation cache après fix tz
 _CACHE_TTL = 120  # 2 min — assez court pour rester frais, assez long pour batcher les refresh
 
 
@@ -83,16 +91,18 @@ def _compute_stats() -> dict:
     )
 
     # Charts : agrégés par mois côté DB (TruncMonth) → 1 query / chart.
+    # `tzinfo=UTC` indispensable sur MariaDB sans tz tables système chargées
+    # (cf. _DASHBOARD_BUCKET_TZ docstring).
     releases_by_month = list(
         GameRelease.objects.filter(created_at__gte=twelve_months_ago)
-        .annotate(month=TruncMonth("created_at"))
+        .annotate(month=TruncMonth("created_at", tzinfo=_DASHBOARD_BUCKET_TZ))
         .values("month")
         .annotate(n=Count("id"))
         .order_by("month")
     )
     videos_by_month = list(
         Video.objects.filter(created_at__gte=six_months_ago)
-        .annotate(month=TruncMonth("created_at"))
+        .annotate(month=TruncMonth("created_at", tzinfo=_DASHBOARD_BUCKET_TZ))
         .values("month")
         .annotate(n=Count("id"))
         .order_by("month")
