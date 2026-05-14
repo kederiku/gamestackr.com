@@ -94,6 +94,59 @@ describe("TabAbout", () => {
     expect(screen.getByText("DLC One")).toBeInTheDocument();
     expect(screen.getByText("Big Expansion")).toBeInTheDocument();
   });
+
+  // ---------------- Section "Aussi connu sous" ----------------
+
+  it("rend la section 'Aussi connu sous' avec tous les alias typés", () => {
+    const game = buildGame({
+      name: "Baldur's Gate 3",
+      alternative_names: [
+        { name: "BG3", kind: "ALIAS", language: "", comment: "Acronyme communautaire" },
+        { name: "Baldur's Gate III", kind: "LOCALIZED", language: "fr", comment: "" },
+      ],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.getByText("Aussi connu sous")).toBeInTheDocument();
+    expect(screen.getByText("BG3")).toBeInTheDocument();
+    expect(screen.getByText("Baldur's Gate III")).toBeInTheDocument();
+    // Badge kind ALIAS (sans langue)
+    expect(screen.getByText("Alias")).toBeInTheDocument();
+    // Badge kind LOCALIZED + langue uppercase
+    expect(screen.getByText(/Localisation.*FR/i)).toBeInTheDocument();
+    // Commentaire libre
+    expect(screen.getByText(/Acronyme communautaire/i)).toBeInTheDocument();
+  });
+
+  it("ne rend PAS la section 'Aussi connu sous' quand aucun alias", () => {
+    const game = buildGame({ alternative_names: [] });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.queryByText("Aussi connu sous")).not.toBeInTheDocument();
+  });
+
+  it("ne rend PAS la section 'Aussi connu sous' quand alternative_names est absent (legacy API)", () => {
+    // Régression : avant l'ajout du champ sur le serializer, alternative_names
+    // pouvait être absent. Le composant ne doit pas crasher ni afficher la section.
+    const game = buildGame({});
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.queryByText("Aussi connu sous")).not.toBeInTheDocument();
+  });
+
+  it("affiche correctement un alias japonais (kanji) avec sa langue", () => {
+    const game = buildGame({
+      alternative_names: [
+        {
+          name: "ゼルダの伝説 ティアーズ オブ ザ キングダム",
+          kind: "ORIGINAL",
+          language: "ja",
+          comment: "Titre japonais original",
+        },
+      ],
+    });
+    render(withQueryClientAndRouter(<TabAbout game={game} />));
+    expect(screen.getByText("ゼルダの伝説 ティアーズ オブ ザ キングダム")).toBeInTheDocument();
+    // Badge contient kind + langue uppercase
+    expect(screen.getByText(/Nom original.*JA/i)).toBeInTheDocument();
+  });
 });
 
 // ---------------------------------------------------------------------------

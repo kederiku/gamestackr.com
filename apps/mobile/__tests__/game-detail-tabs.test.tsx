@@ -83,6 +83,58 @@ describe("TabAbout (mobile)", () => {
     expect(screen.getByText("DLC One")).toBeTruthy();
     expect(screen.getByText("Big Expansion")).toBeTruthy();
   });
+
+  // ---------------- Section "Aussi connu sous" ----------------
+
+  it("rend la section 'Aussi connu sous' avec tous les alias typés", () => {
+    const game = buildGame({
+      name: "Baldur's Gate 3",
+      alternative_names: [
+        { name: "BG3", kind: "ALIAS", language: "", comment: "Acronyme communautaire" },
+        { name: "Baldur's Gate III", kind: "LOCALIZED", language: "fr", comment: "" },
+      ],
+    });
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.getByText("Aussi connu sous")).toBeTruthy();
+    expect(screen.getByText("BG3")).toBeTruthy();
+    expect(screen.getByText("Baldur's Gate III")).toBeTruthy();
+    // Badge kind ALIAS (sans langue)
+    expect(screen.getByText("Alias")).toBeTruthy();
+    // Badge kind LOCALIZED + langue uppercase
+    expect(screen.getByText(/Localisation.*FR/i)).toBeTruthy();
+    // Commentaire libre
+    expect(screen.getByText(/Acronyme communautaire/i)).toBeTruthy();
+  });
+
+  it("ne rend PAS la section 'Aussi connu sous' quand aucun alias", () => {
+    const game = buildGame({ alternative_names: [] });
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.queryByText("Aussi connu sous")).toBeNull();
+  });
+
+  it("ne rend PAS la section 'Aussi connu sous' quand alternative_names est absent (legacy API)", () => {
+    // Régression : avant l'ajout du champ sur le serializer, alternative_names
+    // pouvait être absent. Le composant ne doit pas crasher.
+    const game = buildGame({});
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.queryByText("Aussi connu sous")).toBeNull();
+  });
+
+  it("affiche correctement un alias japonais (kanji) avec sa langue", () => {
+    const game = buildGame({
+      alternative_names: [
+        {
+          name: "ゼルダの伝説 ティアーズ オブ ザ キングダム",
+          kind: "ORIGINAL",
+          language: "ja",
+          comment: "Titre japonais original",
+        },
+      ],
+    });
+    render(<TabAbout game={game} />, { wrapper });
+    expect(screen.getByText("ゼルダの伝説 ティアーズ オブ ザ キングダム")).toBeTruthy();
+    expect(screen.getByText(/Nom original.*JA/i)).toBeTruthy();
+  });
 });
 
 // ---------------------------------------------------------------------------

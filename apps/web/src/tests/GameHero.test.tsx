@@ -81,4 +81,53 @@ describe("GameHero", () => {
     render(withQueryClientAndRouter(<GameHero game={buildGame({ description: null })} />));
     expect(screen.queryByRole("button", { name: /Voir plus/ })).not.toBeInTheDocument();
   });
+
+  // ---------------- Sous-titre "aka <nom original>" ----------------
+
+  it("affiche le sous-titre 'aka <original>' quand un alias kind=ORIGINAL différent existe", () => {
+    const game = buildGame({
+      name: "Le Vaillant Petit Page",
+      alternative_names: [
+        {
+          name: "The Plucky Squire",
+          kind: "ORIGINAL",
+          language: "en",
+          comment: "Titre original anglais",
+        },
+      ],
+    });
+    render(withQueryClientAndRouter(<GameHero game={game} />));
+    // Le H1 reste le name principal
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Le Vaillant Petit Page" }),
+    ).toBeInTheDocument();
+    // Le sous-titre "aka The Plucky Squire" est rendu dessous
+    expect(screen.getByText(/aka/i)).toBeInTheDocument();
+    expect(screen.getByText("The Plucky Squire")).toBeInTheDocument();
+  });
+
+  it("ne rend PAS de sous-titre si aucun alias ORIGINAL", () => {
+    const game = buildGame({
+      name: "Hades",
+      alternative_names: [{ name: "HZ", kind: "ALIAS", language: "", comment: "" }],
+    });
+    render(withQueryClientAndRouter(<GameHero game={game} />));
+    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+  });
+
+  it("ne rend PAS de sous-titre si l'ORIGINAL est identique au name principal", () => {
+    const game = buildGame({
+      name: "Hades",
+      alternative_names: [{ name: "Hades", kind: "ORIGINAL", language: "en", comment: "" }],
+    });
+    render(withQueryClientAndRouter(<GameHero game={game} />));
+    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+  });
+
+  it("ne rend PAS de sous-titre quand alternative_names est absent (legacy API)", () => {
+    // Régression : avant l'ajout d'alternative_names sur le serializer, le
+    // champ pouvait être absent du payload. Le composant ne doit pas crasher.
+    render(withQueryClientAndRouter(<GameHero game={buildGame({ name: "Cyberpunk 2077" })} />));
+    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+  });
 });
