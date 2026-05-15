@@ -191,26 +191,41 @@ export function TabAbout({ game }: TabAboutProps) {
               </View>
             </View>
           ) : null}
-
-          {/* --- Historical : section dédiée --- */}
-          {groupedAltNames.historical.length > 0 ? (
-            <View>
-              <Text className="mb-1.5 text-text-dim text-xs">Anciennement</Text>
-              <View className="gap-1.5">
-                {groupedAltNames.historical.map((alt) => (
-                  <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
-                    <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
-                    {alt.comment ? (
-                      <Text className="text-text-dim text-xs italic">{alt.comment}</Text>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            </View>
+{/* --- Historical : section dédiée --- */}
+{groupedAltNames.historical.length > 0 ? (
+  <View className="mb-4">
+    <Text className="mb-1.5 text-text-dim text-xs">Anciennement</Text>
+    <View className="gap-1.5">
+      {groupedAltNames.historical.map((alt) => (
+        <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+          <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+          {alt.comment ? (
+            <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
           ) : null}
         </View>
-      ) : null}
+      ))}
+    </View>
+  </View>
+) : null}
 
+{/* --- Others : autres noms alternatifs --- */}
+{groupedAltNames.others.length > 0 ? (
+  <View>
+    <Text className="mb-1.5 text-text-dim text-xs">Autres variantes</Text>
+    <View className="gap-1.5">
+      {groupedAltNames.others.map((alt) => (
+        <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+          <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+          {alt.comment ? (
+            <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  </View>
+) : null}
+</View>
+) : null}
       {game.children && game.children.length > 0 ? (
         <View className="mt-5">
           <Text className="mb-2 text-sm text-text-muted">DLC & extensions</Text>

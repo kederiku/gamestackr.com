@@ -76,18 +76,20 @@ describe("getOriginalName", () => {
 });
 
 describe("groupAlternativeNames", () => {
-  it("retourne 3 buckets vides quand l'input est undefined", () => {
+  it("retourne 4 buckets vides quand l'input est undefined", () => {
     const result = groupAlternativeNames(undefined);
     expect(result.aliases).toEqual([]);
     expect(result.localizations).toEqual([]);
     expect(result.historical).toEqual([]);
+    expect(result.others).toEqual([]);
   });
 
-  it("retourne 3 buckets vides quand l'input est null", () => {
+  it("retourne 4 buckets vides quand l'input est null", () => {
     expect(groupAlternativeNames(null)).toEqual({
       aliases: [],
       localizations: [],
       historical: [],
+      others: [],
     });
   });
 
@@ -123,6 +125,17 @@ describe("groupAlternativeNames", () => {
     expect(result.localizations).toHaveLength(0);
   });
 
+  it("classe OTHER dans others", () => {
+    const list: AlternativeName[] = [
+      { name: "Nom Marketing", kind: "OTHER", language: "", comment: "Edition limitée" },
+    ];
+    const result = groupAlternativeNames(list);
+    expect(result.others).toHaveLength(1);
+    expect(result.localizations).toHaveLength(0);
+    expect(result.aliases).toHaveLength(0);
+    expect(result.historical).toHaveLength(0);
+  });
+
   it("préserve l'ordre serveur à l'intérieur de chaque bucket", () => {
     const list: AlternativeName[] = [
       { name: "ZZZ", kind: "ALIAS", language: "", comment: "" },
@@ -134,8 +147,8 @@ describe("groupAlternativeNames", () => {
 });
 
 describe("hasAnyAlternativeName", () => {
-  it("retourne false si les 3 buckets sont vides", () => {
-    expect(hasAnyAlternativeName({ aliases: [], localizations: [], historical: [] })).toBe(
+  it("retourne false si les 4 buckets sont vides", () => {
+    expect(hasAnyAlternativeName({ aliases: [], localizations: [], historical: [], others: [] })).toBe(
       false,
     );
   });
@@ -143,13 +156,16 @@ describe("hasAnyAlternativeName", () => {
   it("retourne true dès qu'au moins un bucket contient une entrée", () => {
     const alias: AlternativeName = { name: "BG3", kind: "ALIAS", language: "", comment: "" };
     expect(
-      hasAnyAlternativeName({ aliases: [alias], localizations: [], historical: [] }),
+      hasAnyAlternativeName({ aliases: [alias], localizations: [], historical: [], others: [] }),
     ).toBe(true);
     expect(
-      hasAnyAlternativeName({ aliases: [], localizations: [alias], historical: [] }),
+      hasAnyAlternativeName({ aliases: [], localizations: [alias], historical: [], others: [] }),
     ).toBe(true);
     expect(
-      hasAnyAlternativeName({ aliases: [], localizations: [], historical: [alias] }),
+      hasAnyAlternativeName({ aliases: [], localizations: [], historical: [alias], others: [] }),
+    ).toBe(true);
+    expect(
+      hasAnyAlternativeName({ aliases: [], localizations: [], historical: [], others: [alias] }),
     ).toBe(true);
   });
 });

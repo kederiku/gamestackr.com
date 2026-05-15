@@ -197,25 +197,45 @@ export function TabAbout({ game }: TabAboutProps) {
 
           {/* --- Historical : section dédiée pour bien séparer la temporalité --- */}
           {groupedAltNames.historical.length > 0 ? (
-            <div>
+            <div className="mb-4">
               <h3 className="mb-1.5 text-text-dim text-xs">Anciennement</h3>
               <ul className="space-y-1.5">
                 {groupedAltNames.historical.map((alt) => (
                   <li
                     key={`${alt.kind}-${alt.language}-${alt.name}`}
-                    className="text-sm"
+                    className="flex flex-wrap items-baseline gap-x-2 text-sm"
                   >
                     <span className="font-medium text-text">« {alt.name} »</span>
                     {alt.comment ? (
-                      <span className="text-text-dim text-xs italic"> — {alt.comment}</span>
+                      <span className="text-text-dim text-xs italic">— {alt.comment}</span>
                     ) : null}
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-        </section>
-      ) : null}
+
+          {/* --- Others : autres noms alternatifs --- */}
+          {groupedAltNames.others.length > 0 ? (
+            <div>
+              <h3 className="mb-1.5 text-text-dim text-xs">Autres variantes</h3>
+              <ul className="space-y-1.5">
+                {groupedAltNames.others.map((alt) => (
+                  <li
+                    key={`${alt.kind}-${alt.language}-${alt.name}`}
+                    className="flex flex-wrap items-baseline gap-x-2 text-sm"
+                  >
+                    <span className="font-medium text-text">« {alt.name} »</span>
+                    {alt.comment ? (
+                      <span className="text-text-dim text-xs italic">— {alt.comment}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          </section>
+          ) : null}
 
       {game.children && game.children.length > 0 ? (
         <section>

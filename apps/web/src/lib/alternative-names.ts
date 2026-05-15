@@ -14,7 +14,8 @@ export type AlternativeNameKind =
   | "LOCALIZED"
   | "ROMANIZATION"
   | "ALIAS"
-  | "HISTORICAL";
+  | "HISTORICAL"
+  | "OTHER";
 
 export interface AlternativeName {
   name: string;
@@ -30,6 +31,7 @@ export const KIND_LABELS: Record<AlternativeNameKind, string> = {
   ROMANIZATION: "Romanisation",
   ALIAS: "Alias",
   HISTORICAL: "Ancien titre",
+  OTHER: "Nom alternatif",
 };
 
 /**
@@ -61,6 +63,7 @@ export function getOriginalName(
  *   guillemets typographiques pour les titres étrangers.
  * - `historical` (HISTORICAL) : anciens titres → section dédiée pour bien
  *   séparer la temporalité.
+ * - `others` (OTHER) : autres noms alternatifs.
  *
  * L'ordre interne préserve celui du serveur (Meta.ordering du modèle Django).
  */
@@ -68,6 +71,7 @@ export interface GroupedAlternativeNames {
   aliases: AlternativeName[];
   localizations: AlternativeName[];
   historical: AlternativeName[];
+  others: AlternativeName[];
 }
 
 export function groupAlternativeNames(
@@ -77,22 +81,25 @@ export function groupAlternativeNames(
     aliases: [],
     localizations: [],
     historical: [],
+    others: [],
   };
   if (!alternativeNames) return result;
   for (const alt of alternativeNames) {
     if (alt.kind === "ALIAS") result.aliases.push(alt);
     else if (alt.kind === "HISTORICAL") result.historical.push(alt);
+    else if (alt.kind === "OTHER") result.others.push(alt);
     else result.localizations.push(alt); // ORIGINAL / LOCALIZED / ROMANIZATION
   }
   return result;
 }
 
-/** True si au moins une des 3 catégories contient quelque chose. Permet de
+/** True si au moins une des 4 catégories contient quelque chose. Permet de
  * masquer toute la section « Aussi connu sous » d'un coup. */
 export function hasAnyAlternativeName(grouped: GroupedAlternativeNames): boolean {
   return (
     grouped.aliases.length > 0 ||
     grouped.localizations.length > 0 ||
-    grouped.historical.length > 0
+    grouped.historical.length > 0 ||
+    grouped.others.length > 0
   );
 }
