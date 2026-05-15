@@ -32,6 +32,7 @@ from catalogs.models import (
     GameAgeRating,
     GameAlternativeName,
     GameCompany,
+    GameExternalLink,
     GameRelease,
     Genre,
     Platform,
@@ -50,6 +51,7 @@ from ._games_data import (
     COMPANIES_DATA,
     CONTENT_DESCRIPTORS_DATA,
     CREATORS_DATA,
+    EXTERNAL_LINKS_OVERRIDES,
     GAMES,
     GENRE_NAMES,
     PLATFORMS_DATA,
@@ -366,6 +368,62 @@ class Command(BaseCommand):
                 "Les genres, companies, platforms et ratings ne sont jamais supprimés."
             ),
         )
+
+    def _seed_external_links(self, games_by_slug: dict) -> int:
+        """Crée les `GameExternalLink` pour chaque jeu.
+
+        Stratégie :
+        - **Wikipedia FR** : URL générée depuis le `name` (espaces → '_',
+          encodage URL). Peut 404 si l'article n'existe pas avec ce titre
+          exact mais c'est OK pour du seed démo.
+        - **IGDB** : URL générée depuis le `slug` Django, qui est très proche
+          du slug IGDB pour la majorité des jeux populaires.
+        - **Overrides manuels** (Steam, GOG, OFFICIAL...) : récupérés depuis
+          `EXTERNAL_LINKS_OVERRIDES` (dict slug → list[{kind, url}]) pour
+          les jeux dont on connaît les vraies URLs.
+
+        Idempotent via `get_or_create` sur `(game, kind)` (unique constraint
+        au niveau modèle). Retourne le nombre de liens créés (nouveaux)."""
+        from urllib.parse import quote
+
+        n_created = 0
+        for slug, game in games_by_slug.items():
+            # 1. Wikipedia FR auto. Wikipedia accepte les espaces sous forme
+            # d'underscore et la plupart des chars spéciaux non-encodés —
+            # mais on encode quand même via quote(safe="_:-,()") pour les
+            # accents/non-ASCII (Pokémon, Wiedźmin, etc.).
+            wiki_title = game.name.replace(" ", "_")
+            wiki_url = f"https://fr.wikipedia.org/wiki/{quote(wiki_title, safe='_:-,()')}"
+            _, was_created = GameExternalLink.objects.get_or_create(
+                game=game,
+                kind=GameExternalLink.Kind.WIKIPEDIA,
+                defaults={"url": wiki_url},
+            )
+            if was_created:
+                n_created += 1
+
+            # 2. IGDB auto depuis le slug (les slugs IGDB sont alignés sur
+            # les nôtres pour la grande majorité des jeux populaires).
+            igdb_url = f"https://www.igdb.com/games/{slug}"
+            _, was_created = GameExternalLink.objects.get_or_create(
+                game=game,
+                kind=GameExternalLink.Kind.IGDB,
+                defaults={"url": igdb_url},
+            )
+            if was_created:
+                n_created += 1
+
+            # 3. Overrides manuels (Steam, GOG, OFFICIAL...) si dans le dict.
+            for override in EXTERNAL_LINKS_OVERRIDES.get(slug, []):
+                _, was_created = GameExternalLink.objects.get_or_create(
+                    game=game,
+                    kind=override["kind"],
+                    defaults={"url": override["url"]},
+                )
+                if was_created:
+                    n_created += 1
+
+        return n_created
 
     def _seed_streaming(self, games_by_slug: dict) -> tuple[int, int, int]:
         """Crée les creators YouTube fictifs + 1-5 playlists pour 80% des jeux.
@@ -798,6 +856,16 @@ class Command(BaseCommand):
             if was_created:
                 n_alt_names += 1
         self.stdout.write(f"→ {n_alt_names} noms alternatifs créés")
+
+        # 8ter. GameExternalLink : pour CHAQUE jeu seedé, génère 2 liens
+        # automatiques (Wikipedia FR + IGDB) à partir du `name` / `slug`.
+        # Les URLs Wikipedia peuvent 404 sur certains jeux (article inexistant
+        # ou titre différent) mais c'est acceptable pour du seed démo —
+        # l'admin pourra corriger via l'inline ensuite. Pour les jeux phares
+        # listés dans EXTERNAL_LINKS_OVERRIDES, on crée en plus les liens
+        # Steam/GOG/officiel avec leurs vraies URLs.
+        n_ext_links = self._seed_external_links(games_by_slug)
+        self.stdout.write(f"→ {n_ext_links} liens externes créés")
 
         # 9. Streaming : creators + playlists + videos pour 80% des jeux.
         n_creators_new, n_playlists_new, n_videos_new = self._seed_streaming(games_by_slug)

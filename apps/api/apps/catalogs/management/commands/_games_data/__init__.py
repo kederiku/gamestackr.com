@@ -5,6 +5,7 @@ après le split en sous-fichiers par catégorie."""
 
 from .alternative_names import ALTERNATIVE_NAMES_DATA
 from .companies import COMPANIES_DATA
+from .external_links import EXTERNAL_LINKS_OVERRIDES
 from .games import GAMES
 from .platforms import PLATFORMS_DATA
 from .ratings import AGE_RATINGS_DATA, CONTENT_DESCRIPTORS_DATA
@@ -17,6 +18,7 @@ __all__ = [
     "COMPANIES_DATA",
     "CONTENT_DESCRIPTORS_DATA",
     "CREATORS_DATA",
+    "EXTERNAL_LINKS_OVERRIDES",
     "GAMES",
     "GENRE_NAMES",
     "PLATFORMS_DATA",
