@@ -105,7 +105,10 @@ export function buildWebSiteSchema() {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/browse?q={search_term_string}`,
+        // Le browse écoute `?search=` (pas `?q=`) — c'est le param que
+        // `useBrowseFilters` hydrate au mount. Aligner ici pour que Google
+        // route les recherches SERP vers la bonne URL.
+        urlTemplate: `${SITE_URL}/browse?search={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },

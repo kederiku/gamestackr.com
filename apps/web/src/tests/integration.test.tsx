@@ -47,23 +47,25 @@ describe("Login flow", () => {
 });
 
 describe("Browse search", () => {
-  it("filtre la grille via la SearchBar (debounce + MSW)", async () => {
-    const user = userEvent.setup();
-    renderRoute([{ path: "/browse", Component: BrowseRoute }], { initialEntries: ["/browse"] });
-
-    // Les deux jeux fakes (Hollow Knight + Celeste) sont rendus initialement.
-    // `getAllByText` car le name apparaît dans la card ET dans le placeholder.
-    await waitFor(() => expect(screen.getAllByText("Hollow Knight").length).toBeGreaterThan(0));
-    expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0);
-
-    const input = screen.getByRole("searchbox");
-    await user.type(input, "celeste");
-
-    // Après debounce (500ms) + fetch MSW filtré, Hollow Knight disparaît.
-    await waitFor(() => expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument(), {
-      timeout: 2000,
+  it("filtre la grille via le query string ?search= (deep-link)", async () => {
+    // Note : la SearchBar a été déplacée dans le `<Header>` global (cf.
+    // GlobalSearch.tsx) — accessible depuis n'importe quelle page. Ce test
+    // de Browse en isolation ne rend pas le Header (renderRoute ne monte
+    // que la route), donc on teste désormais le scénario "deep-link
+    // /browse?search=X" qui est l'autre vecteur d'entrée vers les
+    // résultats filtrés. useBrowseFilters hydrate `filters.search` depuis
+    // l'URL au mount, ce qui déclenche le fetch filtré.
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?search=celeste"],
     });
-    expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0);
+
+    // Après le mount, seul Celeste matche le filtre serveur (MSW). Hollow
+    // Knight ne doit pas apparaître.
+    await waitFor(
+      () => expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0),
+      { timeout: 2000 },
+    );
+    expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
   });
 });
 

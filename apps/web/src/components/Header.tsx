@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useLogout, useMe } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { Avatar } from "./Avatar";
+import { GlobalSearch } from "./GlobalSearch";
 import { Skeleton } from "./Skeleton";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -48,17 +49,19 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-bg-divider border-b bg-bg/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Logo */}
-        <NavLink to="/" className="flex items-center gap-2">
+        <NavLink to="/" className="flex shrink-0 items-center gap-2">
           <Gamepad2 size={22} className="text-accent-to" strokeWidth={2.2} />
-          <span className="bg-gradient-to-r from-accent-from to-accent-to bg-clip-text font-bold text-lg text-transparent">
+          {/* Texte logo caché en très petit viewport pour laisser de l'air à
+              la searchbar — l'icône suffit à identifier la marque. */}
+          <span className="hidden bg-gradient-to-r from-accent-from to-accent-to bg-clip-text font-bold text-lg text-transparent sm:inline">
             Gamestackr
           </span>
         </NavLink>
 
-        {/* Desktop nav */}
-        <nav className="hidden items-center gap-6 md:flex">
+        {/* Desktop nav — entre logo et search, prend juste sa largeur naturelle. */}
+        <nav className="hidden shrink-0 items-center gap-6 md:flex">
           {NAV_LINKS.map((link) => (
             <NavLink
               key={link.to}
@@ -76,8 +79,13 @@ export function Header() {
           ))}
         </nav>
 
+        {/* GlobalSearch : prend tout l'espace restant entre la nav et les
+            actions à droite. flex-1 + max-w sur desktop pour ne pas
+            s'étirer démesurément sur grand écran. */}
+        <GlobalSearch className="min-w-0 flex-1 lg:max-w-md" />
+
         {/* Right side */}
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <ThemeToggle />
           {/* Avatar dropdown (desktop) */}
           {isUserLoading ? (
