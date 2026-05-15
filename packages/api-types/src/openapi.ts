@@ -883,6 +883,15 @@ export interface components {
             macro_region: components["schemas"]["MacroRegionEnum"];
             readonly flag: string | null;
         };
+        /**
+         * @description Forme principale d'un creator.
+         *
+         *     Quand le viewset annote les stats (action `retrieve`), les 4 champs
+         *     `playlists_count`, `videos_count`, `total_duration_seconds` et
+         *     `unique_games_count` sont exposés. Sur les autres actions (nested dans
+         *     PlaylistSerializer, list), ils sont `null` — le frontend doit fallback
+         *     proprement (ex: cacher la meta line).
+         */
         Creator: {
             readonly id: number;
             name: string;
@@ -891,6 +900,10 @@ export interface components {
             channel_url: string;
             /** Format: uri */
             avatar_url?: string;
+            readonly playlists_count: number | null;
+            readonly videos_count: number | null;
+            readonly total_duration_seconds: number | null;
+            readonly unique_games_count: number | null;
         };
         Franchise: {
             readonly id: number;
