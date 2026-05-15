@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
@@ -18,6 +18,7 @@ import { SectionVersions } from "@/components/game-detail/SectionVersions";
 import { StructuredData } from "@/components/StructuredData";
 import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
 export default function GameDetailRoute() {
   const { slug } = useParams<{ slug: string }>();
@@ -33,6 +34,14 @@ export default function GameDetailRoute() {
     ogImage: heroAsset?.image,
     ogType: "article",
   });
+
+  // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
+  // dès que les données sont chargées. Lecture côté Browse pour afficher
+  // la row en haut. Dédoublonné par slug + capé à 10 entries + TTL 7 jours.
+  const { add: addRecentlyViewed } = useRecentlyViewed();
+  useEffect(() => {
+    if (game) addRecentlyViewed(game);
+  }, [game, addRecentlyViewed]);
 
   // Sections rendues simultanément dans le DOM (plus de "tabs" cachés).
   // L'ordre dépend de la catégorie :

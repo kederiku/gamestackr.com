@@ -1,19 +1,29 @@
 import { requireSlug } from "@gamestackr/api-client";
 import { SearchX, SlidersHorizontal } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGamesInfinite } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
+import { GameCardList } from "@/components/browse/GameCardList";
+import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
+import { RecentlyViewedRow } from "@/components/browse/RecentlyViewedRow";
 import { SortMenu } from "@/components/browse/SortMenu";
+import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
+import {
+  type BrowseViewMode,
+  ViewModeToggle,
+} from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { SearchBar } from "@/components/SearchBar";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
+
+const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
 
 export default function BrowseRoute() {
   useDocumentMeta({
@@ -23,6 +33,23 @@ export default function BrowseRoute() {
 
   const filters = useBrowseFilters();
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  // Mode d'affichage (grille vs liste). Préférence UI persistée en
+  // localStorage — pas un filtre URL (ne fait pas partie du deep-link).
+  const [viewMode, setViewMode] = useState<BrowseViewMode>(() => {
+    if (typeof window === "undefined") return "grid";
+    return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list" ? "list" : "grid";
+  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+  }, [viewMode]);
+
+  // "Vous regardiez" — affiché uniquement si historique récent ET aucun
+  // filtre actif (sinon ça parasite les résultats filtrés).
+  const { items: recentlyViewed } = useRecentlyViewed();
+  const showRecentlyViewed =
+    recentlyViewed.length > 0 && !filters.hasActiveFilters;
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
     filters.filters,
@@ -55,24 +82,51 @@ export default function BrowseRoute() {
           title="Aucun jeu trouvé"
           description={
             filters.hasActiveFilters
-              ? "Essayez avec d'autres mots-clés ou retirez des filtres."
+              ? "Aucun jeu ne correspond à vos critères. Essayez de retirer un ou plusieurs filtres pour élargir les résultats."
               : "Le catalogue est vide pour l'instant."
+          }
+          action={
+            filters.hasActiveFilters ? (
+              <div className="flex flex-col items-center gap-3">
+                {/* Affiche les filtres actifs en pills cliquables :
+                 *  l'utilisateur peut retirer chirurgicalement le filtre
+                 *  qu'il pense être trop restrictif sans tout effacer. */}
+                <ActiveFiltersBar filters={filters} />
+                <button
+                  type="button"
+                  onClick={filters.clearAll}
+                  className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
+                >
+                  Effacer tous les filtres
+                </button>
+              </div>
+            ) : null
           }
         />
       );
     }
     return (
       <>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {games.map((game) => (
-            <GameCardGrid
-              key={game.id}
-              slug={requireSlug(game)}
-              name={game.name}
-              assets={game.assets}
-            />
-          ))}
-        </div>
+        {viewMode === "grid" ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {games.map((game) => (
+              <GameCardGrid
+                key={game.id}
+                slug={requireSlug(game)}
+                name={game.name}
+                assets={game.assets}
+              />
+            ))}
+          </div>
+        ) : (
+          // Mode liste : 1 colonne, cards horizontales avec plus de méta
+          // visible (année, genres, plateformes). Adapté au scan rapide.
+          <div className="flex flex-col gap-2">
+            {games.map((game) => (
+              <GameCardList key={game.id} game={game} />
+            ))}
+          </div>
+        )}
         <div
           ref={sentinelRef}
           role="status"
@@ -91,50 +145,60 @@ export default function BrowseRoute() {
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
-      {/* Titre Explorer : volontairement discret + scroll-away. Le sticky
-          header en dessous prend le relais une fois ce bloc dépassé. */}
-      <div className="px-4 pt-6 pb-2 sm:px-6 lg:px-8">
-        <h1 className="font-semibold text-text text-xl">Explorer</h1>
-      </div>
+      {/* Header éditorial : titre + sous-titre de positionnement. Scroll-
+          away — la sticky bar en dessous prend le relais une fois ce bloc
+          dépassé. Le sous-titre donne du contexte avant d'arriver sur la
+          grille (qui peut paraître brute sans intro). */}
+      <header className="px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+        <h1 className="font-semibold text-text text-2xl tracking-tight sm:text-3xl">
+          Explorer
+        </h1>
+        <p className="mt-2 max-w-prose text-sm text-text-muted sm:text-base">
+          Le catalogue complet de gamestackr : jeux, extensions, remakes et
+          compilations. Filtre par genre, plateforme, franchise — chaque
+          fiche regroupe les Let's Play de creators YouTube.
+        </p>
+      </header>
 
-      {/* Sticky : SearchBar + (count + pills) + actions de tri/filtres.
-          bg-bg/95 + backdrop-blur masque le contenu qui passe dessous au
-          scroll, border-bottom n'apparaît visuellement qu'une fois "collé".
-          `top-14` (56px) cale la sticky JUSTE sous le `<Header>` global
-          (h-14, sticky top-0 z-30). Sans ce décalage, la sticky passerait
-          derrière le Header au scroll → SearchBar disparaît visuellement. */}
+      {/* Sticky : actions (filtres mobile + tri) + count + pills filtres
+          actifs. La recherche a été déplacée dans le `<Header>` global
+          (GlobalSearch) — accessible depuis n'importe quelle page de l'app,
+          plus juste le browse. Le `?search=` reste dans l'URL et hydrate
+          `filters.search` au mount via useBrowseFilters. */}
       <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
-        {/* Row 1 : SearchBar + boutons. SearchBar prend l'espace restant. */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <SearchBar
-            value={filters.search}
-            onChange={filters.setSearch}
-            placeholder="Rechercher un jeu"
-            className="flex-1"
-          />
-          {/* Bouton "Filtres" mobile/tablet (lg:hidden) — desktop a la
-              sidebar permanente, pas besoin du bouton. */}
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="flex h-12 items-center gap-1.5 rounded-pill bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
-          >
-            <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-            <span className="hidden sm:inline">Filtres</span>
-          </button>
-          <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
-        </div>
-
-        {/* Row 2 : count + filtres actifs inline. Toujours rendu (count
-            visible même quand pas de filtres). flex-wrap pour gérer
-            beaucoup de pills sans pousser le count hors écran. */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="shrink-0 text-sm text-text-muted">
+        {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
+        <div className="flex items-center justify-between gap-3">
+          <p className="shrink-0 text-sm text-text-muted tabular-nums">
             {games.length} jeu{games.length > 1 ? "x" : ""}
             {hasNextPage ? "+" : ""}
           </p>
-          {filters.hasActiveFilters ? <ActiveFiltersBar filters={filters} /> : null}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* "Surprends-moi" : pick un jeu random parmi les résultats
+                actuels (potentiellement filtrés). Donne envie d'explorer
+                quand on n'a pas d'idée précise en tête. */}
+            <SurpriseMeButton games={games} />
+            {/* Toggle vue grille/liste — préférence persistée. */}
+            <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+            {/* Bouton "Filtres" mobile/tablet (lg:hidden) — desktop a la
+                sidebar permanente, pas besoin du bouton. */}
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className="flex h-10 items-center gap-1.5 rounded-pill bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
+            >
+              <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="hidden sm:inline">Filtres</span>
+            </button>
+            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+          </div>
         </div>
+
+        {/* Row 2 : pills filtres actifs (seulement si applicable). */}
+        {filters.hasActiveFilters ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <ActiveFiltersBar filters={filters} />
+          </div>
+        ) : null}
       </div>
 
       {/* Layout desktop : sidebar permanente à gauche + grille à droite.
@@ -150,11 +214,23 @@ export default function BrowseRoute() {
         >
           <FilterSidebar filters={filters} />
         </aside>
-        <div className="min-w-0 flex-1">{renderResults()}</div>
+        <div className="min-w-0 flex-1">
+          {showRecentlyViewed ? <RecentlyViewedRow items={recentlyViewed} /> : null}
+          {renderResults()}
+        </div>
       </div>
 
       {/* Bottom-sheet mobile (s'auto-cache sur lg+). */}
       <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
+
+      {/* Mobile bottom sticky bar : visible après ~240px de scroll, donne
+       *  accès au compteur et au bouton Filtres sans devoir remonter en
+       *  haut de la page. Hidden md+ (la sticky bar du haut suffit). */}
+      <MobileBottomBar
+        count={games.length}
+        hasMore={hasNextPage}
+        onOpenFilters={() => setSheetOpen(true)}
+      />
     </div>
   );
 }
