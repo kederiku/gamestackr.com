@@ -636,6 +636,10 @@ export interface paths {
          *     Permet aux clients de consommer une playlist longue (200+ épisodes)
          *     sans charger toute la liste d'un coup. Utilise la pagination par défaut
          *     de DRF (PageNumberPagination, PAGE_SIZE=20).
+         *
+         *     Cascade visibilité : on filtre par `playlist__is_visible=True` pour
+         *     garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
+         *     client pourrait deviner l'id playlist et consulter ses vidéos).
          */
         get: operations["playlists_videos_retrieve"];
         put?: never;
@@ -934,11 +938,21 @@ export interface components {
          */
         GameAlternativeName: {
             name: string;
-            kind: components["schemas"]["KindEnum"];
+            kind: components["schemas"]["GameAlternativeNameKindEnum"];
             language?: string;
             /** @description Note libre, ex: « Sortie japonaise originale », « Acronyme communautaire » */
             comment?: string;
         };
+        /**
+         * @description * `ORIGINAL` - Nom original
+         *     * `LOCALIZED` - Nom localisé
+         *     * `ROMANIZATION` - Romanisation
+         *     * `ALIAS` - Acronyme / Alias
+         *     * `HISTORICAL` - Ancien titre
+         *     * `OTHER` - Nom alternatif
+         * @enum {string}
+         */
+        GameAlternativeNameKindEnum: "ORIGINAL" | "LOCALIZED" | "ROMANIZATION" | "ALIAS" | "HISTORICAL" | "OTHER";
         /** @description Imbrication Company+rôle pour la fiche Game (detail). */
         GameCompanyNested: {
             role: components["schemas"]["RoleEnum"];
@@ -965,12 +979,39 @@ export interface components {
             readonly included_games: components["schemas"]["GameMini"][];
             readonly part_of_collections: components["schemas"]["GameMini"][];
             readonly alternative_names: components["schemas"]["GameAlternativeName"][];
+            readonly external_links: components["schemas"]["GameExternalLink"][];
             readonly playlists_count: number;
+            readonly total_playlists_duration_seconds: number | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description Lien externe d'un jeu (Steam, Epic, Wikipedia, IGDB...). Optionnel —
+         *     un jeu peut avoir 0 ou plusieurs liens. Le frontend liste ces liens dans
+         *     la sidebar méta de la fiche jeu avec une icône par `kind`.
+         */
+        GameExternalLink: {
+            readonly id: number;
+            kind: components["schemas"]["GameExternalLinkKindEnum"];
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description * `STEAM` - Steam
+         *     * `EPIC` - Epic Games Store
+         *     * `GOG` - GOG
+         *     * `NINTENDO` - Nintendo eShop
+         *     * `PLAYSTATION` - PlayStation Store
+         *     * `XBOX` - Xbox / Microsoft Store
+         *     * `WIKIPEDIA` - Wikipédia
+         *     * `IGDB` - IGDB
+         *     * `OFFICIAL` - Site officiel
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        GameExternalLinkKindEnum: "STEAM" | "EPIC" | "GOG" | "NINTENDO" | "PLAYSTATION" | "XBOX" | "WIKIPEDIA" | "IGDB" | "OFFICIAL" | "OTHER";
         /**
          * @description Forme compacte pour parent_game / children / included_games /
          *     part_of_collections.
@@ -1041,15 +1082,6 @@ export interface components {
             description?: string;
             readonly games_count: number;
         };
-        /**
-         * @description * `ORIGINAL` - Nom original
-         *     * `LOCALIZED` - Nom localisé
-         *     * `ROMANIZATION` - Romanisation
-         *     * `ALIAS` - Acronyme / Alias
-         *     * `HISTORICAL` - Ancien titre
-         * @enum {string}
-         */
-        KindEnum: "ORIGINAL" | "LOCALIZED" | "ROMANIZATION" | "ALIAS" | "HISTORICAL";
         /**
          * @description * `EUROPE` - Europe
          *     * `NORTH_AMERICA` - Amérique du Nord
