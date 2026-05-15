@@ -116,11 +116,16 @@ interface CheckboxRowProps {
 function CheckboxRow({ name, checked, onToggle }: CheckboxRowProps) {
   return (
     <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-2 pl-1.5 transition-colors hover:bg-bg-chip/60">
-      <input type="checkbox" checked={checked} onChange={onToggle} className="sr-only" />
+      {/* `peer` + `sr-only` : la checkbox native reste accessible clavier
+       *  (Tab focus, Space toggle) mais invisible. Le faux checkbox visuel
+       *  juste après expose `peer-focus-visible:` pour afficher un ring
+       *  quand l'input est focus au clavier — sinon le focus serait
+       *  invisible sur les éléments sr-only. */}
+      <input type="checkbox" checked={checked} onChange={onToggle} className="peer sr-only" />
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors",
+          "flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent-to/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg",
           checked
             ? "border-transparent bg-gradient-to-br from-accent-from to-accent-to"
             : "border-text-muted/40 bg-transparent",
