@@ -20,6 +20,19 @@ Object.defineProperty(globalThis, "IntersectionObserver", {
   value: MockIntersectionObserver,
 });
 
+// JSDOM ne fournit pas non plus ResizeObserver. Utilisé par GameHero pour
+// détecter si la description est clampée (scrollHeight > clientHeight).
+class MockResizeObserver {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+}
+Object.defineProperty(globalThis, "ResizeObserver", {
+  writable: true,
+  configurable: true,
+  value: MockResizeObserver,
+});
+
 // JSDOM expose un objet `localStorage` mais pas toujours avec ses méthodes
 // au moment où les modules globaux se chargent (notre theme-store lit
 // localStorage à l'import pour initialiser la valeur). Stub explicite en
