@@ -14,6 +14,7 @@ from .models import (
     GameAgeRating,
     GameAlternativeName,
     GameCompany,
+    GameExternalLink,
     GameRelease,
     Genre,
     Platform,
@@ -523,6 +524,16 @@ class GameListSerializer(serializers.ModelSerializer):
         return sorted(seen.values())
 
 
+class GameExternalLinkSerializer(serializers.ModelSerializer):
+    """Lien externe d'un jeu (Steam, Epic, Wikipedia, IGDB...). Optionnel —
+    un jeu peut avoir 0 ou plusieurs liens. Le frontend liste ces liens dans
+    la sidebar méta de la fiche jeu avec une icône par `kind`."""
+
+    class Meta:
+        model = GameExternalLink
+        fields = ("id", "kind", "url")
+
+
 class GameDetailSerializer(serializers.ModelSerializer):
     """Forme complète pour /v1/games/{slug}/."""
 
@@ -538,10 +549,18 @@ class GameDetailSerializer(serializers.ModelSerializer):
     included_games = GameMiniSerializer(many=True, read_only=True)
     part_of_collections = GameMiniSerializer(many=True, read_only=True)
     alternative_names = GameAlternativeNameSerializer(many=True, read_only=True)
+    external_links = GameExternalLinkSerializer(many=True, read_only=True)
     # Annoté côté view (Count("playlists", distinct=True)). Permet au
     # frontend de masquer le tab Playlists d'une collection sans playlist
     # propre sans round-trip supplémentaire.
     playlists_count = serializers.IntegerField(read_only=True)
+    # Annoté côté view (Subquery Sum sur les videos des playlists visibles).
+    # Permet au frontend d'afficher une durée totale/moyenne dans la meta line
+    # du hero sans avoir à fetch les playlists complètes. None si pas de
+    # playlists visibles attachées.
+    total_playlists_duration_seconds = serializers.IntegerField(
+        read_only=True, allow_null=True,
+    )
 
     class Meta:
         model = Game
@@ -565,7 +584,9 @@ class GameDetailSerializer(serializers.ModelSerializer):
             "included_games",
             "part_of_collections",
             "alternative_names",
+            "external_links",
             "playlists_count",
+            "total_playlists_duration_seconds",
             "created_at",
             "updated_at",
         )

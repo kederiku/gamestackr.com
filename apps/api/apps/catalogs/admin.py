@@ -34,6 +34,7 @@ from .models import (
     Game,
     GameAgeRating,
     GameAlternativeName,
+    GameExternalLink,
     GameCompany,
     GameRelease,
     Genre,
@@ -104,6 +105,13 @@ class ReleaseAssetInline(ExtraOnCreateOnlyInline, TabularInline):
 class GameAlternativeNameInline(ExtraOnCreateOnlyInline, TabularInline):
     model = GameAlternativeName
     fields = ("kind", "language", "name", "comment")
+    show_change_link = True
+    tab = True
+
+
+class GameExternalLinkInline(ExtraOnCreateOnlyInline, TabularInline):
+    model = GameExternalLink
+    fields = ("kind", "url")
     show_change_link = True
     tab = True
 
@@ -192,6 +200,7 @@ class GameAdmin(UpdatedAtOrderingMixin, HistoryReadabilityMixin, SimpleHistoryAd
         GameReleaseInline,
         GameAgeRatingInline,
         GameAlternativeNameInline,
+        GameExternalLinkInline,
     )
     readonly_fields = ("created_at", "updated_at")
     save_on_top = True

@@ -14,12 +14,13 @@ from catalogs.models import (
     Game,
     GameAgeRating,
     GameCompany,
+    GameExternalLink,
     GameRelease,
     Platform,
     RegionGroup,
 )
 from django.db import IntegrityError
-from streaming.models import Creator, Playlist
+from streaming.models import Creator, Playlist, Video
 
 # ---------------------------------------------------------------------------
 # Models
@@ -295,6 +296,63 @@ class TestGameCollectionEndpoints:
         Playlist.objects.create(name="B", creator=creator, game=game_elden_ring)
         response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
         assert response.json()["playlists_count"] == 2
+
+    def test_detail_exposes_external_links(self, api_client, game_elden_ring):
+        GameExternalLink.objects.create(
+            game=game_elden_ring,
+            kind=GameExternalLink.Kind.STEAM,
+            url="https://store.steampowered.com/app/1245620/",
+        )
+        GameExternalLink.objects.create(
+            game=game_elden_ring,
+            kind=GameExternalLink.Kind.WIKIPEDIA,
+            url="https://fr.wikipedia.org/wiki/Elden_Ring",
+        )
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        body = response.json()
+        kinds = sorted(link["kind"] for link in body["external_links"])
+        assert kinds == ["STEAM", "WIKIPEDIA"]
+
+    def test_detail_external_links_empty_by_default(self, api_client, game_elden_ring):
+        # Champ optionnel : pas de lien externe seedé = liste vide (jamais
+        # `null` côté API, le front peut itérer directement sans check).
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        assert response.json()["external_links"] == []
+
+    def test_detail_total_playlists_duration_seconds(self, api_client, game_elden_ring):
+        creator = Creator.objects.create(name="C1", channel_url="https://yt/c1")
+        p1 = Playlist.objects.create(name="P1", creator=creator, game=game_elden_ring)
+        p2 = Playlist.objects.create(name="P2", creator=creator, game=game_elden_ring)
+        # P1 : 2 vidéos = 1800 + 1200 = 3000s
+        Video.objects.create(playlist=p1, youtube_id="vid1", title="V1", duration_seconds=1800)
+        Video.objects.create(playlist=p1, youtube_id="vid2", title="V2", duration_seconds=1200)
+        # P2 : 1 vidéo = 600s
+        Video.objects.create(playlist=p2, youtube_id="vid3", title="V3", duration_seconds=600)
+        # Total attendu : 3000 + 600 = 3600s (= 1h)
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        assert response.json()["total_playlists_duration_seconds"] == 3600
+
+    def test_detail_duration_excludes_invisible_playlists(self, api_client, game_elden_ring):
+        # Cohérence avec playlists_count : on n'agrège que les playlists
+        # is_visible=True (ne pas compter du contenu masqué dans la durée).
+        creator = Creator.objects.create(name="C", channel_url="https://yt/c")
+        visible = Playlist.objects.create(
+            name="V", creator=creator, game=game_elden_ring, is_visible=True,
+        )
+        hidden = Playlist.objects.create(
+            name="H", creator=creator, game=game_elden_ring, is_visible=False,
+        )
+        Video.objects.create(playlist=visible, youtube_id="v1", title="V1", duration_seconds=900)
+        Video.objects.create(playlist=hidden, youtube_id="h1", title="H1", duration_seconds=999)
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        # Seule la playlist visible compte → 900s, pas 1899s.
+        assert response.json()["total_playlists_duration_seconds"] == 900
+
+    def test_detail_duration_null_when_no_playlists(self, api_client, game_elden_ring):
+        # Pas de playlist visible attachée → null (le front fallback à ne rien
+        # afficher dans la meta line du hero).
+        response = api_client.get(f"/v1/games/{game_elden_ring.slug}/")
+        assert response.json()["total_playlists_duration_seconds"] is None
 
     def test_empty_collection_visible_in_list(self, api_client):
         # Une COLLECTION sans playlist propre doit rester dans le browse :

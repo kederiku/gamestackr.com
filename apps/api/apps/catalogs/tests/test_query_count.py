@@ -36,15 +36,17 @@ def test_detail_query_count_bounded(api_client, witcher_with_multi_country_relea
     """`/v1/games/<slug>/` : la fiche détail ne doit pas exploser en queries
     quand il y a plusieurs releases avec countries. Avant fix : ~10+ queries
     (1 par release.countries.values_list + 3 aggregates `_instance_last_updated`).
-    Après fix : prefetch + in-memory aggregates → borne ~15 queries (incl.
-    relations annexes : genres / franchises / tags / assets / companies / age_ratings).
+    Après fix : prefetch + in-memory aggregates → borne ~19 queries (incl.
+    relations annexes : genres / franchises / tags / assets / companies /
+    age_ratings / alternative_names / external_links + 1 subquery agrégat
+    duration).
     """
     with CaptureQueriesContext(connection) as ctx:
         response = api_client.get("/v1/games/the-witcher-3/")
     assert response.status_code == 200
     # Borne large pour absorber les variations Django/middleware mais détecte
     # une régression majeure (>3x ce nombre = quelqu'un a cassé un prefetch).
-    assert len(ctx.captured_queries) <= 18, (
+    assert len(ctx.captured_queries) <= 20, (
         f"Trop de queries pour le detail game : {len(ctx.captured_queries)}. "
         f"Probable régression sur prefetch ou aggregates. Queries:\n"
         + "\n".join(q["sql"][:120] for q in ctx.captured_queries)

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from django.db.models import Count, Max, Min, Q, QuerySet
+from django.db.models import Count, IntegerField, Max, Min, OuterRef, Q, QuerySet, Subquery, Sum
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
@@ -142,6 +142,19 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # On adapte le prefetch au cas d'usage : la liste n'a pas besoin de
         # franchises/tags/companies/age_ratings (pas exposés par GameListSerializer).
         if self.action == "retrieve":
+            # Subquery : total des durations videos pour les playlists visibles
+            # du jeu (group by game). Passe par un sous-requête plutôt qu'un
+            # annotate avec JOIN direct sur `playlists__videos__duration_seconds`
+            # pour éviter le produit cartésien avec les autres annotates
+            # (notamment `playlists_count` distinct=True) — JOIN multiples
+            # gonflent les compteurs et faussent les sommes.
+            playlist_total_duration_subquery = (
+                Playlist.objects
+                .filter(game_id=OuterRef("pk"), is_visible=True)
+                .values("game_id")
+                .annotate(total=Sum("videos__duration_seconds"))
+                .values("total")
+            )
             return (
                 Game.objects.select_related("parent_game")
                 .prefetch_related(
@@ -166,6 +179,9 @@ class GameViewSet(_ReadOnlySlugViewSet):
                     # Liste des noms alternatifs (original, traductions, alias…)
                     # pour le sous-titre H1 et la section « À propos ».
                     "alternative_names",
+                    # Liens externes (Steam/Epic/Wikipedia/IGDB...) optionnels
+                    # rendus dans la sidebar méta de la fiche jeu.
+                    "external_links",
                 )
                 # Compte les playlists VISIBLES uniquement (cohérence avec le
                 # filtrage côté PlaylistViewSet qui masque les is_visible=False).
@@ -174,7 +190,14 @@ class GameViewSet(_ReadOnlySlugViewSet):
                 .annotate(
                     playlists_count=Count(
                         "playlists", filter=Q(playlists__is_visible=True), distinct=True
-                    )
+                    ),
+                    # Total cumulé des durations videos des playlists visibles.
+                    # `None` si aucune playlist visible (le front fallback à ne
+                    # rien afficher dans la meta line du hero).
+                    total_playlists_duration_seconds=Subquery(
+                        playlist_total_duration_subquery,
+                        output_field=IntegerField(),
+                    ),
                 )
             )
         # Liste : on cache les non-MAIN_GAME orphelins (= DLC/expansion/remake

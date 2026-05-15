@@ -951,3 +951,52 @@ class ReleaseAsset(_AbstractImageAsset):
 
     def __str__(self) -> str:
         return f"{self.release} — {self.get_type_display()} ({self.order})"
+
+
+class GameExternalLink(TimeStampedModel):
+    """Lien externe optionnel d'un jeu vers une boutique, un référencement
+    ou une page éditoriale (Steam, Epic, Wikipedia, IGDB, etc.).
+
+    Le rendu front (sidebar méta de la fiche jeu) liste ces liens groupés par
+    `kind` avec une icône appropriée. La table reste optionnelle : la majorité
+    des jeux du catalogue n'auront pas de liens externes seedés au départ ;
+    l'admin permet d'en ajouter manuellement au fil du temps.
+
+    Contrainte unique (`game`, `kind`) : on ne stocke qu'une URL par
+    plateforme et par jeu — pas de doublons "Steam US" vs "Steam EU" qui
+    pollueraient l'affichage. Pour ce cas, utiliser `OTHER` + URL spécifique.
+    """
+
+    class Kind(models.TextChoices):
+        STEAM = "STEAM", "Steam"
+        EPIC = "EPIC", "Epic Games Store"
+        GOG = "GOG", "GOG"
+        NINTENDO = "NINTENDO", "Nintendo eShop"
+        PLAYSTATION = "PLAYSTATION", "PlayStation Store"
+        XBOX = "XBOX", "Xbox / Microsoft Store"
+        WIKIPEDIA = "WIKIPEDIA", "Wikipédia"
+        IGDB = "IGDB", "IGDB"
+        OFFICIAL = "OFFICIAL", "Site officiel"
+        OTHER = "OTHER", "Autre"
+
+    game = models.ForeignKey(
+        Game,
+        on_delete=models.CASCADE,
+        related_name="external_links",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    url = models.URLField(max_length=500)
+    history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
+
+    class Meta:
+        ordering = ("game", "kind")
+        indexes = (models.Index(fields=["game", "kind"]),)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("game", "kind"),
+                name="unique_game_external_link_kind",
+            ),
+        )
+
+    def __str__(self) -> str:
+        return f"{self.game.name} — {self.get_kind_display()}"
