@@ -1,17 +1,20 @@
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
+import { useMemo } from "react";
 import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
+import { GameDetailSkeleton } from "@/components/game-detail/GameDetailSkeleton";
 import { GameHero } from "@/components/game-detail/GameHero";
-import { GameTabs } from "@/components/game-detail/GameTabs";
-import { TabAbout } from "@/components/game-detail/TabAbout";
-import { TabGames } from "@/components/game-detail/TabGames";
-import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
-import { TabVersions } from "@/components/game-detail/TabVersions";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
+import { GameSectionNav, type GameSection } from "@/components/game-detail/GameSectionNav";
+import { MobileMetaAccordion } from "@/components/game-detail/MobileMetaAccordion";
+import { SectionDetails } from "@/components/game-detail/SectionDetails";
+import { SectionGames } from "@/components/game-detail/SectionGames";
+import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
+import { SectionVersions } from "@/components/game-detail/SectionVersions";
 import { StructuredData } from "@/components/StructuredData";
 import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -31,8 +34,57 @@ export default function GameDetailRoute() {
     ogType: "article",
   });
 
+  // Sections rendues simultanément dans le DOM (plus de "tabs" cachés).
+  // L'ordre dépend de la catégorie :
+  // - COLLECTION : "Jeux inclus" en 1er (focus produit)
+  // - DLC / EXPANSION : "Détails" en 1er (l'utilisateur a déjà vu le parent
+  //   via le label du hero, il cherche ce qu'ajoute cette extension)
+  // - MAIN_GAME / REMAKE : "Playlists" en 1er (valeur unique de l'app)
+  //
+  // Les sections Playlists / Versions sont filtrées si vides.
+  const sections = useMemo<readonly GameSection[]>(() => {
+    if (!game) return [];
+
+    const playlists: GameSection = {
+      // id reste "playlists" : c'est l'id technique (URL `?tab=playlists`,
+      // ancre `#section-playlists`, scroll-spy). Le label seul change pour
+      // refléter le wording produit : ces playlists sont des Let's Play.
+      id: "playlists",
+      label: "Let's Play",
+      count: game.playlists_count ?? 0,
+    };
+    const versions: GameSection = {
+      id: "versions",
+      label: "Versions",
+      count: game.releases?.length ?? 0,
+    };
+    const details: GameSection = { id: "details", label: "Détails" };
+    const games: GameSection = {
+      id: "games",
+      label: "Jeux inclus",
+      count: game.included_games?.length ?? 0,
+    };
+
+    let ordered: GameSection[];
+    if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
+      ordered = (game.playlists_count ?? 0) > 0
+        ? [games, playlists, versions, details]
+        : [games, versions, details];
+    } else if (game.category === "DLC" || game.category === "EXPANSION") {
+      ordered = [details, playlists, versions];
+    } else {
+      ordered = [playlists, versions, details];
+    }
+    return ordered.filter((s) => {
+      if (s.id === "playlists" || s.id === "versions") {
+        return (s.count ?? 0) > 0;
+      }
+      return true;
+    });
+  }, [game]);
+
   if (isLoading) {
-    return <LoadingSpinner size="lg" fullHeight />;
+    return <GameDetailSkeleton />;
   }
 
   if (isError || !game) {
@@ -64,6 +116,28 @@ export default function GameDetailRoute() {
     { name: game.name },
   ];
 
+  // navSections : au moins "Détails" présente toujours, donc narrow ici.
+  const navSections = sections as readonly [GameSection, ...GameSection[]];
+
+  // Teaser mobile : 3 méta clés affichées sous le label "Détails du jeu" de
+  // l'accordion fermé pour signaler ce qu'il y a derrière sans avoir à
+  // déplier. Année · 1er studio · N plateformes (déduites des releases).
+  const mobileTeaserParts: string[] = [];
+  if (game.first_release_year) mobileTeaserParts.push(String(game.first_release_year));
+  const firstStudio = game.companies?.find((c) => c.role === "DEVELOPER")?.company.name;
+  if (firstStudio) mobileTeaserParts.push(firstStudio);
+  const uniquePlatformCount = new Set(
+    (game.releases ?? [])
+      .map((r) => r.platform?.id)
+      .filter((id): id is number => id != null),
+  ).size;
+  if (uniquePlatformCount > 0) {
+    mobileTeaserParts.push(
+      `${uniquePlatformCount} plateforme${uniquePlatformCount > 1 ? "s" : ""}`,
+    );
+  }
+  const mobileTeaser = mobileTeaserParts.join(" · ");
+
   return (
     <div className="pb-12">
       <StructuredData data={buildVideoGameSchema(game, canonicalUrl)} />
@@ -77,22 +151,83 @@ export default function GameDetailRoute() {
       />
       <Breadcrumbs items={breadcrumbs} />
       <GameHero game={game} />
-      <GameTabs
-        game={game}
-        games={<TabGames game={game} />}
-        playlists={<TabPlaylists gameId={game.id} />}
-        about={<TabAbout game={game} />}
-        versions={<TabVersions game={game} />}
-      />
+
+      {/* Mobile : accordion meta placé entre le hero et la nav. Sur desktop,
+       * la même donnée vit dans <aside className="hidden lg:block"> ci-dessous
+       * (la sidebar méta sticky). On rend les deux blocs en parallèle plutôt
+       * qu'en conditional render — plus simple à raisonner. */}
+      <div className="mx-auto mt-6 max-w-7xl lg:hidden">
+        <MobileMetaAccordion teaser={mobileTeaser || undefined}>
+          <GameMetaSidebar game={game} />
+        </MobileMetaAccordion>
+      </div>
+
+      {/* Grille 2 colonnes desktop (≥1024px) : main 1fr + sidebar 300px.
+       * À 1024px : ~628px main content (lisible). À 1280px+ : ~884px (bien).
+       * Mobile : single column (la sidebar desktop est masquée, l'accordion
+       * mobile ci-dessus prend le relais). */}
+      <div className="mx-auto mt-2 max-w-7xl px-4 sm:px-6 lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8 lg:px-8">
+        <main className="min-w-0">
+          <GameSectionNav sections={navSections} />
+
+          <div className="mt-4">
+            {navSections.map((s, i) => (
+              <section
+                key={s.id}
+                id={`section-${s.id}`}
+                aria-labelledby={`section-${s.id}-title`}
+                // scroll-margin-top doublonne avec scroll-padding-top sur <html>
+                // mais assure que l'ancre tombe juste sous la nav même si
+                // Safari calcule mal le padding.
+                className="scroll-mt-[120px]"
+              >
+                <h2
+                  id={`section-${s.id}-title`}
+                  className="mb-4 font-semibold text-2xl tracking-tight"
+                >
+                  {s.label}
+                  {s.count !== undefined ? (
+                    <span className="ml-2 font-normal text-base text-text-dim tabular-nums">
+                      ({s.count})
+                    </span>
+                  ) : null}
+                </h2>
+                {s.id === "games" ? <SectionGames game={game} /> : null}
+                {s.id === "playlists" ? <SectionPlaylists gameId={game.id} /> : null}
+                {s.id === "versions" ? <SectionVersions game={game} /> : null}
+                {s.id === "details" ? <SectionDetails game={game} /> : null}
+                {i < navSections.length - 1 ? (
+                  <hr className="my-10 border-bg-divider/30" />
+                ) : null}
+              </section>
+            ))}
+          </div>
+        </main>
+
+        {/* Sidebar desktop : sticky sous Header (z-50, h-14) + nav (z-40, ~h-12)
+         * + un peu d'air = top ~84px. `self-start` (sur l'aside, hérité par
+         * Tailwind grid) est crucial pour que `position: sticky` fonctionne
+         * dans une grid cell. */}
+        <aside
+          aria-label="Métadonnées du jeu"
+          className="hidden lg:block lg:self-start lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto no-scrollbar"
+        >
+          <GameMetaSidebar game={game} />
+        </aside>
+      </div>
 
       {otherFranchiseGames.length > 0 && primaryFranchise ? (
         <motion.section
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="mx-auto mt-8 max-w-4xl"
+          // Section parente : titre h2 en style cohérent avec les autres
+          // sections de la page (text-2xl semibold tracking-tight), pas un
+          // eyebrow discret. C'est une section principale (carousel de
+          // découverte croisée), elle mérite la même typographie.
+          className="mx-auto mt-12 max-w-7xl"
         >
-          <h2 className="mb-3 px-4 font-semibold text-text-muted text-xs uppercase tracking-wider sm:px-6 lg:px-8">
+          <h2 className="mb-4 px-4 font-semibold text-2xl tracking-tight sm:px-6 lg:px-8">
             Plus de {primaryFranchise.name}
           </h2>
           <Carousel games={otherFranchiseGames} />

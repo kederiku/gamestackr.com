@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 export interface LightboxCover {
@@ -34,6 +34,11 @@ const TYPE_LABELS: Record<string, string> = {
 export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: CoverLightboxProps) {
   const [index, setIndex] = useState(initialIndex);
   const [zoomed, setZoomed] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Sauvegarde l'élément focused au moment de l'ouverture pour restaurer le
+  // focus au close (cf. WCAG 2.4.3 Focus Order — un dialog doit rendre le
+  // focus à l'élément déclencheur après fermeture).
+  const previousActiveRef = useRef<HTMLElement | null>(null);
 
   // Reset à chaque ouverture (sinon on peut se retrouver sur un index obsolète
   // si le set de covers change).
@@ -43,6 +48,23 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
       setZoomed(false);
     }
   }, [open, initialIndex]);
+
+  // Focus management : capture le focus à l'ouverture, restaure à la fermeture.
+  useEffect(() => {
+    if (!open) return;
+    previousActiveRef.current = document.activeElement as HTMLElement | null;
+    // Léger délai pour laisser AnimatePresence monter le DOM avant le focus.
+    const t = setTimeout(() => {
+      const closeBtn = containerRef.current?.querySelector<HTMLButtonElement>(
+        "[data-lightbox-close]",
+      );
+      closeBtn?.focus();
+    }, 50);
+    return () => {
+      clearTimeout(t);
+      previousActiveRef.current?.focus();
+    };
+  }, [open]);
 
   const next = useCallback(() => {
     setIndex((i) => (i + 1) % Math.max(covers.length, 1));
@@ -66,6 +88,24 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, next, prev]);
 
+  // Focus trap : cycle Tab/Shift+Tab à l'intérieur du dialog.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !containerRef.current) return;
+    const focusables = containerRef.current.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
+  };
+
   if (typeof document === "undefined") return null;
 
   const cover = covers[index];
@@ -74,19 +114,23 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
     <AnimatePresence>
       {open && cover ? (
         <motion.div
+          ref={containerRef}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay-strong"
           onClick={onClose}
+          onKeyDown={handleKeyDown}
           role="dialog"
           aria-modal="true"
           aria-label="Visualisation des jaquettes"
         >
-          {/* Close button */}
+          {/* Close button — `data-lightbox-close` permet le focus initial à
+           *  l'ouverture (cf. useEffect focus management). */}
           <button
             type="button"
+            data-lightbox-close
             onClick={(e) => {
               e.stopPropagation();
               onClose();

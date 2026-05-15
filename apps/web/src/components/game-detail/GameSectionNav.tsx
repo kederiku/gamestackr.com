@@ -1,0 +1,105 @@
+import { motion } from "framer-motion";
+import { useRef } from "react";
+import { cn } from "@/lib/cn";
+import { useScrollSpyTab } from "@/lib/useScrollSpyTab";
+
+export type GameSectionId = "games" | "playlists" | "versions" | "details";
+
+export interface GameSection {
+  id: GameSectionId;
+  label: string;
+  /** Compteur affiché entre parenthèses à côté du label ("Playlists (12)"). */
+  count?: number;
+}
+
+interface GameSectionNavProps {
+  /** Sections rendues en dur dans la route (cf. games.$slug.tsx). L'ordre
+   * dépend de la catégorie du jeu (DLC → Détails en premier, COLLECTION →
+   * Jeux inclus en premier, etc.). */
+  sections: readonly [GameSection, ...GameSection[]];
+}
+
+/** Barre de navigation sticky de la fiche jeu. Plus de "tabs" qui cachent du
+ * contenu : toutes les sections sont rendues simultanément dans le DOM avec
+ * `<section id="section-<id>">`, et cette barre highlight celle qui est
+ * actuellement à l'écran via `useScrollSpyTab`.
+ *
+ * Bénéfices vs tabs cachés :
+ * - SEO (Google voit tout le contenu).
+ * - Ctrl+F natif fonctionne.
+ * - Pas de re-anim au switch (le contenu est déjà rendu).
+ * - Plus éditorial — pattern "document avec sommaire" (Letterboxd/IMDb).
+ *
+ * UX :
+ * - Click → smooth scroll vers la section + update URL `?tab=<id>`.
+ * - Scroll → l'active suit la section la plus haute encore visible.
+ * - Backward compat URL : `?tab=about` (ancien id) → mappe vers `details`.
+ * - Underline gradient animée via `layoutId` Framer Motion : glisse d'une
+ *   section à l'autre au switch (pattern Apple Music). */
+export function GameSectionNav({ sections }: GameSectionNavProps) {
+  const ids = sections.map((s) => s.id) as unknown as readonly [GameSectionId, ...GameSectionId[]];
+  const { active, select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
+    aliases: { about: "details" },
+  });
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const i = ids.indexOf(active);
+    const next =
+      e.key === "ArrowRight"
+        ? (i + 1) % ids.length
+        : (i - 1 + ids.length) % ids.length;
+    const target = ids[next];
+    if (!target) return;
+    select(target);
+    const btn = listRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next];
+    btn?.focus();
+  };
+
+  return (
+    <div
+      // top-14 : sous le Header (h-14). z-40 : sous le Header (z-50) mais au
+      // dessus du contenu de page (cf. correction du bug d'overlap header/tabs).
+      // Largeur 100% du container parent : c'est la route qui décide via la
+      // grille (col main 1fr en desktop, full-width en mobile).
+      className="sticky top-14 z-40 border-bg-divider/50 border-b bg-bg/95 backdrop-blur"
+      role="tablist"
+      aria-label="Sections de la fiche jeu"
+      ref={listRef}
+    >
+      <div className="flex gap-1 overflow-x-auto no-scrollbar">
+        {sections.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive(s.id)}
+            aria-controls={`section-${s.id}`}
+            id={`section-nav-${s.id}`}
+            tabIndex={isActive(s.id) ? 0 : -1}
+            onClick={() => select(s.id)}
+            onKeyDown={onKey}
+            className={cn(
+              "relative shrink-0 px-3 py-3 font-medium text-sm transition-colors",
+              isActive(s.id) ? "text-text" : "text-text-dim hover:text-text-muted",
+            )}
+          >
+            <span>{s.label}</span>
+            {s.count !== undefined ? (
+              <span className="ml-1.5 font-normal text-text-dim tabular-nums">({s.count})</span>
+            ) : null}
+            {isActive(s.id) ? (
+              <motion.span
+                layoutId="game-section-nav-underline"
+                className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-gradient-to-r from-accent-from to-accent-to"
+                transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              />
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

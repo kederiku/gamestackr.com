@@ -9,6 +9,8 @@ type Country = components["schemas"]["Country"];
 
 const PLACEHOLDER_BG = "bg-gradient-to-br from-bg-elevated to-bg";
 
+export type ReleaseDensity = "comfortable" | "compact";
+
 interface ReleaseCardProps {
   release: GameRelease;
   /** Nom du jeu — utilisé uniquement pour les labels d'accessibilité (la card
@@ -18,6 +20,10 @@ interface ReleaseCardProps {
   /** Click sur la cover ouvre le lightbox sur toutes les covers de la release
    *  (front + back + slipcase + disc, dans cet ordre). */
   onOpenLightbox: (covers: LightboxCover[], initialIndex: number) => void;
+  /** Densité d'affichage. "comfortable" (défaut) : cover 96×144 + EAN visible.
+   *  "compact" : cover 48×64, layout horizontal serré, EAN caché — utile sur
+   *  les jeux avec 20+ releases (lecture en scan rapide). */
+  density?: ReleaseDensity;
 }
 
 export function ReleaseCard({
@@ -25,6 +31,7 @@ export function ReleaseCard({
   gameName,
   countriesByCode,
   onOpenLightbox,
+  density = "comfortable",
 }: ReleaseCardProps) {
   const front = release.covers?.find((c) => c.type === "COVER_FRONT");
   const others = release.covers?.filter((c) => c.type !== "COVER_FRONT") ?? [];
@@ -36,10 +43,11 @@ export function ReleaseCard({
   // L'édition n'est affichée que si non-standard (vide = édition standard).
   const editionLabel = release.edition?.trim() || null;
   const year = release.release_date ? new Date(release.release_date).getFullYear() : null;
+  const isCompact = density === "compact";
 
   return (
     <div className="rounded-card bg-bg-elevated/60 ring-1 ring-bg-divider/40">
-      <div className="flex items-start gap-4 p-4">
+      <div className={cn("flex gap-3", isCompact ? "items-center p-2" : "items-start gap-4 p-4")}>
         {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
          * les covers de cette release (back/slipcase/disc accessibles via
          * navigation lightbox). */}
@@ -48,7 +56,8 @@ export function ReleaseCard({
           onClick={() => allCovers.length > 0 && onOpenLightbox(allCovers, 0)}
           disabled={allCovers.length === 0}
           className={cn(
-            "h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-card transition-transform hover:scale-105 disabled:hover:scale-100",
+            "shrink-0 overflow-hidden rounded-md shadow-card transition-transform hover:scale-105 disabled:hover:scale-100",
+            isCompact ? "h-16 w-12" : "h-36 w-24",
             PLACEHOLDER_BG,
           )}
           aria-label={
@@ -66,8 +75,13 @@ export function ReleaseCard({
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-medium text-base text-text">
+          <div className={cn("flex items-center gap-2", isCompact && "flex-wrap")}>
+            <span
+              className={cn(
+                "truncate font-medium text-text",
+                isCompact ? "text-sm" : "text-base",
+              )}
+            >
               {editionLabel ?? "Édition standard"}
             </span>
             {release.status && release.status !== "RELEASED" ? (
@@ -82,8 +96,13 @@ export function ReleaseCard({
             ) : null}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
-            <span>{year ?? "TBA"}</span>
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-x-2 gap-y-1 text-text-muted",
+              isCompact ? "mt-0.5 text-xs" : "mt-2 text-sm",
+            )}
+          >
+            <span className="tabular-nums">{year ?? "TBA"}</span>
             {!release.is_worldwide ? (
               <>
                 <span aria-hidden="true" className="text-text-dim">
@@ -94,7 +113,7 @@ export function ReleaseCard({
             ) : null}
           </div>
 
-          {release.barcode ? (
+          {!isCompact && release.barcode ? (
             <div className="mt-2 font-mono text-text-dim text-xs tracking-wide">
               <span className="text-text-dim/70">EAN</span>{" "}
               <span className="text-text-dim">{release.barcode}</span>

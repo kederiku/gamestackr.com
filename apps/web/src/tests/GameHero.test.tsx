@@ -63,18 +63,49 @@ describe("GameHero", () => {
     expect(screen.getByRole("button", { name: /Remake de Resident Evil 4/i })).toBeInTheDocument();
   });
 
-  it("rend la description avec un bouton 'Voir plus' qui bascule en 'Voir moins'", async () => {
-    const user = userEvent.setup();
+  it("rend un bouton 'Voir plus' qui bascule en 'Voir moins' quand la description est clampée", async () => {
+    // jsdom ne calcule pas le layout, donc scrollHeight/clientHeight retournent
+    // toujours 0. Pour tester la détection dynamique du clamp, on simule un
+    // dépassement (scrollHeight > clientHeight) via Object.defineProperty
+    // sur le prototype. On nettoie ensuite via `delete` (les props n'existent
+    // pas natively sur HTMLElement.prototype dans jsdom, donc on supprime
+    // pour revenir au comportement par défaut).
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+      configurable: true,
+      get: () => 200,
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+      configurable: true,
+      get: () => 60,
+    });
+    try {
+      const user = userEvent.setup();
+      const game = buildGame({
+        description: "Une description suffisamment longue pour être clampée.",
+      });
+      render(withQueryClientAndRouter(<GameHero game={game} />));
+      const toggle = await screen.findByRole("button", { name: "Voir plus" });
+      await user.click(toggle);
+      expect(screen.getByRole("button", { name: "Voir moins" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Voir moins" }));
+      expect(screen.getByRole("button", { name: "Voir plus" })).toBeInTheDocument();
+    } finally {
+      // biome-ignore lint/performance/noDelete: nettoyage du mock prototype
+      delete (HTMLElement.prototype as unknown as { scrollHeight?: number }).scrollHeight;
+      // biome-ignore lint/performance/noDelete: nettoyage du mock prototype
+      delete (HTMLElement.prototype as unknown as { clientHeight?: number }).clientHeight;
+    }
+  });
+
+  it("ne rend PAS de bouton 'Voir plus' quand la description tient dans le clamp", () => {
+    // Pas de mock scrollHeight ici : jsdom retourne 0 par défaut, donc
+    // isClamped reste false → bouton non rendu. C'est exactement le
+    // comportement attendu côté browser pour une description courte.
     const game = buildGame({
-      description: "Open-world futuriste à Night City avec implants cybernétiques.",
+      description: "Une description courte qui tient dans 3 lignes mobile.",
     });
     render(withQueryClientAndRouter(<GameHero game={game} />));
-    const toggle = screen.getByRole("button", { name: "Voir plus" });
-    expect(toggle).toBeInTheDocument();
-    await user.click(toggle);
-    expect(screen.getByRole("button", { name: "Voir moins" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Voir moins" }));
-    expect(screen.getByRole("button", { name: "Voir plus" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Voir plus/ })).not.toBeInTheDocument();
   });
 
   it("ne rend pas la description si game.description est null/undefined", () => {

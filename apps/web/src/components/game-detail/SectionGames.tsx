@@ -3,14 +3,13 @@ import { GameCardGrid } from "../GameCardGrid";
 
 type GameDetail = components["schemas"]["GameDetail"];
 
-interface TabGamesProps {
+interface SectionGamesProps {
   game: GameDetail;
 }
 
-/** Onglet "Jeux inclus" — rendu seulement pour les Game de catégorie
- * COLLECTION. Le tab parent (`GameTabs`) gère sa visibilité (le tab
- * n'apparaît pas si la liste est vide). */
-export function TabGames({ game }: TabGamesProps) {
+/** Section "Jeux inclus" — rendue seulement pour les Game de catégorie
+ * COLLECTION (la route filtre la section quand la liste est vide). */
+export function SectionGames({ game }: SectionGamesProps) {
   const included = game.included_games ?? [];
   if (included.length === 0) return null;
   return (

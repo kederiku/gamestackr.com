@@ -38,11 +38,11 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   if (playlists.length === 0) return null;
 
   return (
-    <section>
-      <header className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold text-text-muted text-xs uppercase tracking-wider">
-          Let's play
-        </h2>
+    <div>
+      {/* Pas de <h2> ici : le titre "Let's Play" est rendu au niveau section
+       * dans la route (cf. games.$slug.tsx). On garde uniquement le toggle de
+       * tri, aligné à droite. */}
+      <div className="mb-3 flex justify-end">
         <button
           type="button"
           onClick={() => setSort((s) => (s === "recent" ? "alpha" : "recent"))}
@@ -55,12 +55,12 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
           )}
           {sort === "recent" ? "Récents" : "A → Z"}
         </button>
-      </header>
+      </div>
       <div className="space-y-3">
         {playlists.map((playlist) => (
           <PlaylistAccordion key={playlist.id} playlist={playlist} />
         ))}
       </div>
-    </section>
+    </div>
   );
 }

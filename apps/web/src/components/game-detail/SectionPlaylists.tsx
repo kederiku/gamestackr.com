@@ -3,13 +3,14 @@ import { usePlaylistsByGame } from "@/api/queries";
 import { EmptyState } from "../EmptyState";
 import { PlaylistsSection } from "../PlaylistsSection";
 
-interface TabPlaylistsProps {
+interface SectionPlaylistsProps {
   gameId: number;
 }
 
-/** Onglet "Playlists" : contenu des creators sur ce jeu. Si aucune playlist,
- * empty state pour ne pas laisser un onglet vide. */
-export function TabPlaylists({ gameId }: TabPlaylistsProps) {
+/** Section "Let's Play" : playlists YouTube de creators sur ce jeu. Si
+ * aucune, empty state. Le nom data ("playlist") reste technique côté code ;
+ * côté UI on dit "Let's Play" car c'est le type de contenu produit. */
+export function SectionPlaylists({ gameId }: SectionPlaylistsProps) {
   const { data, isLoading } = usePlaylistsByGame(gameId);
   const isEmpty = !isLoading && (data?.results?.length ?? 0) === 0;
 
@@ -17,8 +18,8 @@ export function TabPlaylists({ gameId }: TabPlaylistsProps) {
     return (
       <EmptyState
         icon={Film}
-        title="Pas encore de playlists"
-        description="Aucun creator n'a partagé de playlist sur ce jeu pour l'instant."
+        title="Pas encore de Let's Play"
+        description="Aucun creator n'a partagé de Let's Play sur ce jeu pour l'instant."
       />
     );
   }
