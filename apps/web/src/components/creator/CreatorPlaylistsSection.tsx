@@ -46,7 +46,16 @@ export function CreatorPlaylistsSection({
       result = result.filter((p) => p.game?.id === gameFilter);
     }
     if (sort === "alpha") {
-      result.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+      // A→Z par nom du jeu (le nom de playlist est souvent une numérotation
+      // type "FF VII #03" — peu pertinent à trier alphabétiquement). Tie-
+      // breaker sur le nom de playlist pour stabilité entre playlists du
+      // même jeu.
+      result.sort((a, b) => {
+        const ga = a.game?.name ?? "";
+        const gb = b.game?.name ?? "";
+        const byGame = ga.localeCompare(gb, "fr");
+        return byGame !== 0 ? byGame : a.name.localeCompare(b.name, "fr");
+      });
     } else if (sort === "duration") {
       // Tri par durée totale décroissante (plus longues d'abord).
       result.sort((a, b) => {

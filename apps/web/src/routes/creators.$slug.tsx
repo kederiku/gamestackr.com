@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useParams } from "react-router";
-import { useCreator, usePlaylistsByCreator } from "@/api/queries";
+import { useCreator, usePlaylistsByCreatorInfinite } from "@/api/queries";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { CreatorHero } from "@/components/creator/CreatorHero";
 import { CreatorPlaylistsSection } from "@/components/creator/CreatorPlaylistsSection";
@@ -17,7 +17,24 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
 export default function CreatorRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: creator, isLoading, isError } = useCreator(slug);
-  const { data: playlistsData, isError: isPlaylistsError } = usePlaylistsByCreator(creator?.id);
+  // Infinite query auto-paginée : on charge toutes les pages au mount pour
+  // que le sort/filtre client porte sur l'ensemble (sinon ils seraient
+  // appliqués uniquement aux 20 premières playlists). Acceptable jusqu'à
+  // ~200 playlists par créateur — au-delà il faudra basculer le sort/filtre
+  // côté API.
+  const {
+    data: playlistsData,
+    isError: isPlaylistsError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = usePlaylistsByCreatorInfinite(creator?.id);
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   useDocumentMeta({
     title: creator?.name,
@@ -26,7 +43,10 @@ export default function CreatorRoute() {
     ogType: "article",
   });
 
-  const playlists = playlistsData?.results ?? [];
+  const playlists = useMemo(
+    () => playlistsData?.pages.flatMap((p) => p.results) ?? [],
+    [playlistsData],
+  );
 
   // Déduit la liste des jeux uniques couverts par le creator + stats par
   // jeu (videoCount, totalSeconds cumulés sur toutes les playlists du
