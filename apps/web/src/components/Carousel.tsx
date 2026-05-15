@@ -116,17 +116,26 @@ export function Carousel({
   }
 
   return (
-    <div className="group relative">
+    // group nommé "carousel" pour éviter la collision avec le group de chaque
+    // GameCard enfant (cf. GameCard.tsx). Sans cela, hover le carousel
+    // activait `group-hover:shadow-2xl` sur TOUTES les cards en même temps.
+    <div className="group/carousel relative">
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        // Pas de `scroll-smooth` ici : la classe ferait du `el.scrollLeft = X`
-        // (utilisé pour le snap silent du seamless loop) une animation visible.
-        // Le scroll utilisateur (touchpad / wheel) n'est PAS affecté par
-        // `scroll-behavior: smooth` de toute façon ; seul le scroll programmatique
-        // l'est. Les clics sur les flèches restent fluides via l'option
-        // `behavior: 'smooth'` explicite dans `scrollBy(...)` plus bas.
-        className="no-scrollbar flex gap-3 overflow-x-auto px-4 sm:gap-4 sm:px-6 lg:px-8"
+        // - Pas de `scroll-smooth` ici : la classe ferait du `el.scrollLeft = X`
+        //   (utilisé pour le snap silent du seamless loop) une animation visible.
+        //   Le scroll utilisateur (touchpad / wheel) n'est PAS affecté par
+        //   `scroll-behavior: smooth` de toute façon ; seul le scroll programmatique
+        //   l'est. Les clics sur les flèches restent fluides via l'option
+        //   `behavior: 'smooth'` explicite dans `scrollBy(...)` plus bas.
+        // - `snap-x snap-proximity` (vs `mandatory`) : snap doux qui guide
+        //   le geste sans verrouiller le scroll. Mandatory rendrait le scroll
+        //   trop rigide en mode loop où on snap silent à la fin.
+        // - `[mask-image:linear-gradient(...)]` : fade gradient sur les bords
+        //   gauche/droite pour signaler visuellement qu'il y a du contenu
+        //   hors-écran (à la place d'un dégradé absolu over l'image).
+        className="no-scrollbar flex gap-3 overflow-x-auto scroll-px-4 px-4 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] snap-x snap-proximity sm:gap-4 sm:px-6 sm:scroll-px-6 lg:px-8 lg:scroll-px-8"
       >
         {renderedGames.map((game, idx) => {
           // Key compound : en mode loop on rend 3× le même array, donc
@@ -135,7 +144,10 @@ export function Carousel({
           // bloque les array-index keys, on combine avec game.id.
           const block = Math.floor(idx / Math.max(games.length, 1));
           return (
-            <div key={`${block}-${game.id}`} className="w-[140px] shrink-0 sm:w-[160px]">
+            <div
+              key={`${block}-${game.id}`}
+              className="w-[140px] shrink-0 snap-start sm:w-[160px]"
+            >
               <GameCard slug={requireSlug(game)} name={game.name} assets={game.assets} />
             </div>
           );
@@ -150,7 +162,7 @@ export function Carousel({
           "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           // En mode loop, les flèches sont toujours actives (cycle infini).
           isLooping || canScrollLeft
-            ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
             : "pointer-events-none opacity-0",
         )}
         aria-label="Précédent"
@@ -163,7 +175,7 @@ export function Carousel({
         className={cn(
           "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           isLooping || canScrollRight
-            ? "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
             : "pointer-events-none opacity-0",
         )}
         aria-label="Suivant"
