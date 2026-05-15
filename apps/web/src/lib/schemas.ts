@@ -91,6 +91,27 @@ export function buildVideoObjectSchema(video: Video, playlist: Playlist, canonic
   };
 }
 
+/** schema.org/WebSite + SearchAction pour la page d'accueil. Permet à Google
+ * d'afficher une SearchBox directement dans les SERP pour les requêtes du
+ * type "gamestackr <terme>". L'URL `{search_term_string}` est interprétée
+ * comme un placeholder côté Google. */
+export function buildWebSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Gamestackr",
+    url: SITE_URL,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/browse?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
 /** schema.org/BreadcrumbList — donne aux bots la hiérarchie de navigation
  * (Accueil > Explorer > Cyberpunk 2077). Améliore l'affichage en SERP. */
 export function buildBreadcrumbList(items: Array<{ name: string; path: string }>) {

@@ -1,32 +1,42 @@
+import { PackageOpen } from "lucide-react";
 import { useEffect } from "react";
-import { useMe, useTags } from "@/api/queries";
+import { Link } from "react-router";
+import { useFranchises, useGenres, useTags } from "@/api/queries";
+import { EmptyState } from "@/components/EmptyState";
+import { HomeHero } from "@/components/home/HomeHero";
 import { HomeRow } from "@/components/HomeRow";
 import { SkeletonCard } from "@/components/Skeleton";
+import { StructuredData } from "@/components/StructuredData";
 import { useHomeStore } from "@/home/store";
-import { getGreeting } from "@/lib/greeting";
+import { buildWebSiteSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 export default function HomeRoute() {
   useDocumentMeta({
     title: "Accueil",
-    description: "Découvre les jeux récents et les rows par tag.",
+    description:
+      "Découvre les Let's Play de creators YouTube sur des centaines de jeux : RPG, action, indé, classiques...",
   });
-  const { data: user } = useMe();
+  // 3 sources pour diversifier les rows : tags + genres + franchises.
+  // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
+  // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
+  // longtemps (catalog stale time), donc 3 requêtes parallèles light.
   const { data: tags } = useTags();
+  const { data: genres } = useGenres();
+  const { data: franchises } = useFranchises();
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
 
-  // Génère la queue dès que les tags sont chargés (même tableau vide :
-  // on seede au moins la row "Récents" pour ne pas bloquer sur le skeleton).
+  // Génère la queue dès que les 3 listes sont chargées (on tolère certaines
+  // vides : un fresh seed peut ne pas avoir de franchises).
   useEffect(() => {
-    if (!rowOrder && tags) {
-      const valid = tags.map((t) => ({ id: t.id, name: t.name }));
-      generate(valid);
+    if (!rowOrder && tags && genres && franchises) {
+      generate({ tags, genres, franchises });
     }
-  }, [rowOrder, tags, generate]);
+  }, [rowOrder, tags, genres, franchises, generate]);
 
   // Hook centralisé : callback ref qui s'attache pile au mount/unmount du
   // DOM node, évite la fenêtre de timing du sentinel rendu conditionnellement.
@@ -36,31 +46,54 @@ export default function HomeRoute() {
 
   return (
     <div className="mx-auto max-w-7xl pb-8">
-      <header className="px-4 pt-6 pb-6 sm:px-6 lg:px-8">
-        <p className="font-medium text-sm text-text-muted">{getGreeting()},</p>
-        <p className="font-bold text-2xl text-text">{user?.username ?? "joueur"}</p>
-        <h1 className="mt-3 font-bold text-3xl text-text sm:text-4xl">À découvrir</h1>
-      </header>
+      {/* WebSite + SearchAction JSON-LD : permet à Google d'afficher une
+       *  searchbox dans les SERP pour les requêtes "gamestackr <terme>". */}
+      <StructuredData data={buildWebSiteSchema()} />
+      {/* Hero featured Netflix-like : remplace l'ancien greeting+H1, donne
+       *  une vraie première impression visuelle avec un jeu mis en avant.
+       *  `pt-6` mobile pour éviter que le hero touche le header sticky. */}
+      <div className="px-4 pt-6 sm:px-6 sm:pt-4 lg:px-8">
+        <HomeHero />
+      </div>
 
-      {rowOrder === null ? (
-        <HomeSkeleton />
-      ) : (
-        <>
-          {visibleRows.map((row) => (
-            <HomeRow key={row.key} row={row} />
-          ))}
-          {/* role="status" + aria-live : annonce aux screen readers quand
-              le sentinel est visible et déclenche le chargement de plus de
-              rows. Hauteur 1px purement technique (pas de contenu visuel). */}
-          <div
-            ref={sentinelRef}
-            role="status"
-            aria-live="polite"
-            aria-label="Chargement de nouvelles rangées"
-            className="h-1"
+      <div className="mt-8">
+        {rowOrder === null ? (
+          <HomeSkeleton />
+        ) : rowOrder.length === 0 ? (
+          // Empty state : aucune row à afficher (catalogue sans tag/genre/
+          // franchise utilisable). Cas marginal — fresh seed sans data ou
+          // erreur API silencieuse.
+          <EmptyState
+            icon={PackageOpen}
+            title="Catalogue en cours de chargement"
+            description="Aucune catégorie à afficher pour l'instant. Reviens dans un instant ou explore le catalogue complet."
+            action={
+              <Link
+                to="/browse"
+                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110"
+              >
+                Explorer le catalogue
+              </Link>
+            }
           />
-        </>
-      )}
+        ) : (
+          <>
+            {visibleRows.map((row) => (
+              <HomeRow key={row.key} row={row} />
+            ))}
+            {/* role="status" + aria-live : annonce aux screen readers quand
+                le sentinel est visible et déclenche le chargement de plus de
+                rows. Hauteur 1px purement technique (pas de contenu visuel). */}
+            <div
+              ref={sentinelRef}
+              role="status"
+              aria-live="polite"
+              aria-label="Chargement de nouvelles rangées"
+              className="h-1"
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }
