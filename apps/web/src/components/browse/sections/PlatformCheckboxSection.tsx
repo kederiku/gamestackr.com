@@ -45,7 +45,7 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
       <div className="space-y-4">
         {groups.map((group) => (
           <div key={group.key}>
-            <h3 className="mb-1.5 font-semibold text-text-muted text-xs uppercase tracking-wider">
+            <h3 className="mb-1.5 font-medium text-text-dim text-xs uppercase tracking-wider">
               {group.label}
             </h3>
             <ul className="space-y-0.5">

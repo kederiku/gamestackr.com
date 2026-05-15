@@ -39,7 +39,7 @@ export function Footer() {
 
           {/* Navigation principale */}
           <nav aria-label="Navigation pied de page">
-            <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+            <h2 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
               Navigation
             </h2>
             <ul className="space-y-2">
@@ -58,7 +58,7 @@ export function Footer() {
 
           {/* Index taxonomies — pages-mères qui listent toutes les entrées. */}
           <nav aria-label="Explorer les catégories">
-            <h2 className="mb-3 font-semibold text-text-muted text-xs uppercase tracking-wider">
+            <h2 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
               Catégories
             </h2>
             <ul className="space-y-2">
