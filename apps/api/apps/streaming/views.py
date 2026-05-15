@@ -1,3 +1,4 @@
+from django.db.models import Count, IntegerField, OuterRef, Q, QuerySet, Subquery, Sum
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, viewsets
@@ -7,7 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .filters import PlaylistFilter
-from .models import Creator, Playlist
+from .models import Creator, Playlist, Video
 from .serializers import CreatorSerializer, PlaylistSerializer, VideoSerializer
 
 
@@ -24,6 +25,54 @@ class CreatorViewSet(
     search_fields = ("name",)
     ordering_fields = ("name", "created_at")
     ordering = ("name",)
+
+    def get_queryset(self) -> QuerySet[Creator]:
+        # Sur retrieve uniquement : annote 4 stats agrégées (playlists,
+        # vidéos, durée totale, jeux uniques couverts). Toutes via subqueries
+        # pour éviter le produit cartésien — un Count direct sur
+        # `playlists__videos` combiné avec un Count direct sur `playlists`
+        # gonflerait les compteurs (chaque playlist x chaque video).
+        # Les playlists invisibles (is_visible=False) sont filtrées partout
+        # pour cohérence avec PlaylistViewSet.
+        if self.action != "retrieve":
+            return Creator.objects.all()
+
+        playlists_filter = Q(creator_id=OuterRef("pk"), is_visible=True)
+        videos_filter = Q(
+            playlist__creator_id=OuterRef("pk"), playlist__is_visible=True
+        )
+
+        playlists_count_sq = (
+            Playlist.objects.filter(playlists_filter)
+            .values("creator_id")
+            .annotate(c=Count("id"))
+            .values("c")
+        )
+        videos_count_sq = (
+            Video.objects.filter(videos_filter)
+            .values("playlist__creator_id")
+            .annotate(c=Count("id"))
+            .values("c")
+        )
+        total_duration_sq = (
+            Video.objects.filter(videos_filter)
+            .values("playlist__creator_id")
+            .annotate(t=Sum("duration_seconds"))
+            .values("t")
+        )
+        unique_games_count_sq = (
+            Playlist.objects.filter(playlists_filter)
+            .values("creator_id")
+            .annotate(c=Count("game", distinct=True))
+            .values("c")
+        )
+
+        return Creator.objects.annotate(
+            playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
+            videos_count=Subquery(videos_count_sq, output_field=IntegerField()),
+            total_duration_seconds=Subquery(total_duration_sq, output_field=IntegerField()),
+            unique_games_count=Subquery(unique_games_count_sq, output_field=IntegerField()),
+        )
 
 
 class PlaylistViewSet(

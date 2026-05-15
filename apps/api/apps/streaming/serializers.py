@@ -5,9 +5,33 @@ from .models import Creator, Playlist, Video
 
 
 class CreatorSerializer(serializers.ModelSerializer):
+    """Forme principale d'un creator.
+
+    Quand le viewset annote les stats (action `retrieve`), les 4 champs
+    `playlists_count`, `videos_count`, `total_duration_seconds` et
+    `unique_games_count` sont exposés. Sur les autres actions (nested dans
+    PlaylistSerializer, list), ils sont `null` — le frontend doit fallback
+    proprement (ex: cacher la meta line).
+    """
+
+    playlists_count = serializers.IntegerField(read_only=True, allow_null=True)
+    videos_count = serializers.IntegerField(read_only=True, allow_null=True)
+    total_duration_seconds = serializers.IntegerField(read_only=True, allow_null=True)
+    unique_games_count = serializers.IntegerField(read_only=True, allow_null=True)
+
     class Meta:
         model = Creator
-        fields = ("id", "name", "slug", "channel_url", "avatar_url")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "channel_url",
+            "avatar_url",
+            "playlists_count",
+            "videos_count",
+            "total_duration_seconds",
+            "unique_games_count",
+        )
 
 
 class VideoSerializer(serializers.ModelSerializer):
