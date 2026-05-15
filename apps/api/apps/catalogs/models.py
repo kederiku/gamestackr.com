@@ -525,6 +525,10 @@ class GameAlternativeName(TimeStampedModel):
         ROMANIZATION = "ROMANIZATION", "Romanisation"
         ALIAS = "ALIAS", "Acronyme / Alias"
         HISTORICAL = "HISTORICAL", "Ancien titre"
+        # Catégorie « catch-all » pour les variantes qui ne rentrent dans
+        # aucune des autres : édition spéciale renommée, sous-titre marketing
+        # régional, nom commercial vs nom de code, etc.
+        OTHER = "OTHER", "Nom alternatif"
 
     game = models.ForeignKey(
         Game,
