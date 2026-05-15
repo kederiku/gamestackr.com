@@ -60,30 +60,59 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           <Link
             to={visualLink}
             className="shrink-0 transition-opacity hover:opacity-80"
-            onClick={(e) => e.stopPropagation()}
           >
             {visual}
           </Link>
         ) : (
           visual
         )}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex flex-1 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-90"
-        >
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate font-bold text-base text-text">{headerTitle}</h3>
-            <p className="mt-0.5 text-text-dim text-xs">
+        <div className="min-w-0 flex-1">
+          {/* Le titre (nom du jeu ou du créateur) est cliquable et mène à
+           *  l'entité — ne plus capturer ce clic dans le toggle accordion.
+           *  Le toggle accordion se déclenche sur la ligne meta + chevron. */}
+          <h3 className="truncate font-bold text-base text-text">
+            {visualLink ? (
+              <Link
+                to={visualLink}
+                className="underline decoration-text-dim/0 underline-offset-4 transition-colors hover:decoration-text-dim/60"
+              >
+                {headerTitle}
+              </Link>
+            ) : (
+              headerTitle
+            )}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={
+              open
+                ? `Réduire la playlist ${playlist.name}`
+                : `Développer la playlist ${playlist.name} (${videoCount} vidéo${videoCount > 1 ? "s" : ""})`
+            }
+            className="-mx-1 mt-0.5 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded px-1 text-left text-text-dim text-xs transition-opacity hover:opacity-90"
+          >
+            <span className="flex-1">
               {videoCount} vidéo{videoCount > 1 ? "s" : ""} · {formatDurationLong(totalSeconds)}
-            </p>
-          </div>
-          {open ? (
-            <ChevronDown size={20} className="shrink-0 text-text-muted" strokeWidth={2} />
-          ) : (
-            <ChevronRight size={20} className="shrink-0 text-text-muted" strokeWidth={2} />
-          )}
-        </button>
+            </span>
+            {open ? (
+              <ChevronDown
+                size={18}
+                className="shrink-0 text-text-muted"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronRight
+                size={18}
+                className="shrink-0 text-text-muted"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        </div>
       </div>
       {open ? (
         <div className="border-bg-divider border-t bg-bg p-3">
