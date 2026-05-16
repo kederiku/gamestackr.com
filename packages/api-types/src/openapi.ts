@@ -331,6 +331,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/creators/{slug}/games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste des jeux uniques couverts par le créateur.
+         *
+         *     Sert d'index local pour l'autocomplete de filtrage de la fiche
+         *     créateur côté front (cf. CreatorPlaylistsSection). Sorti à part de
+         *     la liste paginée des playlists pour ne pas dépendre de la
+         *     pagination — l'autocomplete doit voir tous les jeux dès le mount.
+         *     Trie alpha (collation par défaut MySQL/MariaDB suffit ici).
+         *     Filtré sur is_visible=True pour cohérence avec PlaylistViewSet.
+         */
+        get: operations["creators_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/franchises/": {
         parameters: {
             query?: never;
@@ -1854,6 +1880,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Creator"];
+                };
+            };
+        };
+    };
+    creators_games_list: {
+        parameters: {
+            query?: {
+                /** @description Quel champ utiliser pour classer les résultats. */
+                ordering?: string;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"][];
                 };
             };
         };
