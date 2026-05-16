@@ -10,6 +10,7 @@ from .games import GAMES
 from .platforms import PLATFORMS_DATA
 from .ratings import AGE_RATINGS_DATA, CONTENT_DESCRIPTORS_DATA
 from .streaming import CREATORS_DATA, PLAYLIST_NAME_TEMPLATES, VIDEO_TITLE_TEMPLATES
+from .studios import STUDIOS_FLAGSHIP_DATA
 from .taxonomy import GENRE_NAMES, TAG_NAMES
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "GENRE_NAMES",
     "PLATFORMS_DATA",
     "PLAYLIST_NAME_TEMPLATES",
+    "STUDIOS_FLAGSHIP_DATA",
     "TAG_NAMES",
     "VIDEO_TITLE_TEMPLATES",
 ]

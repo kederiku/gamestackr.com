@@ -25,6 +25,9 @@ from datetime import date
 from catalogs.models import (
     AgeRating,
     Company,
+    CompanyEvent,
+    CompanyExternalLink,
+    CompanyNameHistory,
     ContentDescriptor,
     Country,
     Franchise,
@@ -56,6 +59,7 @@ from ._games_data import (
     GENRE_NAMES,
     PLATFORMS_DATA,
     PLAYLIST_NAME_TEMPLATES,
+    STUDIOS_FLAGSHIP_DATA,
     TAG_NAMES,
     VIDEO_TITLE_TEMPLATES,
 )
@@ -557,6 +561,99 @@ class Command(BaseCommand):
             )
             companies_by_slug[entry["slug"]] = company
         self.stdout.write(f"→ {len(companies_by_slug)} companies en place")
+
+        # 2bis. Enrichissement des studios flagships : country, dates, status,
+        # parent, timeline d'events, liens externes. S'applique uniquement sur
+        # les ~20 entrées listées dans STUDIOS_FLAGSHIP_DATA — les autres
+        # gardent leurs valeurs par défaut (status=ACTIVE, autres null).
+        countries_by_code: dict[str, Country] = {
+            c.code: c for c in Country.objects.all()
+        }
+        flagships_enriched = 0
+        events_created = 0
+        links_created = 0
+        names_created = 0
+        # Pass 1 : champs scalaires (sans parent — il faut que toutes les
+        # Companies soient à jour avant de poser les FK parent).
+        for entry in STUDIOS_FLAGSHIP_DATA:
+            company = companies_by_slug.get(entry["slug"])
+            if company is None:
+                continue
+            country = countries_by_code.get(entry.get("country_code", ""))
+            company.country = country
+            if "founded_year" in entry:
+                company.founded_year = entry["founded_year"]
+            if "closed_year" in entry:
+                company.closed_year = entry["closed_year"]
+            if "status" in entry:
+                company.status = entry["status"]
+            if "description" in entry and not company.description:
+                # Ne pas écraser une description déjà éditée à la main.
+                company.description = entry["description"]
+            company.save()
+            flagships_enriched += 1
+
+        # Pass 2 : parents (FK self) — après pass 1 pour pouvoir résoudre les
+        # slugs des parents qui pourraient être des flagships eux-mêmes.
+        for entry in STUDIOS_FLAGSHIP_DATA:
+            parent_slug = entry.get("parent_slug")
+            if not parent_slug:
+                continue
+            company = companies_by_slug.get(entry["slug"])
+            parent = companies_by_slug.get(parent_slug)
+            if company is None or parent is None:
+                continue
+            company.parent = parent
+            company.parent_relation = entry.get("parent_relation", "")
+            company.save()
+
+        # Pass 3 : events et external_links (idempotent via update_or_create
+        # sur (company, title, year) / (company, kind) respectivement).
+        for entry in STUDIOS_FLAGSHIP_DATA:
+            company = companies_by_slug.get(entry["slug"])
+            if company is None:
+                continue
+            for event_data in entry.get("events", []):
+                related = companies_by_slug.get(event_data.get("related_slug", ""))
+                _, created = CompanyEvent.objects.update_or_create(
+                    company=company,
+                    year=event_data["year"],
+                    title=event_data["title"],
+                    defaults={
+                        "kind": event_data["kind"],
+                        "description": event_data.get("description", ""),
+                        "related_company": related,
+                    },
+                )
+                if created:
+                    events_created += 1
+            for link_data in entry.get("external_links", []):
+                _, created = CompanyExternalLink.objects.update_or_create(
+                    company=company,
+                    kind=link_data["kind"],
+                    defaults={"url": link_data["url"]},
+                )
+                if created:
+                    links_created += 1
+            for name_data in entry.get("name_history", []):
+                # Idempotent via le slug (qui est unique global).
+                _, created = CompanyNameHistory.objects.update_or_create(
+                    slug=name_data["slug"],
+                    defaults={
+                        "company": company,
+                        "name": name_data["name"],
+                        "valid_from_year": name_data.get("valid_from_year"),
+                        "valid_to_year": name_data.get("valid_to_year"),
+                        "comment": name_data.get("comment", ""),
+                    },
+                )
+                if created:
+                    names_created += 1
+        self.stdout.write(
+            f"→ {flagships_enriched} studios flagships enrichis "
+            f"({events_created} events, {links_created} liens externes, "
+            f"{names_created} anciens noms)"
+        )
 
         # 3. Platforms
         # update_or_create plutôt que get_or_create : les rows existantes
