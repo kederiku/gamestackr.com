@@ -4,6 +4,7 @@ type GameDetail = components["schemas"]["GameDetail"];
 type Creator = components["schemas"]["Creator"];
 type Video = components["schemas"]["Video"];
 type Playlist = components["schemas"]["Playlist"];
+type CompanyDetail = components["schemas"]["CompanyDetail"];
 
 const SITE_URL = "https://gamestackr.com";
 
@@ -54,6 +55,35 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
           gamePlatform: Array.from(new Set(game.releases.map((r) => r.platform.name))),
         }
       : {}),
+  };
+}
+
+/** schema.org/Organization pour la fiche studio. Couvre le nom, logo,
+ * pays d'origine, date de fondation, parent organization, sameAs (Wikipedia,
+ * Twitter, etc.). */
+export function buildOrganizationSchema(company: CompanyDetail, canonicalUrl: string) {
+  const sameAs = (company.external_links ?? [])
+    .filter((l) => ["WIKIPEDIA", "TWITTER", "LINKEDIN", "OFFICIAL"].includes(l.kind))
+    .map((l) => l.url);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: company.name,
+    url: canonicalUrl,
+    ...(company.description && { description: company.description }),
+    ...(company.logo_url && { logo: company.logo_url }),
+    ...(company.founded_year && { foundingDate: String(company.founded_year) }),
+    ...(company.country?.name && {
+      address: { "@type": "PostalAddress", addressCountry: company.country.code },
+    }),
+    ...(company.parent && {
+      parentOrganization: {
+        "@type": "Organization",
+        name: company.parent.name,
+      },
+    }),
+    ...(sameAs.length > 0 && { sameAs }),
   };
 }
 

@@ -44,4 +44,6 @@ export const {
   useCreator,
   usePlaylist,
   useGamesInfinite,
+  useCompanyDevelopedGames,
+  useCompanyPublishedGames,
 } = createApiHooks({ fetcher: apiFetch, auth });

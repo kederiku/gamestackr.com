@@ -1,0 +1,86 @@
+import type { components } from "@gamestackr/api-types";
+import { Link } from "react-router";
+
+type CompanyEvent = components["schemas"]["CompanyEvent"];
+
+interface StudioTimelineProps {
+  events: readonly CompanyEvent[];
+}
+
+/** Labels FR pour le champ event.kind. Aligné sur l'enum backend. */
+const KIND_LABELS: Record<string, string> = {
+  FOUNDED: "Fondation",
+  CLOSED: "Fermeture",
+  ACQUIRED: "Acquisition",
+  MERGED: "Fusion",
+  RENAMED: "Renommage",
+  RESTRUCTURED: "Restructuration",
+  IPO: "Introduction en bourse",
+  OTHER: "Événement",
+};
+
+/** Frise éditoriale verticale style Wikipedia "History" :
+ *  - Colonne gauche : année (tabular-nums)
+ *  - Ligne verticale gradient violet/bleu reliant les points
+ *  - Bullet point au croisement avec la ligne
+ *  - Titre + description + lien éventuel vers une related_company
+ *
+ *  Sémantique `<ol>` pour l'a11y (ordre chronologique signifie quelque
+ *  chose). Pas d'event = pas de section rendue (graceful empty). */
+export function StudioTimeline({ events }: StudioTimelineProps) {
+  if (events.length === 0) return null;
+
+  return (
+    <section aria-labelledby="studio-timeline-heading">
+      <header className="mb-6">
+        <h2
+          id="studio-timeline-heading"
+          className="font-semibold text-text text-2xl tracking-tight"
+        >
+          Histoire{" "}
+          <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
+            ({events.length})
+          </span>
+        </h2>
+      </header>
+
+      <ol className="relative space-y-5 pl-8 before:absolute before:top-2 before:bottom-2 before:left-[10px] before:w-px before:bg-gradient-to-b before:from-accent-from/30 before:via-accent-to/30 before:to-transparent">
+        {events.map((event) => (
+          <li key={event.id} className="relative">
+            {/* Bullet point */}
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 -left-7 size-[10px] rounded-full bg-gradient-to-br from-accent-from to-accent-to ring-2 ring-bg-elevated"
+            />
+
+            <div className="flex flex-col gap-1">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-dim tabular-nums">
+                <span className="font-medium text-text">{event.year}</span>
+                <span className="text-[11px] uppercase tracking-wider">
+                  {KIND_LABELS[event.kind] ?? event.kind}
+                </span>
+              </p>
+              <h3 className="font-semibold text-[15px] text-text leading-snug">
+                {event.title}
+              </h3>
+              {event.description ? (
+                <p className="text-sm text-text-muted leading-relaxed">{event.description}</p>
+              ) : null}
+              {event.related_company ? (
+                <p className="text-sm">
+                  <span className="text-text-dim">→ </span>
+                  <Link
+                    to={`/studios/${event.related_company.slug}`}
+                    className="font-medium text-text underline decoration-text-dim/40 underline-offset-4 transition-colors hover:decoration-text-dim"
+                  >
+                    {event.related_company.name}
+                  </Link>
+                </p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

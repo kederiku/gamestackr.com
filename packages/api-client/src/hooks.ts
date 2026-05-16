@@ -190,6 +190,43 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  /** Jeux développés par un studio — paginé via cursor pour scroll infini
+   *  cohérent avec le pattern Playlists/Creator. La 1ʳᵉ page passe par
+   *  le path complet, les suivantes via `next` cursor du serveur. */
+  function useCompanyDevelopedGames(slug: string | undefined) {
+    return useInfiniteQuery({
+      queryKey: ["companies", "developed-games", slug],
+      queryFn: ({ pageParam }: { pageParam?: string }) => {
+        const url = pageParam
+          ? extractRelativePath(pageParam)
+          : `/v1/companies/${encodeURIComponent(slug ?? "")}/developed-games/`;
+        return fetcher<PaginatedGames>(url);
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+      placeholderData: keepPreviousData,
+    });
+  }
+
+  function useCompanyPublishedGames(slug: string | undefined) {
+    return useInfiniteQuery({
+      queryKey: ["companies", "published-games", slug],
+      queryFn: ({ pageParam }: { pageParam?: string }) => {
+        const url = pageParam
+          ? extractRelativePath(pageParam)
+          : `/v1/companies/${encodeURIComponent(slug ?? "")}/published-games/`;
+        return fetcher<PaginatedGames>(url);
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+      placeholderData: keepPreviousData,
+    });
+  }
+
   function usePlatform(slug: string | undefined) {
     return useQuery({
       queryKey: ["platforms", "detail", slug],
@@ -480,6 +517,8 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     useCompany,
     useGame,
     usePrefetchGame,
+    useCompanyDevelopedGames,
+    useCompanyPublishedGames,
     usePlaylistsByGame,
     usePlaylistsByCreator,
     usePlaylistsByCreatorInfinite,
