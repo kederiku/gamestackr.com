@@ -215,6 +215,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/{slug}/developed-games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Jeux développés par ce studio (role=DEVELOPER), paginés. */
+        get: operations["companies_developed_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{slug}/published-games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Jeux édités par ce studio (role=PUBLISHER), paginés. */
+        get: operations["companies_published_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/content-descriptors/": {
         parameters: {
             query?: never;
@@ -865,6 +899,8 @@ export interface components {
          * @enum {string}
          */
         AssetTypeEnum: "HERO" | "LIBRARY" | "ICON" | "SCREENSHOT" | "BANNER" | "KEY_ART" | "LOGO";
+        /** @enum {unknown} */
+        BlankEnum: "";
         /**
          * @description * `MAIN_GAME` - Main game
          *     * `DLC` - DLC
@@ -874,23 +910,103 @@ export interface components {
          * @enum {string}
          */
         CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
+        /** @description Forme liste — minimaliste + signal status pour les badges potentiels. */
         Company: {
             readonly id: number;
             name: string;
             slug?: string;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly logo_url: string | null;
         };
+        /**
+         * @description Forme complète pour la fiche studio : country, dates, statut, parent +
+         *     children, timeline d'events, anciens noms, liens externes, et 3 compteurs
+         *     annotés (total / dev / pub) calculés dans CompanyViewSet.get_queryset.
+         */
         CompanyDetail: {
             readonly id: number;
             name: string;
             slug?: string;
             description?: string;
+            readonly logo_url: string | null;
+            readonly country: components["schemas"]["CountryMini"];
+            founded_year?: number | null;
+            closed_year?: number | null;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly parent: components["schemas"]["CompanyMini"];
+            parent_relation?: components["schemas"]["ParentRelationEnum"] | components["schemas"]["BlankEnum"];
+            readonly children: components["schemas"]["CompanyMini"][];
+            readonly events: components["schemas"]["CompanyEvent"][];
+            readonly name_history: components["schemas"]["CompanyNameHistory"][];
+            readonly external_links: components["schemas"]["CompanyExternalLink"][];
             readonly games_count: number;
+            readonly developed_count: number;
+            readonly published_count: number;
         };
-        /** @description Forme compacte (sans description) pour les imbrications dans Game. */
+        /**
+         * @description Événement éditorial de la timeline. `related_company` nested en
+         *     CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur).
+         */
+        CompanyEvent: {
+            readonly id: number;
+            year: number;
+            month?: number | null;
+            kind: components["schemas"]["CompanyEventKindEnum"];
+            title: string;
+            description?: string;
+            readonly related_company: components["schemas"]["CompanyMini"];
+        };
+        /**
+         * @description * `FOUNDED` - Fondation
+         *     * `CLOSED` - Fermeture
+         *     * `ACQUIRED` - Acquisition
+         *     * `MERGED` - Fusion
+         *     * `RENAMED` - Renommage
+         *     * `RESTRUCTURED` - Restructuration
+         *     * `IPO` - Introduction en bourse
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        CompanyEventKindEnum: "FOUNDED" | "CLOSED" | "ACQUIRED" | "MERGED" | "RENAMED" | "RESTRUCTURED" | "IPO" | "OTHER";
+        CompanyExternalLink: {
+            readonly id: number;
+            kind: components["schemas"]["CompanyExternalLinkKindEnum"];
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description * `WIKIPEDIA` - Wikipédia
+         *     * `MOBYGAMES` - MobyGames
+         *     * `OFFICIAL` - Site officiel
+         *     * `TWITTER` - Twitter / X
+         *     * `BLUESKY` - Bluesky
+         *     * `LINKEDIN` - LinkedIn
+         *     * `YOUTUBE` - YouTube
+         *     * `IGDB` - IGDB
+         *     * `GIANTBOMB` - Giant Bomb
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        CompanyExternalLinkKindEnum: "WIKIPEDIA" | "MOBYGAMES" | "OFFICIAL" | "TWITTER" | "BLUESKY" | "LINKEDIN" | "YOUTUBE" | "IGDB" | "GIANTBOMB" | "OTHER";
+        /**
+         * @description Forme compacte (sans description / sans events) pour les imbrications :
+         *     parent, children, related_company dans events. Inclut logo_url + status
+         *     pour rendre les cards parent/children riches au front.
+         */
         CompanyMini: {
             readonly id: number;
             name: string;
             slug?: string;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly logo_url: string | null;
+        };
+        CompanyNameHistory: {
+            readonly id: number;
+            name: string;
+            slug: string;
+            valid_from_year?: number | null;
+            valid_to_year?: number | null;
+            comment?: string;
         };
         ContentDescriptor: {
             readonly id: number;
@@ -908,6 +1024,19 @@ export interface components {
             slug?: string;
             macro_region: components["schemas"]["MacroRegionEnum"];
             readonly flag: string | null;
+        };
+        /**
+         * @description Forme compacte de Country pour les imbrications (CompanyDetail).
+         *
+         *     Inclut le flag_url construit en absolu (cohérent avec CountrySerializer
+         *     parent), mais omet `macro_region` qui n'est pas utile dans le hero studio.
+         */
+        CountryMini: {
+            /** @description ISO 3166-1 alpha-2 (PL, DE...) */
+            code: string;
+            name: string;
+            slug?: string;
+            readonly flag_url: string | null;
         };
         /**
          * @description Forme principale d'un creator.
@@ -1310,6 +1439,15 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Tag"][];
         };
+        /**
+         * @description * `OWNED_BY` - Propriété de
+         *     * `SUBSIDIARY_OF` - Filiale de
+         *     * `ACQUIRED_BY` - Racheté par
+         *     * `DIVISION_OF` - Division de
+         *     * `PUBLISHED_BY` - Édité par
+         * @enum {string}
+         */
+        ParentRelationEnum: "OWNED_BY" | "SUBSIDIARY_OF" | "ACQUIRED_BY" | "DIVISION_OF" | "PUBLISHED_BY";
         Platform: {
             readonly id: number;
             name: string;
@@ -1432,6 +1570,15 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "DEVELOPER" | "PUBLISHER" | "PORTER" | "SUPPORTER";
+        /**
+         * @description * `ACTIVE` - Actif
+         *     * `CLOSED` - Fermé
+         *     * `ACQUIRED` - Acquis
+         *     * `MERGED` - Fusionné
+         *     * `DEFUNCT` - Disparu
+         * @enum {string}
+         */
+        Status14bEnum: "ACTIVE" | "CLOSED" | "ACQUIRED" | "MERGED" | "DEFUNCT";
         /**
          * @description * `RELEASED` - Released
          *     * `EARLY_ACCESS` - Early access
@@ -1736,6 +1883,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyDetail"];
+                };
+            };
+        };
+    };
+    companies_developed_games_list: {
+        parameters: {
+            query?: {
+                /** @description La valeur du curseur de pagination. */
+                cursor?: string;
+                has_games?: boolean;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGameList"];
+                };
+            };
+        };
+    };
+    companies_published_games_list: {
+        parameters: {
+            query?: {
+                /** @description La valeur du curseur de pagination. */
+                cursor?: string;
+                has_games?: boolean;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGameList"];
                 };
             };
         };
