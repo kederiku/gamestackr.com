@@ -39,7 +39,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         name={playlist.game.name}
         assets={playlist.game.assets}
         preferredType="ICON"
-        fallbackTypes={["LIBRARY"]}
+        placeholderVariant="initial"
         aspectRatio="square"
       />
     </div>

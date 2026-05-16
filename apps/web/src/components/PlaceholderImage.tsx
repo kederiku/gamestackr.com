@@ -8,6 +8,10 @@ interface PlaceholderImageProps {
   name: string;
   aspectRatio?: AspectRatio;
   className?: string;
+  /** Rendu :
+   *  - "name" (default) : nom complet du jeu centré (cards).
+   *  - "initial" : 1ère lettre majuscule uniquement (icônes 40×40 etc.). */
+  variant?: "name" | "initial";
 }
 
 const ASPECT_CLASSES: Record<AspectRatio, string> = {
@@ -21,8 +25,12 @@ export function PlaceholderImage({
   name,
   aspectRatio = "portrait",
   className,
+  variant = "name",
 }: PlaceholderImageProps) {
   const colors = colorFromString(slug);
+  // Première lettre alpha-num majuscule (saute les espaces / chars spéciaux
+  // type "The ..."). Fallback "?" si le nom est vide.
+  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
 
   return (
     <div
@@ -32,7 +40,15 @@ export function PlaceholderImage({
       }}
     >
       <div className="flex size-full items-center justify-center p-3">
-        <span className="text-shadow-card text-center font-bold text-lg text-white">{name}</span>
+        {variant === "initial" ? (
+          <span className="text-shadow-card font-bold text-base text-white leading-none">
+            {initial}
+          </span>
+        ) : (
+          <span className="text-shadow-card text-center font-bold text-lg text-white">
+            {name}
+          </span>
+        )}
       </div>
     </div>
   );

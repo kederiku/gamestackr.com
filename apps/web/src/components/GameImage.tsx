@@ -17,6 +17,10 @@ interface GameImageProps {
    *  Permet ex. ICON → LIBRARY → placeholder pour les jeux non encore
    *  re-seedés avec des icônes. */
   fallbackTypes?: readonly AssetType[];
+  /** Forme du placeholder si aucun asset n'est trouvé. "name" (default) =
+   *  nom complet centré (cards). "initial" = 1ère lettre uniquement
+   *  (icônes 40×40 où le nom complet déborderait). */
+  placeholderVariant?: "name" | "initial";
   aspectRatio?: AspectRatio;
   /** Override l'attribut `sizes` (média queries → largeur rendue). */
   sizes?: string;
@@ -39,6 +43,7 @@ export function GameImage({
   assets,
   preferredType = "LIBRARY",
   fallbackTypes,
+  placeholderVariant = "name",
   aspectRatio = "portrait",
   sizes,
   className,
@@ -58,7 +63,13 @@ export function GameImage({
 
   if (!asset) {
     return (
-      <PlaceholderImage slug={slug} name={name} aspectRatio={aspectRatio} className={className} />
+      <PlaceholderImage
+        slug={slug}
+        name={name}
+        aspectRatio={aspectRatio}
+        className={className}
+        variant={placeholderVariant}
+      />
     );
   }
 
