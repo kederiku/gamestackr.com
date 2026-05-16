@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
-from django.db.models import Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils.html import format_html
@@ -18,6 +18,8 @@ from core.admin.mixins import (
 from core.admin.widgets import image_thumb
 
 from .admin_filters import (
+    CompanyHasEventsFilter,
+    CompanyHasLogoFilter,
     HasAssetsFilter,
     HasReleasesFilter,
     MissingDescriptionFilter,
@@ -28,6 +30,9 @@ from .models import (
     Asset,
     AssetVariantStatus,
     Company,
+    CompanyEvent,
+    CompanyExternalLink,
+    CompanyNameHistory,
     ContentDescriptor,
     Country,
     Franchise,
@@ -320,9 +325,194 @@ class TagAdmin(_SluggedTaxonomyAdmin):
     pass
 
 
+class CompanyEventInline(TabularInline):
+    """Timeline éditoriale d'événements (fondation, acquisition, fusion…).
+
+    `extra=1` : affiche une ligne vide au chargement, beaucoup plus
+    découvrable que d'aller chercher le bouton "Add another" en bas de page.
+    `autocomplete_fields` sur related_company pour pointer une autre Company
+    sans connaître son id."""
+
+    model = CompanyEvent
+    fk_name = "company"
+    extra = 1
+    autocomplete_fields = ("related_company",)
+    fields = ("year", "month", "kind", "title", "description", "related_company")
+    ordering = ("year", "month", "id")
+    classes = ("collapse-closed",)  # Unfold : fieldset collapsible
+
+
+class CompanyNameHistoryInline(TabularInline):
+    """Anciens noms d'un studio + slugs d'époque (redirect 302).
+
+    Workflow rename : créer la ligne ici AVANT de modifier Company.slug
+    pour ne pas casser les anciens liens. Cf. CompanyViewSet.get_object
+    qui interroge cette table en fallback 404."""
+
+    model = CompanyNameHistory
+    extra = 1
+    fields = ("name", "slug", "valid_from_year", "valid_to_year", "comment")
+    classes = ("collapse-closed",)
+
+
+class CompanyExternalLinkInline(TabularInline):
+    """Liens externes du studio (Wikipédia, MobyGames, Twitter…)."""
+
+    model = CompanyExternalLink
+    extra = 1
+    fields = ("kind", "url")
+    classes = ("collapse-closed",)
+
+
+class CompanyAdminForm(forms.ModelForm):
+    """Form admin avec help_texts ciblés.
+
+    Pose les indications directement sous chaque input du formulaire admin
+    — gain d'UX sans toucher au model (et donc sans migration vide juste
+    pour de la doc). Le model garde des champs neutres, réutilisables
+    par d'autres formulaires (DRF browsable API, mobile app, etc.) qui
+    auront leurs propres help_texts si nécessaire."""
+
+    class Meta:
+        model = Company
+        fields = "__all__"
+        help_texts = {
+            "name": "Nom officiel du studio. Le slug se génère automatiquement à partir de ce nom (modifiable ensuite).",
+            "slug": "Identifiant URL (ex: /studios/<slug>/). Si renommé, ajouter l'ancien slug dans 'Anciens noms' pour préserver les liens externes.",
+            "description": "Texte libre, multi-paragraphes. Affiché en prose sous le hero de la fiche.",
+            "logo": "SVG (préféré) ou raster (PNG/JPG). Optimisé automatiquement par le storage. Sans logo, un placeholder coloré avec l'initiale est utilisé.",
+            "country": "Pays du siège (HQ). Un seul — les studios multi-pays sont modélisés via filiales (parent/children).",
+            "founded_year": "Année seule (ex: 1986). Pas de date complète — les sources publiques donnent rarement le jour.",
+            "closed_year": "Année de fermeture si applicable (laisser vide si le studio est encore actif).",
+            "status": "ACTIVE = opérationnel · ACQUIRED = racheté mais existe en filiale · MERGED = fusionné avec un autre · CLOSED = fermé · DEFUNCT = disparu.",
+            "parent": "Maison mère / groupe propriétaire. Cycles interdits (validation Python).",
+            "parent_relation": "Type de la relation avec le parent. Cohérent avec status : ACQUIRED implique souvent OWNED_BY / SUBSIDIARY_OF.",
+        }
+
+
 @admin.register(Company)
-class CompanyAdmin(_SluggedTaxonomyAdmin):
-    pass
+class CompanyAdmin(
+    UpdatedAtOrderingMixin,
+    HistoryReadabilityMixin,
+    SimpleHistoryAdmin,
+    ModelAdmin,
+    UnfoldImportExportMixin,
+):
+    """Admin riche : fieldsets pour l'identité + métadonnées + affiliation,
+    3 inlines (events / name_history / external_links), filtres data
+    quality (logo manquant, sans events), `list_editable` pour basculer
+    rapidement le statut sans ouvrir la fiche."""
+
+    form = CompanyAdminForm
+    list_display = (
+        "logo_thumb",
+        "name",
+        "country",
+        "status_badge",
+        "founded_year",
+        "closed_year",
+        "events_count",
+        "status",  # éditable inline
+    )
+    list_editable = ("status",)
+    list_display_links = ("name",)
+    list_filter = (
+        "status",
+        "country",
+        "parent_relation",
+        CompanyHasLogoFilter,
+        CompanyHasEventsFilter,
+    )
+    search_fields = ("name", "slug")
+    list_select_related = ("country", "parent")
+    autocomplete_fields = ("country", "parent")
+    prepopulated_fields = {"slug": ("name",)}
+    inlines = (CompanyEventInline, CompanyNameHistoryInline, CompanyExternalLinkInline)
+    save_on_top = True
+    fieldsets = (
+        ("Identité", {"fields": ("name", "slug", "description", "logo")}),
+        (
+            "Localisation & dates",
+            {"fields": ("country", "founded_year", "closed_year", "status")},
+        ),
+        (
+            "Affiliation",
+            {
+                "fields": ("parent", "parent_relation"),
+                "description": "Lie ce studio à sa maison mère (Sony Interactive, Microsoft, etc.). Laisser vide pour les indépendants.",
+            },
+        ),
+    )
+
+    def get_queryset(self, request):
+        # Annotation events_count utilisée par la colonne list_display.
+        # Pas distinct=True : un Company → N events, pas de produit cartésien.
+        return (
+            super()
+            .get_queryset(request)
+            .annotate(_events_count=Count("events"))
+        )
+
+    @display(description="Logo")
+    def logo_thumb(self, obj: Company) -> str:
+        return image_thumb(obj.logo, size=36)
+
+    @display(
+        description="Statut",
+        label={
+            "ACTIVE": "success",
+            "ACQUIRED": "info",
+            "MERGED": "warning",
+            "CLOSED": "secondary",
+            "DEFUNCT": "danger",
+        },
+    )
+    def status_badge(self, obj: Company) -> str:
+        # @display de Unfold rend un badge coloré ; on retourne le tuple
+        # (valeur, label_visible) — Unfold matche le label sur la map ci-dessus.
+        return obj.status, obj.get_status_display()
+
+    @display(description="Events", ordering="_events_count")
+    def events_count(self, obj: Company) -> str:
+        count = getattr(obj, "_events_count", 0)
+        return str(count) if count else "—"
+
+
+@admin.register(CompanyEvent)
+class CompanyEventAdmin(
+    HistoryReadabilityMixin,
+    SimpleHistoryAdmin,
+    ModelAdmin,
+):
+    """Page d'admin standalone (en complément de l'inline) : utile pour
+    auditer la timeline globale, filtrer par année, etc."""
+
+    list_display = ("company", "year", "kind", "title", "related_company")
+    list_filter = ("kind", "year")
+    search_fields = ("title", "company__name", "related_company__name")
+    autocomplete_fields = ("company", "related_company")
+    list_select_related = ("company", "related_company")
+
+
+@admin.register(CompanyNameHistory)
+class CompanyNameHistoryAdmin(ModelAdmin):
+    list_display = ("company", "name", "slug", "valid_from_year", "valid_to_year")
+    search_fields = ("name", "slug", "company__name")
+    autocomplete_fields = ("company",)
+    list_select_related = ("company",)
+
+
+@admin.register(CompanyExternalLink)
+class CompanyExternalLinkAdmin(
+    HistoryReadabilityMixin,
+    SimpleHistoryAdmin,
+    ModelAdmin,
+):
+    list_display = ("company", "kind", "url")
+    list_filter = ("kind",)
+    search_fields = ("company__name", "url")
+    autocomplete_fields = ("company",)
+    list_select_related = ("company",)
 
 
 @admin.register(Platform)

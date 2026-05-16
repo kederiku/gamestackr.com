@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.db.models import Exists, OuterRef
 
-from .models import Asset, GameRelease
+from .models import Asset, CompanyEvent, GameRelease
 
 
 class HasAssetsFilter(admin.SimpleListFilter):
@@ -71,4 +71,41 @@ class MissingDescriptionFilter(admin.SimpleListFilter):
             return queryset.filter(description="")
         if self.value() == "present":
             return queryset.exclude(description="")
+        return queryset
+
+
+class CompanyHasLogoFilter(admin.SimpleListFilter):
+    """Data quality : studios sans logo uploadé (la fiche tombe sur le
+    placeholder initial). Aide à prioriser les uploads manuels."""
+
+    title = "Logo"
+    parameter_name = "has_logo"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "Présent"), ("no", "Manquant"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.exclude(logo="")
+        if self.value() == "no":
+            return queryset.filter(logo="")
+        return queryset
+
+
+class CompanyHasEventsFilter(admin.SimpleListFilter):
+    """Data quality : studios avec ou sans events timeline. Permet de
+    repérer ceux qui restent à enrichir éditorialement."""
+
+    title = "Timeline d'events"
+    parameter_name = "has_events"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "Avec events"), ("no", "Sans events"))
+
+    def queryset(self, request, queryset):
+        subq = CompanyEvent.objects.filter(company_id=OuterRef("pk"))
+        if self.value() == "yes":
+            return queryset.filter(Exists(subq))
+        if self.value() == "no":
+            return queryset.filter(~Exists(subq))
         return queryset
