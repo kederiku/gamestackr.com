@@ -40,6 +40,7 @@ export const {
   usePlaylistsByGame,
   usePlaylistsByCreator,
   usePlaylistsByCreatorInfinite,
+  useCreatorGames,
   useCreator,
   usePlaylist,
   useGamesInfinite,

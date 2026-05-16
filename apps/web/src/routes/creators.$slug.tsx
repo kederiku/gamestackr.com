@@ -1,40 +1,74 @@
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useCreator, usePlaylistsByCreatorInfinite } from "@/api/queries";
+import {
+  useCreator,
+  useCreatorGames,
+  usePlaylistsByCreatorInfinite,
+} from "@/api/queries";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { CreatorHero } from "@/components/creator/CreatorHero";
-import { CreatorPlaylistsSection } from "@/components/creator/CreatorPlaylistsSection";
+import {
+  CreatorPlaylistsSection,
+  type SortKey,
+} from "@/components/creator/CreatorPlaylistsSection";
 import { EmptyState } from "@/components/EmptyState";
-import { GameCardGrid } from "@/components/GameCardGrid";
 import { Skeleton } from "@/components/Skeleton";
 import { StructuredData } from "@/components/StructuredData";
 import { buildBreadcrumbList, buildPersonSchema } from "@/lib/schemas";
-import { formatDurationLong } from "@/lib/duration";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+
+/** Mapping SortKey UI → string `?ordering=` du PlaylistViewSet.
+ *  - "recent"   : tri default backend, on n'envoie rien (le default = -created_at)
+ *  - "alpha"    : par nom du jeu (game__name) — tie-breaker name côté backend
+ *  - "duration" : par durée totale cumulée décroissante
+ */
+function sortToOrdering(sort: SortKey): string | undefined {
+  switch (sort) {
+    case "alpha":
+      return "game__name";
+    case "duration":
+      return "-total_duration_seconds";
+    default:
+      return undefined;
+  }
+}
 
 export default function CreatorRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: creator, isLoading, isError } = useCreator(slug);
-  // Infinite query auto-paginée : on charge toutes les pages au mount pour
-  // que le sort/filtre client porte sur l'ensemble (sinon ils seraient
-  // appliqués uniquement aux 20 premières playlists). Acceptable jusqu'à
-  // ~200 playlists par créateur — au-delà il faudra basculer le sort/filtre
-  // côté API.
+
+  // Sort + filtre lifted ici parce qu'ils paramètrent la requête backend.
+  // L'UI (toggle sort + autocomplete) vit dans CreatorPlaylistsSection en
+  // mode contrôlé.
+  const [sort, setSort] = useState<SortKey>("recent");
+  const [gameFilter, setGameFilter] = useState<number | null>(null);
+
   const {
     data: playlistsData,
     isError: isPlaylistsError,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = usePlaylistsByCreatorInfinite(creator?.id);
+  } = usePlaylistsByCreatorInfinite(creator?.id, {
+    ordering: sortToOrdering(sort),
+    gameId: gameFilter,
+  });
 
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  // Index complet des jeux couverts par le créateur — endpoint dédié
+  // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
+  // les playlists correspondantes ne sont pas encore chargées.
+  const { data: creatorGames } = useCreatorGames(creator?.slug);
+  const uniqueGames = useMemo(
+    () =>
+      (creatorGames ?? []).map((g) => ({
+        id: g.id,
+        name: g.name,
+        slug: g.slug ?? "",
+      })),
+    [creatorGames],
+  );
 
   useDocumentMeta({
     title: creator?.name,
@@ -47,43 +81,16 @@ export default function CreatorRoute() {
     () => playlistsData?.pages.flatMap((p) => p.results) ?? [],
     [playlistsData],
   );
+  // `count` = total servi par DRF pour la query courante (donc tient
+  // compte du filtre `?game=`). Le header "Playlists (N)" affiche ce
+  // total — quand un filtre est actif, c'est le total *filtré* (ce que
+  // le banner reflète déjà).
+  const totalCount = playlistsData?.pages[0]?.count ?? playlists.length;
 
-  // Déduit la liste des jeux uniques couverts par le creator + stats par
-  // jeu (videoCount, totalSeconds cumulés sur toutes les playlists du
-  // creator pour ce jeu). Dédoublonné par game.slug, trie alpha.
-  const uniqueGames = useMemo(() => {
-    const acc = new Map<
-      string,
-      {
-        id: number;
-        name: string;
-        slug: string;
-        assets: typeof playlists[number]["game"]["assets"];
-        videoCount: number;
-        totalSeconds: number;
-      }
-    >();
-    for (const p of playlists) {
-      if (!p.game?.slug) continue;
-      const entry = acc.get(p.game.slug);
-      const videoCount = p.videos.length;
-      const totalSeconds = p.videos.reduce((s, v) => s + v.duration_seconds, 0);
-      if (entry) {
-        entry.videoCount += videoCount;
-        entry.totalSeconds += totalSeconds;
-      } else {
-        acc.set(p.game.slug, {
-          id: p.game.id,
-          name: p.game.name,
-          slug: p.game.slug,
-          assets: p.game.assets,
-          videoCount,
-          totalSeconds,
-        });
-      }
-    }
-    return Array.from(acc.values()).sort((a, b) => a.name.localeCompare(b.name, "fr"));
-  }, [playlists]);
+  // Pour distinguer "créateur sans aucune playlist" (empty global) de
+  // "playlists existantes mais filtre exclut tout", on s'appuie sur la
+  // stat backend `playlists_count` (cf. CreatorSerializer annoté).
+  const hasAnyPlaylist = (creator?.playlists_count ?? 0) > 0;
 
   if (isLoading) {
     return <CreatorSkeleton />;
@@ -131,34 +138,7 @@ export default function CreatorRoute() {
       >
         <CreatorHero creator={creator} />
 
-        {/* Section "Jeux couverts" — apparaît seulement si ≥ 2 jeux uniques
-         *  (1 seul = la fiche playlist ci-dessous suffit). Donne une vue
-         *  d'ensemble visuelle avant le détail. */}
-        {uniqueGames.length >= 2 ? (
-          <section className="mt-10">
-            <header className="mb-3 flex items-baseline justify-between">
-              <h2 className="font-semibold text-text text-xl tracking-tight sm:text-2xl">
-                Jeux couverts{" "}
-                <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
-                  ({uniqueGames.length})
-                </span>
-              </h2>
-            </header>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-              {uniqueGames.map((g) => (
-                <div key={g.id} className="flex flex-col">
-                  <GameCardGrid slug={g.slug} name={g.name} assets={g.assets} />
-                  <p className="mt-0.5 text-text-dim text-xs tabular-nums">
-                    {g.videoCount} vidéo{g.videoCount > 1 ? "s" : ""} ·{" "}
-                    {formatDurationLong(g.totalSeconds)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {/* Section "Playlists" enrichie : tri + filtre par jeu */}
+        {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
         <div className="mt-10">
           {isPlaylistsError ? (
             <EmptyState
@@ -166,7 +146,7 @@ export default function CreatorRoute() {
               title="Erreur de chargement"
               description="Impossible de récupérer les playlists du créateur."
             />
-          ) : playlists.length === 0 ? (
+          ) : !hasAnyPlaylist ? (
             <EmptyState
               icon={PackageX}
               title="Aucune playlist"
@@ -181,7 +161,18 @@ export default function CreatorRoute() {
               }
             />
           ) : (
-            <CreatorPlaylistsSection playlists={playlists} uniqueGames={uniqueGames} />
+            <CreatorPlaylistsSection
+              playlists={playlists}
+              uniqueGames={uniqueGames}
+              totalCount={totalCount}
+              sort={sort}
+              onSortChange={setSort}
+              gameFilter={gameFilter}
+              onGameFilterChange={setGameFilter}
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={fetchNextPage}
+            />
           )}
         </div>
       </motion.div>
@@ -201,17 +192,6 @@ function CreatorSkeleton() {
           <Skeleton className="h-9 w-64" />
           <Skeleton className="h-4 w-80" />
           <Skeleton className="h-10 w-44 rounded-button" />
-        </div>
-      </div>
-
-      {/* Jeux couverts skeleton : grid 6 cols comme la section réelle. */}
-      <div className="mt-10">
-        <Skeleton className="mb-3 h-7 w-48" />
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-          {Array.from({ length: 6 }).map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholders
-            <Skeleton key={i} className="aspect-[2/3] w-full" />
-          ))}
         </div>
       </div>
 

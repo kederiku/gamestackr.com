@@ -38,6 +38,8 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         slug={requireSlug(playlist.game)}
         name={playlist.game.name}
         assets={playlist.game.assets}
+        preferredType="ICON"
+        fallbackTypes={["LIBRARY"]}
         aspectRatio="square"
       />
     </div>

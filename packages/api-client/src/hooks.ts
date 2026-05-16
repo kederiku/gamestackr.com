@@ -19,6 +19,7 @@ import type {
   Creator,
   Franchise,
   FranchiseDetail,
+  Game,
   GameDetail,
   Genre,
   GenreDetail,
@@ -337,23 +338,51 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  /** Options de sort/filtre exposées au frontend pour la fiche créateur.
+   *  Mappent sur les `ordering_fields` du PlaylistViewSet et le filterset
+   *  `game=<id>`. Inclure dans la queryKey pour que React Query refetch
+   *  proprement quand l'utilisateur change le sort/filtre. */
+  interface PlaylistsByCreatorParams {
+    ordering?: string;
+    gameId?: number | null;
+  }
+
   /** Version infinite pour les pages creator avec beaucoup de playlists.
    *  Suit la même stratégie que useGamesInfinite : la 1ère page est demandée
    *  via path query, les suivantes via `next` cursor du serveur. */
-  function usePlaylistsByCreatorInfinite(creatorId: number | undefined) {
+  function usePlaylistsByCreatorInfinite(
+    creatorId: number | undefined,
+    params: PlaylistsByCreatorParams = {},
+  ) {
+    const { ordering, gameId } = params;
     return useInfiniteQuery({
-      queryKey: ["playlists", "by-creator", "infinite", creatorId],
+      queryKey: ["playlists", "by-creator", "infinite", creatorId, ordering, gameId],
       queryFn: ({ pageParam }: { pageParam?: string }) => {
-        const url = pageParam
-          ? extractRelativePath(pageParam)
-          : `/v1/playlists/?creator=${creatorId}`;
-        return fetcher<PaginatedPlaylists>(url);
+        if (pageParam) return fetcher<PaginatedPlaylists>(extractRelativePath(pageParam));
+        const search = new URLSearchParams();
+        if (creatorId !== undefined) search.set("creator", String(creatorId));
+        if (gameId != null) search.set("game", String(gameId));
+        if (ordering) search.set("ordering", ordering);
+        return fetcher<PaginatedPlaylists>(`/v1/playlists/?${search.toString()}`);
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       enabled: Boolean(creatorId),
       staleTime: STALE_TIMES.catalog,
       placeholderData: keepPreviousData,
+    });
+  }
+
+  /** Liste des jeux uniques couverts par le créateur — sert d'index pour
+   *  l'autocomplete de filtrage de la fiche créateur. Endpoint plat (non
+   *  paginé) côté API : tout l'index doit être servi en une fois. */
+  function useCreatorGames(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["creators", "games", slug],
+      queryFn: () =>
+        fetcher<Game[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/games/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
     });
   }
 
@@ -454,6 +483,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePlaylistsByGame,
     usePlaylistsByCreator,
     usePlaylistsByCreatorInfinite,
+    useCreatorGames,
     useCreator,
     usePlaylist,
     useGamesInfinite,

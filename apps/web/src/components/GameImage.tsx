@@ -13,6 +13,10 @@ interface GameImageProps {
   name: string;
   assets?: Asset[];
   preferredType?: AssetType;
+  /** Types testés successivement si `preferredType` est absent des assets.
+   *  Permet ex. ICON → LIBRARY → placeholder pour les jeux non encore
+   *  re-seedés avec des icônes. */
+  fallbackTypes?: readonly AssetType[];
   aspectRatio?: AspectRatio;
   /** Override l'attribut `sizes` (média queries → largeur rendue). */
   sizes?: string;
@@ -34,12 +38,22 @@ export function GameImage({
   name,
   assets,
   preferredType = "LIBRARY",
+  fallbackTypes,
   aspectRatio = "portrait",
   sizes,
   className,
   priority = false,
 }: GameImageProps) {
-  const asset = assets?.find((a) => a.type === preferredType);
+  // Cherche `preferredType` en premier, puis les `fallbackTypes` dans
+  // l'ordre. Retourne le 1er asset trouvé ou undefined → placeholder.
+  const asset = (() => {
+    const types = [preferredType, ...(fallbackTypes ?? [])];
+    for (const t of types) {
+      const found = assets?.find((a) => a.type === t);
+      if (found) return found;
+    }
+    return undefined;
+  })();
   const [loaded, setLoaded] = useState(false);
 
   if (!asset) {
