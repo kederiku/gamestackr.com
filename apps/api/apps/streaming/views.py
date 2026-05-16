@@ -1,6 +1,9 @@
+from catalogs.models import Game
+from catalogs.serializers import GameListSerializer
 from django.db.models import Count, IntegerField, OuterRef, Q, QuerySet, Subquery, Sum
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
@@ -74,6 +77,39 @@ class CreatorViewSet(
             unique_games_count=Subquery(unique_games_count_sq, output_field=IntegerField()),
         )
 
+    @extend_schema(
+        # Action plate (non paginée) — on déclare explicitement
+        # `many=True, paginate=False` via `PolymorphicProxySerializer`
+        # n'est pas dispo ici, mais l'astuce historique drf-spectacular est
+        # d'utiliser `OpenApiTypes.OBJECT[]` ou de typer la liste via la
+        # syntaxe inline-array. Ici on utilise la forme standard documentée
+        # qui produit un `type: array, items: GameList`.
+        responses={200: GameListSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="games", pagination_class=None)
+    def games(self, request, slug: str | None = None) -> Response:
+        """Liste des jeux uniques couverts par le créateur.
+
+        Sert d'index local pour l'autocomplete de filtrage de la fiche
+        créateur côté front (cf. CreatorPlaylistsSection). Sorti à part de
+        la liste paginée des playlists pour ne pas dépendre de la
+        pagination — l'autocomplete doit voir tous les jeux dès le mount.
+        Trie alpha (collation par défaut MySQL/MariaDB suffit ici).
+        Filtré sur is_visible=True pour cohérence avec PlaylistViewSet.
+        """
+        creator = get_object_or_404(Creator.objects.only("id"), slug=slug)
+        games_qs = (
+            Game.objects.filter(
+                playlists__creator_id=creator.id,
+                playlists__is_visible=True,
+            )
+            .distinct()
+            .order_by("name")
+            .prefetch_related("assets")
+        )
+        serializer = GameListSerializer(games_qs, many=True, context={"request": request})
+        return Response(serializer.data)
+
 
 class PlaylistViewSet(
     mixins.RetrieveModelMixin,
@@ -102,12 +138,23 @@ class PlaylistViewSet(
             "game__franchises",
             "game__assets",
         )
+        # Annotation utilisée *uniquement* pour le `?ordering=total_duration_seconds` —
+        # le serializer expose `videos_total_seconds` via prefetch (zéro query).
+        # La double comptabilité est volontaire : annot pour SQL ORDER BY, prefetch
+        # pour la sérialisation. La jointure SUM ne pollue pas le prefetch (query
+        # séparée).
+        .annotate(total_duration_seconds=Sum("videos__duration_seconds"))
     )
     serializer_class = PlaylistSerializer
     permission_classes = (AllowAny,)
     filter_backends = (DjangoFilterBackend, OrderingFilter)
     filterset_class = PlaylistFilter
-    ordering_fields = ("name", "created_at")
+    # Ordering :
+    # - `name`               : nom de la playlist (legacy)
+    # - `created_at`         : récents en 1er via `-created_at` (default)
+    # - `game__name`         : A→Z par nom du jeu (utilisé sur fiche créateur)
+    # - `total_duration_seconds` : par durée totale cumulée
+    ordering_fields = ("name", "created_at", "game__name", "total_duration_seconds")
     ordering = ("-created_at",)
 
     @action(detail=True, methods=["get"], url_path="videos")

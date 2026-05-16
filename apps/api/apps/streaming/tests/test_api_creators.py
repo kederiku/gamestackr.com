@@ -92,3 +92,48 @@ def test_detail_stats_null_when_no_playlists(api_client, creator_alice):
     assert body["videos_count"] is None
     assert body["total_duration_seconds"] is None
     assert body["unique_games_count"] is None
+
+
+@pytest.mark.django_db
+def test_games_action_returns_unique_games_alpha(
+    api_client, creator_alice, game_witcher, game_hades
+):
+    """L'action /creators/<slug>/games/ retourne les jeux uniques couverts,
+    triés alpha. Sert d'index pour l'autocomplete de la fiche créateur."""
+    from streaming.models import Playlist
+
+    Playlist.objects.create(name="P1", creator=creator_alice, game=game_witcher)
+    Playlist.objects.create(name="P2", creator=creator_alice, game=game_witcher)  # doublon
+    Playlist.objects.create(name="P3", creator=creator_alice, game=game_hades)
+
+    response = api_client.get("/v1/creators/alice-plays/games/")
+    assert response.status_code == 200
+    names = [g["name"] for g in response.json()]
+    # Dédoublonné (witcher 2× → 1 entrée) + trié alpha (Hades < Witcher).
+    assert names == ["Hades", "The Witcher 3"]
+
+
+@pytest.mark.django_db
+def test_games_action_excludes_invisible_playlists(
+    api_client, creator_alice, game_witcher, game_hades
+):
+    """Les jeux ne dépendant que de playlists is_visible=False sont
+    invisibles aussi (cohérence avec PlaylistViewSet)."""
+    from streaming.models import Playlist
+
+    Playlist.objects.create(
+        name="V", creator=creator_alice, game=game_witcher, is_visible=True
+    )
+    Playlist.objects.create(
+        name="H", creator=creator_alice, game=game_hades, is_visible=False
+    )
+
+    response = api_client.get("/v1/creators/alice-plays/games/")
+    slugs = {g["slug"] for g in response.json()}
+    assert slugs == {"the-witcher-3"}
+
+
+@pytest.mark.django_db
+def test_games_action_404_for_unknown_creator(api_client):
+    response = api_client.get("/v1/creators/does-not-exist/games/")
+    assert response.status_code == 404
