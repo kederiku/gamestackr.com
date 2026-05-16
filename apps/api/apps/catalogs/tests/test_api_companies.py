@@ -1,7 +1,13 @@
 """Tests pour `/v1/companies/` — list, retrieve, filtre `has_games`."""
 
 import pytest
-from catalogs.models import Company, GameCompany
+from catalogs.models import (
+    Company,
+    CompanyEvent,
+    CompanyExternalLink,
+    CompanyNameHistory,
+    GameCompany,
+)
 
 
 @pytest.mark.django_db
@@ -77,3 +83,240 @@ def test_detail_includes_description_and_games_count(
     body = response.json()
     assert body["description"] == "Studio japonais."
     assert body["games_count"] == 1  # 1 jeu, pas 2 rôles
+
+
+@pytest.mark.django_db
+def test_detail_exposes_country_founded_status_and_logo_url(
+    api_client, company_fromsoftware, country_jp
+):
+    """Les nouveaux champs riches (country, dates, status, logo_url)
+    sont exposés. logo_url null si pas de fichier."""
+    company_fromsoftware.country = country_jp
+    company_fromsoftware.founded_year = 1986
+    company_fromsoftware.status = Company.Status.ACTIVE
+    company_fromsoftware.save()
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    assert body["country"]["code"] == "JP"
+    # Pas d'assertion sur `name` : Country.name est seedé en français en
+    # dev ("Japon") mais l'API renvoie ce qui est en base.
+    assert body["founded_year"] == 1986
+    assert body["status"] == "ACTIVE"
+    assert body["logo_url"] is None
+
+
+@pytest.mark.django_db
+def test_detail_exposes_parent_relation_and_children(
+    api_client, company_fromsoftware, company_bandai
+):
+    """Le détail expose parent (CompanyMini) + children, et la relation typée."""
+    # company_bandai est le parent de company_fromsoftware (fixture).
+    company_fromsoftware.parent = company_bandai
+    company_fromsoftware.parent_relation = Company.ParentRelation.OWNED_BY
+    company_fromsoftware.save()
+
+    # Detail enfant : voit son parent.
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    assert body["parent"]["slug"] == company_bandai.slug
+    assert body["parent_relation"] == "OWNED_BY"
+
+    # Detail parent : voit ses children.
+    response = api_client.get(f"/v1/companies/{company_bandai.slug}/")
+    body = response.json()
+    children_slugs = {c["slug"] for c in body["children"]}
+    assert company_fromsoftware.slug in children_slugs
+
+
+@pytest.mark.django_db
+def test_detail_exposes_events_name_history_external_links(
+    api_client, company_fromsoftware, company_bandai
+):
+    """Events / name_history / external_links sont sérialisés en imbrication."""
+    CompanyEvent.objects.create(
+        company=company_fromsoftware,
+        year=1986,
+        kind=CompanyEvent.Kind.FOUNDED,
+        title="Fondation à Tokyo",
+    )
+    CompanyEvent.objects.create(
+        company=company_fromsoftware,
+        year=2014,
+        kind=CompanyEvent.Kind.ACQUIRED,
+        title="Acquisition par Kadokawa",
+        related_company=company_bandai,  # fixture utilisée comme placeholder
+    )
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware,
+        name="Human Entertainment",
+        slug="human-entertainment",
+        valid_from_year=1986,
+        valid_to_year=2001,
+    )
+    CompanyExternalLink.objects.create(
+        company=company_fromsoftware,
+        kind=CompanyExternalLink.Kind.WIKIPEDIA,
+        url="https://en.wikipedia.org/wiki/FromSoftware",
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    assert len(body["events"]) == 2
+    # Ordering par (year, month, id) — events seedés en 1986 puis 2014.
+    assert body["events"][0]["year"] == 1986
+    assert body["events"][1]["year"] == 2014
+    assert body["events"][1]["related_company"]["slug"] == company_bandai.slug
+    assert len(body["name_history"]) == 1
+    assert body["name_history"][0]["slug"] == "human-entertainment"
+    assert len(body["external_links"]) == 1
+    assert body["external_links"][0]["kind"] == "WIKIPEDIA"
+
+
+@pytest.mark.django_db
+def test_detail_developed_and_published_count_distinct(
+    api_client, company_fromsoftware, game_elden_ring
+):
+    """developed_count et published_count comptent les jeux distincts
+    par rôle. Un même jeu dev+pub par le studio compte 1× dans chaque."""
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER"
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    assert body["developed_count"] == 1
+    assert body["published_count"] == 1
+    assert body["games_count"] == 1  # toujours 1 jeu distinct
+
+
+@pytest.mark.django_db
+def test_old_slug_redirects_to_canonical_302(api_client, company_fromsoftware):
+    """Un slug archivé dans CompanyNameHistory déclenche un 302 vers le
+    slug canonique courant. Préserve les liens externes / SEO après rename."""
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware,
+        name="Human Entertainment",
+        slug="human-entertainment",
+    )
+
+    response = api_client.get("/v1/companies/human-entertainment/", follow=False)
+    assert response.status_code == 302
+    assert response["Location"] == f"/v1/companies/{company_fromsoftware.slug}/"
+
+
+@pytest.mark.django_db
+def test_old_slug_redirect_preserves_query_string(api_client, company_fromsoftware):
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware, name="X", slug="old-slug-x"
+    )
+    response = api_client.get("/v1/companies/old-slug-x/?foo=bar", follow=False)
+    assert response.status_code == 302
+    assert "?foo=bar" in response["Location"]
+
+
+@pytest.mark.django_db
+def test_old_slug_redirect_on_action_developed_games(api_client, company_fromsoftware):
+    """Le redirect 302 s'applique aussi aux URLs imbriquées d'actions DRF.
+    Garantit que le slug est remplacé sans casser le suffixe `/developed-games/`."""
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware, name="X", slug="old-slug-y"
+    )
+    response = api_client.get("/v1/companies/old-slug-y/developed-games/", follow=False)
+    assert response.status_code == 302
+    assert response["Location"].endswith(f"/{company_fromsoftware.slug}/developed-games/")
+
+
+@pytest.mark.django_db
+def test_404_when_slug_unknown_anywhere(api_client):
+    response = api_client.get("/v1/companies/does-not-exist-anywhere/")
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_developed_games_action_filters_role(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    """developed-games ne retourne que les jeux où la company est DEVELOPER."""
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/developed-games/")
+    assert response.status_code == 200
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert game_elden_ring.slug in slugs
+    assert game_hades.slug not in slugs
+
+
+@pytest.mark.django_db
+def test_published_games_action_filters_role(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/published-games/")
+    assert response.status_code == 200
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert game_hades.slug in slugs
+    assert game_elden_ring.slug not in slugs
+
+
+@pytest.mark.django_db
+def test_company_clean_rejects_self_parent(company_fromsoftware):
+    """clean() détecte le cycle profondeur 1 (auto-référence directe)."""
+    from django.core.exceptions import ValidationError
+
+    company_fromsoftware.parent = company_fromsoftware
+    with pytest.raises(ValidationError):
+        company_fromsoftware.save()
+
+
+@pytest.mark.django_db
+def test_company_clean_rejects_cycle_depth_2(company_fromsoftware, company_bandai):
+    """clean() détecte le cycle à profondeur 2 (a → b → a)."""
+    from django.core.exceptions import ValidationError
+
+    company_bandai.parent = company_fromsoftware
+    company_bandai.save()  # a → b ok
+
+    company_fromsoftware.parent = company_bandai
+    with pytest.raises(ValidationError):
+        company_fromsoftware.save()  # b → a fermerait le cycle
+
+
+@pytest.mark.django_db
+def test_company_check_constraint_closed_after_founded(company_fromsoftware):
+    """closed_year doit être ≥ founded_year (CheckConstraint DB)."""
+    from django.db.utils import IntegrityError
+
+    company_fromsoftware.founded_year = 2010
+    company_fromsoftware.closed_year = 2005
+    with pytest.raises(IntegrityError):
+        company_fromsoftware.save()
+
+
+@pytest.mark.django_db
+def test_company_name_history_slug_global_uniqueness(company_fromsoftware, company_bandai):
+    """Deux CompanyNameHistory ne peuvent pas partager le même slug
+    (sinon le redirect 302 serait ambigu)."""
+    from django.db.utils import IntegrityError
+
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware, name="X", slug="ambiguous-slug"
+    )
+    with pytest.raises(IntegrityError):
+        CompanyNameHistory.objects.create(
+            company=company_bandai, name="Y", slug="ambiguous-slug"
+        )

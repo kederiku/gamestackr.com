@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from django.db.models import Count, IntegerField, Max, Min, OuterRef, Q, QuerySet, Subquery, Sum
+from django.db.models import Count, IntegerField, Max, Min, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
 from django_filters.rest_framework import DjangoFilterBackend
@@ -25,6 +26,8 @@ from .filters import AgeRatingFilter, CompanyFilter, ContentDescriptorFilter, Ga
 from .models import (
     AgeRating,
     Company,
+    CompanyEvent,
+    CompanyNameHistory,
     ContentDescriptor,
     Country,
     Franchise,
@@ -316,13 +319,23 @@ class TagViewSet(_TaxonomyViewSet):
     games_relation = "games"
 
 
+class _RedirectToCanonicalSlug(Exception):
+    """Signal interne : un slug archivé a matché → redirect 302 vers le canonique.
+
+    Capté par CompanyViewSet.dispatch pour transformer la 404 en HTTP 302
+    sans dépendre d'un middleware (zéro coût hors `/v1/companies/`)."""
+
+    def __init__(self, canonical_slug: str):
+        self.canonical_slug = canonical_slug
+
+
 class CompanyViewSet(_TaxonomyViewSet):
-    queryset = Company.objects.all()
     serializer_class = CompanySerializer
     detail_serializer_class = CompanyDetailSerializer
     # `games` sur Company = related_name de la FK GameCompany.company → des doublons
     # possibles (un studio à plusieurs rôles sur le même jeu). On compte les jeux
-    # distincts, pas les rôles.
+    # distincts, pas les rôles. Sur retrieve, get_queryset surcharge cette
+    # annotation avec 2 compteurs additionnels (developed / published).
     games_relation = "games__game"
     # Autocomplete browse : `/v1/companies/?search=from` → matche FromSoftware,
     # FromSoftware Inc, etc. SearchFilter de DRF fait du icontains par défaut.
@@ -331,6 +344,107 @@ class CompanyViewSet(_TaxonomyViewSet):
     filter_backends = (DjangoFilterBackend, SearchFilter)
     filterset_class = CompanyFilter
     search_fields = ("name",)
+
+    def get_queryset(self):
+        # Liste : pas de prefetch lourd ni d'annotation supplémentaire — la
+        # taxonomy list reste légère pour l'autocomplete / chips.
+        qs = Company.objects.all()
+        if self.action == "retrieve":
+            # 1 jointure unique (`games` via GameCompany) → annotation directe
+            # Count(filter=) suffit (pas de Subquery). distinct=True règle les
+            # doublons (un studio dev+pub du même jeu compte 1× dans games_count).
+            qs = (
+                qs.select_related("country", "parent")
+                .prefetch_related(
+                    "children",
+                    Prefetch(
+                        "events",
+                        queryset=CompanyEvent.objects.select_related("related_company"),
+                    ),
+                    "name_history",
+                    "external_links",
+                )
+                .annotate(
+                    games_count=Count("games__game", distinct=True),
+                    developed_count=Count(
+                        "games", filter=Q(games__role="DEVELOPER"), distinct=True
+                    ),
+                    published_count=Count(
+                        "games", filter=Q(games__role="PUBLISHER"), distinct=True
+                    ),
+                )
+            )
+        return qs
+
+    def get_object(self):
+        """Override : si le slug est introuvable directement mais matche un
+        ancien slug archivé dans CompanyNameHistory, déclenche une redirection
+        302 vers le slug canonique courant."""
+        try:
+            return super().get_object()
+        except Http404:
+            slug = self.kwargs.get(self.lookup_field)
+            archived = (
+                CompanyNameHistory.objects.filter(slug=slug)
+                .select_related("company")
+                .first()
+            )
+            if archived is not None:
+                raise _RedirectToCanonicalSlug(archived.company.slug)
+            raise
+
+    def dispatch(self, request, *args, **kwargs):
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        except _RedirectToCanonicalSlug as redirect:
+            # Remplace uniquement la 1re occurrence de `/<old>/` par `/<new>/`
+            # → préserve les actions imbriquées (`/developed-games/`) et la
+            # query string. Slugs entre `/` pour éviter de matcher un substring.
+            old_slug = kwargs.get(self.lookup_field, "")
+            new_path = request.path.replace(f"/{old_slug}/", f"/{redirect.canonical_slug}/", 1)
+            qs = request.META.get("QUERY_STRING", "")
+            return HttpResponseRedirect(f"{new_path}?{qs}" if qs else new_path)
+
+    @extend_schema(
+        responses={200: GameListSerializer(many=True)},
+        description="Jeux développés par ce studio (role=DEVELOPER), paginés.",
+    )
+    @action(detail=True, methods=["get"], url_path="developed-games", pagination_class=GameCursorPagination)
+    def developed_games(self, request, slug: str | None = None) -> Response:
+        return self._role_games(request, GameCompany.Role.DEVELOPER)
+
+    @extend_schema(
+        responses={200: GameListSerializer(many=True)},
+        description="Jeux édités par ce studio (role=PUBLISHER), paginés.",
+    )
+    @action(detail=True, methods=["get"], url_path="published-games", pagination_class=GameCursorPagination)
+    def published_games(self, request, slug: str | None = None) -> Response:
+        return self._role_games(request, GameCompany.Role.PUBLISHER)
+
+    def _role_games(self, request, role: str) -> Response:
+        """Liste paginée des jeux d'un studio filtrés par rôle (DEV / PUB).
+
+        Bénéficie du redirect 302 via self.get_object() (résolution slug ou
+        archived-slug). Trie par année de sortie décroissante puis nom alpha
+        (cohérent avec la fiche Game.releases ordering)."""
+        company = self.get_object()
+        qs = (
+            Game.objects.filter(companies__company=company, companies__role=role)
+            .distinct()
+            .prefetch_related(
+                "assets",
+                "genres",
+                "releases__platform",
+            )
+            .order_by("-first_release_year", "name")
+        )
+        # Pagination cursor cohérente avec GameViewSet (page_size 20).
+        page = self.paginate_queryset(qs)
+        if page is not None:
+            serializer = GameListSerializer(page, many=True, context={"request": request})
+            return self.get_paginated_response(serializer.data)
+        serializer = GameListSerializer(qs, many=True, context={"request": request})
+        return Response(serializer.data)
 
 
 class PlatformViewSet(_TaxonomyViewSet):

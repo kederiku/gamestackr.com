@@ -7,6 +7,9 @@ from .models import (
     AgeRating,
     Asset,
     Company,
+    CompanyEvent,
+    CompanyExternalLink,
+    CompanyNameHistory,
     ContentDescriptor,
     Country,
     Franchise,
@@ -78,26 +81,118 @@ class TagDetailSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "description", "games_count")
 
 
+class CountryMiniSerializer(serializers.ModelSerializer):
+    """Forme compacte de Country pour les imbrications (CompanyDetail).
+
+    Inclut le flag_url construit en absolu (cohérent avec CountrySerializer
+    parent), mais omet `macro_region` qui n'est pas utile dans le hero studio."""
+
+    flag_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Country
+        fields = ("code", "name", "slug", "flag_url")
+
+    def get_flag_url(self, obj: Country) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.flag.url) if obj.flag else None
+
+
 class CompanySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Company
-        fields = ("id", "name", "slug")
+    """Forme liste — minimaliste + signal status pour les badges potentiels."""
 
-
-class CompanyDetailSerializer(serializers.ModelSerializer):
-    games_count = serializers.IntegerField(read_only=True)
+    logo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Company
-        fields = ("id", "name", "slug", "description", "games_count")
+        fields = ("id", "name", "slug", "status", "logo_url")
+
+    def get_logo_url(self, obj: Company) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.logo.url) if obj.logo else None
 
 
 class CompanyMiniSerializer(serializers.ModelSerializer):
-    """Forme compacte (sans description) pour les imbrications dans Game."""
+    """Forme compacte (sans description / sans events) pour les imbrications :
+    parent, children, related_company dans events. Inclut logo_url + status
+    pour rendre les cards parent/children riches au front."""
+
+    logo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Company
-        fields = ("id", "name", "slug")
+        fields = ("id", "name", "slug", "status", "logo_url")
+
+    def get_logo_url(self, obj: Company) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.logo.url) if obj.logo else None
+
+
+class CompanyEventSerializer(serializers.ModelSerializer):
+    """Événement éditorial de la timeline. `related_company` nested en
+    CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur)."""
+
+    related_company = CompanyMiniSerializer(read_only=True)
+
+    class Meta:
+        model = CompanyEvent
+        fields = ("id", "year", "month", "kind", "title", "description", "related_company")
+
+
+class CompanyNameHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CompanyNameHistory
+        fields = ("id", "name", "slug", "valid_from_year", "valid_to_year", "comment")
+
+
+class CompanyExternalLinkSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CompanyExternalLink
+        fields = ("id", "kind", "url")
+
+
+class CompanyDetailSerializer(serializers.ModelSerializer):
+    """Forme complète pour la fiche studio : country, dates, statut, parent +
+    children, timeline d'events, anciens noms, liens externes, et 3 compteurs
+    annotés (total / dev / pub) calculés dans CompanyViewSet.get_queryset."""
+
+    country = CountryMiniSerializer(read_only=True)
+    parent = CompanyMiniSerializer(read_only=True)
+    children = CompanyMiniSerializer(many=True, read_only=True)
+    events = CompanyEventSerializer(many=True, read_only=True)
+    name_history = CompanyNameHistorySerializer(many=True, read_only=True)
+    external_links = CompanyExternalLinkSerializer(many=True, read_only=True)
+    logo_url = serializers.SerializerMethodField()
+    games_count = serializers.IntegerField(read_only=True)
+    developed_count = serializers.IntegerField(read_only=True)
+    published_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Company
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "description",
+            "logo_url",
+            "country",
+            "founded_year",
+            "closed_year",
+            "status",
+            "parent",
+            "parent_relation",
+            "children",
+            "events",
+            "name_history",
+            "external_links",
+            "games_count",
+            "developed_count",
+            "published_count",
+        )
+
+    def get_logo_url(self, obj: Company) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.logo.url) if obj.logo else None
 
 
 class PlatformSerializer(serializers.ModelSerializer):
