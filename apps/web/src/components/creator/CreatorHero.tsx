@@ -25,17 +25,27 @@ export function CreatorHero({ creator }: CreatorHeroProps) {
     creator.unique_games_count != null;
 
   return (
-    <header className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:gap-6 sm:text-left">
-      <CreatorAvatar
-        name={creator.name}
-        avatarUrl={creator.avatar_url}
-        size={120}
-      />
-      <div className="min-w-0 flex-1">
-        <p className="mb-1 font-medium text-text-dim text-xs uppercase tracking-wider">
+    <header className="flex flex-col items-center gap-7 text-center sm:flex-row sm:items-start sm:gap-7 sm:text-left">
+      {/* Avatar wrapper : ring subtil + soft shadow → décolle visuellement
+       *  du fond plat sans dénaturer (Letterboxd Director treatment). */}
+      <div
+        className="shrink-0 rounded-full p-1 ring-1 ring-bg-divider/50 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.35)]"
+      >
+        <CreatorAvatar
+          name={creator.name}
+          avatarUrl={creator.avatar_url}
+          size={120}
+        />
+      </div>
+
+      {/* Bloc texte : rythme vertical contrôlé par un `flex flex-col gap`
+       *  cohérent au lieu de margins ponctuelles. Mobile centré, desktop
+       *  aligné gauche — sans casser le rythme. */}
+      <div className="flex min-w-0 flex-1 flex-col items-center gap-3 sm:items-start">
+        <p className="font-medium text-text-dim text-[11px] uppercase tracking-[0.18em]">
           Creator
         </p>
-        <h1 className="font-bold text-text text-3xl leading-tight -tracking-tight sm:text-4xl">
+        <h1 className="font-bold text-text text-3xl leading-[1.1] -tracking-[0.02em] sm:text-4xl">
           {creator.name}
         </h1>
         {hasStats ? (
@@ -51,7 +61,7 @@ export function CreatorHero({ creator }: CreatorHeroProps) {
             href={creator.channel_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-4 font-medium text-sm text-text transition-colors hover:border-text-dim hover:bg-bg-elevated"
+            className="mt-1 inline-flex h-10 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-4 font-medium text-sm text-text transition-colors hover:border-text-dim hover:bg-bg-elevated"
           >
             <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
             Chaîne YouTube
@@ -85,11 +95,15 @@ function CreatorMetaLine({
   ].filter(Boolean);
 
   return (
-    <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-text-muted tabular-nums sm:justify-start">
+    <p className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-sm text-text-muted tabular-nums sm:justify-start">
       {parts.map((part, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: stats parts are static positions
-        <span key={i} className="flex items-center gap-3">
-          {i > 0 ? <span className="text-text-dim" aria-hidden="true">·</span> : null}
+        <span key={i} className="flex items-center gap-2.5">
+          {i > 0 ? (
+            <span className="text-text-dim/70" aria-hidden="true">
+              ·
+            </span>
+          ) : null}
           <span>{part}</span>
         </span>
       ))}

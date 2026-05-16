@@ -1,5 +1,15 @@
 import type { components } from "@gamestackr/api-types";
-import { ArrowDownAZ, Clock, Loader2, Search, X } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  ArrowDownAZ,
+  type LucideIcon,
+  Hourglass,
+  Loader2,
+  Search,
+  SearchX,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
 import { cn } from "@/lib/cn";
@@ -90,15 +100,18 @@ export function CreatorPlaylistsSection({
       {/* Toolbar : sort + search autocomplete (empilés mobile, alignés
        *  desktop). */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Sort buttons — pattern toggle 3 options. */}
+        {/* Sort buttons — pattern toggle 3 options. Icônes distinctes pour
+         *  chaque mode (évite la confusion Clock=Récents/Durée du pattern
+         *  initial). Sparkles évoque "frais/nouveau", Hourglass évoque
+         *  "durée écoulée". */}
         <div className="flex items-center gap-1 self-start rounded-pill bg-bg-chip p-0.5">
-          <SortButton current={sort} value="recent" onChange={onSortChange} icon={Clock}>
+          <SortButton current={sort} value="recent" onChange={onSortChange} icon={Sparkles}>
             Récents
           </SortButton>
           <SortButton current={sort} value="alpha" onChange={onSortChange} icon={ArrowDownAZ}>
             A → Z
           </SortButton>
-          <SortButton current={sort} value="duration" onChange={onSortChange} icon={Clock}>
+          <SortButton current={sort} value="duration" onChange={onSortChange} icon={Hourglass}>
             Durée
           </SortButton>
         </div>
@@ -136,16 +149,27 @@ export function CreatorPlaylistsSection({
       ) : null}
 
       {playlists.length === 0 ? (
-        <div className="rounded-2xl bg-bg-elevated/40 px-4 py-6 text-center">
-          <p className="text-sm text-text-muted">
-            Aucune playlist ne correspond à ce filtre.
-          </p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-bg-divider/30 bg-bg-elevated/40 px-6 py-10 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/80 text-text-dim">
+            <SearchX size={22} strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-medium text-base text-text">
+              Aucune playlist ne correspond
+            </p>
+            <p className="text-sm text-text-muted">
+              {activeGame
+                ? `Essaie un autre jeu ou retire le filtre actif.`
+                : `Aucun résultat pour cette combinaison de filtres.`}
+            </p>
+          </div>
           {activeGame ? (
             <button
               type="button"
               onClick={() => onGameFilterChange(null)}
-              className="mt-3 inline-flex h-9 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+              className="mt-1 inline-flex h-9 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
             >
+              <X size={14} strokeWidth={2} aria-hidden="true" />
               Retirer le filtre
             </button>
           ) : null}
@@ -158,25 +182,52 @@ export function CreatorPlaylistsSection({
             ))}
           </div>
 
+          {/* Sentinel : 3 dots qui pulsent doucement quand on attend la
+           *  prochaine page. Au repos (juste avant que l'IO observer fire),
+           *  une marque visuelle minimale signale qu'il y a plus à venir. */}
           {hasNextPage ? (
             <div
               ref={sentinelRef}
-              className="mt-4 flex items-center justify-center py-4 text-text-muted text-sm"
+              className="mt-6 flex items-center justify-center py-4"
               aria-live="polite"
             >
               {isFetchingNextPage ? (
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 text-text-muted text-sm">
                   <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                   Chargement…
                 </span>
               ) : (
-                <span className="text-text-dim text-xs">Faire défiler pour charger plus</span>
+                <PulsingDots />
               )}
             </div>
           ) : null}
         </>
       )}
     </section>
+  );
+}
+
+/** 3 dots qui pulsent en cascade — signal de chargement à venir, plus
+ *  subtil que du texte. Anim désactivée si prefers-reduced-motion. */
+function PulsingDots() {
+  return (
+    <span className="inline-flex items-center gap-1.5" aria-label="Plus de playlists à charger">
+      {[0, 1, 2].map((i) => (
+        <motion.span
+          // biome-ignore lint/suspicious/noArrayIndexKey: 3 static dots
+          key={i}
+          animate={{ opacity: [0.25, 0.9, 0.25] }}
+          transition={{
+            duration: 1.4,
+            repeat: Number.POSITIVE_INFINITY,
+            delay: i * 0.18,
+            ease: "easeInOut",
+          }}
+          className="size-1.5 rounded-full bg-text-dim"
+          aria-hidden="true"
+        />
+      ))}
+    </span>
   );
 }
 
@@ -353,7 +404,7 @@ interface SortButtonProps {
   current: SortKey;
   value: SortKey;
   onChange: (v: SortKey) => void;
-  icon: typeof Clock;
+  icon: LucideIcon;
   children: React.ReactNode;
 }
 
