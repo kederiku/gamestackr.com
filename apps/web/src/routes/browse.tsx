@@ -27,7 +27,7 @@ const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
 
 export default function BrowseRoute() {
   useDocumentMeta({
-    title: "Explorer",
+    title: "Catalogue",
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
   });
 
@@ -151,7 +151,7 @@ export default function BrowseRoute() {
           grille (qui peut paraître brute sans intro). */}
       <header className="px-4 pt-6 pb-4 sm:px-6 lg:px-8">
         <h1 className="font-semibold text-text text-2xl tracking-tight sm:text-3xl">
-          Explorer
+          Catalogue
         </h1>
         <p className="mt-2 max-w-prose text-sm text-text-muted sm:text-base">
           Le catalogue complet de gamestackr : jeux, extensions, remakes et

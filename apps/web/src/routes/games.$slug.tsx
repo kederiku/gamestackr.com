@@ -118,7 +118,7 @@ export default function GameDetailRoute() {
   // taxonomy → fiche) et donne du contexte à l'utilisateur.
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
-    { name: "Explorer", path: "/browse" },
+    { name: "Catalogue", path: "/browse" },
     ...(primaryFranchise
       ? [{ name: primaryFranchise.name, path: `/franchises/${primaryFranchise.slug}` }]
       : []),

@@ -114,7 +114,7 @@ export function TaxonomyHubPage({
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
-    { name: "Explorer", path: "/browse" },
+    { name: "Catalogue", path: "/browse" },
     { name: indexLabel, path: `/${taxonomyKind}` },
     { name },
   ];

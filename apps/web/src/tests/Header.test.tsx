@@ -7,12 +7,15 @@ import { server } from "./msw/server";
 import { withQueryClientAndRouter } from "./utils";
 
 describe("Header", () => {
-  it("rend le logo Gamestackr et les liens de nav (desktop)", () => {
+  it("rend le logo GameStackr et les liens de nav (desktop)", () => {
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
     render(withQueryClientAndRouter(<Header />));
-    expect(screen.getByText("Gamestackr")).toBeInTheDocument();
+    // Le logo est splitté en 2 spans ("Game" + "Stackr" gradient) pour
+    // l'effet typographique → on cherche chaque part séparément.
+    expect(screen.getByText("Game")).toBeInTheDocument();
+    expect(screen.getByText("Stackr")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Explorer" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Catalogue" })).toBeInTheDocument();
   });
 
   it("affiche un bouton 'Se connecter' quand l'utilisateur n'est pas authentifié", async () => {

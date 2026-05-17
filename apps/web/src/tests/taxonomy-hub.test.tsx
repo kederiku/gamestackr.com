@@ -87,7 +87,7 @@ describe("Genre hub page", () => {
     const nav = screen.getByRole("navigation", { name: "Fil d'Ariane" });
     expect(nav).toBeInTheDocument();
     expect(nav).toHaveTextContent("Accueil");
-    expect(nav).toHaveTextContent("Explorer");
+    expect(nav).toHaveTextContent("Catalogue");
     expect(nav).toHaveTextContent("Genres");
 
     // Maillage : chaque GameCard pointe vers /games/<slug>
