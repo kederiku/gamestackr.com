@@ -45,6 +45,8 @@ export function StudioHero({ company }: StudioHeroProps) {
             height={120}
             className="size-[120px] rounded-xl bg-bg-elevated object-contain"
             loading="eager"
+            // biome-ignore lint/style/useNamingConvention: HTML attribute name
+            fetchPriority="high"
           />
         ) : (
           <StudioLogoPlaceholder name={company.name} size={120} />
@@ -111,7 +113,7 @@ export function StudioHero({ company }: StudioHeroProps) {
             href={officialLink.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex h-10 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-4 font-medium text-sm text-text transition-colors hover:border-text-dim hover:bg-bg-elevated"
+            className="mt-1 inline-flex h-10 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-4 font-medium text-sm text-text transition-colors hover:border-text-dim hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
             <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
             Site officiel

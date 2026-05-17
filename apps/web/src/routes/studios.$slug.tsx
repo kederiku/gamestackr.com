@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { useParams } from "react-router";
@@ -15,6 +15,7 @@ import { StudioExternalLinks } from "@/components/studio/StudioExternalLinks";
 import { StudioFamily } from "@/components/studio/StudioFamily";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { StudioHero } from "@/components/studio/StudioHero";
+import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { StudioTimeline } from "@/components/studio/StudioTimeline";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -31,6 +32,7 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
 export default function StudioHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: company, isLoading, isError } = useCompany(slug);
+  const reduceMotion = useReducedMotion();
 
   const developed = useCompanyDevelopedGames(slug);
   const published = useCompanyPublishedGames(slug);
@@ -76,11 +78,14 @@ export default function StudioHubRoute() {
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
+    // Niveau intermédiaire "Studios" — cohérent avec Game (Explorer >
+    // category) et SEO BreadcrumbList rich snippet plus complet.
+    { name: "Studios", path: "/studios" },
     { name: company.name },
   ];
 
   return (
-    <div className="pb-12">
+    <main className="pb-12">
       <StructuredData data={buildOrganizationSchema(company, canonicalUrl)} />
       <StructuredData
         data={buildBreadcrumbList(
@@ -93,16 +98,22 @@ export default function StudioHubRoute() {
       <Breadcrumbs items={breadcrumbs} />
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+        transition={reduceMotion ? undefined : { duration: 0.3, ease: "easeOut" }}
         className="mx-auto max-w-5xl px-4 pt-4 sm:px-6 lg:px-8"
       >
         <StudioHero company={company} />
 
+        {/* Banner stats compact — signal de richesse immédiat. Rendu
+         *  uniquement si au moins une stat est > 0 (graceful empty). */}
+        <section className="mt-6">
+          <StudioStatBanner company={company} />
+        </section>
+
         {/* Description courte sous le hero (prose 65ch). Optionnelle. */}
         {company.description ? (
-          <section className="mt-8 max-w-prose text-text leading-relaxed">
+          <section className="mt-10 max-w-prose text-text leading-relaxed">
             <p>{company.description}</p>
           </section>
         ) : null}
@@ -165,7 +176,7 @@ export default function StudioHubRoute() {
           </section>
         ) : null}
       </motion.div>
-    </div>
+    </main>
   );
 }
 
