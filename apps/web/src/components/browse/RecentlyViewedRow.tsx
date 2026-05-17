@@ -23,16 +23,18 @@ export function RecentlyViewedRow({ items }: RecentlyViewedRowProps) {
           Vous regardiez
         </h2>
       </header>
-      {/* Liste horizontale scroll-x : pas la grille principale, c'est un
-       *  historique compact. snap-x cohérent avec les autres carousels. */}
-      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-proximity no-scrollbar">
-        {items.map((game) => (
-          <div
+      {/* Même grid responsive que la grille principale de Browse pour
+       *  éviter tout mismatch visuel (même col-count, même gap, donc
+       *  mêmes widths de card). On cap à 6 items (= xl cols) : mobile
+       *  affiche 3 rows de 2, desktop 1 row de 6. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {items.slice(0, 6).map((game) => (
+          <GameCardGrid
             key={game.slug}
-            className="w-[110px] shrink-0 snap-start sm:w-[130px]"
-          >
-            <GameCardGrid slug={game.slug} name={game.name} assets={game.assets} />
-          </div>
+            slug={game.slug}
+            name={game.name}
+            assets={game.assets}
+          />
         ))}
       </div>
     </section>
