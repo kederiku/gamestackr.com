@@ -34,9 +34,9 @@ Object.defineProperty(globalThis, "ResizeObserver", {
 });
 
 // JSDOM expose un objet `localStorage` mais pas toujours avec ses méthodes
-// au moment où les modules globaux se chargent (notre theme-store lit
-// localStorage à l'import pour initialiser la valeur). Stub explicite en
-// Map en mémoire — plus prévisible et préservé entre tests.
+// au moment où les modules globaux se chargent (recently-viewed, recent
+// searches, view-mode preferences, etc. lisent localStorage à l'import).
+// Stub explicite en Map en mémoire — plus prévisible et préservé entre tests.
 class MemoryStorage {
   private store = new Map<string, string>();
   getItem(key: string) {
@@ -64,8 +64,9 @@ Object.defineProperty(globalThis, "localStorage", {
   value: new MemoryStorage(),
 });
 
-// matchMedia : utilisé par le theme-store pour détecter le `prefers-color-scheme`
-// system. Stub simple qui retourne false (light par défaut dans les tests).
+// matchMedia : utilisé par certains composants pour détecter
+// `prefers-reduced-motion` (framer-motion useReducedMotion).
+// Stub simple qui retourne false (motion activée dans les tests).
 Object.defineProperty(globalThis, "matchMedia", {
   writable: true,
   configurable: true,

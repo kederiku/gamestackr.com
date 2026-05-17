@@ -1,42 +1,41 @@
 @import "tailwindcss";
 
-/* Variant manuelle : applique les utilities `dark:` quand <html data-theme="dark">.
-   Permet de toggler le thème via JS sans dépendre du media query système. */
+/* Site 100% dark mode — `<html data-theme="dark">` est fixé dans index.html.
+   On garde `@custom-variant dark` actif pour que les utility classes `dark:`
+   éparpillées dans le code existant continuent à fonctionner (elles matchent
+   toujours puisque data-theme="dark" est permanent). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Tokens de couleur. Light est le défaut ; dark est appliqué via [data-theme="dark"]. */
+/* Tokens de couleur — palette dark uniquement. */
 @theme {
-  --color-bg: #ffffff;
-  --color-bg-elevated: #f4f4f5;
-  --color-bg-card: #fafafa;
-  --color-bg-chip: #e4e4e7;
-  --color-bg-chip-active: #d4d4d8;
-  --color-bg-divider: #e4e4e7;
+  --color-bg: #0a0a0a;
+  --color-bg-elevated: #161616;
+  --color-bg-card: #1c1c1c;
+  --color-bg-chip: #262626;
+  --color-bg-chip-active: #3b3b3b;
+  --color-bg-divider: #2a2a2a;
   /* Overlay sombre : pour foncer une image (back button sur hero, fond
-     lightbox). Volontairement indépendant du theme — un overlay sert à
-     masquer ce qui est dessous, peu importe le mode. */
+     lightbox). Toujours en sombre absolu, indépendant des tokens bg. */
   --color-overlay: rgba(0, 0, 0, 0.5);
   --color-overlay-strong: rgba(0, 0, 0, 0.95);
   --color-overlay-vignette: rgba(10, 10, 10, 0.5);
 
   --color-accent: #7c3aed;
-  --color-accent-from: #2563eb;
-  --color-accent-to: #9333ea;
-  --color-accent-muted: #ddd6fe;
+  --color-accent-from: #3b82f6;
+  --color-accent-to: #a855f7;
+  --color-accent-muted: #3730a3;
 
-  --color-text: #18181b;
-  --color-text-muted: #52525b;
-  /* `text-dim` est utilisé pour les labels secondaires (eyebrow, counts entre
-     parenthèses, sub-label CTA). Ancienne valeur #a1a1aa donnait un ratio
-     ~2.6:1 sur fond blanc — sous WCAG AA (4.5:1). Passé à #71717a (zinc-500)
-     pour atteindre ~4.6:1 tout en restant visuellement secondaire. */
-  --color-text-dim: #71717a;
+  --color-text: #f5f5f5;
+  --color-text-muted: #a3a3a3;
+  /* `text-dim` pour les labels secondaires (eyebrow, counts entre
+     parenthèses, sub-label CTA). Ratio ~5:1 sur fond #0a0a0a → AA OK
+     tout en restant un cran sous `text-muted` (#a3a3a3, ratio ~8:1). */
+  --color-text-dim: #808080;
 
-  /* Shadows theme-aware. Les valeurs Tailwind par défaut (alpha 0.1) sont
-     invisibles sur dark mode (fond déjà sombre). Tokens custom avec alpha
-     adapté à chaque thème — donnent l'utility `shadow-card` / `shadow-popover`. */
-  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-popover: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  /* Shadows opaques (alpha 0.5/0.4) pour rester visibles sur fond dark.
+     Tailwind v4 expose `shadow-card` / `shadow-popover` automatiquement. */
+  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 10px 25px -3px rgb(0 0 0 / 0.6), 0 6px 10px -4px rgb(0 0 0 / 0.4);
 
   /* Radius tokens nommés sémantiquement. Tailwind v4 expose
      automatiquement les utility classes `rounded-{name}` à partir des
@@ -46,32 +45,6 @@
   --radius-card: 0.75rem; /* 12px — cards, surfaces élevées */
   --radius-modal: 1rem; /* 16px — modals, sheets, accordions */
   --radius-pill: 9999px; /* chips, avatars, indicateurs ronds */
-}
-
-[data-theme="dark"] {
-  --color-bg: #0a0a0a;
-  --color-bg-elevated: #161616;
-  --color-bg-card: #1c1c1c;
-  --color-bg-chip: #262626;
-  --color-bg-chip-active: #3b3b3b;
-  --color-bg-divider: #2a2a2a;
-
-  --color-accent: #7c3aed;
-  --color-accent-from: #3b82f6;
-  --color-accent-to: #a855f7;
-  --color-accent-muted: #3730a3;
-
-  --color-text: #f5f5f5;
-  --color-text-muted: #a3a3a3;
-  /* Dark mode : ancienne valeur #525252 = ratio ~2.7:1 sur fond #0a0a0a,
-     sous WCAG AA. Passé à #808080 (~5:1) pour AA tout en restant un cran
-     en dessous de `text-muted` (#a3a3a3, ratio ~8:1). */
-  --color-text-dim: #808080;
-
-  /* Dark mode : ombres plus opaques (0.5/0.4) pour rester visibles
-     sur fond #0a0a0a. */
-  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
-  --shadow-popover: 0 10px 25px -3px rgb(0 0 0 / 0.6), 0 6px 10px -4px rgb(0 0 0 / 0.4);
 }
 
 html,

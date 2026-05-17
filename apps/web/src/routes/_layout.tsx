@@ -4,11 +4,9 @@ import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
-import { useEffectiveTheme } from "@/lib/theme-store";
 
 export default function AppLayout() {
   const location = useLocation();
-  const theme = useEffectiveTheme();
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <Header />
@@ -31,7 +29,7 @@ export default function AppLayout() {
       <BackToTop />
       <Toaster
         position="bottom-right"
-        theme={theme}
+        theme="dark"
         toastOptions={{
           style: {
             background: "var(--color-bg-elevated)",
