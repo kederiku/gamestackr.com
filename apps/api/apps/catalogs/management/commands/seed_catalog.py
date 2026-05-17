@@ -27,6 +27,7 @@ from catalogs.models import (
     Company,
     CompanyEvent,
     CompanyExternalLink,
+    CompanyLogoHistory,
     CompanyNameHistory,
     ContentDescriptor,
     Country,
@@ -573,6 +574,7 @@ class Command(BaseCommand):
         events_created = 0
         links_created = 0
         names_created = 0
+        logos_created = 0
         # Pass 1 : champs scalaires (sans parent — il faut que toutes les
         # Companies soient à jour avant de poser les FK parent).
         for entry in STUDIOS_FLAGSHIP_DATA:
@@ -649,10 +651,22 @@ class Command(BaseCommand):
                 )
                 if created:
                     names_created += 1
+            for logo_data in entry.get("logo_history", []):
+                # Idempotent via (company, valid_from_year, valid_to_year).
+                # Le seed crée des entrées text-only (pas d'image fournie) :
+                # l'admin uploadera les vrais fichiers plus tard via l'admin.
+                _, created = CompanyLogoHistory.objects.update_or_create(
+                    company=company,
+                    valid_from_year=logo_data.get("valid_from_year"),
+                    valid_to_year=logo_data.get("valid_to_year"),
+                    defaults={"comment": logo_data.get("comment", "")},
+                )
+                if created:
+                    logos_created += 1
         self.stdout.write(
             f"→ {flagships_enriched} studios flagships enrichis "
             f"({events_created} events, {links_created} liens externes, "
-            f"{names_created} anciens noms)"
+            f"{names_created} anciens noms, {logos_created} versions de logo)"
         )
 
         # 3. Platforms

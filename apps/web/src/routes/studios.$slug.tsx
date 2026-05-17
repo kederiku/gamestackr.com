@@ -15,6 +15,7 @@ import { StudioExternalLinks } from "@/components/studio/StudioExternalLinks";
 import { StudioFamily } from "@/components/studio/StudioFamily";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { StudioHero } from "@/components/studio/StudioHero";
+import { StudioLogoEvolution } from "@/components/studio/StudioLogoEvolution";
 import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { StudioTimeline } from "@/components/studio/StudioTimeline";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
@@ -117,6 +118,13 @@ export default function StudioHubRoute() {
             <p>{company.description}</p>
           </section>
         ) : null}
+
+        {/* Frise visuelle des versions de logo. Rendu uniquement si
+         *  logo_history non vide OU logo_url courant existe (composant
+         *  gère le graceful empty). */}
+        <section className="mt-10">
+          <StudioLogoEvolution company={company} />
+        </section>
 
         {/* Timeline éditoriale (si events). */}
         {company.events.length > 0 ? (

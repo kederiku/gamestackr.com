@@ -170,10 +170,37 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "events": [
             {"year": 1994, "kind": "FOUNDED", "title": "Fondation par Ted Price"},
             {
+                "year": 1994,
+                "kind": "LOGO_CHANGED",
+                "title": "Logo créé (démo seed)",
+                "description": "Identité visuelle initiale du studio.",
+            },
+            {
+                "year": 2014,
+                "kind": "LOGO_CHANGED",
+                "title": "Refonte du logo (démo seed)",
+                "description": "Modernisation de l'identité visuelle.",
+            },
+            {
                 "year": 2019,
                 "kind": "ACQUIRED",
                 "title": "Acquisition par Sony Interactive Entertainment",
                 "related_slug": "sony-interactive-entertainment",
+            },
+        ],
+        # Démo seed : entrées text-only (pas d'images réelles), juste pour
+        # valider le rendu du composant StudioLogoEvolution. L'admin
+        # uploadera les vrais fichiers via /admin/catalogs/companylogohistory/.
+        "logo_history": [
+            {
+                "valid_from_year": 1994,
+                "valid_to_year": 2014,
+                "comment": "Démo seed sans image",
+            },
+            {
+                "valid_from_year": 2014,
+                "valid_to_year": 2024,
+                "comment": "Démo seed sans image",
             },
         ],
         "external_links": [

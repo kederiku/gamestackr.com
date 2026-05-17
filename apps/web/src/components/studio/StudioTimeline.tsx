@@ -14,6 +14,7 @@ const KIND_LABELS: Record<string, string> = {
   ACQUIRED: "Acquisition",
   MERGED: "Fusion",
   RENAMED: "Renommage",
+  LOGO_CHANGED: "Changement de logo",
   RESTRUCTURED: "Restructuration",
   IPO: "Introduction en bourse",
   OTHER: "Événement",
@@ -70,29 +71,46 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
               className="absolute top-1.5 -left-7 size-[10px] rounded-full bg-gradient-to-br from-accent-from to-accent-to ring-2 ring-bg-elevated"
             />
 
-            <div className="flex flex-col gap-1">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-dim tabular-nums">
-                <span className="font-medium text-text">{event.year}</span>
-                <span className="text-[11px] uppercase tracking-wider">
-                  {KIND_LABELS[event.kind] ?? event.kind}
-                </span>
-              </p>
-              <h3 className="font-semibold text-[15px] text-text leading-snug">
-                {event.title}
-              </h3>
-              {event.description ? (
-                <p className="text-sm text-text-muted leading-relaxed">{event.description}</p>
-              ) : null}
-              {event.related_company ? (
-                <p className="text-sm">
-                  <span className="text-text-dim">→ </span>
-                  <Link
-                    to={`/studios/${event.related_company.slug}`}
-                    className="font-medium text-text underline decoration-text-dim/40 underline-offset-4 transition-colors hover:decoration-text-dim"
-                  >
-                    {event.related_company.name}
-                  </Link>
+            <div className="flex gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-dim tabular-nums">
+                  <span className="font-medium text-text">{event.year}</span>
+                  <span className="text-[11px] uppercase tracking-wider">
+                    {KIND_LABELS[event.kind] ?? event.kind}
+                  </span>
                 </p>
+                <h3 className="font-semibold text-[15px] text-text leading-snug">
+                  {event.title}
+                </h3>
+                {event.description ? (
+                  <p className="text-sm text-text-muted leading-relaxed">
+                    {event.description}
+                  </p>
+                ) : null}
+                {event.related_company ? (
+                  <p className="text-sm">
+                    <span className="text-text-dim">→ </span>
+                    <Link
+                      to={`/studios/${event.related_company.slug}`}
+                      className="font-medium text-text underline decoration-text-dim/40 underline-offset-4 transition-colors hover:decoration-text-dim"
+                    >
+                      {event.related_company.name}
+                    </Link>
+                  </p>
+                ) : null}
+              </div>
+              {/* Thumbnail logo pour les events LOGO_CHANGED qui ont une
+               *  FK logo_history associée (cf. CompanyEvent.logo_history).
+               *  Si pas d'image, on ne rend rien. */}
+              {event.logo_history?.image_url ? (
+                <img
+                  src={event.logo_history.image_url}
+                  alt={`Logo ${event.year}`}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  className="size-12 shrink-0 rounded-md bg-bg-elevated object-contain p-1 ring-1 ring-bg-divider/40"
+                />
               ) : null}
             </div>
           </li>
