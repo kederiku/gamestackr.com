@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { apiFetch } from "@/api/client";
 import { cn } from "@/lib/cn";
@@ -295,17 +296,29 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const showEmptyState = !isSearching;
   const showNoResults = isSearching && !isFetching && !hasAnyResult && queries[0]?.data;
 
-  return (
+  // Portal vers document.body : le `<header>` du site applique
+  // `backdrop-blur` qui crée un nouveau containing block CSS pour les
+  // descendants `position: fixed`. Sans portal, notre backdrop serait
+  // positionné relatif au header (donc invisible / inaccessible).
+  // L'AnimatePresence parent reste fonctionnel car le portal change
+  // juste WHERE on rend, pas la lifecycle React du composant.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <>
-      {/* Backdrop blur + click outside ferme. Z-index élevé pour passer
-       *  au-dessus du header. */}
+      {/* Backdrop blur + click outside ferme. z-[60] global, au-dessus
+       *  du header (z-50) et de tout le reste du chrome. */}
       <motion.div
         initial={reduceMotion ? false : { opacity: 0 }}
         animate={reduceMotion ? undefined : { opacity: 1 }}
         exit={reduceMotion ? undefined : { opacity: 0 }}
-        transition={{ duration: 0.15 }}
+        transition={{ duration: 0.18 }}
         onClick={close}
-        className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-md"
+        // Backdrop opaque (bg-black/70) + saturation atténuée + blur md
+        // pour assombrir vraiment le contenu derrière et focaliser
+        // l'utilisateur sur la modal. `cursor-pointer` signale que
+        // cliquer ferme.
+        className="fixed inset-0 z-[60] cursor-pointer bg-black/70 backdrop-blur-md backdrop-saturate-50"
         aria-hidden="true"
       />
       <motion.div
@@ -348,7 +361,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             aria-activedescendant={
               highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
             }
-            className="h-full flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim"
+            // `focus-visible:outline-none` override le style global qui
+            // pose un outline accent-to 2px sur tout input:focus-visible
+            // (cf. globals.css). Ici l'input EST l'élément focused au mount
+            // — un outline accent par-dessus la border de la modal fait
+            // double signal visuel et un encadré violet bizarre.
+            className="h-full flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim focus-visible:outline-none"
           />
           {query.length > 0 ? (
             <button
@@ -420,7 +438,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
           ) : null}
         </div>
       </motion.div>
-    </>
+    </>,
+    document.body,
   );
 }
 
