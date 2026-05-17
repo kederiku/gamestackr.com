@@ -312,6 +312,11 @@ class FranchiseViewSet(_TaxonomyViewSet):
     serializer_class = FranchiseSerializer
     detail_serializer_class = FranchiseDetailSerializer
     games_relation = "games"
+    # Recherche globale (cf. GlobalSearch modal multi-entités) : `?search=`
+    # icontains sur le nom. DjangoFilterBackend default ne fait pas de
+    # search → on ajoute explicitement SearchFilter.
+    filter_backends = (DjangoFilterBackend, SearchFilter)
+    search_fields = ("name",)
 
 
 class TagViewSet(_TaxonomyViewSet):
