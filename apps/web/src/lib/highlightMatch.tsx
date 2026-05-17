@@ -50,7 +50,7 @@ export function highlightMatch(text: string, query: string): ReactNode {
         // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and stable per render
         <Fragment key={i}>
           {seg.matched ? (
-            <mark className="bg-transparent font-semibold text-accent-to">
+            <mark className="-mx-0.5 rounded-sm bg-accent-to/15 px-0.5 font-semibold text-accent-to">
               {seg.text}
             </mark>
           ) : (

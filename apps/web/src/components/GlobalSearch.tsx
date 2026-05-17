@@ -3,13 +3,15 @@ import type { components } from "@gamestackr/api-types";
 import { useQueries } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ChevronRight,
   Clock,
   Eye,
+  Film,
+  Gamepad2,
   Library,
   Loader2,
   Search,
   TriangleAlert,
-  Tv,
   Users,
   X,
 } from "lucide-react";
@@ -101,13 +103,18 @@ function GlobalSearchTrigger({ onClick }: GlobalSearchTriggerProps) {
       type="button"
       onClick={onClick}
       aria-label="Ouvrir la recherche (raccourci Ctrl+K)"
-      className="flex h-10 w-full items-center gap-2 rounded-pill bg-bg-elevated px-3 text-left text-sm text-text-dim transition-colors hover:bg-bg-elevated/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/30"
+      className="group/trigger flex h-10 w-full items-center gap-2.5 rounded-pill border border-bg-divider/40 bg-bg-elevated/60 px-3 text-left text-sm text-text-dim transition-all hover:border-bg-divider hover:bg-bg-elevated hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40"
     >
-      <Search size={16} className="text-text-muted" strokeWidth={2} aria-hidden="true" />
+      <Search
+        size={16}
+        strokeWidth={2}
+        aria-hidden="true"
+        className="text-text-muted transition-colors group-hover/trigger:text-accent-to"
+      />
       <span className="flex-1 truncate">Rechercher un jeu, studio…</span>
       <kbd
         aria-hidden="true"
-        className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted sm:inline-flex"
+        className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted shadow-sm sm:inline-flex"
       >
         <span className="text-xs">⌘</span>K
       </kbd>
@@ -298,18 +305,18 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         exit={reduceMotion ? undefined : { opacity: 0 }}
         transition={{ duration: 0.15 }}
         onClick={close}
-        className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-md"
         aria-hidden="true"
       />
       <motion.div
         role="dialog"
         aria-modal="true"
         aria-label="Recherche globale"
-        initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+        initial={reduceMotion ? false : { opacity: 0, y: -12, scale: 0.97 }}
         animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
         exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.98 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
-        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] w-[min(640px,calc(100vw-2rem))] max-h-[80vh] overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-2xl"
+        transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] flex w-[min(640px,calc(100vw-2rem))] max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] ring-1 ring-accent-to/10"
       >
         {/* Input header */}
         <div className="flex h-14 items-center gap-3 border-bg-divider/60 border-b px-4">
@@ -395,8 +402,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         </div>
 
         {/* Footer hints */}
-        <div className="flex h-10 items-center justify-between gap-3 border-bg-divider/60 border-t bg-bg-chip/30 px-4 text-[11px] text-text-muted">
-          <div className="flex items-center gap-3">
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-bg-divider/40 border-t bg-bg-chip/40 px-4 text-[11px] text-text-muted">
+          <div className="hidden items-center gap-4 sm:flex">
             <KbdHint keys={["↑", "↓"]} label="Naviguer" />
             <KbdHint keys={["↵"]} label="Ouvrir" />
             <KbdHint keys={["Esc"]} label="Fermer" />
@@ -405,9 +412,10 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <button
               type="button"
               onClick={submitGlobalSearch}
-              className="font-medium text-accent-from text-xs hover:underline"
+              className="ml-auto inline-flex items-center gap-1 font-medium text-accent-to text-xs transition-colors hover:text-accent-from"
             >
-              Voir tous les résultats →
+              Voir tous les résultats
+              <ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -435,19 +443,16 @@ function GlobalSearchEmptyState({
   const hasContent = recentSearches.length > 0 || recentlyViewed.length > 0;
   if (!hasContent) {
     return (
-      <div className="px-4 py-10 text-center">
-        <Search
-          size={28}
-          className="mx-auto mb-3 text-text-dim"
-          strokeWidth={1.5}
-          aria-hidden="true"
-        />
-        <p className="text-sm text-text-muted">
-          Cherche un jeu, un studio, un créateur ou une franchise.
-        </p>
-        <p className="mt-1 text-[11px] text-text-dim">
-          Tape au moins 2 caractères pour démarrer.
-        </p>
+      <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <div className="flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-accent-from/15 to-accent-to/15 ring-1 ring-accent-to/20">
+          <Search size={20} className="text-accent-to" strokeWidth={2} aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <p className="font-medium text-sm text-text">Que cherches-tu ?</p>
+          <p className="text-text-muted text-xs">
+            Jeux, studios, créateurs ou franchises — tape au moins 2 caractères.
+          </p>
+        </div>
       </div>
     );
   }
@@ -459,14 +464,16 @@ function GlobalSearchEmptyState({
           {recentSearches.map((s) => (
             <div
               key={s.query}
-              className="group/recent flex items-center gap-3 px-3 py-2 transition-colors hover:bg-bg-chip"
+              className="group/recent flex items-center gap-3 px-4 py-2 transition-colors hover:bg-bg-chip/80"
             >
               <button
                 type="button"
                 onClick={() => onPickQuery(s.query)}
                 className="flex flex-1 items-center gap-3 text-left"
               >
-                <Clock size={14} className="shrink-0 text-text-dim" strokeWidth={2} aria-hidden="true" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-chip/80 ring-1 ring-bg-divider/40">
+                  <Clock size={12} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
+                </div>
                 <span className="truncate text-sm text-text">{s.query}</span>
               </button>
               <button
@@ -492,9 +499,9 @@ function GlobalSearchEmptyState({
                 e.preventDefault();
                 onNavigateGame(g.slug);
               }}
-              className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-bg-chip"
+              className="group/recent-viewed flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-bg-chip/80"
             >
-              <div className="h-10 w-7 shrink-0 overflow-hidden rounded">
+              <div className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40">
                 <GameImage
                   slug={g.slug}
                   name={g.name}
@@ -503,7 +510,13 @@ function GlobalSearchEmptyState({
                   aspectRatio="portrait"
                 />
               </div>
-              <p className="truncate font-medium text-sm text-text">{g.name}</p>
+              <p className="min-w-0 flex-1 truncate font-medium text-sm text-text">{g.name}</p>
+              <ChevronRight
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+                className="shrink-0 text-text-dim opacity-0 transition-opacity group-hover/recent-viewed:opacity-100"
+              />
             </button>
           ))}
         </SectionWrapper>
@@ -559,16 +572,27 @@ function GlobalSearchResults({
               }}
               onMouseEnter={() => onHover(idx)}
               className={cn(
-                "flex w-full items-center gap-3 px-3 py-2 text-left transition-colors",
-                isHighlighted && "bg-bg-chip",
+                "group/item flex w-full items-center gap-3 px-4 py-2 text-left transition-colors",
+                isHighlighted && "bg-bg-chip/80",
               )}
             >
-              {renderExtra ? renderExtra(item) : null}
+              {renderExtra ? renderExtra(item) : <InitialBadge name={item.name} kind={kind} />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-sm text-text">
                   {highlightMatch(item.name, query)}
                 </p>
               </div>
+              <ChevronRight
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={cn(
+                  "shrink-0 transition-opacity",
+                  isHighlighted
+                    ? "text-accent-to opacity-100"
+                    : "text-text-dim opacity-0 group-hover/item:opacity-100",
+                )}
+              />
             </button>
           );
         })}
@@ -578,10 +602,10 @@ function GlobalSearchResults({
 
   return (
     <div>
-      {renderSection("Jeux", Library, results.games as unknown as Array<{ slug: string; name: string }>, "game", (g) => {
+      {renderSection("Jeux", Gamepad2, results.games as unknown as Array<{ slug: string; name: string }>, "game", (g) => {
         const game = g as unknown as Game;
         return (
-          <div className="h-12 w-9 shrink-0 overflow-hidden rounded">
+          <div className="h-12 w-9 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40">
             <GameImage
               slug={game.slug ?? ""}
               name={game.name}
@@ -593,7 +617,7 @@ function GlobalSearchResults({
         );
       })}
       {renderSection("Studios", Library, results.companies, "company")}
-      {renderSection("Créateurs", Tv, results.creators, "creator")}
+      {renderSection("Créateurs", Film, results.creators, "creator")}
       {renderSection("Franchises", Users, results.franchises, "franchise")}
     </div>
   );
@@ -601,12 +625,17 @@ function GlobalSearchResults({
 
 function GlobalSearchNoResults({ query }: { query: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-      <TriangleAlert size={28} className="text-text-dim" strokeWidth={1.5} aria-hidden="true" />
-      <p className="text-sm text-text-muted">
-        Aucun résultat pour <span className="italic">« {query} »</span>
-      </p>
-      <p className="text-text-dim text-xs">Essaie avec d'autres mots-clés.</p>
+    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
+        <TriangleAlert size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
+      </div>
+      <div className="space-y-1">
+        <p className="font-medium text-sm text-text">Aucun résultat</p>
+        <p className="text-text-muted text-xs">
+          Pour <span className="font-medium italic text-text">« {query} »</span> —
+          essaie avec d'autres mots-clés.
+        </p>
+      </div>
     </div>
   );
 }
@@ -621,16 +650,54 @@ interface SectionWrapperProps {
 function SectionWrapper({ title, icon: Icon, count, children }: SectionWrapperProps) {
   return (
     <div className="border-bg-divider/40 border-b last:border-b-0">
-      <div className="flex items-center gap-2 px-3 pt-3 pb-1.5 text-text-dim">
-        <Icon size={12} strokeWidth={2} aria-hidden="true" />
-        <h3 className="font-medium text-[11px] uppercase tracking-wider">
+      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+        <Icon
+          size={12}
+          strokeWidth={2.25}
+          aria-hidden="true"
+          className="text-accent-to/70"
+        />
+        <h3 className="font-semibold text-[10px] text-text-muted uppercase tracking-[0.12em]">
           {title}
           {count != null ? (
-            <span className="ml-1 font-normal text-text-dim/80 tabular-nums">({count})</span>
+            <span className="ml-1.5 font-normal text-text-dim tabular-nums">({count})</span>
           ) : null}
         </h3>
       </div>
-      <div className="pb-1">{children}</div>
+      <div className="pb-1.5">{children}</div>
+    </div>
+  );
+}
+
+interface InitialBadgeProps {
+  name: string;
+  kind: string;
+}
+
+/** Petit badge initiale + gradient pour les items sans visuel propre
+ *  (Studios sans logo, Créateurs sans avatar, Franchises). Couleur du
+ *  gradient varie par kind pour un signal visuel discret du type
+ *  d'entité ("ah ça c'est un studio, ça un créateur"). */
+function InitialBadge({ name, kind }: InitialBadgeProps) {
+  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  // Couleurs sémantiques par type — restent dans la palette accent du DS.
+  const gradient =
+    kind === "company"
+      ? "from-violet-500/80 to-indigo-600/80"
+      : kind === "creator"
+        ? "from-rose-500/80 to-orange-600/80"
+        : kind === "franchise"
+          ? "from-emerald-500/80 to-teal-600/80"
+          : "from-accent-from to-accent-to";
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-bold text-white text-xs ring-1 ring-white/10",
+        gradient,
+      )}
+    >
+      {initial}
     </div>
   );
 }
