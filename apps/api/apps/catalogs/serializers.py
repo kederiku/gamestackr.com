@@ -9,6 +9,7 @@ from .models import (
     Company,
     CompanyEvent,
     CompanyExternalLink,
+    CompanyLogoHistory,
     CompanyNameHistory,
     ContentDescriptor,
     Country,
@@ -130,19 +131,49 @@ class CompanyMiniSerializer(serializers.ModelSerializer):
         return _absolute(request, obj.logo.url) if obj.logo else None
 
 
+@extend_schema_serializer(component_name="CompanyLogoHistory")
+class CompanyLogoHistorySerializer(serializers.ModelSerializer):
+    """Version historique du logo d'un studio. Expose image_url en absolu
+    (cf. pattern logo_url / flag_url). Utilisé dans CompanyDetail
+    (`logo_history` array) ET dans CompanyEvent (`logo_history` nested)
+    pour le rendu visuel dans la timeline."""
+
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CompanyLogoHistory
+        fields = ("id", "image_url", "valid_from_year", "valid_to_year", "comment")
+
+    def get_image_url(self, obj: CompanyLogoHistory) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.image.url) if obj.image else None
+
+
 @extend_schema_serializer(component_name="CompanyEvent")
 class CompanyEventSerializer(serializers.ModelSerializer):
     """Événement éditorial de la timeline. `related_company` nested en
-    CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur)."""
+    CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur).
+    `logo_history` nested quand kind=LOGO_CHANGED → rend un thumbnail
+    dans la frise verticale côté front."""
 
     # allow_null=True : reflète bien dans le schema OpenAPI que le champ
     # peut être null (sinon openapi-typescript génère `CompanyMini` non
     # nullable et casse les checks `?.` côté front).
     related_company = CompanyMiniSerializer(read_only=True, allow_null=True)
+    logo_history = CompanyLogoHistorySerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = CompanyEvent
-        fields = ("id", "year", "month", "kind", "title", "description", "related_company")
+        fields = (
+            "id",
+            "year",
+            "month",
+            "kind",
+            "title",
+            "description",
+            "related_company",
+            "logo_history",
+        )
 
 
 @extend_schema_serializer(component_name="CompanyNameHistory")
@@ -172,6 +203,7 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
     children = CompanyMiniSerializer(many=True, read_only=True)
     events = CompanyEventSerializer(many=True, read_only=True)
     name_history = CompanyNameHistorySerializer(many=True, read_only=True)
+    logo_history = CompanyLogoHistorySerializer(many=True, read_only=True)
     external_links = CompanyExternalLinkSerializer(many=True, read_only=True)
     logo_url = serializers.SerializerMethodField()
     games_count = serializers.IntegerField(read_only=True)
@@ -195,6 +227,7 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
             "children",
             "events",
             "name_history",
+            "logo_history",
             "external_links",
             "games_count",
             "developed_count",

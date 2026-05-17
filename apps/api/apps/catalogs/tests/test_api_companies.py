@@ -5,6 +5,7 @@ from catalogs.models import (
     Company,
     CompanyEvent,
     CompanyExternalLink,
+    CompanyLogoHistory,
     CompanyNameHistory,
     GameCompany,
 )
@@ -395,3 +396,83 @@ def test_company_name_history_slug_global_uniqueness(company_fromsoftware, compa
         CompanyNameHistory.objects.create(
             company=company_bandai, name="Y", slug="ambiguous-slug"
         )
+
+
+def _png_uploaded_file(name: str = "logo.png"):
+    """Helper : génère un SimpleUploadedFile PNG 1×1 valide pour les tests
+    d'upload (validate_image_or_svg sniff le contenu PIL)."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image as PILImage
+
+    buf = io.BytesIO()
+    PILImage.new("RGB", (1, 1), color="red").save(buf, format="PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+
+@pytest.mark.django_db
+def test_company_logo_history_serialized_in_detail(api_client, company_fromsoftware):
+    """Le détail CompanyDetail expose `logo_history` en array trié par
+    valid_from_year. Chaque entrée a image_url + dates + comment."""
+    CompanyLogoHistory.objects.create(
+        company=company_fromsoftware,
+        image=_png_uploaded_file(),
+        valid_from_year=1994,
+        valid_to_year=2002,
+        comment="V1",
+    )
+    CompanyLogoHistory.objects.create(
+        company=company_fromsoftware,
+        image=_png_uploaded_file("logo2.png"),
+        valid_from_year=2002,
+        valid_to_year=2014,
+        comment="V2",
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    assert len(body["logo_history"]) == 2
+    # Trié par valid_from_year (asc).
+    assert body["logo_history"][0]["valid_from_year"] == 1994
+    assert body["logo_history"][1]["valid_from_year"] == 2002
+    assert body["logo_history"][0]["image_url"]  # URL absolue exposée
+    assert body["logo_history"][0]["comment"] == "V1"
+
+
+@pytest.mark.django_db
+def test_logo_changed_event_exposes_logo_history(api_client, company_fromsoftware):
+    """Un CompanyEvent kind=LOGO_CHANGED avec FK logo_history → le
+    serializer expose le nested logo_history avec image_url."""
+    logo = CompanyLogoHistory.objects.create(
+        company=company_fromsoftware,
+        image=_png_uploaded_file(),
+        valid_from_year=2014,
+    )
+    CompanyEvent.objects.create(
+        company=company_fromsoftware,
+        year=2014,
+        kind=CompanyEvent.Kind.LOGO_CHANGED,
+        title="Refonte logo",
+        logo_history=logo,
+    )
+
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
+    body = response.json()
+    event = next(e for e in body["events"] if e["kind"] == "LOGO_CHANGED")
+    assert event["logo_history"] is not None
+    assert event["logo_history"]["image_url"]
+    assert event["logo_history"]["valid_from_year"] == 2014
+
+
+@pytest.mark.django_db
+def test_company_logo_history_upload_path_uses_year_suffix(company_fromsoftware):
+    """Le path versionné contient l'année de validité pour éviter les
+    collisions entre versions d'un même studio (cf.
+    _company_logo_history_upload_to)."""
+    logo = CompanyLogoHistory.objects.create(
+        company=company_fromsoftware,
+        image=_png_uploaded_file(),
+        valid_from_year=2014,
+    )
+    assert logo.image.name == f"companies/logos/history/{company_fromsoftware.slug}-2014.png"

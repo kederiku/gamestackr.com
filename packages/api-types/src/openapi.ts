@@ -938,6 +938,7 @@ export interface components {
             readonly children: components["schemas"]["CompanyMini"][];
             readonly events: components["schemas"]["CompanyEvent"][];
             readonly name_history: components["schemas"]["CompanyNameHistory"][];
+            readonly logo_history: components["schemas"]["CompanyLogoHistory"][];
             readonly external_links: components["schemas"]["CompanyExternalLink"][];
             readonly games_count: number;
             readonly developed_count: number;
@@ -946,6 +947,8 @@ export interface components {
         /**
          * @description Événement éditorial de la timeline. `related_company` nested en
          *     CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur).
+         *     `logo_history` nested quand kind=LOGO_CHANGED → rend un thumbnail
+         *     dans la frise verticale côté front.
          */
         CompanyEvent: {
             readonly id: number;
@@ -955,6 +958,7 @@ export interface components {
             title: string;
             description?: string;
             readonly related_company: components["schemas"]["CompanyMini"] | null;
+            readonly logo_history: components["schemas"]["CompanyLogoHistory"] | null;
         };
         /**
          * @description * `FOUNDED` - Fondation
@@ -962,12 +966,13 @@ export interface components {
          *     * `ACQUIRED` - Acquisition
          *     * `MERGED` - Fusion
          *     * `RENAMED` - Renommage
+         *     * `LOGO_CHANGED` - Logo changé
          *     * `RESTRUCTURED` - Restructuration
          *     * `IPO` - Introduction en bourse
          *     * `OTHER` - Autre
          * @enum {string}
          */
-        CompanyEventKindEnum: "FOUNDED" | "CLOSED" | "ACQUIRED" | "MERGED" | "RENAMED" | "RESTRUCTURED" | "IPO" | "OTHER";
+        CompanyEventKindEnum: "FOUNDED" | "CLOSED" | "ACQUIRED" | "MERGED" | "RENAMED" | "LOGO_CHANGED" | "RESTRUCTURED" | "IPO" | "OTHER";
         CompanyExternalLink: {
             readonly id: number;
             kind: components["schemas"]["CompanyExternalLinkKindEnum"];
@@ -988,6 +993,19 @@ export interface components {
          * @enum {string}
          */
         CompanyExternalLinkKindEnum: "WIKIPEDIA" | "MOBYGAMES" | "OFFICIAL" | "TWITTER" | "BLUESKY" | "LINKEDIN" | "YOUTUBE" | "IGDB" | "GIANTBOMB" | "OTHER";
+        /**
+         * @description Version historique du logo d'un studio. Expose image_url en absolu
+         *     (cf. pattern logo_url / flag_url). Utilisé dans CompanyDetail
+         *     (`logo_history` array) ET dans CompanyEvent (`logo_history` nested)
+         *     pour le rendu visuel dans la timeline.
+         */
+        CompanyLogoHistory: {
+            readonly id: number;
+            readonly image_url: string | null;
+            valid_from_year?: number | null;
+            valid_to_year?: number | null;
+            comment?: string;
+        };
         /**
          * @description Forme compacte (sans description / sans events) pour les imbrications :
          *     parent, children, related_company dans events. Inclut logo_url + status

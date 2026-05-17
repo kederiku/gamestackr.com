@@ -358,11 +358,17 @@ class CompanyViewSet(_TaxonomyViewSet):
                 qs.select_related("country", "parent")
                 .prefetch_related(
                     "children",
+                    # Events : on prefetch leurs FK related_company + logo_history
+                    # via select_related sur le queryset prefetch — sinon N+1
+                    # sur le rendu nested CompanyMini / CompanyLogoHistory.
                     Prefetch(
                         "events",
-                        queryset=CompanyEvent.objects.select_related("related_company"),
+                        queryset=CompanyEvent.objects.select_related(
+                            "related_company", "logo_history"
+                        ),
                     ),
                     "name_history",
+                    "logo_history",
                     "external_links",
                 )
                 .annotate(
