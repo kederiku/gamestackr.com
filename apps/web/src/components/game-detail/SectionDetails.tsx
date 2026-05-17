@@ -7,21 +7,11 @@ import {
   groupAlternativeNames,
   KIND_LABELS,
 } from "@/lib/alternative-names";
+import { gameCategoryLabel } from "@/lib/gameCategoryLabels";
 import { Chip } from "../Chip";
 
 type GameDetail = components["schemas"]["GameDetail"];
-type CategoryEnum = components["schemas"]["CategoryEnum"];
 type Asset = components["schemas"]["Asset"];
-
-/** Mapping des catégories Game vers un libellé français court. Si le backend
- *  ajoute une nouvelle catégorie à l'enum, elle tombera sur la valeur brute
- *  (ex: "STANDALONE_EXPANSION") jusqu'à ce qu'on étende ce mapping. */
-const CATEGORY_LABELS_FR: Partial<Record<CategoryEnum, string>> = {
-  DLC: "DLC",
-  EXPANSION: "Extension",
-  REMAKE: "Remake",
-  COLLECTION: "Collection",
-};
 
 /** Pick LIBRARY (cover portrait) en priorité, fallback sur HERO si pas de
  *  LIBRARY, puis premier asset disponible. Évite de tomber sur un asset
@@ -224,7 +214,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
             {game.children.map((c) => {
               const categoryLabel =
                 c.category && c.category !== "MAIN_GAME"
-                  ? CATEGORY_LABELS_FR[c.category] ?? c.category
+                  ? gameCategoryLabel(c.category)
                   : null;
               const libraryAsset = pickLibraryAsset(c.assets);
               return (

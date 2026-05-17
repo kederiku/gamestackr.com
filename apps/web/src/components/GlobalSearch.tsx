@@ -25,9 +25,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { apiFetch } from "@/api/client";
 import { cn } from "@/lib/cn";
+import { gameCategoryLabel } from "@/lib/gameCategoryLabels";
 import { highlightMatch } from "@/lib/highlightMatch";
 import { useRecentSearches } from "@/lib/useRecentSearches";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
@@ -361,12 +362,16 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             aria-activedescendant={
               highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
             }
-            // `focus-visible:outline-none` override le style global qui
-            // pose un outline accent-to 2px sur tout input:focus-visible
-            // (cf. globals.css). Ici l'input EST l'élément focused au mount
-            // — un outline accent par-dessus la border de la modal fait
-            // double signal visuel et un encadré violet bizarre.
-            className="h-full flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim focus-visible:outline-none"
+            // Inline `style outline: none` pour battre la règle globale
+            // `input:focus-visible { outline: 2px solid var(--color-accent-to) }`
+            // de globals.css (Tailwind `focus-visible:outline-none` ne suffit
+            // pas — l'ordre de cascade joue contre nous). L'input EST focused
+            // au mount → l'outline accent avec offset 2px était partiellement
+            // clippé par `overflow-hidden` du modal, créant le visuel "haut
+            // du ring violet qui manque". Suppression complète : l'input est
+            // entouré de la border-b grise du header de modal qui suffit.
+            style={{ outline: "none", outlineOffset: 0 }}
+            className="h-full flex-1 bg-transparent text-base text-text placeholder:text-text-dim"
           />
           {query.length > 0 ? (
             <button
@@ -563,12 +568,18 @@ function GlobalSearchResults({
 }: GlobalSearchResultsProps) {
   let cursor = 0;
 
-  const renderSection = (
+  /** Generic renderSection : un item doit avoir au moins `slug?` + `name`.
+   *  `slug?` (optionnel) au lieu de `slug` (requis) pour matcher
+   *  GameListSerializer où le slug est techniquement nullable côté
+   *  OpenAPI. Pour les autres types (Company/Creator/Franchise) le slug
+   *  est requis donc compatible. */
+  const renderSection = <T extends { slug?: string; name: string }>(
     title: string,
     icon: typeof Library,
-    items: Array<{ slug: string; name: string }>,
+    items: T[],
     kind: string,
-    renderExtra?: (item: { slug: string; name: string }) => ReactNode,
+    renderVisual?: (item: T) => ReactNode,
+    renderMeta?: (item: T) => ReactNode,
   ) => {
     if (items.length === 0) return null;
     const baseCursor = cursor;
@@ -578,28 +589,30 @@ function GlobalSearchResults({
         {items.map((item, i) => {
           const idx = baseCursor + i;
           const isHighlighted = idx === highlightedIdx;
+          const slug = item.slug ?? "";
           return (
             <button
-              key={`${kind}-${item.slug}`}
+              key={`${kind}-${slug}`}
               type="button"
               role="option"
               aria-selected={isHighlighted}
               id={`${listboxId}-option-${idx}`}
               onMouseDown={(e) => {
                 e.preventDefault();
-                onNavigate(kind, item.slug);
+                onNavigate(kind, slug);
               }}
               onMouseEnter={() => onHover(idx)}
               className={cn(
-                "group/item flex w-full items-center gap-3 px-4 py-2 text-left transition-colors",
+                "group/item flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
                 isHighlighted && "bg-bg-chip/80",
               )}
             >
-              {renderExtra ? renderExtra(item) : <InitialBadge name={item.name} kind={kind} />}
+              {renderVisual ? renderVisual(item) : <InitialBadge name={item.name} kind={kind} />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-sm text-text">
                   {highlightMatch(item.name, query)}
                 </p>
+                {renderMeta ? renderMeta(item) : null}
               </div>
               <ChevronRight
                 size={14}
@@ -621,10 +634,16 @@ function GlobalSearchResults({
 
   return (
     <div>
-      {renderSection("Jeux", Gamepad2, results.games as unknown as Array<{ slug: string; name: string }>, "game", (g) => {
-        const game = g as unknown as Game;
-        return (
-          <div className="h-12 w-9 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40">
+      {renderSection(
+        "Jeux",
+        Gamepad2,
+        results.games,
+        "game",
+        // Visuel : cover ratio 2:3 (= 600×900 source) en 64×96 px.
+        // Plus grand que l'ancienne version 36×48 → meilleure lecture
+        // de la cover quand on scanne les résultats.
+        (game) => (
+          <div className="h-24 w-16 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40">
             <GameImage
               slug={game.slug ?? ""}
               name={game.name}
@@ -633,8 +652,26 @@ function GlobalSearchResults({
               aspectRatio="portrait"
             />
           </div>
-        );
-      })}
+        ),
+        // Meta : année + libellé catégorie (Jeu / DLC / Extension / …)
+        // séparés par un dot. Skip silencieusement si les 2 sont vides.
+        (game) => {
+          const year = game.first_release_year;
+          const category = gameCategoryLabel(game.category);
+          if (!year && !category) return null;
+          return (
+            <p className="mt-0.5 truncate text-text-dim text-xs">
+              {year ? <span className="tabular-nums">{year}</span> : null}
+              {year && category ? (
+                <span className="mx-1.5 text-text-dim/60" aria-hidden="true">
+                  ·
+                </span>
+              ) : null}
+              {category ? <span>{category}</span> : null}
+            </p>
+          );
+        },
+      )}
       {renderSection("Studios", Library, results.companies, "company")}
       {renderSection("Créateurs", Film, results.creators, "creator")}
       {renderSection("Franchises", Users, results.franchises, "franchise")}
