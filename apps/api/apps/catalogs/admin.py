@@ -349,7 +349,8 @@ class CompanyEventInline(TabularInline):
         "logo_history",
     )
     ordering = ("year", "month", "id")
-    classes = ("collapse-closed",)  # Unfold : fieldset collapsible
+    verbose_name_plural = "Timeline"
+    tab = True  # rend l'inline en onglet (cf. unfold)
 
 
 class CompanyNameHistoryInline(TabularInline):
@@ -362,7 +363,8 @@ class CompanyNameHistoryInline(TabularInline):
     model = CompanyNameHistory
     extra = 1
     fields = ("name", "slug", "valid_from_year", "valid_to_year", "comment")
-    classes = ("collapse-closed",)
+    verbose_name_plural = "Anciens noms"
+    tab = True
 
 
 class CompanyLogoHistoryInline(TabularInline):
@@ -377,7 +379,8 @@ class CompanyLogoHistoryInline(TabularInline):
     extra = 1
     fields = ("image_preview", "image", "valid_from_year", "valid_to_year", "comment")
     readonly_fields = ("image_preview",)
-    classes = ("collapse-closed",)
+    verbose_name_plural = "Logos historiques"
+    tab = True
 
     @display(description="Aperçu")
     def image_preview(self, obj):
@@ -390,7 +393,8 @@ class CompanyExternalLinkInline(TabularInline):
     model = CompanyExternalLink
     extra = 1
     fields = ("kind", "url")
-    classes = ("collapse-closed",)
+    verbose_name_plural = "Liens externes"
+    tab = True
 
 
 class CompanyAdminForm(forms.ModelForm):
@@ -463,17 +467,28 @@ class CompanyAdmin(
         CompanyExternalLinkInline,
     )
     save_on_top = True
+    # `"classes": ("tab",)` sur chaque fieldset → Unfold les rend comme
+    # sous-onglets de l'onglet "Général", évite le mur de champs vertical
+    # sur les studios riches (description multi-paragraphes + logo +
+    # affiliation parent/relation).
     fieldsets = (
-        ("Identité", {"fields": ("name", "slug", "description", "logo")}),
+        (
+            "Identité",
+            {"fields": ("name", "slug", "description", "logo"), "classes": ("tab",)},
+        ),
         (
             "Localisation & dates",
-            {"fields": ("country", "founded_year", "closed_year", "status")},
+            {
+                "fields": ("country", "founded_year", "closed_year", "status"),
+                "classes": ("tab",),
+            },
         ),
         (
             "Affiliation",
             {
                 "fields": ("parent", "parent_relation"),
                 "description": "Lie ce studio à sa maison mère (Sony Interactive, Microsoft, etc.). Laisser vide pour les indépendants.",
+                "classes": ("tab",),
             },
         ),
     )

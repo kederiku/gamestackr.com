@@ -25,7 +25,7 @@ export function GameCardList({ game }: GameCardListProps) {
       to={`/games/${game.slug}`}
       className="group/card flex items-center gap-4 rounded-card bg-bg-elevated/40 p-3 transition-all hover:bg-bg-elevated hover:ring-2 hover:ring-accent-to/40"
     >
-      <div className="h-24 w-16 shrink-0 overflow-hidden rounded-md shadow-sm">
+      <div className="h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-sm">
         <GameImage
           slug={game.slug ?? ""}
           name={game.name}
