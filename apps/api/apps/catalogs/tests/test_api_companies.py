@@ -476,3 +476,112 @@ def test_company_logo_history_upload_path_uses_year_suffix(company_fromsoftware)
         valid_from_year=2014,
     )
     assert logo.image.name == f"companies/logos/history/{company_fromsoftware.slug}-2014.png"
+
+
+@pytest.mark.django_db
+def test_developed_games_ordering_param_whitelist(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    """`?ordering=name` → tri alpha asc. `?ordering=invalid` → fallback
+    sur le default `-first_release_year` (sécurité whitelist)."""
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
+    )
+
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?ordering=name"
+    )
+    names = [g["name"] for g in response.json()["results"]]
+    assert names == sorted(names)
+
+    # Whitelist : ordering invalide → on retombe sur le default sans 400.
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?ordering=description"
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_developed_games_decade_filter(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    """`?decade=2010` ne renvoie que les jeux dont first_release_year ∈ [2010, 2020)."""
+    game_elden_ring.first_release_year = 2022
+    game_elden_ring.save()
+    game_hades.first_release_year = 2018
+    game_hades.save()
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
+    )
+
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?decade=2010"
+    )
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert game_hades.slug in slugs  # 2018 ∈ [2010, 2020)
+    assert game_elden_ring.slug not in slugs  # 2022 hors range
+
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?decade=2020"
+    )
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert game_elden_ring.slug in slugs
+
+
+@pytest.mark.django_db
+def test_developed_games_search_param_icontains(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    """`?q=elden` filtre par icontains sur Game.name. Note : `?q=` plutôt
+    que `?search=` pour éviter la collision avec SearchFilter du viewset
+    qui filtre sur Company.name au niveau de get_object() (→ 404)."""
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
+    )
+
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?q=elden"
+    )
+    slugs = {g["slug"] for g in response.json()["results"]}
+    assert slugs == {game_elden_ring.slug}
+
+
+@pytest.mark.django_db
+def test_games_decades_action_groups_by_decade_and_role(
+    api_client, company_fromsoftware, game_elden_ring, game_hades
+):
+    """`/games-decades/` retourne [{decade, role, count}] avec GROUP BY
+    décennie + rôle. Filtre les rows avec first_release_year null."""
+    game_elden_ring.first_release_year = 2022
+    game_elden_ring.save()
+    game_hades.first_release_year = 2018
+    game_hades.save()
+    GameCompany.objects.create(
+        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
+    )
+    GameCompany.objects.create(
+        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
+    )
+
+    response = api_client.get(
+        f"/v1/companies/{company_fromsoftware.slug}/games-decades/"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    # Une row par (decade, role) avec count.
+    entries = {(r["decade"], r["role"]): r["count"] for r in body}
+    assert entries[(2010, "DEVELOPER")] == 1  # Hades 2018
+    assert entries[(2020, "DEVELOPER")] == 1  # Elden Ring 2022
+    assert entries[(2010, "PUBLISHER")] == 1  # Hades aussi publisher

@@ -232,6 +232,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/{slug}/games-decades/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Aggregations [{decade, role, count}] pour driver le groupage UI de la fiche studio (sections par décennie repliables). Une seule query GROUP BY — pas de fetch du contenu des jeux. */
+        get: operations["companies_games_decades_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/{slug}/published-games/": {
         parameters: {
             query?: never;
@@ -993,6 +1010,11 @@ export interface components {
          * @enum {string}
          */
         CompanyExternalLinkKindEnum: "WIKIPEDIA" | "MOBYGAMES" | "OFFICIAL" | "TWITTER" | "BLUESKY" | "LINKEDIN" | "YOUTUBE" | "IGDB" | "GIANTBOMB" | "OTHER";
+        CompanyGamesDecade: {
+            decade: number;
+            role: string;
+            count: number;
+        };
         /**
          * @description Version historique du logo d'un studio. Expose image_url en absolu
          *     (cf. pattern logo_url / flag_url). Utilisé dans CompanyDetail
@@ -1370,14 +1392,16 @@ export interface components {
             results: components["schemas"]["Franchise"][];
         };
         PaginatedGameList: {
+            /** @example 123 */
+            count: number;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             * @example http://api.example.org/accounts/?page=4
              */
             next?: string | null;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             * @example http://api.example.org/accounts/?page=2
              */
             previous?: string | null;
             results: components["schemas"]["Game"][];
@@ -1908,9 +1932,9 @@ export interface operations {
     companies_developed_games_list: {
         parameters: {
             query?: {
-                /** @description La valeur du curseur de pagination. */
-                cursor?: string;
                 has_games?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
                 /** @description Un terme de recherche. */
                 search?: string;
             };
@@ -1932,12 +1956,37 @@ export interface operations {
             };
         };
     };
+    companies_games_decades_list: {
+        parameters: {
+            query?: {
+                has_games?: boolean;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyGamesDecade"][];
+                };
+            };
+        };
+    };
     companies_published_games_list: {
         parameters: {
             query?: {
-                /** @description La valeur du curseur de pagination. */
-                cursor?: string;
                 has_games?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
                 /** @description Un terme de recherche. */
                 search?: string;
             };

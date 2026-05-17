@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
 
+from django.db import models
 from django.db.models import Count, IntegerField, Max, Min, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -424,7 +425,11 @@ class CompanyViewSet(_TaxonomyViewSet):
         responses={200: GameListSerializer(many=True)},
         description="Jeux développés par ce studio (role=DEVELOPER), paginés.",
     )
-    @action(detail=True, methods=["get"], url_path="developed-games", pagination_class=GameCursorPagination)
+    # Pagination par défaut (PageNumberPagination, page_size=20) plutôt que
+    # GameCursorPagination : le cursor a son propre ordering hardcodé
+    # (-created_at) qui écrase le `?ordering=` runtime du queryset. Pour
+    # 200 jeux max par studio (Sega), PageNumber suffit.
+    @action(detail=True, methods=["get"], url_path="developed-games")
     def developed_games(self, request, slug: str | None = None) -> Response:
         return self._role_games(request, GameCompany.Role.DEVELOPER)
 
@@ -432,34 +437,113 @@ class CompanyViewSet(_TaxonomyViewSet):
         responses={200: GameListSerializer(many=True)},
         description="Jeux édités par ce studio (role=PUBLISHER), paginés.",
     )
-    @action(detail=True, methods=["get"], url_path="published-games", pagination_class=GameCursorPagination)
+    @action(detail=True, methods=["get"], url_path="published-games")
     def published_games(self, request, slug: str | None = None) -> Response:
         return self._role_games(request, GameCompany.Role.PUBLISHER)
+
+    # Ordering whitelist : on n'expose pas le pleines puissance du
+    # `?ordering=` de DRF — on liste juste les options utilisées par la
+    # toolbar studio. Évite qu'un client trie sur un champ random qui
+    # casserait la cursor pagination.
+    _ROLE_GAMES_ORDERING_WHITELIST = frozenset(
+        ("-first_release_year", "first_release_year", "name", "-name")
+    )
 
     def _role_games(self, request, role: str) -> Response:
         """Liste paginée des jeux d'un studio filtrés par rôle (DEV / PUB).
 
         Bénéficie du redirect 302 via self.get_object() (résolution slug ou
-        archived-slug). Trie par année de sortie décroissante puis nom alpha
-        (cohérent avec la fiche Game.releases ordering)."""
+        archived-slug). Supporte 3 query params :
+        - `?ordering=` (whitelist : 4 options pour la toolbar studio)
+        - `?decade=` (entier, ex: 2010 → jeux first_release_year ∈ [2010, 2020))
+        - `?q=` (icontains sur Game.name — pas `?search=` pour éviter la
+          collision avec le SearchFilter du viewset qui filtre sur Company)
+        Default ordering : `-first_release_year, name` (newest first)."""
         company = self.get_object()
-        qs = (
-            Game.objects.filter(companies__company=company, companies__role=role)
-            .distinct()
-            .prefetch_related(
-                "assets",
-                "genres",
-                "releases__platform",
-            )
-            .order_by("-first_release_year", "name")
+        qs = Game.objects.filter(
+            companies__company=company, companies__role=role
+        ).distinct()
+
+        decade_raw = request.query_params.get("decade")
+        if decade_raw and decade_raw.isdigit():
+            d = int(decade_raw)
+            qs = qs.filter(first_release_year__gte=d, first_release_year__lt=d + 10)
+
+        # `?q=` plutôt que `?search=` : le viewset a SearchFilter dans
+        # filter_backends qui intercepterait `?search=` au niveau de
+        # get_object() (filtre les Company par name avant la résolution
+        # du slug → 404 si pas de match). On évite la collision.
+        search = request.query_params.get("q", "").strip()
+        if search:
+            qs = qs.filter(name__icontains=search)
+
+        ordering = request.query_params.get("ordering")
+        if ordering not in self._ROLE_GAMES_ORDERING_WHITELIST:
+            ordering = "-first_release_year"
+        # Tie-breaker `name` (puis `id`) pour stabilité de la cursor pagination
+        # quand le champ ordering principal n'est pas unique (year peut être
+        # null ou partagé entre N jeux).
+        qs = qs.order_by(ordering, "name").prefetch_related(
+            "assets", "genres", "releases__platform"
         )
-        # Pagination cursor cohérente avec GameViewSet (page_size 20).
+
         page = self.paginate_queryset(qs)
         if page is not None:
             serializer = GameListSerializer(page, many=True, context={"request": request})
             return self.get_paginated_response(serializer.data)
         serializer = GameListSerializer(qs, many=True, context={"request": request})
         return Response(serializer.data)
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="CompanyGamesDecade",
+                fields={
+                    "decade": serializers.IntegerField(),
+                    "role": serializers.CharField(),
+                    "count": serializers.IntegerField(),
+                },
+                many=True,
+            ),
+        },
+        description=(
+            "Aggregations [{decade, role, count}] pour driver le groupage UI "
+            "de la fiche studio (sections par décennie repliables). Une "
+            "seule query GROUP BY — pas de fetch du contenu des jeux."
+        ),
+    )
+    @action(detail=True, methods=["get"], url_path="games-decades", pagination_class=None)
+    def games_decades(self, request, slug: str | None = None) -> Response:
+        """Compteurs de jeux par (décennie × rôle) pour un studio.
+
+        Le front l'utilise au mount pour rendre les sections décennies
+        avec leur count, sans avoir à fetcher le contenu (qui est lazy
+        chargé par section). Filtre les rows sans first_release_year
+        (decade null) — affichés côté UI en section dédiée "Année
+        inconnue" si nécessaire (fetch sans filtre `?decade=`).
+        """
+        from django.db.models.functions import Floor
+
+        company = self.get_object()
+        # `(year // 10) * 10` → décennie. Sans `Floor`, MariaDB peut faire
+        # une division float ; on cast en IntegerField pour stabilité.
+        rows = (
+            GameCompany.objects.filter(company=company)
+            .exclude(game__first_release_year__isnull=True)
+            .annotate(
+                decade=Floor(models.F("game__first_release_year") / 10) * 10,
+            )
+            .values("decade", "role")
+            .annotate(count=Count("game", distinct=True))
+            .order_by("-decade", "role")
+        )
+        # Cast Python pour exposer un int propre (sans `.0` flottant) au front.
+        return Response(
+            [
+                {"decade": int(r["decade"]), "role": r["role"], "count": r["count"]}
+                for r in rows
+            ]
+        )
 
 
 class PlatformViewSet(_TaxonomyViewSet):
