@@ -81,6 +81,7 @@ class TagDetailSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "description", "games_count")
 
 
+@extend_schema_serializer(component_name="CountryMini")
 class CountryMiniSerializer(serializers.ModelSerializer):
     """Forme compacte de Country pour les imbrications (CompanyDetail).
 
@@ -112,6 +113,7 @@ class CompanySerializer(serializers.ModelSerializer):
         return _absolute(request, obj.logo.url) if obj.logo else None
 
 
+@extend_schema_serializer(component_name="CompanyMini")
 class CompanyMiniSerializer(serializers.ModelSerializer):
     """Forme compacte (sans description / sans events) pour les imbrications :
     parent, children, related_company dans events. Inclut logo_url + status
@@ -128,23 +130,29 @@ class CompanyMiniSerializer(serializers.ModelSerializer):
         return _absolute(request, obj.logo.url) if obj.logo else None
 
 
+@extend_schema_serializer(component_name="CompanyEvent")
 class CompanyEventSerializer(serializers.ModelSerializer):
     """Événement éditorial de la timeline. `related_company` nested en
     CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur)."""
 
-    related_company = CompanyMiniSerializer(read_only=True)
+    # allow_null=True : reflète bien dans le schema OpenAPI que le champ
+    # peut être null (sinon openapi-typescript génère `CompanyMini` non
+    # nullable et casse les checks `?.` côté front).
+    related_company = CompanyMiniSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = CompanyEvent
         fields = ("id", "year", "month", "kind", "title", "description", "related_company")
 
 
+@extend_schema_serializer(component_name="CompanyNameHistory")
 class CompanyNameHistorySerializer(serializers.ModelSerializer):
     class Meta:
         model = CompanyNameHistory
         fields = ("id", "name", "slug", "valid_from_year", "valid_to_year", "comment")
 
 
+@extend_schema_serializer(component_name="CompanyExternalLink")
 class CompanyExternalLinkSerializer(serializers.ModelSerializer):
     class Meta:
         model = CompanyExternalLink
@@ -156,8 +164,11 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
     children, timeline d'events, anciens noms, liens externes, et 3 compteurs
     annotés (total / dev / pub) calculés dans CompanyViewSet.get_queryset."""
 
-    country = CountryMiniSerializer(read_only=True)
-    parent = CompanyMiniSerializer(read_only=True)
+    # allow_null=True sur country + parent : ces FK sont nullable en DB
+    # (Country sans seed ou studio indépendant). Sans cette annotation,
+    # le schema OpenAPI ment et le typage TS est cassé.
+    country = CountryMiniSerializer(read_only=True, allow_null=True)
+    parent = CompanyMiniSerializer(read_only=True, allow_null=True)
     children = CompanyMiniSerializer(many=True, read_only=True)
     events = CompanyEventSerializer(many=True, read_only=True)
     name_history = CompanyNameHistorySerializer(many=True, read_only=True)

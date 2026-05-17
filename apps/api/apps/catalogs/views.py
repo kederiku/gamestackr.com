@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from django.db.models import Count, IntegerField, Max, Min, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
@@ -397,11 +398,19 @@ class CompanyViewSet(_TaxonomyViewSet):
         try:
             return super().dispatch(request, *args, **kwargs)
         except _RedirectToCanonicalSlug as redirect:
-            # Remplace uniquement la 1re occurrence de `/<old>/` par `/<new>/`
-            # → préserve les actions imbriquées (`/developed-games/`) et la
-            # query string. Slugs entre `/` pour éviter de matcher un substring.
+            # `re.sub(/<old>/, /<new>/, count=1)` plutôt que str.replace :
+            # `re.escape(old_slug)` neutralise les méta-caractères regex
+            # (sécurité défensive si un slug contient un point ou autre),
+            # et les `/.../` ancrent le matche pour éviter qu'un slug
+            # contenu en préfixe d'un autre (ex: "old" matchant dans
+            # "old-backup") soit remplacé par erreur.
             old_slug = kwargs.get(self.lookup_field, "")
-            new_path = request.path.replace(f"/{old_slug}/", f"/{redirect.canonical_slug}/", 1)
+            new_path = re.sub(
+                rf"/{re.escape(old_slug)}/",
+                f"/{redirect.canonical_slug}/",
+                request.path,
+                count=1,
+            )
             qs = request.META.get("QUERY_STRING", "")
             return HttpResponseRedirect(f"{new_path}?{qs}" if qs else new_path)
 

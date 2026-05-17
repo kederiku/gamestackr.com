@@ -297,6 +297,81 @@ def test_company_clean_rejects_cycle_depth_2(company_fromsoftware, company_banda
 
 
 @pytest.mark.django_db
+def test_company_clean_rejects_cycle_depth_3(company_fromsoftware, company_bandai, company_sony):
+    """clean() remonte la hiérarchie sur plusieurs niveaux : a → b → c → a
+    doit être rejeté. Garantit que la détection ne s'arrête pas à depth 2."""
+    from django.core.exceptions import ValidationError
+
+    # Construit a (fromsoftware) → b (bandai) → c (sony)
+    company_bandai.parent = company_fromsoftware
+    company_bandai.save()
+    company_sony.parent = company_bandai
+    company_sony.save()
+
+    # Tentative de fermer le cycle : fromsoftware.parent = sony
+    company_fromsoftware.parent = company_sony
+    with pytest.raises(ValidationError):
+        company_fromsoftware.save()
+
+
+@pytest.mark.django_db
+def test_company_delete_sets_child_parent_null(company_fromsoftware, company_bandai):
+    """FK self avec on_delete=SET_NULL : supprimer un parent met les
+    enfants en parent=None plutôt que de les CASCADE-delete (rien ne se
+    perd, juste un lien rompu)."""
+    company_bandai.parent = company_fromsoftware
+    company_bandai.save()
+
+    company_fromsoftware.delete()
+
+    company_bandai.refresh_from_db()
+    assert company_bandai.parent_id is None
+    # L'enfant doit toujours exister.
+    assert Company.objects.filter(pk=company_bandai.pk).exists()
+
+
+@pytest.mark.django_db
+def test_company_logo_upload_accepts_png_and_svg(company_fromsoftware):
+    """Le champ logo accepte PNG et SVG via validate_image_or_svg, et le
+    path stocké suit le pattern companies/logos/<slug>.<ext>."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image as PILImage
+
+    # PNG : 1×1 pixel valide.
+    buf = io.BytesIO()
+    PILImage.new("RGB", (1, 1), color="red").save(buf, format="PNG")
+    png_file = SimpleUploadedFile("logo.png", buf.getvalue(), content_type="image/png")
+    company_fromsoftware.logo = png_file
+    company_fromsoftware.save()
+    assert company_fromsoftware.logo.name == f"companies/logos/{company_fromsoftware.slug}.png"
+
+    # SVG : contenu vectoriel valide (sniff <svg>).
+    svg_bytes = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+    svg_file = SimpleUploadedFile("logo.svg", svg_bytes, content_type="image/svg+xml")
+    company_fromsoftware.logo = svg_file
+    company_fromsoftware.save()
+    assert company_fromsoftware.logo.name == f"companies/logos/{company_fromsoftware.slug}.svg"
+
+
+@pytest.mark.django_db
+def test_old_slug_redirect_does_not_partial_match(api_client, company_fromsoftware):
+    """Le redirect 302 utilise une regex ancrée — un slug qui contient
+    un slug archivé en préfixe ne doit PAS déclencher la redirection."""
+    CompanyNameHistory.objects.create(
+        company=company_fromsoftware, name="X", slug="from"
+    )
+    # `/from/` doit rediriger (slug entier match)…
+    r1 = api_client.get("/v1/companies/from/", follow=False)
+    assert r1.status_code == 302
+    # …mais `/from-the-stars/` (slug différent qui contient "from") ne doit
+    # PAS rediriger (404 attendu car ce slug n'existe nulle part).
+    r2 = api_client.get("/v1/companies/from-the-stars/", follow=False)
+    assert r2.status_code == 404
+
+
+@pytest.mark.django_db
 def test_company_check_constraint_closed_after_founded(company_fromsoftware):
     """closed_year doit être ≥ founded_year (CheckConstraint DB)."""
     from django.db.utils import IntegrityError

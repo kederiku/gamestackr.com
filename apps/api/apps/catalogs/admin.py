@@ -453,6 +453,26 @@ class CompanyAdmin(
             .annotate(_events_count=Count("events"))
         )
 
+    def save_model(self, request, obj, form, change):
+        """Soft warning si le slug change sans entrée NameHistory archivée.
+
+        Empêche silencieusement les anciens liens externes /studios/<old>/
+        de casser : on rappelle à l'admin de poser une entrée 'Anciens noms'
+        avec l'ancien slug avant de renommer (cf. CompanyViewSet.get_object
+        qui fallback sur CompanyNameHistory pour le 302). N'échec pas — le
+        save passe, l'admin garde la main pour les renames volontaires."""
+        if change and "slug" in form.changed_data:
+            old_slug = form.initial.get("slug")
+            if old_slug and not CompanyNameHistory.objects.filter(slug=old_slug).exists():
+                messages.warning(
+                    request,
+                    f"Slug changé ({old_slug} → {obj.slug}) sans archive. "
+                    f"Les anciens liens /studios/{old_slug}/ vont casser. "
+                    f"Ajoute une entrée « Anciens noms » avec le slug "
+                    f"« {old_slug} » pour activer la redirection 302.",
+                )
+        super().save_model(request, obj, form, change)
+
     @display(description="Logo")
     def logo_thumb(self, obj: Company) -> str:
         return image_thumb(obj.logo, size=36)

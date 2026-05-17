@@ -929,11 +929,11 @@ export interface components {
             slug?: string;
             description?: string;
             readonly logo_url: string | null;
-            readonly country: components["schemas"]["CountryMini"];
+            readonly country: components["schemas"]["CountryMini"] | null;
             founded_year?: number | null;
             closed_year?: number | null;
             status?: components["schemas"]["Status14bEnum"];
-            readonly parent: components["schemas"]["CompanyMini"];
+            readonly parent: components["schemas"]["CompanyMini"] | null;
             parent_relation?: components["schemas"]["ParentRelationEnum"] | components["schemas"]["BlankEnum"];
             readonly children: components["schemas"]["CompanyMini"][];
             readonly events: components["schemas"]["CompanyEvent"][];
@@ -954,7 +954,7 @@ export interface components {
             kind: components["schemas"]["CompanyEventKindEnum"];
             title: string;
             description?: string;
-            readonly related_company: components["schemas"]["CompanyMini"];
+            readonly related_company: components["schemas"]["CompanyMini"] | null;
         };
         /**
          * @description * `FOUNDED` - Fondation
