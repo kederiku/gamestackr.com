@@ -10,15 +10,31 @@ interface NamedSlugged {
   id: number;
   name: string;
   slug?: string;
+  /** Compteur annoté côté backend (cf. `_TaxonomyViewSet.get_queryset`).
+   *  Permet à la home de filtrer les catégories avec assez de jeux
+   *  AVANT de générer une row + fetch. Toujours présent en list
+   *  depuis le commit qui ajoute l'annotation sur l'action `list`. */
+  games_count?: number;
 }
+
+/** Seuil minimum de jeux pour qu'une row "Catégorie" soit générée.
+ *  Sous ce seuil le carousel paraît squelettique (2-3 covers + beaucoup
+ *  de vide visuel) — pas digne d'une row éditoriale. Synchronisé avec
+ *  le `MIN_GAMES_PER_ROW` côté HomeRow (safety net).  */
+const MIN_GAMES_PER_ROW = 10;
 
 const INITIAL_VISIBLE = 8;
 const LOAD_MORE_INCREMENT = 4;
-/** Limites par type de source — évite de saturer la queue avec uniquement
- *  des tags. Mélange tags/genres/franchises pour la variété éditoriale. */
-const MAX_TAG_ROWS = 8;
-const MAX_GENRE_ROWS = 6;
-const MAX_FRANCHISE_ROWS = 5;
+/** Limites par type de source. Cap haut pour éviter de monter 100+
+ *  carousels (chacun = 1 fetch quand viewport-enter, même lazy ça
+ *  pollue le réseau). Avec un catalogue qui a aujourd'hui 33 tags +
+ *  28 genres + 94 franchises (155 rows potentielles), ces limites
+ *  laissent ~50 rows max après dedup → Netflix-like dense mais
+ *  pas exhaustif. La queue est shuffled à chaque visite → variété
+ *  éditoriale entre sessions. */
+const MAX_TAG_ROWS = 15;
+const MAX_GENRE_ROWS = 15;
+const MAX_FRANCHISE_ROWS = 25;
 
 interface HomeState {
   rowOrder: HomeRow[] | null;
@@ -32,11 +48,21 @@ interface HomeState {
   reset: () => void;
 }
 
-/** Filtre les items sans slug (forme `?`) — sans slug, on ne peut pas
- *  construire l'URL hub de destination, donc on les ignore pour la home. */
-function withSlug(items: NamedSlugged[]): Array<NamedSlugged & { slug: string }> {
+/** Filtre les items utilisables pour une row de home :
+ *  - slug présent (sinon pas d'URL hub vers laquelle naviguer)
+ *  - `games_count >= MIN_GAMES_PER_ROW` (évite les rows squelettiques)
+ *  Le `games_count` peut être undefined si le backend n'a pas annoté
+ *  (cache stale ou mobile sur une vieille version) — dans ce cas on
+ *  laisse passer (HomeRow refait le check après fetch).
+ */
+function withSlugAndEnoughGames(
+  items: NamedSlugged[],
+): Array<NamedSlugged & { slug: string }> {
   return items.filter(
-    (it): it is NamedSlugged & { slug: string } => typeof it.slug === "string" && it.slug !== "",
+    (it): it is NamedSlugged & { slug: string } =>
+      typeof it.slug === "string" &&
+      it.slug !== "" &&
+      (it.games_count === undefined || it.games_count >= MIN_GAMES_PER_ROW),
   );
 }
 
@@ -47,7 +73,7 @@ export const useHomeStore = create<HomeState>((set, get) => ({
     // Échantillonne et shuffle chaque source séparément, puis mélange le
     // résultat final. Le row "Récents" reste toujours en 1er pour servir
     // d'ancrage éditorial à l'utilisateur.
-    const tagRows: HomeRow[] = shuffle(withSlug(tags))
+    const tagRows: HomeRow[] = shuffle(withSlugAndEnoughGames(tags))
       .slice(0, MAX_TAG_ROWS)
       .map((t) => ({
         kind: "tag",
@@ -56,7 +82,7 @@ export const useHomeStore = create<HomeState>((set, get) => ({
         title: t.name,
         key: `tag:${t.id}`,
       }));
-    const genreRows: HomeRow[] = shuffle(withSlug(genres))
+    const genreRows: HomeRow[] = shuffle(withSlugAndEnoughGames(genres))
       .slice(0, MAX_GENRE_ROWS)
       .map((g) => ({
         kind: "genre",
@@ -65,7 +91,7 @@ export const useHomeStore = create<HomeState>((set, get) => ({
         title: g.name,
         key: `genre:${g.id}`,
       }));
-    const franchiseRows: HomeRow[] = shuffle(withSlug(franchises))
+    const franchiseRows: HomeRow[] = shuffle(withSlugAndEnoughGames(franchises))
       .slice(0, MAX_FRANCHISE_ROWS)
       .map((f) => ({
         kind: "franchise",
@@ -78,7 +104,20 @@ export const useHomeStore = create<HomeState>((set, get) => ({
     // Plus de "recent" en 1er row : les jeux récents sont désormais mis en
     // avant dans le HomeHero (carousel auto-slide top-of-page). Pas de
     // doublonnage.
-    const rows: HomeRow[] = shuffle([...tagRows, ...genreRows, ...franchiseRows]);
+    // Dedup par titre (lowercase) : "Action" peut exister à la fois dans
+    // les tags ET les genres (mêmes labels conceptuels) — sans dedup,
+    // 2 rows "Action" identiques s'affichent côte à côte. Priorité au
+    // genre (plus éditorial) > franchise > tag.
+    const allRows = [...genreRows, ...franchiseRows, ...tagRows];
+    const seenTitles = new Set<string>();
+    const dedupedRows: HomeRow[] = [];
+    for (const row of allRows) {
+      const key = row.title.toLowerCase();
+      if (seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      dedupedRows.push(row);
+    }
+    const rows: HomeRow[] = shuffle(dedupedRows);
     set({ rowOrder: rows, visibleCount: INITIAL_VISIBLE });
   },
   loadMore: () => {

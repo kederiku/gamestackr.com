@@ -51,46 +51,58 @@ interface FilteredRowProps {
   to: string;
 }
 
-/** Wrapper "lazy mount" : la row réserve sa place dans le scroll (min-h)
- *  mais ne monte son contenu (et donc ne fetch les jeux) qu'une fois entrée
- *  dans le viewport. Évite N×fetch au mount initial pour les rows scrollées
- *  loin en dessous. */
+/** Wrapper "lazy mount" : la row réserve sa place dans le scroll AVANT
+ *  d'être montée (placeholder min-h), puis dès qu'elle entre dans le
+ *  viewport on déclenche le fetch. Si le fetch revient avec 0 jeux, on
+ *  collapse complètement (return null) — sans ça, on laisserait des
+ *  bandes vides de 280px sur la home pour chaque tag/genre/franchise
+ *  sans contenu seedé. */
 function FilteredRow(props: FilteredRowProps) {
   const reduceMotion = useReducedMotion();
   // `mounted` reste true une fois passé : l'utilisateur peut scroller au-
   // dessus et la row reste rendue, pas de re-fetch.
   const [mounted, setMounted] = useState(false);
 
-  return (
-    <motion.section
-      // min-h-[280px] : hauteur approximative d'une row (header + carousel
-      // 140-160px cards + gap). Réserve la place pour ne pas faire de saut
-      // de layout au moment où le contenu se monte.
-      className="mb-7 min-h-[280px]"
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      // `margin: "-50px 0px 0px 0px"` : déclenche l'anim ET le mount juste
-      // avant que la row entre vraiment dans le viewport.
-      viewport={{ once: true, margin: "-50px 0px" }}
-      onViewportEnter={() => setMounted(true)}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-    >
-      {mounted ? <FilteredRowContent {...props} /> : null}
-    </motion.section>
-  );
+  // Avant mount : placeholder qui réserve la place (anti-CLS) + déclenche
+  // le mount au viewport enter.
+  if (!mounted) {
+    return (
+      <motion.section
+        className="mb-7 min-h-[280px]"
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-50px 0px" }}
+        onViewportEnter={() => setMounted(true)}
+        transition={{ duration: 0.3, ease: "easeOut" }}
+      />
+    );
+  }
+
+  // Une fois mounted : on délègue à FilteredRowContent qui peut renvoyer
+  // null si la row est vide (et collapse l'espace).
+  return <FilteredRowContent {...props} />;
 }
+
+/** Seuil minimum de jeux pour qu'une row apparaisse sur la home. Sous ce
+ *  seuil le carousel paraît squelettique (2-3 covers + beaucoup de vide
+ *  visuel) — pas digne d'une "row éditoriale". Notez que la 1ère page
+ *  serveur fait 20 jeux : si `hasNextPage` est true, on a au moins
+ *  20 jeux dispo et la row passe. */
+const MIN_GAMES_PER_ROW = 10;
 
 function FilteredRowContent({ filters, title, to }: FilteredRowProps) {
   const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } =
     useHomeRowQuery(filters);
 
-  // On masque proprement les rows vides : un tag/genre/franchise sans jeu
-  // dans le catalogue actuel ne mérite pas d'occuper l'espace. Le
-  // min-h-[280px] du parent reste cependant — acceptable, peu fréquent.
-  if (!isLoading && games.length === 0) return null;
+  // Row trop maigre (< 10 jeux ET pas d'autre page → on a vu le total) →
+  // on collapse entièrement au lieu de garder un trou de 280px. Si
+  // `hasNextPage` est true, on a au moins page_size (20) jeux dispo,
+  // donc on garde la row même si `games.length` n'a pas encore atteint
+  // le seuil. Pendant `isLoading` on garde le placeholder (anti-flash).
+  if (!isLoading && games.length < MIN_GAMES_PER_ROW && !hasNextPage) return null;
 
   return (
-    <>
+    <section className="mb-7">
       <header className="mb-3 flex items-baseline justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link to={to} className="group inline-flex items-center gap-1.5">
           {/* Gradient hover : au survol, le texte bascule en `bg-clip-text`
@@ -124,6 +136,6 @@ function FilteredRowContent({ filters, title, to }: FilteredRowProps) {
         isFetchingNextPage={isFetchingNextPage}
         loop
       />
-    </>
+    </section>
   );
 }
