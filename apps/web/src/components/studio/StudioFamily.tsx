@@ -1,4 +1,6 @@
 import type { components } from "@gamestackr/api-types";
+import { motion, useReducedMotion } from "framer-motion";
+import { useState } from "react";
 import { Link } from "react-router";
 import { StudioStatusBadge } from "./StudioStatusBadge";
 
@@ -10,13 +12,29 @@ interface StudioFamilyProps {
   children: readonly CompanyMini[];
 }
 
+/** Seuil au-dessus duquel on tronque la grille children et propose un
+ *  bouton "Afficher les N restantes". Pour les groupes massifs type
+ *  Xbox Game Studios / Sony Interactive qui ont 20+ filiales — évite
+ *  un DOM trop long et un mur de cards à scroller. */
+const CHILDREN_VISIBLE_DEFAULT = 12;
+
 /** Section "Famille de studios" : parent + filiales en cards compactes.
  *  Affichée uniquement si au moins une relation existe (parent OU children
- *  non vide). Pattern Letterboxd "Studio family" ou Wikipedia subsidiaries. */
+ *  non vide). Pattern Letterboxd "Studio family" ou Wikipedia subsidiaries.
+ *  Anim stagger sur les enfants (delay cascade), respecte reduced-motion. */
 export function StudioFamily({ parent, children }: StudioFamilyProps) {
+  const reduceMotion = useReducedMotion();
+  const [showAll, setShowAll] = useState(false);
+
   const hasParent = parent !== null;
   const hasChildren = children.length > 0;
   if (!hasParent && !hasChildren) return null;
+
+  const visibleChildren =
+    showAll || children.length <= CHILDREN_VISIBLE_DEFAULT
+      ? children
+      : children.slice(0, CHILDREN_VISIBLE_DEFAULT);
+  const remaining = children.length - visibleChildren.length;
 
   return (
     <section aria-labelledby="studio-family-heading">
@@ -35,7 +53,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
             <p className="mb-2 font-medium text-text-dim text-[11px] uppercase tracking-wider">
               Maison mère
             </p>
-            <StudioFamilyCard company={parent} />
+            <StudioFamilyCard company={parent} reduceMotion={reduceMotion} index={0} />
           </div>
         ) : null}
 
@@ -48,10 +66,24 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
               </span>
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {children.map((child) => (
-                <StudioFamilyCard key={child.id} company={child} />
+              {visibleChildren.map((child, i) => (
+                <StudioFamilyCard
+                  key={child.id}
+                  company={child}
+                  reduceMotion={reduceMotion}
+                  index={i}
+                />
               ))}
             </div>
+            {remaining > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="mt-3 inline-flex h-9 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+              >
+                Afficher les {remaining} restante{remaining > 1 ? "s" : ""}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -61,42 +93,57 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
 
 interface StudioFamilyCardProps {
   company: CompanyMini;
+  reduceMotion: boolean | null;
+  index: number;
 }
 
 /** Card compacte parent/child : logo + nom + status. Link vers la fiche
- *  studio. Hover discret aligné sur le pattern PlaylistAccordion. */
-function StudioFamilyCard({ company }: StudioFamilyCardProps) {
+ *  studio. Hover discret aligné sur le pattern PlaylistAccordion.
+ *  Anim entrance stagger (delay = index × 50ms) désactivable en
+ *  reduced-motion. */
+function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProps) {
+  // Cap delay à 400ms : au-delà l'utilisateur attend visiblement, la
+  // cascade perd son sens. Studios avec 30+ filiales : seules les 8
+  // premières "cascadent".
+  const delay = Math.min(index * 0.05, 0.4);
+
   return (
-    <Link
-      to={`/studios/${company.slug}`}
-      className="group/family-card flex items-center gap-3 rounded-xl border border-bg-divider/30 bg-bg-elevated/60 px-3 py-2.5 transition-all duration-200 hover:-translate-y-px hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-sm"
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
     >
-      {/* Logo : petit, ICON-style avec ring subtil. Placeholder initial si null. */}
-      <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-bg-divider/40">
-        {company.logo_url ? (
-          <img
-            src={company.logo_url}
-            alt=""
-            width={40}
-            height={40}
-            className="size-10 bg-bg-elevated object-contain"
-            loading="lazy"
-          />
-        ) : (
-          <FamilyLogoPlaceholder name={company.name} />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-[15px] text-text tracking-tight">
-          {company.name}
-        </p>
-        {company.status ? (
-          <p className="mt-0.5">
-            <StudioStatusBadge status={company.status} />
+      <Link
+        to={`/studios/${company.slug}`}
+        className="group/family-card flex items-center gap-3 rounded-xl border border-bg-divider/30 bg-bg-elevated/60 px-3 py-2.5 transition-all duration-200 hover:-translate-y-px hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+      >
+        {/* Logo : petit, ICON-style avec ring subtil. Placeholder initial si null. */}
+        <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-bg-divider/40">
+          {company.logo_url ? (
+            <img
+              src={company.logo_url}
+              alt=""
+              width={40}
+              height={40}
+              className="size-10 bg-bg-elevated object-contain"
+              loading="lazy"
+            />
+          ) : (
+            <FamilyLogoPlaceholder name={company.name} />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-[15px] text-text tracking-tight">
+            {company.name}
           </p>
-        ) : null}
-      </div>
-    </Link>
+          {company.status ? (
+            <p className="mt-0.5">
+              <StudioStatusBadge status={company.status} />
+            </p>
+          ) : null}
+        </div>
+      </Link>
+    </motion.div>
   );
 }
 

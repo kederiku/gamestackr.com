@@ -19,6 +19,12 @@ const KIND_LABELS: Record<string, string> = {
   OTHER: "Événement",
 };
 
+/** Seuil au-dessus duquel la frise verticale devient scrollable interne
+ *  (max-h + overflow-y-auto) pour ne pas saturer la page. 20 events
+ *  couvre 99% des cas — au-delà (FromSoftware avec ~30+ events seedés)
+ *  on contient pour préserver la lecture. */
+const TIMELINE_SCROLL_THRESHOLD = 20;
+
 /** Frise éditoriale verticale style Wikipedia "History" :
  *  - Colonne gauche : année (tabular-nums)
  *  - Ligne verticale gradient violet/bleu reliant les points
@@ -26,9 +32,13 @@ const KIND_LABELS: Record<string, string> = {
  *  - Titre + description + lien éventuel vers une related_company
  *
  *  Sémantique `<ol>` pour l'a11y (ordre chronologique signifie quelque
- *  chose). Pas d'event = pas de section rendue (graceful empty). */
+ *  chose). Pas d'event = pas de section rendue (graceful empty). Si la
+ *  frise dépasse TIMELINE_SCROLL_THRESHOLD events, scroll interne avec
+ *  fade-bottom indicatif. */
 export function StudioTimeline({ events }: StudioTimelineProps) {
   if (events.length === 0) return null;
+
+  const isLong = events.length > TIMELINE_SCROLL_THRESHOLD;
 
   return (
     <section aria-labelledby="studio-timeline-heading">
@@ -44,6 +54,13 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
         </h2>
       </header>
 
+      <div
+        className={
+          isLong
+            ? "relative max-h-[600px] overflow-y-auto pr-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-48px),transparent)]"
+            : undefined
+        }
+      >
       <ol className="relative space-y-5 pl-8 before:absolute before:top-2 before:bottom-2 before:left-[10px] before:w-px before:bg-gradient-to-b before:from-accent-from/30 before:via-accent-to/30 before:to-transparent">
         {events.map((event) => (
           <li key={event.id} className="relative">
@@ -81,6 +98,7 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
           </li>
         ))}
       </ol>
+      </div>
     </section>
   );
 }
