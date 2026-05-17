@@ -154,18 +154,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     return () => clearTimeout(timer);
   }, []);
 
-  // Esc ferme la modal — listener au niveau modal pour ne pas se faire
-  // intercepter ailleurs.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+  // Keyboard handler global tant que la modal est ouverte. Au niveau
+  // window plutôt que sur l'input parce que le focus peut sortir de
+  // l'input (click dans la zone results, etc.) — les ↑↓ Enter doivent
+  // continuer à fonctionner. Esc fait toujours partie du pack.
+  // Ce useEffect est défini plus bas pour avoir accès à
+  // flatItems / navigateTo / submitGlobalSearch dans la closure.
 
   // 4 fetches en parallèle. Chaque endpoint a son propre throttle / cache
   // TanStack. Le composant ne se ré-rend qu'une fois que les 4 reviennent
@@ -266,32 +260,69 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     const trimmed = query.trim();
     if (!trimmed) return;
     addRecent(trimmed);
-    close();
+    // Navigate AVANT close : sinon `close()` fait `setQuery("")` qui
+    // re-render le composant, l'AnimatePresence parent peut perdre la
+    // référence et la navigation est bloquée. L'ordre nav→close
+    // garantit que React Router enregistre la nouvelle URL d'abord.
     navigate(`/browse?search=${encodeURIComponent(trimmed)}`);
-  }, [navigate, query, close, addRecent]);
+    onClose();
+  }, [navigate, query, onClose, addRecent]);
 
-  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setHighlightedIdx((i) => Math.min(i + 1, flatItems.length - 1));
-      return;
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setHighlightedIdx((i) => Math.max(i - 1, -1));
-      return;
-    }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if (highlightedIdx >= 0 && highlightedIdx < flatItems.length) {
-        const target = flatItems[highlightedIdx];
-        if (target) navigateTo(target.kind, target.slug);
-      } else {
-        // Aucun item sélectionné → submit recherche globale dans browse.
-        submitGlobalSearch();
-      }
-    }
+  // Keyboard global : ↑↓ Enter Esc — agit tant que la modal est ouverte,
+  // peu importe quel élément est focused dans la modal (input, item
+  // hovered, etc.). `useRef` pour capturer la valeur live de
+  // highlightedIdx / flatItems / handlers sans dépendre du closure
+  // (qui se reformerait à chaque keydown et invaliderait l'event
+  // listener).
+  const stateRef = useRef({
+    highlightedIdx,
+    flatItems,
+    navigateTo,
+    submitGlobalSearch,
+    onClose,
+  });
+  stateRef.current = {
+    highlightedIdx,
+    flatItems,
+    navigateTo,
+    submitGlobalSearch,
+    onClose,
   };
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        stateRef.current.onClose();
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHighlightedIdx((i) =>
+          Math.min(i + 1, stateRef.current.flatItems.length - 1),
+        );
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHighlightedIdx((i) => Math.max(i - 1, -1));
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const { highlightedIdx: idx, flatItems: items, navigateTo: nav, submitGlobalSearch: submit } =
+          stateRef.current;
+        if (idx >= 0 && idx < items.length) {
+          const target = items[idx];
+          if (target) nav(target.kind, target.slug);
+        } else {
+          submit();
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   const hasAnyResult = flatItems.length > 0;
   const showEmptyState = !isSearching;
@@ -354,7 +385,9 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKey}
+            // Keyboard handler géré au niveau window (cf. useEffect plus
+            // haut) pour rester fonctionnel même si le focus quitte
+            // l'input (hover sur un item de résultat, etc.).
             placeholder="Rechercher un jeu, studio, créateur, franchise…"
             aria-label="Recherche globale"
             aria-autocomplete="list"
