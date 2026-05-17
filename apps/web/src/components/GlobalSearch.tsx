@@ -1,115 +1,270 @@
 import { useDebounced } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  Clock,
+  Eye,
+  Library,
+  Loader2,
+  Search,
+  TriangleAlert,
+  Tv,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { apiFetch } from "@/api/client";
 import { cn } from "@/lib/cn";
+import { highlightMatch } from "@/lib/highlightMatch";
+import { useRecentSearches } from "@/lib/useRecentSearches";
+import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { GameImage } from "./GameImage";
 
 type Game = components["schemas"]["Game"];
 type PaginatedGames = components["schemas"]["PaginatedGameList"];
+type PaginatedCompanies = components["schemas"]["PaginatedCompanyList"];
+type PaginatedCreators = components["schemas"]["PaginatedCreatorList"];
+type PaginatedFranchises = components["schemas"]["PaginatedFranchiseList"];
 
 interface GlobalSearchProps {
-  /** Largeur appliquée au container. Permet au Header de la dimensionner
-   *  différemment selon le breakpoint (flex-1 mobile, max-w-md desktop). */
   className?: string;
 }
 
 const MIN_QUERY_LENGTH = 2;
-const AUTOCOMPLETE_LIMIT = 6;
+const PER_CATEGORY_LIMIT = 5;
 
-/** Search globale accessible depuis le Header de l'app : input avec auto-
- * complete inline qui propose les meilleurs jeux qui matchent. Click sur
- * un résultat → navigue à la fiche jeu. Submit (Enter sans sélection) ou
- * "Voir tous les N résultats" → navigue vers `/browse?search=X` qui hydrate
- * automatiquement le filtre de recherche du catalogue.
+/** Recherche globale multi-entités du site. Le bouton dans le header
+ *  ouvre une **modal centrée** (pattern Linear / Vercel / GitHub).
  *
- * Comportement :
- * - Debounce 250ms avant fetch (évite de spammer l'API à chaque keystroke).
- * - Dropdown ouvert tant que l'input est focus + au moins MIN_QUERY_LENGTH
- *   chars + des résultats.
- * - Navigation clavier : ↑ ↓ pour highlight, Enter valide (jeu sélectionné
- *   sinon recherche globale), Escape ferme et blur.
- * - Click extérieur : ferme le dropdown.
- */
+ *  - Trigger clavier : ⌘K (Mac) / Ctrl+K (Win/Linux), agit globalement
+ *    sauf si l'utilisateur tape déjà dans un input/textarea.
+ *  - 4 sections groupées : Jeux, Studios, Créateurs, Franchises
+ *    (chaque section limit 5, fetch en parallèle via useQueries).
+ *  - État vide au focus : recherches récentes (localStorage) + jeux vus
+ *    récemment. Permet de reprendre une session.
+ *  - Highlighting des termes matched dans les résultats (mark).
+ *  - Loader spinner dans l'input pendant le fetch.
+ *  - Anim fade+scale au mount (framer-motion, respecte reduced-motion).
+ *  - Navigation clavier : ↑↓ Enter Escape. */
 export function GlobalSearch({ className }: GlobalSearchProps) {
+  const [open, setOpen] = useState(false);
+
+  // Raccourci clavier global ⌘K / Ctrl+K. Bloqué si l'utilisateur tape
+  // déjà dans un input/textarea/contenteditable (sinon on intercepte les
+  // raccourcis natifs du navigateur dans les champs).
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const isShortcut = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
+      if (!isShortcut) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName.toLowerCase();
+      if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  return (
+    <div className={cn("relative", className)}>
+      <GlobalSearchTrigger onClick={() => setOpen(true)} />
+      <AnimatePresence>
+        {open ? <GlobalSearchModal onClose={() => setOpen(false)} /> : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+interface GlobalSearchTriggerProps {
+  onClick: () => void;
+}
+
+/** Bouton "pill" qui remplace l'input du header. Ressemble à un champ
+ *  search inactif (search icon + placeholder + kbd hint à droite). Click
+ *  ouvre la modal. Hide kbd hint sur mobile (manque de place). */
+function GlobalSearchTrigger({ onClick }: GlobalSearchTriggerProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Ouvrir la recherche (raccourci Ctrl+K)"
+      className="flex h-10 w-full items-center gap-2 rounded-pill bg-bg-elevated px-3 text-left text-sm text-text-dim transition-colors hover:bg-bg-elevated/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/30"
+    >
+      <Search size={16} className="text-text-muted" strokeWidth={2} aria-hidden="true" />
+      <span className="flex-1 truncate">Rechercher un jeu, studio…</span>
+      <kbd
+        aria-hidden="true"
+        className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted sm:inline-flex"
+      >
+        <span className="text-xs">⌘</span>K
+      </kbd>
+    </button>
+  );
+}
+
+interface GlobalSearchModalProps {
+  onClose: () => void;
+}
+
+interface SearchResults {
+  games: Game[];
+  companies: Array<{ slug: string; name: string }>;
+  creators: Array<{ slug: string; name: string }>;
+  franchises: Array<{ slug: string; name: string }>;
+}
+
+function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
-  const [focused, setFocused] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
-  const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
-
-  // Debounce 250ms — fast feel sans saturer le backend (search est cher en
-  // FTS sur PostgreSQL/MariaDB sur 300+ jeux).
   const debouncedQuery = useDebounced(query, 250);
+  const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
+  const { items: recentlyViewed } = useRecentlyViewed();
 
-  const { data } = useQuery({
-    queryKey: ["games-autocomplete", debouncedQuery],
-    queryFn: () =>
-      apiFetch<PaginatedGames>(
-        `/v1/games/?search=${encodeURIComponent(debouncedQuery)}&page_size=${AUTOCOMPLETE_LIMIT}`,
-      ),
-    enabled: debouncedQuery.length >= MIN_QUERY_LENGTH,
-    staleTime: 30_000, // 30s — la recherche change rarement instantanément
-  });
+  const isSearching = debouncedQuery.length >= MIN_QUERY_LENGTH;
 
-  const results: Game[] = data?.results ?? [];
-  // La pagination est cursor-based → pas de `count` total exposé. On déduit
-  // qu'il y a "plus de résultats" si une page suivante existe (next non-null).
-  const hasMoreResults = Boolean(data?.next);
-  const showDropdown =
-    focused && debouncedQuery.length >= MIN_QUERY_LENGTH && results.length > 0;
-
-  // Reset le highlight quand les résultats changent (sinon on peut pointer
-  // sur un index obsolète après refresh).
+  // Focus l'input au mount (autoFocus est cassé dans certaines anim).
   useEffect(() => {
-    setHighlightedIdx(-1);
-  }, [results.length]);
+    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, []);
 
-  // Fermeture du dropdown au clic extérieur.
+  // Esc ferme la modal — listener au niveau modal pour ne pas se faire
+  // intercepter ailleurs.
   useEffect(() => {
-    if (!focused) return;
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setFocused(false);
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [focused]);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
 
-  const goToGame = (slug: string | undefined) => {
-    if (!slug) return;
+  // 4 fetches en parallèle. Chaque endpoint a son propre throttle / cache
+  // TanStack. Le composant ne se ré-rend qu'une fois que les 4 reviennent
+  // (ou qu'on a un état partiel).
+  const queries = useQueries({
+    queries: [
+      {
+        queryKey: ["global-search", "games", debouncedQuery],
+        queryFn: () =>
+          apiFetch<PaginatedGames>(
+            `/v1/games/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
+          ),
+        enabled: isSearching,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ["global-search", "companies", debouncedQuery],
+        queryFn: () =>
+          apiFetch<PaginatedCompanies>(
+            `/v1/companies/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
+          ),
+        enabled: isSearching,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ["global-search", "creators", debouncedQuery],
+        queryFn: () =>
+          apiFetch<PaginatedCreators>(
+            `/v1/creators/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
+          ),
+        enabled: isSearching,
+        staleTime: 30_000,
+      },
+      {
+        queryKey: ["global-search", "franchises", debouncedQuery],
+        queryFn: () =>
+          apiFetch<PaginatedFranchises>(
+            `/v1/franchises/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
+          ),
+        enabled: isSearching,
+        staleTime: 30_000,
+      },
+    ],
+  });
+  const isFetching = queries.some((q) => q.isFetching);
+
+  const results: SearchResults = useMemo(
+    () => ({
+      games: (queries[0]?.data?.results as Game[] | undefined) ?? [],
+      companies: (queries[1]?.data?.results as SearchResults["companies"] | undefined) ?? [],
+      creators: (queries[2]?.data?.results as SearchResults["creators"] | undefined) ?? [],
+      franchises: (queries[3]?.data?.results as SearchResults["franchises"] | undefined) ?? [],
+    }),
+    [queries],
+  );
+
+  // Liste plate des items navigables pour gérer ↑↓ across sections.
+  // Chaque entrée a un `kind` + `slug` pour piloter la navigation à
+  // l'Enter, et un ordre de hover stable.
+  const flatItems = useMemo(() => {
+    const items: Array<{ kind: "game" | "company" | "creator" | "franchise"; slug: string }> = [];
+    for (const g of results.games) if (g.slug) items.push({ kind: "game", slug: g.slug });
+    for (const c of results.companies) items.push({ kind: "company", slug: c.slug });
+    for (const c of results.creators) items.push({ kind: "creator", slug: c.slug });
+    for (const f of results.franchises) items.push({ kind: "franchise", slug: f.slug });
+    return items;
+  }, [results]);
+
+  // Reset highlight quand les résultats changent.
+  useEffect(() => {
+    setHighlightedIdx(-1);
+  }, [flatItems.length]);
+
+  const close = useCallback(() => {
     setQuery("");
-    setFocused(false);
-    inputRef.current?.blur();
-    navigate(`/games/${slug}`);
-  };
+    onClose();
+  }, [onClose]);
 
-  const goToBrowseSearch = () => {
+  const navigateTo = useCallback(
+    (kind: string, slug: string) => {
+      const trimmed = debouncedQuery.trim();
+      if (trimmed) addRecent(trimmed);
+      close();
+      const path =
+        kind === "game"
+          ? `/games/${slug}`
+          : kind === "company"
+            ? `/studios/${slug}`
+            : kind === "creator"
+              ? `/creators/${slug}`
+              : `/franchises/${slug}`;
+      navigate(path);
+    },
+    [navigate, close, debouncedQuery, addRecent],
+  );
+
+  const submitGlobalSearch = useCallback(() => {
     const trimmed = query.trim();
     if (!trimmed) return;
-    setQuery("");
-    setFocused(false);
-    inputRef.current?.blur();
+    addRecent(trimmed);
+    close();
     navigate(`/browse?search=${encodeURIComponent(trimmed)}`);
-  };
+  }, [navigate, query, close, addRecent]);
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      setFocused(false);
-      inputRef.current?.blur();
-      return;
-    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      // -1 (input) → 0 (1er résultat) → ... → results.length-1 → results.length (CTA "Voir tous")
-      setHighlightedIdx((i) => Math.min(i + 1, results.length));
+      setHighlightedIdx((i) => Math.min(i + 1, flatItems.length - 1));
       return;
     }
     if (e.key === "ArrowUp") {
@@ -119,156 +274,379 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
     }
     if (e.key === "Enter") {
       e.preventDefault();
-      if (highlightedIdx >= 0 && highlightedIdx < results.length) {
-        const slug = results[highlightedIdx]?.slug;
-        goToGame(slug);
+      if (highlightedIdx >= 0 && highlightedIdx < flatItems.length) {
+        const target = flatItems[highlightedIdx];
+        if (target) navigateTo(target.kind, target.slug);
       } else {
-        // -1 (rien sélectionné) OU results.length (CTA "Voir tous") → submit
-        goToBrowseSearch();
+        // Aucun item sélectionné → submit recherche globale dans browse.
+        submitGlobalSearch();
       }
     }
   };
 
-  return (
-    <div ref={containerRef} className={cn("relative", className)}>
-      <div
-        className={cn(
-          "flex h-10 items-center rounded-pill bg-bg-elevated px-3 transition-colors",
-          focused && "ring-2 ring-accent-to/30",
-        )}
-      >
-        <Search size={16} className="text-text-muted" strokeWidth={2} aria-hidden="true" />
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onKeyDown={handleKey}
-          placeholder="Rechercher un jeu..."
-          aria-label="Rechercher un jeu"
-          aria-autocomplete="list"
-          aria-controls={showDropdown ? listboxId : undefined}
-          aria-activedescendant={
-            showDropdown && highlightedIdx >= 0
-              ? `${listboxId}-option-${highlightedIdx}`
-              : undefined
-          }
-          className="ml-2 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-dim"
-        />
-        {query.length > 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              inputRef.current?.focus();
-            }}
-            className="ml-1 p-1 text-text-muted hover:text-text"
-            aria-label="Effacer la recherche"
-          >
-            <X size={14} strokeWidth={2.5} />
-          </button>
-        ) : null}
-      </div>
+  const hasAnyResult = flatItems.length > 0;
+  const showEmptyState = !isSearching;
+  const showNoResults = isSearching && !isFetching && !hasAnyResult && queries[0]?.data;
 
-      {showDropdown ? (
+  return (
+    <>
+      {/* Backdrop blur + click outside ferme. Z-index élevé pour passer
+       *  au-dessus du header. */}
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0 }}
+        animate={reduceMotion ? undefined : { opacity: 1 }}
+        exit={reduceMotion ? undefined : { opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        onClick={close}
+        className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm"
+        aria-hidden="true"
+      />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Recherche globale"
+        initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.98 }}
+        animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
+        exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.98 }}
+        transition={{ duration: 0.18, ease: "easeOut" }}
+        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] w-[min(640px,calc(100vw-2rem))] max-h-[80vh] overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-2xl"
+      >
+        {/* Input header */}
+        <div className="flex h-14 items-center gap-3 border-bg-divider/60 border-b px-4">
+          {isFetching && isSearching ? (
+            <Loader2
+              size={18}
+              className="shrink-0 animate-spin text-text-muted"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          ) : (
+            <Search
+              size={18}
+              className="shrink-0 text-text-muted"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          )}
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKey}
+            placeholder="Rechercher un jeu, studio, créateur, franchise…"
+            aria-label="Recherche globale"
+            aria-autocomplete="list"
+            aria-controls={listboxId}
+            aria-activedescendant={
+              highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
+            }
+            className="h-full flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-dim"
+          />
+          {query.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label="Effacer la recherche"
+              className="shrink-0 rounded-md p-1 text-text-muted hover:bg-bg-chip hover:text-text"
+            >
+              <X size={16} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          ) : null}
+          <kbd
+            aria-hidden="true"
+            className="shrink-0 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted"
+          >
+            Esc
+          </kbd>
+        </div>
+
+        {/* Body */}
         <div
           id={listboxId}
           role="listbox"
           aria-label="Résultats de recherche"
-          // shadow-popover + rounded + bg-elevated = élévation cohérente
-          // avec les dropdowns (ThemeToggle, Avatar menu).
-          className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover"
+          className="max-h-[calc(80vh-3.5rem-2.5rem)] overflow-y-auto"
         >
-          {results.map((game, i) => {
-            const isHighlighted = i === highlightedIdx;
-            return (
-              <button
-                key={game.id}
-                type="button"
-                role="option"
-                aria-selected={isHighlighted}
-                id={`${listboxId}-option-${i}`}
-                // onMouseDown plutôt que onClick : se déclenche AVANT le
-                // blur de l'input qui fermerait le dropdown via le
-                // outside-click handler — sinon le clic est avalé.
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  goToGame(game.slug);
-                }}
-                onMouseEnter={() => setHighlightedIdx(i)}
-                className={cn(
-                  "flex w-full items-center gap-3 px-3 py-2 text-left transition-colors",
-                  isHighlighted && "bg-bg-chip",
-                )}
-              >
-                <div className="h-12 w-9 shrink-0 overflow-hidden rounded">
-                  <GameImage
-                    slug={game.slug ?? ""}
-                    name={game.name}
-                    assets={game.assets}
-                    preferredType="LIBRARY"
-                    aspectRatio="portrait"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-sm text-text">{game.name}</p>
-                  {game.first_release_year ? (
-                    <p className="truncate text-text-dim text-xs tabular-nums">
-                      {game.first_release_year}
-                    </p>
-                  ) : null}
-                </div>
-              </button>
-            );
-          })}
-          {/* CTA "Voir tous" affiché s'il y a une page suivante (donc plus
-           *  de 6 résultats potentiels) OU si l'utilisateur veut accéder à
-           *  la page browse avec ses filtres. La pagination cursor ne donne
-           *  pas le `count` total — on affiche un label générique. */}
-          {hasMoreResults ? (
+          {showEmptyState ? (
+            <GlobalSearchEmptyState
+              recentSearches={recentSearches}
+              recentlyViewed={recentlyViewed}
+              onPickQuery={(q) => setQuery(q)}
+              onRemoveRecent={removeRecent}
+              onNavigateGame={(slug) => navigateTo("game", slug)}
+              listboxId={listboxId}
+            />
+          ) : showNoResults ? (
+            <GlobalSearchNoResults query={debouncedQuery} />
+          ) : (
+            <GlobalSearchResults
+              results={results}
+              query={debouncedQuery}
+              highlightedIdx={highlightedIdx}
+              onHover={setHighlightedIdx}
+              onNavigate={navigateTo}
+              listboxId={listboxId}
+            />
+          )}
+        </div>
+
+        {/* Footer hints */}
+        <div className="flex h-10 items-center justify-between gap-3 border-bg-divider/60 border-t bg-bg-chip/30 px-4 text-[11px] text-text-muted">
+          <div className="flex items-center gap-3">
+            <KbdHint keys={["↑", "↓"]} label="Naviguer" />
+            <KbdHint keys={["↵"]} label="Ouvrir" />
+            <KbdHint keys={["Esc"]} label="Fermer" />
+          </div>
+          {isSearching && hasAnyResult ? (
             <button
               type="button"
-              role="option"
-              aria-selected={highlightedIdx === results.length}
-              id={`${listboxId}-option-${results.length}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                goToBrowseSearch();
-              }}
-              onMouseEnter={() => setHighlightedIdx(results.length)}
-              className={cn(
-                "flex w-full items-center gap-2 border-bg-divider border-t px-3 py-2.5 text-left font-medium text-accent-from text-sm transition-colors",
-                highlightedIdx === results.length && "bg-bg-chip",
-              )}
+              onClick={submitGlobalSearch}
+              className="font-medium text-accent-from text-xs hover:underline"
             >
-              <Search size={14} strokeWidth={2.25} aria-hidden="true" />
-              <span>
-                Voir tous les résultats pour{" "}
-                <span className="italic">« {query.trim()} »</span>
-              </span>
+              Voir tous les résultats →
             </button>
           ) : null}
         </div>
+      </motion.div>
+    </>
+  );
+}
+
+interface GlobalSearchEmptyStateProps {
+  recentSearches: Array<{ query: string }>;
+  recentlyViewed: Array<{ slug: string; name: string; assets: components["schemas"]["Asset"][] }>;
+  onPickQuery: (query: string) => void;
+  onRemoveRecent: (query: string) => void;
+  onNavigateGame: (slug: string) => void;
+  listboxId: string;
+}
+
+function GlobalSearchEmptyState({
+  recentSearches,
+  recentlyViewed,
+  onPickQuery,
+  onRemoveRecent,
+  onNavigateGame,
+}: GlobalSearchEmptyStateProps) {
+  const hasContent = recentSearches.length > 0 || recentlyViewed.length > 0;
+  if (!hasContent) {
+    return (
+      <div className="px-4 py-10 text-center">
+        <Search
+          size={28}
+          className="mx-auto mb-3 text-text-dim"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <p className="text-sm text-text-muted">
+          Cherche un jeu, un studio, un créateur ou une franchise.
+        </p>
+        <p className="mt-1 text-[11px] text-text-dim">
+          Tape au moins 2 caractères pour démarrer.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {recentSearches.length > 0 ? (
+        <SectionWrapper title="Recherches récentes" icon={Clock}>
+          {recentSearches.map((s) => (
+            <div
+              key={s.query}
+              className="group/recent flex items-center gap-3 px-3 py-2 transition-colors hover:bg-bg-chip"
+            >
+              <button
+                type="button"
+                onClick={() => onPickQuery(s.query)}
+                className="flex flex-1 items-center gap-3 text-left"
+              >
+                <Clock size={14} className="shrink-0 text-text-dim" strokeWidth={2} aria-hidden="true" />
+                <span className="truncate text-sm text-text">{s.query}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemoveRecent(s.query)}
+                aria-label={`Supprimer la recherche « ${s.query} »`}
+                className="shrink-0 rounded-md p-1 text-text-dim opacity-0 transition-opacity hover:bg-bg-chip-active hover:text-text group-hover/recent:opacity-100"
+              >
+                <X size={12} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </SectionWrapper>
       ) : null}
 
-      {/* Pas de résultat mais query suffisamment long → afficher un mini
-       *  empty state inline. Évite l'effet "dropdown qui clignote" entre
-       *  les frappes. */}
-      {focused &&
-      debouncedQuery.length >= MIN_QUERY_LENGTH &&
-      data &&
-      results.length === 0 ? (
-        <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated p-4 shadow-popover">
-          <p className="text-center text-sm text-text-muted">
-            Aucun résultat pour{" "}
-            <span className="italic">« {debouncedQuery} »</span>
-          </p>
-          <p className="mt-1 text-center text-text-dim text-xs">
-            Essayez avec d'autres mots-clés.
-          </p>
-        </div>
+      {recentlyViewed.length > 0 ? (
+        <SectionWrapper title="Vus récemment" icon={Eye}>
+          {recentlyViewed.slice(0, 5).map((g) => (
+            <button
+              key={g.slug}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onNavigateGame(g.slug);
+              }}
+              className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-bg-chip"
+            >
+              <div className="h-10 w-7 shrink-0 overflow-hidden rounded">
+                <GameImage
+                  slug={g.slug}
+                  name={g.name}
+                  assets={g.assets}
+                  preferredType="LIBRARY"
+                  aspectRatio="portrait"
+                />
+              </div>
+              <p className="truncate font-medium text-sm text-text">{g.name}</p>
+            </button>
+          ))}
+        </SectionWrapper>
       ) : null}
     </div>
+  );
+}
+
+interface GlobalSearchResultsProps {
+  results: SearchResults;
+  query: string;
+  highlightedIdx: number;
+  onHover: (idx: number) => void;
+  onNavigate: (kind: string, slug: string) => void;
+  listboxId: string;
+}
+
+function GlobalSearchResults({
+  results,
+  query,
+  highlightedIdx,
+  onHover,
+  onNavigate,
+  listboxId,
+}: GlobalSearchResultsProps) {
+  let cursor = 0;
+
+  const renderSection = (
+    title: string,
+    icon: typeof Library,
+    items: Array<{ slug: string; name: string }>,
+    kind: string,
+    renderExtra?: (item: { slug: string; name: string }) => ReactNode,
+  ) => {
+    if (items.length === 0) return null;
+    const baseCursor = cursor;
+    cursor += items.length;
+    return (
+      <SectionWrapper title={title} icon={icon} count={items.length}>
+        {items.map((item, i) => {
+          const idx = baseCursor + i;
+          const isHighlighted = idx === highlightedIdx;
+          return (
+            <button
+              key={`${kind}-${item.slug}`}
+              type="button"
+              role="option"
+              aria-selected={isHighlighted}
+              id={`${listboxId}-option-${idx}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onNavigate(kind, item.slug);
+              }}
+              onMouseEnter={() => onHover(idx)}
+              className={cn(
+                "flex w-full items-center gap-3 px-3 py-2 text-left transition-colors",
+                isHighlighted && "bg-bg-chip",
+              )}
+            >
+              {renderExtra ? renderExtra(item) : null}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-sm text-text">
+                  {highlightMatch(item.name, query)}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </SectionWrapper>
+    );
+  };
+
+  return (
+    <div>
+      {renderSection("Jeux", Library, results.games as unknown as Array<{ slug: string; name: string }>, "game", (g) => {
+        const game = g as unknown as Game;
+        return (
+          <div className="h-12 w-9 shrink-0 overflow-hidden rounded">
+            <GameImage
+              slug={game.slug ?? ""}
+              name={game.name}
+              assets={game.assets}
+              preferredType="LIBRARY"
+              aspectRatio="portrait"
+            />
+          </div>
+        );
+      })}
+      {renderSection("Studios", Library, results.companies, "company")}
+      {renderSection("Créateurs", Tv, results.creators, "creator")}
+      {renderSection("Franchises", Users, results.franchises, "franchise")}
+    </div>
+  );
+}
+
+function GlobalSearchNoResults({ query }: { query: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+      <TriangleAlert size={28} className="text-text-dim" strokeWidth={1.5} aria-hidden="true" />
+      <p className="text-sm text-text-muted">
+        Aucun résultat pour <span className="italic">« {query} »</span>
+      </p>
+      <p className="text-text-dim text-xs">Essaie avec d'autres mots-clés.</p>
+    </div>
+  );
+}
+
+interface SectionWrapperProps {
+  title: string;
+  icon: typeof Library;
+  count?: number;
+  children: ReactNode;
+}
+
+function SectionWrapper({ title, icon: Icon, count, children }: SectionWrapperProps) {
+  return (
+    <div className="border-bg-divider/40 border-b last:border-b-0">
+      <div className="flex items-center gap-2 px-3 pt-3 pb-1.5 text-text-dim">
+        <Icon size={12} strokeWidth={2} aria-hidden="true" />
+        <h3 className="font-medium text-[11px] uppercase tracking-wider">
+          {title}
+          {count != null ? (
+            <span className="ml-1 font-normal text-text-dim/80 tabular-nums">({count})</span>
+          ) : null}
+        </h3>
+      </div>
+      <div className="pb-1">{children}</div>
+    </div>
+  );
+}
+
+function KbdHint({ keys, label }: { keys: string[]; label: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      {keys.map((k) => (
+        <kbd
+          key={k}
+          className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm border border-bg-divider/60 bg-bg-chip px-1 font-medium font-mono text-[9px] text-text-muted"
+        >
+          {k}
+        </kbd>
+      ))}
+      <span className="text-text-dim">{label}</span>
+    </span>
   );
 }
