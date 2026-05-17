@@ -102,7 +102,14 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if self.action == "retrieve" and self.games_relation:
+        # Annotation `games_count` désormais aussi sur `list` (pas que
+        # retrieve) — permet au front de filtrer les taxonomies "vides"
+        # ou "trop maigres" (ex: home qui ne rend que les rows ≥ 10 jeux)
+        # SANS faire N fetches par row pour vérifier. La list des
+        # taxonomies est petite (28-94 entrées) → coût négligeable.
+        # NB : CompanyViewSet override ce get_queryset → garde sa propre
+        # logique de stats annotées pour le détail.
+        if self.action in ("retrieve", "list") and self.games_relation:
             qs = qs.annotate(games_count=Count(self.games_relation, distinct=True))
         return qs
 

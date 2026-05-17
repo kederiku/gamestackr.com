@@ -1104,6 +1104,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+            readonly games_count: number;
         };
         FranchiseDetail: {
             readonly id: number;
@@ -1282,6 +1283,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+            readonly games_count: number;
         };
         GenreDetail: {
             readonly id: number;
@@ -1635,6 +1637,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
+            readonly games_count: number;
         };
         TagDetail: {
             readonly id: number;
@@ -2183,6 +2186,8 @@ export interface operations {
             query?: {
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
             };
             header?: never;
             path?: never;

@@ -58,10 +58,14 @@ def test_detail_includes_description_and_games_count(api_client, game_witcher_3,
 
 
 @pytest.mark.django_db
-def test_list_does_not_include_description(api_client, some_genres):
-    """Inversement : le list reste minimal (perf payload sur autocompletes)."""
+def test_list_includes_games_count_excludes_description(api_client, some_genres):
+    """Le list reste sans `description` (perf payload sur autocompletes)
+    mais inclut désormais `games_count` (annoté côté viewset) — utilisé
+    notamment par la home pour filtrer les genres avec assez de contenu
+    avant de monter les carousels (évite N×fetch sur des rows vides)."""
     response = api_client.get("/v1/genres/")
     body = response.json()
     first = body["results"][0]
     assert "description" not in first
-    assert "games_count" not in first
+    assert "games_count" in first
+    assert isinstance(first["games_count"], int)

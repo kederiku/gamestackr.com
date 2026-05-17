@@ -36,14 +36,17 @@ def _absolute(request, url: str | None) -> str | None:
     return request.build_absolute_uri(url) if request else url
 
 
-# Les serializers list-only des taxonomies sont volontairement minimalistes :
-# le frontend ne lit que `name` / `slug` pour les chips, filtres, autocompletes.
-# La forme detail (`*DetailSerializer`) ajoute `description` + `games_count`
-# pour les pages hub `/genres/<slug>`, `/franchises/<slug>`, etc.
+# Les serializers list-only des taxonomies exposent maintenant aussi
+# `games_count` (annoté côté viewset). Permet au frontend (notamment
+# la home) de filtrer les taxonomies trop maigres SANS faire N fetches
+# par row pour les valider. La forme detail (`*DetailSerializer`)
+# ajoute `description` pour les pages hub `/genres/<slug>`, etc.
 class GenreSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Genre
-        fields = ("id", "name", "slug")
+        fields = ("id", "name", "slug", "games_count")
 
 
 class GenreDetailSerializer(serializers.ModelSerializer):
@@ -55,9 +58,11 @@ class GenreDetailSerializer(serializers.ModelSerializer):
 
 
 class FranchiseSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Franchise
-        fields = ("id", "name", "slug")
+        fields = ("id", "name", "slug", "games_count")
 
 
 class FranchiseDetailSerializer(serializers.ModelSerializer):
@@ -69,9 +74,11 @@ class FranchiseDetailSerializer(serializers.ModelSerializer):
 
 
 class TagSerializer(serializers.ModelSerializer):
+    games_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Tag
-        fields = ("id", "name", "slug")
+        fields = ("id", "name", "slug", "games_count")
 
 
 class TagDetailSerializer(serializers.ModelSerializer):
