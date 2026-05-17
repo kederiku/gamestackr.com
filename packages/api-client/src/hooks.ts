@@ -190,16 +190,47 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
-  /** Jeux développés par un studio — paginé via cursor pour scroll infini
-   *  cohérent avec le pattern Playlists/Creator. La 1ʳᵉ page passe par
-   *  le path complet, les suivantes via `next` cursor du serveur. */
-  function useCompanyDevelopedGames(slug: string | undefined) {
+  /** Params optionnels pour driver le scroll infini par décennie +
+   *  sort + recherche depuis la toolbar studio. Tous les params sont
+   *  inclus dans la queryKey → un changement re-fetch proprement. */
+  interface CompanyRoleGamesParams {
+    decade?: number;
+    /** Whitelist côté backend : `-first_release_year`, `first_release_year`,
+     *  `name`, `-name`. Toute autre valeur retombe sur le default. */
+    ordering?: string;
+    /** Recherche par nom (icontains). `?q=` côté serveur — `?search=` est
+     *  intercepté par le SearchFilter du CompanyViewSet. */
+    q?: string;
+  }
+
+  function _buildRoleGamesUrl(
+    slug: string | undefined,
+    role: "developed-games" | "published-games",
+    params: CompanyRoleGamesParams,
+  ): string {
+    const qs = new URLSearchParams();
+    if (params.decade != null) qs.set("decade", String(params.decade));
+    if (params.ordering) qs.set("ordering", params.ordering);
+    if (params.q) qs.set("q", params.q);
+    const query = qs.toString();
+    return `/v1/companies/${encodeURIComponent(slug ?? "")}/${role}/${query ? `?${query}` : ""}`;
+  }
+
+  /** Jeux développés par un studio — paginé pour scroll infini cohérent
+   *  avec le pattern Playlists/Creator. La 1ʳᵉ page passe par le path
+   *  complet (avec query string), les suivantes via `next` cursor du
+   *  serveur (l'URL `next` conserve déjà les params). */
+  function useCompanyDevelopedGames(
+    slug: string | undefined,
+    params: CompanyRoleGamesParams = {},
+  ) {
+    const { decade, ordering, q } = params;
     return useInfiniteQuery({
-      queryKey: ["companies", "developed-games", slug],
+      queryKey: ["companies", "developed-games", slug, decade, ordering, q],
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         const url = pageParam
           ? extractRelativePath(pageParam)
-          : `/v1/companies/${encodeURIComponent(slug ?? "")}/developed-games/`;
+          : _buildRoleGamesUrl(slug, "developed-games", params);
         return fetcher<PaginatedGames>(url);
       },
       initialPageParam: undefined as string | undefined,
@@ -210,13 +241,17 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
-  function useCompanyPublishedGames(slug: string | undefined) {
+  function useCompanyPublishedGames(
+    slug: string | undefined,
+    params: CompanyRoleGamesParams = {},
+  ) {
+    const { decade, ordering, q } = params;
     return useInfiniteQuery({
-      queryKey: ["companies", "published-games", slug],
+      queryKey: ["companies", "published-games", slug, decade, ordering, q],
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         const url = pageParam
           ? extractRelativePath(pageParam)
-          : `/v1/companies/${encodeURIComponent(slug ?? "")}/published-games/`;
+          : _buildRoleGamesUrl(slug, "published-games", params);
         return fetcher<PaginatedGames>(url);
       },
       initialPageParam: undefined as string | undefined,
@@ -224,6 +259,22 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
       placeholderData: keepPreviousData,
+    });
+  }
+
+  /** Overview des décennies couvertes par un studio : [{decade, role, count}].
+   *  Une seule query GROUP BY côté serveur — pas de fetch du contenu des
+   *  jeux. Sert à driver le groupage UI (sections par décennie) et l'état
+   *  "décennie courante ouverte par défaut" de la toolbar. */
+  function useCompanyGamesDecades(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["companies", "games-decades", slug],
+      queryFn: () =>
+        fetcher<Array<{ decade: number; role: string; count: number }>>(
+          `/v1/companies/${encodeURIComponent(slug ?? "")}/games-decades/`,
+        ),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
     });
   }
 
@@ -519,6 +570,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePrefetchGame,
     useCompanyDevelopedGames,
     useCompanyPublishedGames,
+    useCompanyGamesDecades,
     usePlaylistsByGame,
     usePlaylistsByCreator,
     usePlaylistsByCreatorInfinite,
