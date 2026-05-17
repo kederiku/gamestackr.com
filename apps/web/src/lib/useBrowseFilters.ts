@@ -1,5 +1,5 @@
 import { useDebounced } from "@gamestackr/api-client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
@@ -182,6 +182,23 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
 
   const [searchInput, setSearchInput] = useState(() => searchParams.get("search") ?? "");
   const debouncedSearch = useDebounced(searchInput, 500);
+
+  // Sync depuis l'URL quand `?search=` change *externellement* (deep-link
+  // depuis GlobalSearch, /browse?search=witcher pendant que la route est
+  // déjà montée). On garde-fou contre le "clobber typing" : on ne sync
+  // que si l'URL search est non-vide ET diffère de l'input local.
+  // - Sans non-vide : un toggle de filtre (ex: ?genre=1) sans search
+  //   ferait setSearchInput("") et tuerait le typing courant.
+  // - Sans diff : éviterait juste un re-render inutile.
+  // Le search local n'est jamais pushé vers l'URL (cf. décision plus
+  // haut), donc ce useEffect ne se déclenche que pour des navs externes.
+  const urlSearch = searchParams.get("search") ?? "";
+  useEffect(() => {
+    if (urlSearch && urlSearch !== searchInput) {
+      setSearchInput(urlSearch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlSearch]);
 
   // Helper interne : lit l'état courant de l'URL, applique le mutator,
   // re-écrit l'URL. Garantit qu'on ne perd jamais un toggle si plusieurs
