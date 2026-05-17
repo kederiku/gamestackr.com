@@ -1,12 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
-import { useMemo } from "react";
 import { useParams } from "react-router";
-import {
-  useCompany,
-  useCompanyDevelopedGames,
-  useCompanyPublishedGames,
-} from "@/api/queries";
+import { useCompany } from "@/api/queries";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
@@ -34,18 +29,6 @@ export default function StudioHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: company, isLoading, isError } = useCompany(slug);
   const reduceMotion = useReducedMotion();
-
-  const developed = useCompanyDevelopedGames(slug);
-  const published = useCompanyPublishedGames(slug);
-
-  const developedGames = useMemo(
-    () => developed.data?.pages.flatMap((p) => p.results) ?? [],
-    [developed.data],
-  );
-  const publishedGames = useMemo(
-    () => published.data?.pages.flatMap((p) => p.results) ?? [],
-    [published.data],
-  );
 
   useDocumentMeta({
     title: company?.name,
@@ -138,30 +121,28 @@ export default function StudioHubRoute() {
           <StudioFamily parent={company.parent} children={company.children} />
         </section>
 
-        {/* Jeux développés — scroll infini. */}
+        {/* Jeux développés — groupage par décennie + toolbar (sort,
+         *  recherche, view-mode, chips). Le composant fetch lui-même
+         *  ses jeux via slug+role (lazy par décennie ouverte). */}
         {company.developed_count > 0 ? (
           <section className="mt-10">
             <StudioGamesSection
+              slug={company.slug ?? ""}
+              role="DEVELOPER"
               title={`Développés par ${company.name}`}
               totalCount={company.developed_count}
-              games={developedGames}
-              hasNextPage={Boolean(developed.hasNextPage)}
-              isFetchingNextPage={developed.isFetchingNextPage}
-              onLoadMore={developed.fetchNextPage}
             />
           </section>
         ) : null}
 
-        {/* Jeux édités — scroll infini. */}
+        {/* Jeux édités — même UX que développés. */}
         {company.published_count > 0 ? (
           <section className="mt-10">
             <StudioGamesSection
+              slug={company.slug ?? ""}
+              role="PUBLISHER"
               title={`Édités par ${company.name}`}
               totalCount={company.published_count}
-              games={publishedGames}
-              hasNextPage={Boolean(published.hasNextPage)}
-              isFetchingNextPage={published.isFetchingNextPage}
-              onLoadMore={published.fetchNextPage}
             />
           </section>
         ) : null}

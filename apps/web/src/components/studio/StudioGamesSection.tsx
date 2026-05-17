@@ -1,54 +1,135 @@
-import type { components } from "@gamestackr/api-types";
-import { Loader2 } from "lucide-react";
-import { motion } from "framer-motion";
-import { useEffect, useRef } from "react";
-import { GameCardGrid } from "@/components/GameCardGrid";
+import { useEffect, useMemo, useState } from "react";
+import { useDebounced } from "@gamestackr/api-client";
+import { useCompanyGamesDecades } from "@/api/queries";
+import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
+import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
+import {
+  type StudioGamesSort,
+  StudioGamesToolbar,
+  sortToOrdering,
+} from "./StudioGamesToolbar";
 
-type Game = components["schemas"]["Game"];
+type Role = "DEVELOPER" | "PUBLISHER";
 
 interface StudioGamesSectionProps {
-  /** Titre de la section : "Développés par X" ou "Édités par X". */
+  /** Slug du studio (résolution backend + queryKey hooks). */
+  slug: string;
+  role: Role;
+  /** Titre de la section : "Développés par X" / "Édités par X". */
   title: string;
-  /** Compteur total servi par l'API (count_developed / count_published
-   *  annotés sur CompanyDetail). Indépendant de ce qui est chargé. */
+  /** Total servi par l'annotation backend (developed_count /
+   *  published_count sur CompanyDetail) — affiché dans le header H2 même
+   *  avant fetch des décennies. */
   totalCount: number;
-  games: readonly Game[];
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  onLoadMore: () => void;
 }
 
-/** Section "Jeux développés" ou "Jeux édités" — pattern miroir de
- *  CreatorPlaylistsSection avec sentinel IntersectionObserver pour scroll
- *  infini. Si totalCount = 0, la section ne se rend pas (gracieux).
+/** Clés localStorage. View-mode global (toutes fiches studios), state
+ *  des décennies par slug+role (workflow différent par studio). */
+const VIEW_MODE_KEY = "studio-games-view-mode";
+const decadeStateKey = (slug: string, role: Role) =>
+  `studio-games-decades-${slug}-${role.toLowerCase()}`;
+
+function loadViewMode(): BrowseViewMode {
+  if (typeof window === "undefined") return "grid";
+  const stored = window.localStorage.getItem(VIEW_MODE_KEY);
+  return stored === "list" ? "list" : "grid";
+}
+
+function loadDecadeState(key: string): Record<number, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Section orchestrateur des jeux d'un studio.
  *
- *  Le compteur total est passé en prop (depuis CompanyDetail.developed_count
- *  / published_count) pour afficher le vrai cardinal même quand seule la
- *  1ʳᵉ page est chargée. */
+ *  Coordonne :
+ *  - useCompanyGamesDecades → liste des décennies + counts par rôle
+ *  - state local : sort, search debouncé, decadeFilter, viewMode,
+ *    openMap (décennies dépliées)
+ *  - render N StudioGamesDecadeBlock (chacun fetch lazy ses jeux)
+ *  - persistance localStorage : viewMode (global) + openMap (par slug+role)
+ *
+ *  Logique d'ouverture par défaut :
+ *  - Au mount : seule la décennie max (la plus récente) est ouverte
+ *  - Si search non vide → toutes les décennies se déplient automatiquement
+ *  - Si decadeFilter set → seule cette décennie est visible et ouverte
+ */
 export function StudioGamesSection({
+  slug,
+  role,
   title,
   totalCount,
-  games,
-  hasNextPage,
-  isFetchingNextPage,
-  onLoadMore,
 }: StudioGamesSectionProps) {
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [sort, setSort] = useState<StudioGamesSort>("recent");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebounced(searchInput, 250);
+  const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<BrowseViewMode>(loadViewMode);
+  const openKey = decadeStateKey(slug, role);
+  const [openMap, setOpenMap] = useState<Record<number, boolean>>(() =>
+    loadDecadeState(openKey),
+  );
 
+  // Persiste view mode (global) + openMap (par slug+role) à chaque change.
   useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) onLoadMore();
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(VIEW_MODE_KEY, viewMode);
+    }
+  }, [viewMode]);
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(openKey, JSON.stringify(openMap));
+    }
+  }, [openMap, openKey]);
 
+  const { data: decadesData } = useCompanyGamesDecades(slug);
+
+  // Filtre les décennies pour le rôle courant + dédoublonne (1 entrée
+  // par décennie). Trié desc (récent d'abord). availableDecades pilote
+  // les chips + les blocks rendus.
+  const availableDecades = useMemo(() => {
+    const filtered = (decadesData ?? []).filter((d) => d.role === role);
+    return filtered.sort((a, b) => b.decade - a.decade);
+  }, [decadesData, role]);
+
+  // Ouverture par défaut : la décennie la plus récente, si pas encore
+  // d'état utilisateur stocké pour cette décennie spécifique.
+  useEffect(() => {
+    if (availableDecades.length === 0) return;
+    const latest = availableDecades[0]?.decade;
+    if (latest !== undefined && openMap[latest] === undefined) {
+      setOpenMap((prev) => ({ ...prev, [latest]: true }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableDecades.length]);
+
+  // Si search ou decadeFilter actif, force toutes les décennies à s'ouvrir
+  // (sinon l'utilisateur ne verrait pas les matches/résultats).
+  const computedOpenMap = useMemo(() => {
+    if (search.trim() || decadeFilter !== null) {
+      return Object.fromEntries(availableDecades.map((d) => [d.decade, true]));
+    }
+    return openMap;
+  }, [search, decadeFilter, availableDecades, openMap]);
+
+  // Si decadeFilter actif, on n'affiche que cette décennie. Sinon, toutes.
+  const decadesToShow = useMemo(() => {
+    if (decadeFilter !== null) {
+      return availableDecades.filter((d) => d.decade === decadeFilter);
+    }
+    return availableDecades;
+  }, [availableDecades, decadeFilter]);
+
+  const toggleDecade = (decade: number) => {
+    setOpenMap((prev) => ({ ...prev, [decade]: !prev[decade] }));
+  };
+
+  // Empty state quand le studio n'a aucun jeu pour ce rôle.
   if (totalCount === 0) return null;
 
   return (
@@ -62,57 +143,36 @@ export function StudioGamesSection({
         </h2>
       </header>
 
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-        {games.map((g) => (
-          <GameCardGrid
-            key={g.id}
-            slug={g.slug ?? ""}
-            name={g.name}
-            assets={g.assets}
+      <div className="mb-4">
+        <StudioGamesToolbar
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          sort={sort}
+          onSortChange={setSort}
+          search={searchInput}
+          onSearchChange={setSearchInput}
+          decadeFilter={decadeFilter}
+          onDecadeFilterChange={setDecadeFilter}
+          availableDecades={availableDecades}
+        />
+      </div>
+
+      <div className="space-y-3">
+        {decadesToShow.map((d) => (
+          <StudioGamesDecadeBlock
+            key={d.decade}
+            slug={slug}
+            role={role}
+            decade={d.decade}
+            count={d.count}
+            ordering={sortToOrdering(sort)}
+            search={search}
+            isOpen={Boolean(computedOpenMap[d.decade])}
+            onToggle={() => toggleDecade(d.decade)}
+            viewMode={viewMode}
           />
         ))}
       </div>
-
-      {hasNextPage ? (
-        <div
-          ref={sentinelRef}
-          className="mt-6 flex items-center justify-center py-4"
-          aria-live="polite"
-        >
-          {isFetchingNextPage ? (
-            <span className="inline-flex items-center gap-2 text-text-muted text-sm">
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              Chargement…
-            </span>
-          ) : (
-            <PulsingDots />
-          )}
-        </div>
-      ) : null}
     </section>
-  );
-}
-
-/** 3 dots qui pulsent — signal d'attente subtil identique à
- *  CreatorPlaylistsSection. */
-function PulsingDots() {
-  return (
-    <span className="inline-flex items-center gap-1.5" aria-label="Plus de jeux à charger">
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          // biome-ignore lint/suspicious/noArrayIndexKey: 3 static dots
-          key={i}
-          animate={{ opacity: [0.25, 0.9, 0.25] }}
-          transition={{
-            duration: 1.4,
-            repeat: Number.POSITIVE_INFINITY,
-            delay: i * 0.18,
-            ease: "easeInOut",
-          }}
-          className="size-1.5 rounded-full bg-text-dim"
-          aria-hidden="true"
-        />
-      ))}
-    </span>
   );
 }
