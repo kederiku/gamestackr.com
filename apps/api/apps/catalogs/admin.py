@@ -32,6 +32,7 @@ from .models import (
     Company,
     CompanyEvent,
     CompanyExternalLink,
+    CompanyLogoHistory,
     CompanyNameHistory,
     ContentDescriptor,
     Country,
@@ -326,18 +327,27 @@ class TagAdmin(_SluggedTaxonomyAdmin):
 
 
 class CompanyEventInline(TabularInline):
-    """Timeline éditoriale d'événements (fondation, acquisition, fusion…).
+    """Timeline éditoriale d'événements (fondation, acquisition, fusion,
+    changement de logo…).
 
     `extra=1` : affiche une ligne vide au chargement, beaucoup plus
     découvrable que d'aller chercher le bouton "Add another" en bas de page.
-    `autocomplete_fields` sur related_company pour pointer une autre Company
-    sans connaître son id."""
+    `autocomplete_fields` sur related_company / logo_history pour pointer
+    une entité liée sans connaître son id."""
 
     model = CompanyEvent
     fk_name = "company"
     extra = 1
-    autocomplete_fields = ("related_company",)
-    fields = ("year", "month", "kind", "title", "description", "related_company")
+    autocomplete_fields = ("related_company", "logo_history")
+    fields = (
+        "year",
+        "month",
+        "kind",
+        "title",
+        "description",
+        "related_company",
+        "logo_history",
+    )
     ordering = ("year", "month", "id")
     classes = ("collapse-closed",)  # Unfold : fieldset collapsible
 
@@ -353,6 +363,25 @@ class CompanyNameHistoryInline(TabularInline):
     extra = 1
     fields = ("name", "slug", "valid_from_year", "valid_to_year", "comment")
     classes = ("collapse-closed",)
+
+
+class CompanyLogoHistoryInline(TabularInline):
+    """Versions historiques du logo (frise éditoriale "Évolution du logo").
+
+    L'admin upload chaque ancienne version avec ses dates de validité.
+    Le logo *courant* reste sur Company.logo (non géré ici). Le preview
+    `image_preview` rend une miniature 36px pour vérifier visuellement
+    le bon fichier."""
+
+    model = CompanyLogoHistory
+    extra = 1
+    fields = ("image_preview", "image", "valid_from_year", "valid_to_year", "comment")
+    readonly_fields = ("image_preview",)
+    classes = ("collapse-closed",)
+
+    @display(description="Aperçu")
+    def image_preview(self, obj):
+        return image_thumb(obj.image, size=36) if obj.pk else "—"
 
 
 class CompanyExternalLinkInline(TabularInline):
@@ -380,7 +409,7 @@ class CompanyAdminForm(forms.ModelForm):
             "name": "Nom officiel du studio. Le slug se génère automatiquement à partir de ce nom (modifiable ensuite).",
             "slug": "Identifiant URL (ex: /studios/<slug>/). Si renommé, ajouter l'ancien slug dans 'Anciens noms' pour préserver les liens externes.",
             "description": "Texte libre, multi-paragraphes. Affiché en prose sous le hero de la fiche.",
-            "logo": "SVG (préféré) ou raster (PNG/JPG). Optimisé automatiquement par le storage. Sans logo, un placeholder coloré avec l'initiale est utilisé.",
+            "logo": "Logo courant. SVG (préféré) ou raster (PNG/JPG). Si tu remplaces le logo et veux préserver l'ancien dans la frise « Évolution du logo », ajoute d'abord une entrée « Logos historiques ». Sans logo, un placeholder coloré avec l'initiale est utilisé.",
             "country": "Pays du siège (HQ). Un seul — les studios multi-pays sont modélisés via filiales (parent/children).",
             "founded_year": "Année seule (ex: 1986). Pas de date complète — les sources publiques donnent rarement le jour.",
             "closed_year": "Année de fermeture si applicable (laisser vide si le studio est encore actif).",
@@ -427,7 +456,12 @@ class CompanyAdmin(
     list_select_related = ("country", "parent")
     autocomplete_fields = ("country", "parent")
     prepopulated_fields = {"slug": ("name",)}
-    inlines = (CompanyEventInline, CompanyNameHistoryInline, CompanyExternalLinkInline)
+    inlines = (
+        CompanyEventInline,
+        CompanyNameHistoryInline,
+        CompanyLogoHistoryInline,
+        CompanyExternalLinkInline,
+    )
     save_on_top = True
     fieldsets = (
         ("Identité", {"fields": ("name", "slug", "description", "logo")}),
@@ -454,13 +488,17 @@ class CompanyAdmin(
         )
 
     def save_model(self, request, obj, form, change):
-        """Soft warning si le slug change sans entrée NameHistory archivée.
+        """Soft warnings sur les modifications "destructives" silencieuses :
 
-        Empêche silencieusement les anciens liens externes /studios/<old>/
-        de casser : on rappelle à l'admin de poser une entrée 'Anciens noms'
-        avec l'ancien slug avant de renommer (cf. CompanyViewSet.get_object
-        qui fallback sur CompanyNameHistory pour le 302). N'échec pas — le
-        save passe, l'admin garde la main pour les renames volontaires."""
+        1. Slug change sans entrée NameHistory archivée → casse les anciens
+           liens /studios/<old>/. CompanyViewSet.get_object fallback sur
+           CompanyNameHistory pour le 302 — sans entrée, c'est un 404.
+        2. Logo change sans entrée LogoHistory pour préserver l'ancien.
+           OverwriteStorage écrase silencieusement le fichier disque ; on
+           ne peut pas le récupérer ensuite pour la frise "Évolution".
+
+        N'échec pas — les saves passent, l'admin garde la main pour les
+        changements volontaires (correction typo / mauvais upload)."""
         if change and "slug" in form.changed_data:
             old_slug = form.initial.get("slug")
             if old_slug and not CompanyNameHistory.objects.filter(slug=old_slug).exists():
@@ -470,6 +508,19 @@ class CompanyAdmin(
                     f"Les anciens liens /studios/{old_slug}/ vont casser. "
                     f"Ajoute une entrée « Anciens noms » avec le slug "
                     f"« {old_slug} » pour activer la redirection 302.",
+                )
+        if change and "logo" in form.changed_data:
+            # Pas d'entrée LogoHistory créée dans la même édition → l'admin
+            # n'a probablement pas pensé à archiver. On l'invite à le faire,
+            # mais on accepte le save (cas correction qualité d'image OK).
+            has_logo_history = CompanyLogoHistory.objects.filter(company=obj).exists()
+            if not has_logo_history:
+                messages.warning(
+                    request,
+                    "Logo modifié — aucune version historique n'est archivée. "
+                    "Pour préserver l'ancien dans la frise « Évolution du logo », "
+                    "ajoute une entrée « Logos historiques » avec l'ancien "
+                    "fichier et ses années de validité.",
                 )
         super().save_model(request, obj, form, change)
 
@@ -520,6 +571,23 @@ class CompanyNameHistoryAdmin(ModelAdmin):
     search_fields = ("name", "slug", "company__name")
     autocomplete_fields = ("company",)
     list_select_related = ("company",)
+
+
+@admin.register(CompanyLogoHistory)
+class CompanyLogoHistoryAdmin(ModelAdmin):
+    """Page standalone : audit cross-company des versions de logo + cible
+    de l'autocomplete `logo_history` dans CompanyEventInline (DRF admin
+    exige search_fields sur la cible pour que l'autocomplete fonctionne)."""
+
+    list_display = ("logo_thumb", "company", "valid_from_year", "valid_to_year", "comment")
+    list_filter = ("valid_from_year",)
+    search_fields = ("company__name", "comment")
+    autocomplete_fields = ("company",)
+    list_select_related = ("company",)
+
+    @display(description="Logo")
+    def logo_thumb(self, obj):
+        return image_thumb(obj.image, size=36)
 
 
 @admin.register(CompanyExternalLink)

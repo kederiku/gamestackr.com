@@ -69,6 +69,21 @@ def _company_logo_upload_to(instance: "Company", filename: str) -> str:
     return f"companies/logos/{instance.slug}.{ext}"
 
 
+def _company_logo_history_upload_to(
+    instance: "CompanyLogoHistory", filename: str
+) -> str:
+    """Path versionné pour les logos historiques :
+    companies/logos/history/<slug>-<from_year|id>.<ext>.
+
+    Suffixe `valid_from_year` quand renseigné (cas nominal — ex: "-2014"),
+    sinon fallback sur l'id (post-save) ou "draft" (création vide).
+    Séparé du logo courant pour que OverwriteStorage n'écrase pas les
+    versions historiques entre elles. Chaque version persiste physiquement."""
+    ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
+    suffix = instance.valid_from_year or instance.pk or "draft"
+    return f"companies/logos/history/{instance.company.slug}-{suffix}.{ext}"
+
+
 def region_group_flag_upload_to(instance: "RegionGroup", filename: str) -> str:
     ext = _safe_ext(filename, default="svg", allowed=_ALL_IMAGE_EXTENSIONS)
     return f"region_groups/flags/{instance.slug}.{ext}"
@@ -219,8 +234,14 @@ class Company(_SluggedModel):
     )
     # Logo upload manuel via admin. Pas de fallback automatique IGDB
     # (license incertaine). Si vide → placeholder initiale au front.
+    # `storage=asset_storage` (OverwriteStorage) : un re-upload écrase
+    # silencieusement le fichier existant — sans ça, Django ajoute un
+    # suffixe random et le path n'est plus prévisible. Pour préserver
+    # l'ancien logo dans la frise "Évolution du logo", l'admin doit
+    # d'abord poser une entrée CompanyLogoHistory (cf. soft warning).
     logo = models.FileField(
         upload_to=_company_logo_upload_to,
+        storage=asset_storage,
         blank=True,
         validators=[validate_image_or_svg],
     )
@@ -301,6 +322,7 @@ class CompanyEvent(TimeStampedModel):
         ACQUIRED = "ACQUIRED", "Acquisition"
         MERGED = "MERGED", "Fusion"
         RENAMED = "RENAMED", "Renommage"
+        LOGO_CHANGED = "LOGO_CHANGED", "Logo changé"
         RESTRUCTURED = "RESTRUCTURED", "Restructuration"
         IPO = "IPO", "Introduction en bourse"
         OTHER = "OTHER", "Autre"
@@ -326,6 +348,21 @@ class CompanyEvent(TimeStampedModel):
         null=True,
         blank=True,
         related_name="referenced_in_events",
+    )
+    # Pour les events kind=LOGO_CHANGED : pointe vers la version du logo
+    # correspondante. Permet à la timeline de rendre un thumbnail. FK plutôt
+    # qu'image directe pour éviter la duplication de storage (le logo est
+    # déjà stocké dans CompanyLogoHistory).
+    logo_history = models.ForeignKey(
+        "CompanyLogoHistory",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+        help_text=(
+            "Pour kind=LOGO_CHANGED : pointe vers la version du logo "
+            "(rendu visuel dans la timeline)."
+        ),
     )
     history = HistoricalRecords(excluded_fields=_HISTORY_EXCLUDED_TIMESTAMPS)
 
@@ -372,6 +409,55 @@ class CompanyNameHistory(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.company.name} ← {self.name}"
+
+
+class CompanyLogoHistory(TimeStampedModel):
+    """Versions historiques du logo d'un studio.
+
+    Sert (a) à exposer une frise "Évolution du logo" sur la fiche, et
+    (b) à illustrer les CompanyEvent kind=LOGO_CHANGED via FK
+    (cf. CompanyEvent.logo_history). `Company.logo` reste le logo
+    courant — cette table archive uniquement les anciennes versions.
+
+    Workflow : (1) créer manuellement une ligne ici avec l'ancien logo
+    + dates AVANT de re-uploader sur Company.logo (qui écrase via
+    OverwriteStorage). Soft warning admin (cf. CompanyAdmin.save_model)
+    si l'admin oublie.
+
+    Pas d'historisation simple_history dessus : cette table EST déjà
+    un historique éditorial.
+    """
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="logo_history",
+    )
+    # Path versionné (cf. _company_logo_history_upload_to) — chaque
+    # version persiste sur disque, séparée du logo courant.
+    # `storage=asset_storage` (OverwriteStorage) : si un re-upload tombe
+    # sur le même path (ex: re-seed, correction), on écrase plutôt que
+    # de générer un suffixe random qui casserait l'idempotence.
+    # `blank=True` : permet de créer une entrée éditoriale "logo de cette
+    # époque, image pas encore disponible" (le frontend rend un placeholder
+    # gris dans ce cas). Évite de bloquer la saisie historique.
+    image = models.FileField(
+        upload_to=_company_logo_history_upload_to,
+        storage=asset_storage,
+        blank=True,
+        validators=[validate_image_or_svg],
+    )
+    valid_from_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    valid_to_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    comment = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ("company", "valid_from_year", "id")
+        indexes = (models.Index(fields=["company", "valid_from_year"]),)
+        verbose_name_plural = "company logo histories"
+
+    def __str__(self) -> str:
+        return f"{self.company.name} — logo {self.valid_from_year or '?'}"
 
 
 class CompanyExternalLink(TimeStampedModel):
