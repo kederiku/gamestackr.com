@@ -64,7 +64,7 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
       // dessus du contenu de page (cf. correction du bug d'overlap header/tabs).
       // Largeur 100% du container parent : c'est la route qui décide via la
       // grille (col main 1fr en desktop, full-width en mobile).
-      className="sticky top-14 z-40 border-bg-divider/50 border-b bg-bg/95 backdrop-blur"
+      className="sticky top-14 z-40 border-bg-divider/50 border-b bg-bg/75 backdrop-blur-xl"
       role="tablist"
       aria-label="Sections de la fiche jeu"
       ref={listRef}

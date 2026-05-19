@@ -71,7 +71,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
         <div
           role="listbox"
           aria-label="Trier par"
-          className="absolute right-0 z-10 mt-1 min-w-[12rem] overflow-hidden rounded-md bg-bg-elevated shadow-popover ring-1 ring-bg-divider"
+          className="absolute right-0 z-10 mt-1 min-w-[12rem] overflow-hidden rounded-md bg-bg-elevated/75 shadow-popover ring-1 ring-bg-divider backdrop-blur-xl"
         >
           {OPTIONS.map((opt) => {
             const OptIcon = opt.icon;

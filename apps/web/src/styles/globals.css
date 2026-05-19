@@ -109,6 +109,18 @@ html {
   to { transform: scaleX(1); }
 }
 
+/* Fade-in léger des pages à la navigation. CSS pur (pas framer-motion)
+   pour éviter que `will-change`/stacking context isolent les sticky bars
+   internes du `backdrop-filter` global → sinon glassmorphism cassé sur
+   GameSectionNav et autres bars sticky vivant dans le wrapper de page. */
+@keyframes page-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page-fade-in {
+  animation: page-fade-in 0.15s ease-out;
+}
+
 /* Accessibilité : focus rings cohérents sur les éléments interactifs.
    Le navigateur applique :focus-visible uniquement quand la nav est au clavier
    (pas au clic souris), donc transparent pour l'usage normal. */

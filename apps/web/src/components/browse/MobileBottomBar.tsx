@@ -60,7 +60,7 @@ export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomB
           // z-30 : sous le Header (z-50) mais au-dessus du content normal.
           // border-t + backdrop-blur cohérent avec les autres sticky bars.
           // safe-area-inset-bottom : respect notches/home-indicators iOS.
-          className="fixed inset-x-0 bottom-0 z-30 border-bg-divider border-t bg-bg/95 px-4 py-3 backdrop-blur-sm md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-bg-divider border-t bg-bg/75 px-4 py-3 backdrop-blur-xl md:hidden"
           style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
         >
           <div className="flex items-center justify-between gap-3">

@@ -126,7 +126,7 @@ export function Header() {
                 <Avatar username={user.username} size="sm" />
               </button>
               {dropdownOpen ? (
-                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover">
+                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 shadow-popover backdrop-blur-xl">
                   <NavLink
                     to="/profile"
                     onClick={() => setDropdownOpen(false)}
@@ -172,7 +172,7 @@ export function Header() {
 
       {/* Mobile menu sheet */}
       {menuOpen ? (
-        <div className="border-bg-divider/50 border-t bg-bg/95 backdrop-blur-xl md:hidden">
+        <div className="border-bg-divider/50 border-t bg-bg/75 backdrop-blur-xl md:hidden">
           <nav className="flex flex-col gap-1 px-4 py-3">
             {NAV_LINKS.map((link) => (
               <NavLink

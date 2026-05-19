@@ -102,7 +102,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
             {ageRatings.map((r) => (
               <div
                 key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
-                className="flex items-start gap-3 rounded-xl bg-bg-elevated/60 p-3 ring-1 ring-bg-divider/40"
+                className="flex items-start gap-3 rounded-xl bg-bg-elevated/60 p-3 ring-1 ring-bg-divider/40 backdrop-blur-md"
               >
                 {r.age_rating.image ? (
                   // alt="" intentionnel : le label `PEGI 18` texte est rendu
@@ -221,7 +221,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
                 <li key={c.id}>
                   <Link
                     to={`/games/${c.slug}`}
-                    className="group flex items-center gap-3 rounded-lg bg-bg-elevated/60 p-2 ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated"
+                    className="group flex items-center gap-3 rounded-lg bg-bg-elevated/60 p-2 ring-1 ring-bg-divider/40 backdrop-blur-md transition-colors hover:bg-bg-elevated"
                   >
                     {/* Cover thumb 48×64 — <img> direct (vs GameImage) parce
                      *  qu'on impose un ratio 3:4 spécifique à cette card. Le

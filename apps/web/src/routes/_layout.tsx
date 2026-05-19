@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
@@ -22,18 +21,13 @@ export default function AppLayout() {
       <Header />
       <main className="flex-1">
         {/* Fade-in léger sur chaque page (clé = pathname → remount à la
-         * navigation), SANS AnimatePresence/exit. L'`exit` provoquait un
-         * "flash" : page A fade out → unmount → page B fade in. Avec ce
-         * pattern, page A disparaît instantanément et page B apparaît
-         * doucement → transition fluide perçue. */}
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.15, ease: "easeOut" }}
-        >
+         * navigation). Animation CSS pure (pas framer-motion) — sinon
+         * `will-change`/opacity créent un stacking/backdrop-root qui
+         * isole les sticky bars internes (GameSectionNav, …) du blur
+         * global → glassmorphism cassé sur les bars internes. */}
+        <div key={location.pathname} className="page-fade-in">
           <Outlet />
-        </motion.div>
+        </div>
       </main>
       <Footer />
       <BackToTop />

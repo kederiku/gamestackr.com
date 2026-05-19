@@ -165,7 +165,7 @@ export default function BrowseRoute() {
           (GlobalSearch) — accessible depuis n'importe quelle page de l'app,
           plus juste le browse. Le `?search=` reste dans l'URL et hydrate
           `filters.search` au mount via useBrowseFilters. */}
-      <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
+      <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/75 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
         {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
         <div className="flex items-center justify-between gap-3">
           <p className="shrink-0 text-sm text-text-muted tabular-nums">

@@ -46,7 +46,7 @@ export function ReleaseCard({
   const isCompact = density === "compact";
 
   return (
-    <div className="rounded-card bg-bg-elevated/60 ring-1 ring-bg-divider/40">
+    <div className="rounded-card bg-bg-elevated/60 ring-1 ring-bg-divider/40 backdrop-blur-md">
       <div className={cn("flex gap-3", isCompact ? "items-center p-2" : "items-start gap-4 p-4")}>
         {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
          * les covers de cette release (back/slipcase/disc accessibles via
