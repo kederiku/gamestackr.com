@@ -80,7 +80,11 @@ export function useScrollSpyTab<T extends string>(
           }
           return next;
         },
-        { replace: opts.replace },
+        // `preventScrollReset` : la mise à jour de l'URL ne doit JAMAIS
+        // déclencher de scroll-to-top via ScrollRestoration — c'est juste
+        // un reflet du scroll en cours (sinon boucle infinie : user scroll
+        // → URL update → scroll top → user re-scroll → ...).
+        { replace: opts.replace, preventScrollReset: true },
       );
     },
     [setSearchParams, paramName, fallback],

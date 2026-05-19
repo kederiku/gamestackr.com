@@ -196,11 +196,17 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
   // que le useEffect de sync l'ignore.
   const mutateApplied = useCallback(
     (mutator: (s: FilterState) => FilterState) => {
-      setSearchParams((current) => {
-        const next = writeApplied(mutator(readApplied(current)));
-        lastInternalParamsRef.current = next.toString();
-        return next;
-      });
+      setSearchParams(
+        (current) => {
+          const next = writeApplied(mutator(readApplied(current)));
+          lastInternalParamsRef.current = next.toString();
+          return next;
+        },
+        // Filter toggles : on reste sur /browse, on ne veut pas que
+        // ScrollRestoration remette le scroll à 0 à chaque check de
+        // checkbox — l'utilisateur scrutait peut-être la liste.
+        { preventScrollReset: true },
+      );
     },
     [setSearchParams],
   );
@@ -270,7 +276,7 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
 
   const clearAll = useCallback(() => {
     setSearchInput("");
-    setSearchParams(new URLSearchParams(), { replace: false });
+    setSearchParams(new URLSearchParams(), { replace: false, preventScrollReset: true });
     toast.success("Filtres effacés");
   }, [setSearchParams]);
 

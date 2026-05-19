@@ -45,7 +45,9 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
           next.set("tab", sectionId);
           return next;
         },
-        { replace: false },
+        // On va smooth-scroll manuellement via scrollIntoView() ci-dessous :
+        // ScrollRestoration ne doit pas remettre à 0 en parallèle.
+        { replace: false, preventScrollReset: true },
       );
       // setTimeout 0 pour laisser React commit l'update searchParams avant le
       // scroll (évite des interférences entre re-render et scrollIntoView).

@@ -44,7 +44,10 @@ export function useUrlTab<T extends string>(
           }
           return next;
         },
-        { replace: false },
+        // `preventScrollReset` : on reste sur la même page, juste un
+        // changement de tab in-page. Sans ça, ScrollRestoration scroll
+        // en haut à chaque click tab → comportement non désiré.
+        { replace: false, preventScrollReset: true },
       );
     },
     [setSearchParams, paramName, fallback],

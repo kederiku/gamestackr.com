@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Outlet, useLocation } from "react-router";
+import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
 import { Footer } from "@/components/Footer";
@@ -9,6 +9,16 @@ export default function AppLayout() {
   const location = useLocation();
   return (
     <div className="flex min-h-screen flex-col bg-bg">
+      {/* Scroll-to-top sur nav forward + restauration sur back/forward.
+       *  Sans ça, naviguer depuis la home scrollée vers /games/:slug
+       *  laisse l'utilisateur au milieu de la page détail.
+       *
+       *  IMPORTANT : tout `setSearchParams` / `navigate` / `<Link>` qui
+       *  modifie l'URL SANS être une vraie nav vers une nouvelle page
+       *  doit passer `preventScrollReset: true` (filtres browse, tabs
+       *  in-page, scroll-spy `?tab=`, etc.) — sinon ScrollRestoration
+       *  remet le scroll à zéro à chaque keystroke / clic filtre. */}
+      <ScrollRestoration />
       <Header />
       <main className="flex-1">
         {/* Fade-in léger sur chaque page (clé = pathname → remount à la
