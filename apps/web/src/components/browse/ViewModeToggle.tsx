@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +19,9 @@ interface ViewModeToggleProps {
  *   fiche.
  *
  * Le mode est persisté en localStorage (préférence UI, pas un filtre URL).
+ *
+ * Indicateur actif : `motion.span` partagé via `layoutId` qui glisse d'un
+ * bouton à l'autre avec ressort (pattern iOS Segmented Control / Apple Music).
  */
 export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
   return (
@@ -26,34 +30,32 @@ export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
       role="group"
       aria-label="Mode d'affichage des résultats"
     >
-      <button
-        type="button"
-        onClick={() => onChange("grid")}
-        aria-pressed={mode === "grid"}
-        aria-label="Affichage en grille"
-        className={cn(
-          "flex size-8 items-center justify-center rounded-full transition-colors",
-          mode === "grid"
-            ? "bg-bg-elevated text-text shadow-sm"
-            : "text-text-muted hover:text-text",
-        )}
-      >
-        <LayoutGrid size={14} strokeWidth={2} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange("list")}
-        aria-pressed={mode === "list"}
-        aria-label="Affichage en liste"
-        className={cn(
-          "flex size-8 items-center justify-center rounded-full transition-colors",
-          mode === "list"
-            ? "bg-bg-elevated text-text shadow-sm"
-            : "text-text-muted hover:text-text",
-        )}
-      >
-        <List size={14} strokeWidth={2} aria-hidden="true" />
-      </button>
+      {(["grid", "list"] as const).map((m) => {
+        const Icon = m === "grid" ? LayoutGrid : List;
+        const active = mode === m;
+        return (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onChange(m)}
+            aria-pressed={active}
+            aria-label={m === "grid" ? "Affichage en grille" : "Affichage en liste"}
+            className={cn(
+              "relative flex size-8 items-center justify-center rounded-full transition-colors",
+              active ? "text-text" : "text-text-muted hover:text-text",
+            )}
+          >
+            {active ? (
+              <motion.span
+                layoutId="view-mode-toggle-pill"
+                className="absolute inset-0 rounded-full bg-bg-elevated shadow-sm"
+                transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              />
+            ) : null}
+            <Icon size={14} strokeWidth={2} aria-hidden="true" className="relative z-10" />
+          </button>
+        );
+      })}
     </div>
   );
 }

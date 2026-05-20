@@ -154,6 +154,16 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     return () => clearTimeout(timer);
   }, []);
 
+  // Auto-scroll : quand highlightedIdx change via ↑/↓, l'option focusée doit
+  // rester visible dans la listbox scrollable. `block: "nearest"` ne scroll
+  // que si nécessaire (élément déjà visible → no-op), ce qui évite des
+  // jumps inutiles quand l'utilisateur navigue dans la zone visible.
+  useEffect(() => {
+    if (highlightedIdx < 0) return;
+    const el = document.getElementById(`${listboxId}-option-${highlightedIdx}`);
+    el?.scrollIntoView({ block: "nearest", behavior: "auto" });
+  }, [highlightedIdx, listboxId]);
+
   // Keyboard handler global tant que la modal est ouverte. Au niveau
   // window plutôt que sur l'input parce que le focus peut sortir de
   // l'input (click dans la zone results, etc.) — les ↑↓ Enter doivent

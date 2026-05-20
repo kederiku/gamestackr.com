@@ -78,8 +78,24 @@ export default function HomeRoute() {
           />
         ) : (
           <>
-            {visibleRows.map((row) => (
-              <HomeRow key={row.key} row={row} />
+            {visibleRows.map((row, idx) => (
+              <div key={row.key}>
+                <HomeRow row={row} featured={idx === 0} />
+                {/* Séparateur visuel tous les 3 rows : casse le "mur de
+                 *  carousels" en marquant des respirations éditoriales.
+                 *  Gradient transparent → accent-to/20 → transparent
+                 *  + dot accent centré (signature visuelle discrète). */}
+                {(idx + 1) % 3 === 0 && idx < visibleRows.length - 1 ? (
+                  <div
+                    aria-hidden="true"
+                    className="my-10 flex items-center justify-center gap-2 px-4 sm:px-6 lg:px-8"
+                  >
+                    <div className="h-px flex-1 bg-gradient-to-r from-transparent to-accent-to/20" />
+                    <div className="size-1.5 rounded-full bg-gradient-to-br from-accent-from to-accent-to" />
+                    <div className="h-px flex-1 bg-gradient-to-l from-transparent to-accent-to/20" />
+                  </div>
+                ) : null}
+              </div>
             ))}
             {/* role="status" + aria-live : annonce aux screen readers quand
                 le sentinel est visible et déclenche le chargement de plus de

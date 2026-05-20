@@ -135,7 +135,7 @@ export function Carousel({
         // - `[mask-image:linear-gradient(...)]` : fade gradient sur les bords
         //   gauche/droite pour signaler visuellement qu'il y a du contenu
         //   hors-écran (à la place d'un dégradé absolu over l'image).
-        className="no-scrollbar flex gap-3 overflow-x-auto scroll-px-4 px-4 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] snap-x snap-proximity sm:gap-4 sm:px-6 sm:scroll-px-6 lg:px-8 lg:scroll-px-8"
+        className="no-scrollbar flex gap-3 overflow-x-auto scroll-px-4 px-4 py-3 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] snap-x snap-proximity sm:gap-4 sm:px-6 sm:scroll-px-6 lg:px-8 lg:scroll-px-8"
       >
         {renderedGames.map((game, idx) => {
           // Key compound : en mode loop on rend 3× le même array, donc

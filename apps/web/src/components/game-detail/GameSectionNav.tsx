@@ -69,7 +69,10 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
       aria-label="Sections de la fiche jeu"
       ref={listRef}
     >
-      <div className="flex gap-1 overflow-x-auto no-scrollbar">
+      {/* h-16 (64px) pour matcher la hauteur de la sticky toolbar de
+       *  /catalogue (py-3 + h-10 = 64px). Cohérence visuelle stricte entre
+       *  les sticky bars sous le Header sur toutes les pages. */}
+      <div className="flex h-16 items-center gap-1 overflow-x-auto no-scrollbar">
         {sections.map((s) => (
           <button
             key={s.id}
@@ -82,7 +85,7 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
             onClick={() => select(s.id)}
             onKeyDown={onKey}
             className={cn(
-              "relative shrink-0 px-3 py-3 font-medium text-sm transition-colors",
+              "relative flex h-full shrink-0 items-center px-3 font-medium text-sm transition-colors",
               isActive(s.id) ? "text-text" : "text-text-dim hover:text-text-muted",
             )}
           >
