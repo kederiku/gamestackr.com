@@ -143,6 +143,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
+            aria-controls={`playlist-accordion-${playlist.id}`}
             aria-label={
               open
                 ? `Réduire la playlist ${playlist.name}`
@@ -174,6 +175,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         {open ? (
           <motion.div
             key="content"
+            id={`playlist-accordion-${playlist.id}`}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}

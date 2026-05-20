@@ -185,6 +185,7 @@ export function GameHero({ game }: GameHeroProps) {
           <div className="mt-5 max-w-prose">
             <p
               ref={descriptionRef}
+              id="game-hero-description"
               className={cn(
                 "text-base text-text-muted leading-relaxed",
                 // Clamp 3 lignes mobile, 6 lignes desktop — au-delà, le user
@@ -198,11 +199,15 @@ export function GameHero({ game }: GameHeroProps) {
             {/* Bouton "Voir plus" affiché seulement si le `<p>` est réellement
              * tronqué (scrollHeight > clientHeight, mesuré dynamiquement) OU
              * si on est en mode déplié (pour permettre "Voir moins"). Évite
-             * un bouton trompeur sur les descriptions courtes. */}
+             * un bouton trompeur sur les descriptions courtes.
+             * Pattern disclosure : aria-expanded + aria-controls vers le <p>
+             * → les SR annoncent l'état (déplié/replié) et le contrôle. */}
             {showToggle ? (
               <button
                 type="button"
                 onClick={() => setDescriptionExpanded((v) => !v)}
+                aria-expanded={descriptionExpanded}
+                aria-controls="game-hero-description"
                 className="mt-1 text-accent-from text-sm underline-offset-4 hover:underline"
               >
                 {descriptionExpanded ? "Voir moins" : "Voir plus"}

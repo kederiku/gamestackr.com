@@ -151,6 +151,11 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const [query, setQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Élément qui avait le focus à l'ouverture (typiquement le bouton trigger
+  // dans le header). Restauré au démontage pour respecter WCAG 2.4.3
+  // (Focus Order — un dialog doit rendre le focus à son déclencheur).
+  const previousActiveRef = useRef<HTMLElement | null>(null);
   const listboxId = useId();
   const debouncedQuery = useDebounced(query, 250);
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
@@ -162,6 +167,16 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   useEffect(() => {
     const timer = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Focus management : capture le focus à l'ouverture (déclencheur ⌘K ou
+  // bouton trigger), restaure à la fermeture. Sans ça, après Esc le focus
+  // tombe sur <body> et le user clavier doit reTabber depuis le début.
+  useEffect(() => {
+    previousActiveRef.current = document.activeElement as HTMLElement | null;
+    return () => {
+      previousActiveRef.current?.focus();
+    };
   }, []);
 
   // Auto-scroll : quand highlightedIdx change via ↑/↓, l'option focusée doit
@@ -257,6 +272,29 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     setQuery("");
     onClose();
   }, [onClose]);
+
+  // Focus trap : cycle Tab / Shift+Tab à l'intérieur du dialog. Sans ça,
+  // l'utilisateur clavier peut sortir du modal (Tab vers les éléments
+  // derrière le backdrop), comportement non-conforme à WCAG 2.1.2 et
+  // déroutant car le contenu derrière n'est pas censé être accessible.
+  // Récupère les focusables à chaque keydown (DOM change selon le contenu
+  // affiché : présence/absence du bouton clear, nombre d'items résultats).
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !containerRef.current) return;
+    const focusables = containerRef.current.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
+  };
 
   const navigateTo = useCallback(
     (kind: string, slug: string) => {
@@ -374,6 +412,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         aria-hidden="true"
       />
       <motion.div
+        ref={containerRef}
+        onKeyDown={handleKeyDown}
         role="dialog"
         aria-modal="true"
         aria-label="Recherche globale"

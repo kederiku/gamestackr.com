@@ -60,7 +60,12 @@ export function BlurhashBackground({
       ref={canvasRef}
       width={decodeWidth}
       height={decodeHeight}
-      aria-hidden
+      // `aria-hidden` + `role="presentation"` : purement décoratif. Les SR
+      // l'ignorent (pas d'annonce "élément graphique inconnu"). Sans le
+      // role, certains SR plus stricts annonçaient "image". Doublon
+      // intentionnel : ceinture + bretelles cross-browser.
+      aria-hidden="true"
+      role="presentation"
       className={className}
     />
   );
