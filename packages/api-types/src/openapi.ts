@@ -927,13 +927,25 @@ export interface components {
          * @enum {string}
          */
         CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
-        /** @description Forme liste — minimaliste + signal status pour les badges potentiels. */
+        /**
+         * @description Forme liste — minimaliste + signal status + meta pour pages d'index.
+         *
+         *     `games_count`, `country`, `founded_year` exposés en plus pour permettre
+         *     à la page /studios de rendre des cards riches (logo + flag pays + année
+         *     de fondation + nb de jeux) sans devoir refetch chaque studio en N+1.
+         *     Toujours fin niveau payload : ~6 fields scalaires + 1 sous-objet pays
+         *     (4 champs). Annotation `games_count` côté viewset (cf. `_TaxonomyViewSet
+         *     .get_queryset`). Lecture seule — ce serializer ne sert que la list.
+         */
         Company: {
             readonly id: number;
             name: string;
             slug?: string;
             status?: components["schemas"]["Status14bEnum"];
             readonly logo_url: string | null;
+            readonly country: components["schemas"]["CountryMini"] | null;
+            founded_year?: number | null;
+            readonly games_count: number;
         };
         /**
          * @description Forme complète pour la fiche studio : country, dates, statut, parent +

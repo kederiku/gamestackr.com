@@ -108,13 +108,31 @@ class CountryMiniSerializer(serializers.ModelSerializer):
 
 
 class CompanySerializer(serializers.ModelSerializer):
-    """Forme liste — minimaliste + signal status pour les badges potentiels."""
+    """Forme liste — minimaliste + signal status + meta pour pages d'index.
+
+    `games_count`, `country`, `founded_year` exposés en plus pour permettre
+    à la page /studios de rendre des cards riches (logo + flag pays + année
+    de fondation + nb de jeux) sans devoir refetch chaque studio en N+1.
+    Toujours fin niveau payload : ~6 fields scalaires + 1 sous-objet pays
+    (4 champs). Annotation `games_count` côté viewset (cf. `_TaxonomyViewSet
+    .get_queryset`). Lecture seule — ce serializer ne sert que la list."""
 
     logo_url = serializers.SerializerMethodField()
+    games_count = serializers.IntegerField(read_only=True)
+    country = CountryMiniSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Company
-        fields = ("id", "name", "slug", "status", "logo_url")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "status",
+            "logo_url",
+            "country",
+            "founded_year",
+            "games_count",
+        )
 
     def get_logo_url(self, obj: Company) -> str | None:
         request = self.context.get("request")

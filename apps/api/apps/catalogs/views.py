@@ -360,9 +360,15 @@ class CompanyViewSet(_TaxonomyViewSet):
     search_fields = ("name",)
 
     def get_queryset(self):
-        # Liste : pas de prefetch lourd ni d'annotation supplémentaire — la
-        # taxonomy list reste légère pour l'autocomplete / chips.
+        # Liste : on enrichit légèrement (games_count + country) pour servir
+        # la page d'index /studios (cards riches avec logo + flag + count)
+        # sans casser la perf de l'autocomplete (le select_related country
+        # ajoute juste 1 JOIN, et l'annotation games_count est en sous-query).
         qs = Company.objects.all()
+        if self.action == "list":
+            qs = qs.select_related("country").annotate(
+                games_count=Count("games__game", distinct=True)
+            )
         if self.action == "retrieve":
             # 1 jointure unique (`games` via GameCompany) → annotation directe
             # Count(filter=) suffit (pas de Subquery). distinct=True règle les
