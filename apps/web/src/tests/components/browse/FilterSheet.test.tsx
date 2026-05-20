@@ -1,0 +1,107 @@
+/**
+ * Tests FilterSheet — open/close + Escape + scroll lock (P1).
+ */
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { FilterSheet } from "@/components/browse/FilterSheet";
+import { withQueryClientAndRouter } from "../../utils";
+
+const noopFilters = {
+  applied: {
+    ordering: "-created_at" as const,
+    genreIds: [],
+    tagIds: [],
+    platformIds: [],
+    studioIds: [],
+    franchiseId: undefined,
+    yearMin: undefined,
+    yearMax: undefined,
+  },
+  filters: {
+    search: undefined,
+    ordering: "-created_at" as const,
+    genres: undefined,
+    tags: undefined,
+    platforms: undefined,
+    companies: undefined,
+    franchise: undefined,
+    year_min: undefined,
+    year_max: undefined,
+  },
+  hasActiveFilters: false,
+  search: "",
+  setSearch: vi.fn(),
+  setOrdering: vi.fn(),
+  toggleGenre: vi.fn(),
+  toggleTag: vi.fn(),
+  togglePlatform: vi.fn(),
+  toggleStudio: vi.fn(),
+  setFranchise: vi.fn(),
+  setYearRange: vi.fn(),
+  removeOne: vi.fn(),
+  clearAll: vi.fn(),
+};
+
+describe("FilterSheet — open/close (P1)", () => {
+  it("ne rend rien quand open=false", () => {
+    render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={false} onClose={vi.fn()} />,
+      ),
+    );
+    expect(screen.queryByRole("dialog", { name: /filtres/i })).not.toBeInTheDocument();
+  });
+
+  it("rend le dialog quand open=true avec h2 'Filtres'", () => {
+    render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={true} onClose={vi.fn()} />,
+      ),
+    );
+    expect(screen.getByRole("dialog", { name: /filtres/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^filtres$/i })).toBeInTheDocument();
+  });
+
+  it("click sur close button → onClose appelé", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={true} onClose={onClose} />,
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: /fermer les filtres/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("Escape ferme via onClose", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={true} onClose={onClose} />,
+      ),
+    );
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("body overflow lock à l'ouverture, restore à la fermeture", () => {
+    const originalOverflow = document.body.style.overflow;
+    const { rerender } = render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={true} onClose={vi.fn()} />,
+      ),
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    rerender(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={false} onClose={vi.fn()} />,
+      ),
+    );
+    // Au cleanup du useEffect, le body overflow est restauré.
+    expect(document.body.style.overflow).toBe(originalOverflow);
+  });
+});

@@ -1,0 +1,24 @@
+/**
+ * Tests CreatorAvatar — variant photo (avatar_url) + fallback initiale.
+ */
+
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { CreatorAvatar } from "@/components/CreatorAvatar";
+
+describe("CreatorAvatar — variant photo", () => {
+  it("rend l'img avec avatar_url + alt + dimensions", () => {
+    const { container } = render(
+      <CreatorAvatar name="Squeezie" avatarUrl="https://yt/avatar.jpg" size={64} />,
+    );
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://yt/avatar.jpg");
+    expect(img?.getAttribute("alt")).toBe("Squeezie");
+    expect(img?.style.width).toBe("64px");
+  });
+
+  it("fallback initiale gradient sans avatarUrl", () => {
+    render(<CreatorAvatar name="Anonymous" avatarUrl={null} size={40} />);
+    expect(screen.getByText("A")).toBeInTheDocument();
+  });
+});
