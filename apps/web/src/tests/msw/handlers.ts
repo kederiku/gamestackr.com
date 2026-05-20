@@ -193,7 +193,15 @@ export const handlers = [
   http.get("*/v1/franchises/", () =>
     HttpResponse.json(
       paginated([
-        { id: 1, name: "Hollow Knight", slug: "hollow-knight", description: "", games_count: 1 },
+        {
+          id: 1,
+          name: "Hollow Knight",
+          slug: "hollow-knight",
+          description: "",
+          games_count: 1,
+          first_release_year: 2017,
+          last_release_year: 2017,
+        },
       ]),
     ),
   ),

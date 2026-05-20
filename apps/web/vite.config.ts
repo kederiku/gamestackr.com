@@ -56,18 +56,18 @@ export default defineConfig({
         "**/*.d.ts",
         "**/*.types.ts",
       ],
-      // Phase 5 du plan d'audit : seuils minimaux pour garder la régression
-      // détectée. Lines + Statements à 70% (la métrique universellement
-      // appelée "70% coverage"). Branches + Functions à 65% car beaucoup
-      // de helpers internes sont conditionnellement invoqués et coûteux à
-      // tester (cas marginaux : empty states profonds, refresh token paths,
-      // etc.). Pousser plus haut demanderait des heures de tests pour
-      // gain marginal — à revisiter quand des features stables s'ajoutent.
+      // Audit testing sécurité (post-Phase 5) — seuils relevés à 85% sur
+      // lines/statements après ajout des batches A-G (auth flows, error
+      // states, a11y dynamique, edge cases stores/hooks, deep links) +
+      // refactor /franchises. Branches + functions à 75% — gardent une
+      // marge pour les helpers internes conditionnellement invoqués
+      // (empty states profonds, refresh token paths, etc.) qu'on ne va
+      // pas exercer à 100% pour un gain marginal.
       thresholds: {
-        lines: 70,
-        statements: 70,
-        branches: 65,
-        functions: 65,
+        lines: 85,
+        statements: 85,
+        branches: 75,
+        functions: 75,
       },
     },
   },
