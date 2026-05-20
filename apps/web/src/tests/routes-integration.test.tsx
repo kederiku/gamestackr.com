@@ -68,8 +68,13 @@ describe("Routes index taxonomies", () => {
     renderRoute([{ path: "/franchises", Component: FranchisesIndexRoute }], {
       initialEntries: ["/franchises"],
     });
+    // `level: 1` requis : depuis la refonte de la page (hero + top + A-Z),
+    // plusieurs headings matchent /franchises/i (h1 "Franchises" + h2
+    // "Toutes les franchises"). On cible le h1 pour ne pas confondre.
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /franchises/i })).toBeInTheDocument(),
+      expect(
+        screen.getByRole("heading", { level: 1, name: /franchises/i }),
+      ).toBeInTheDocument(),
     );
   });
 

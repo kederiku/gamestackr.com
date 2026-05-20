@@ -58,11 +58,27 @@ class GenreDetailSerializer(serializers.ModelSerializer):
 
 
 class FranchiseSerializer(serializers.ModelSerializer):
+    """Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
+
+    `first_release_year` / `last_release_year` annotés côté viewset (Min/Max
+    sur `games__first_release_year`) pour permettre à /franchises de rendre
+    une frise « 1987 → 2024 » par franchise sans refetch en N+1. Null si
+    aucun jeu n'a d'année renseignée."""
+
     games_count = serializers.IntegerField(read_only=True)
+    first_release_year = serializers.IntegerField(read_only=True, allow_null=True)
+    last_release_year = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = Franchise
-        fields = ("id", "name", "slug", "games_count")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "games_count",
+            "first_release_year",
+            "last_release_year",
+        )
 
 
 class FranchiseDetailSerializer(serializers.ModelSerializer):

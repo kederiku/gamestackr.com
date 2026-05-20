@@ -1,30 +1,20 @@
 import { useFranchises } from "@/api/queries";
-import { TaxonomyIndexPage } from "@/components/TaxonomyIndexPage";
+import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
 
 /**
- * Page d'index des franchises `/franchises` — wrapper data + délégation générique.
+ * Page d'index des franchises `/franchises` — wrapper data + délégation page riche.
  *
- * WHY : layout générique pills (alpha plat). Les franchises (The Witcher,
- *   Final Fantasy, Halo, God of War, Dark Souls…) marchent bien en alpha
- *   pour la découverte directe — l'utilisateur connaît typiquement le nom
- *   de la franchise qu'il cherche. Différence avec les genres : les
- *   franchises peuvent être nombreuses (100+) donc l'alpha plat avec scroll
- *   reste meilleur que des sections lettrées (sur 100 entrées, l'overhead
- *   visuel des sections n'apporte rien). Pas de hub vue riche comme
- *   `/studios` car les franchises n'ont pas de méta visuelle (logo, pays).
+ * WHY : page éditoriale dédiée (hero + top par games_count + liste A-Z) qui
+ *   remplace le rendu pills générique `TaxonomyIndexPage` — pattern jumeau
+ *   de `/studios`. Donne une vraie valeur découverte (frise temporelle
+ *   "1987 → 2024" par franchise, nb de jeux, scan alpha sectionné) au lieu
+ *   d'un mur de pills indistinct.
  * STRUCTURE : route minimale → fetch via `useFranchises()` → délégation à
- *   `TaxonomyIndexPage` avec `taxonomyKind="franchises"`.
- * DEPS : `useFranchises()` (TanStack Query, cache long catalog), composant
- *   générique `TaxonomyIndexPage`.
+ *   `FranchisesIndexPage` (orchestrateur léger). Logique métier dans
+ *   `useFranchisesFilter` (lib/), leaves dans `franchise/`.
+ * DEPS : `useFranchises()` (TanStack Query, cache long catalog).
  */
 export default function FranchisesIndexRoute() {
   const { data, isLoading, isError } = useFranchises();
-  return (
-    <TaxonomyIndexPage
-      taxonomyKind="franchises"
-      items={data}
-      isLoading={isLoading}
-      isError={isError}
-    />
-  );
+  return <FranchisesIndexPage items={data} isLoading={isLoading} isError={isError} />;
 }

@@ -325,6 +325,20 @@ class FranchiseViewSet(_TaxonomyViewSet):
     filter_backends = (DjangoFilterBackend, SearchFilter)
     search_fields = ("name",)
 
+    def get_queryset(self):
+        # En plus de `games_count` (annoté par _TaxonomyViewSet), on annote
+        # la portée temporelle de la franchise sur list : Min/Max de
+        # `first_release_year` sur les jeux liés. Utilisé par la page
+        # /franchises pour afficher « 1987 → 2024 » par franchise. Null
+        # si aucun jeu ne renseigne l'année — le front gère le fallback.
+        qs = super().get_queryset()
+        if self.action == "list":
+            qs = qs.annotate(
+                first_release_year=Min("games__first_release_year"),
+                last_release_year=Max("games__first_release_year"),
+            )
+        return qs
+
 
 class TagViewSet(_TaxonomyViewSet):
     queryset = Tag.objects.all()

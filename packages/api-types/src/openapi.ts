@@ -1112,11 +1112,21 @@ export interface components {
             readonly total_duration_seconds: number | null;
             readonly unique_games_count: number | null;
         };
+        /**
+         * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
+         *
+         *     `first_release_year` / `last_release_year` annotés côté viewset (Min/Max
+         *     sur `games__first_release_year`) pour permettre à /franchises de rendre
+         *     une frise « 1987 → 2024 » par franchise sans refetch en N+1. Null si
+         *     aucun jeu n'a d'année renseignée.
+         */
         Franchise: {
             readonly id: number;
             name: string;
             slug?: string;
             readonly games_count: number;
+            readonly first_release_year: number | null;
+            readonly last_release_year: number | null;
         };
         FranchiseDetail: {
             readonly id: number;
