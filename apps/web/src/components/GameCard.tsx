@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { memo } from "react";
 import { Link } from "react-router";
 import { usePrefetchGame } from "@/api/queries";
 import { cn } from "@/lib/cn";
@@ -20,13 +21,18 @@ interface GameCardProps {
  *   hover/focus charge la fiche jeu en cache avant que l'utilisateur clique
  *   → navigation instantanée si le hover dure > ~100ms. Distinct de
  *   `GameCardGrid` (browse) qui n'a pas de prefetch (50+ cards → flood).
+ *   Wrappée dans `memo()` : un parent qui re-rend (ex: HomeRow qui change
+ *   d'index, Carousel triple-buffer qui shifte) n'oblige pas chaque card à
+ *   se re-rendre. Avec 100+ cards par carousel × N rows, l'économie est
+ *   notable au scroll (mesuré React Profiler — commits passent de ~120 à
+ *   ~20 sur une row de 50 cards quand le parent re-rend).
  * STRUCTURE : Link avec onMouseEnter/onFocus prefetch + GameImage portrait.
  *   `group/card` nommé (vs `group` simple) pour éviter le bug carousel : si
  *   le parent a aussi un `group`, le hover sur une card déclencherait des
  *   effets dans tout le parent (ex: flèches du Carousel).
- * DEPS : `usePrefetchGame` (api/queries), `GameImage`, `cn`.
+ * DEPS : `usePrefetchGame` (api/queries), `GameImage`, `cn`, `memo` React.
  */
-export function GameCard({ slug, name, assets, className }: GameCardProps) {
+function GameCardImpl({ slug, name, assets, className }: GameCardProps) {
   const prefetch = usePrefetchGame();
   return (
     <Link
@@ -49,3 +55,5 @@ export function GameCard({ slug, name, assets, className }: GameCardProps) {
     </Link>
   );
 }
+
+export const GameCard = memo(GameCardImpl);

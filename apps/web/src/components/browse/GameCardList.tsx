@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { memo } from "react";
 import { Link } from "react-router";
 import { GameImage } from "@/components/GameImage";
 
@@ -29,9 +30,12 @@ interface GameCardListProps {
  *     - Plateformes en mini-badges (5 max visibles + "+N" si plus, sinon
  *       le badge group bouffe trop de width)
  * DEPS : `GameImage` (composant racine, cover), `Link` react-router,
- *   aucune query (data déjà nested dans la prop `game`).
+ *   `memo` React, aucune query (data déjà nested dans la prop `game`).
+ * PERF : wrappée dans `memo()` car utilisée dans le mode liste de Browse
+ *   (100+ cards possibles en scroll infini). Même justification que
+ *   `GameCardGrid`.
  */
-export function GameCardList({ game }: GameCardListProps) {
+function GameCardListImpl({ game }: GameCardListProps) {
   const genres = game.genres ?? [];
   const platforms = game.platforms ?? [];
 
@@ -91,3 +95,5 @@ export function GameCardList({ game }: GameCardListProps) {
     </Link>
   );
 }
+
+export const GameCardList = memo(GameCardListImpl);

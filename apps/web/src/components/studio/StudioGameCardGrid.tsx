@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { memo } from "react";
 import { Link } from "react-router";
 import { GameImage } from "@/components/GameImage";
 
@@ -33,9 +34,13 @@ interface StudioGameCardGridProps {
  *   - Pas de badge si `year === undefined/null` (graceful — pas de "—")
  * USAGE : `StudioGamesDecadeBlock` qui rend les décennies de jeux d'un
  *   studio en mode grille.
- * DEPS : `GameImage` (composant racine), `Link` react-router.
+ * PERF : wrappée dans `memo()` — un studio prolifique (Nintendo, Square)
+ *   peut afficher 100+ cards sur sa fiche. Quand l'utilisateur change de
+ *   tri ou tape dans le search, seules les cards dont les props changent
+ *   re-render.
+ * DEPS : `GameImage` (composant racine), `Link` react-router, `memo` React.
  */
-export function StudioGameCardGrid({
+function StudioGameCardGridImpl({
   slug,
   name,
   assets,
@@ -65,3 +70,5 @@ export function StudioGameCardGrid({
     </Link>
   );
 }
+
+export const StudioGameCardGrid = memo(StudioGameCardGridImpl);

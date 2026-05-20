@@ -1,5 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { ChevronRight, Play } from "lucide-react";
+import { memo } from "react";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/duration";
 
@@ -29,9 +30,13 @@ interface VideoRowProps {
  *   - Si `highlighted` : border-l-2 accent-to + bg-accent-muted/15 + icône Play
  *     filled au lieu de chevron (signal visuel "vous êtes là")
  * USAGE : `<VideoRow video={v} highlighted={v.youtube_id === currentId} onClick={...} />`.
- * DEPS : `formatDuration` (lib/duration), `cn`, icônes Lucide.
+ * PERF : wrappée dans `memo()` — utile dans `VideoStackedList` du player
+ *   où le user clique sur une vidéo → toute la liste re-render (l'état
+ *   `currentVideoId` change). Avec memo, seules les 2 rows concernées
+ *   (l'ancienne highlight → false, la nouvelle → true) re-render.
+ * DEPS : `formatDuration` (lib/duration), `cn`, icônes Lucide, `memo` React.
  */
-export function VideoRow({ video, highlighted = false, onClick }: VideoRowProps) {
+function VideoRowImpl({ video, highlighted = false, onClick }: VideoRowProps) {
   const thumbUrl =
     video.thumbnail_url || `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`;
 
@@ -66,3 +71,5 @@ export function VideoRow({ video, highlighted = false, onClick }: VideoRowProps)
     </button>
   );
 }
+
+export const VideoRow = memo(VideoRowImpl);

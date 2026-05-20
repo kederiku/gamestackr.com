@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { memo } from "react";
 import { Link } from "react-router";
 import { GameImage } from "./GameImage";
 
@@ -33,9 +34,13 @@ interface GameCardGridProps {
  *   - Nom en line-clamp-2 sous l'image
  *   - `group/card` nommé (évite cascade depuis un parent ayant `group` simple,
  *     bug repéré sur Carousel et reproduit ici par précaution)
- * DEPS : `GameImage` (composant frère), `Link` react-router, aucune query.
+ *   - Wrappée dans `memo()` : critique pour la perf — la grille browse peut
+ *     afficher 200+ cards en scroll infini, sans memo chaque changement
+ *     de filtre/sort fait re-render TOUTES les cards même si leurs props
+ *     n'ont pas changé. Avec memo, seules les nouvelles cards montent.
+ * DEPS : `GameImage` (composant frère), `Link` react-router, `memo` React.
  */
-export function GameCardGrid({ slug, name, assets }: GameCardGridProps) {
+function GameCardGridImpl({ slug, name, assets }: GameCardGridProps) {
   return (
     <Link
       to={`/games/${slug}`}
@@ -51,3 +56,5 @@ export function GameCardGrid({ slug, name, assets }: GameCardGridProps) {
     </Link>
   );
 }
+
+export const GameCardGrid = memo(GameCardGridImpl);
