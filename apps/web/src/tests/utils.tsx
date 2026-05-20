@@ -146,7 +146,7 @@ export function mockLocalStorageFailure(): () => void {
 
 type Game = components["schemas"]["Game"];
 type GameDetail = components["schemas"]["GameDetail"];
-type Company = components["schemas"]["Company"];
+type CompanyDetail = components["schemas"]["CompanyDetail"];
 type Creator = components["schemas"]["Creator"];
 
 /**
@@ -195,10 +195,13 @@ export function buildFakeGameDetail(overrides: Partial<GameDetail> = {}): GameDe
 }
 
 /**
- * Factory `Company` (studio). Defaults : ACTIVE, indé, pas de logo, pas
- * d'events. Override pour les cas spécifiques (closed, acquired, etc.).
+ * Factory studio — retourne un objet compatible Company ET CompanyDetail (la
+ * variante riche). Le retour est cast en CompanyDetail (super-type de Company)
+ * pour que les tests qui passent à des composants `CompanyDetail` (StudioHero,
+ * StudioStatBanner, …) compilent sans `as never`. Override accepte tout champ
+ * via `Record<string, unknown>` (les deux shapes coexistent dans les tests).
  */
-export function buildFakeStudio(overrides: Partial<Company> = {}): Company {
+export function buildFakeStudio(overrides: Record<string, unknown> = {}): CompanyDetail {
   return {
     id: 1,
     name: "Test Studio",
@@ -214,12 +217,13 @@ export function buildFakeStudio(overrides: Partial<Company> = {}): Company {
     children: [],
     events: [],
     external_links: [],
+    name_history: [],
     logo_history: [],
     games_count: 1,
     developed_count: 1,
     published_count: 0,
     ...overrides,
-  } as Company;
+  } as unknown as CompanyDetail;
 }
 
 /**

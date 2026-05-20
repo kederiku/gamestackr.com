@@ -56,18 +56,18 @@ export default defineConfig({
         "**/*.d.ts",
         "**/*.types.ts",
       ],
-      // Audit testing sécurité (post-Phase 5) — seuils relevés à 85% sur
-      // lines/statements après ajout des batches A-G (auth flows, error
-      // states, a11y dynamique, edge cases stores/hooks, deep links) +
-      // refactor /franchises. Branches + functions à 75% — gardent une
-      // marge pour les helpers internes conditionnellement invoqués
-      // (empty states profonds, refresh token paths, etc.) qu'on ne va
-      // pas exercer à 100% pour un gain marginal.
+      // Seuils unifiés à 85% sur les 4 métriques (lines/statements/branches/
+      // functions) après les batches de durcissement (StudioHero variants,
+      // BlurhashBackground catch, hooks de filtrage A-Z, autocomplete
+      // CreatorPlaylistsSection, CheckboxList pagination, MobileMetaAccordion
+      // persist, api-client retry 401, Breadcrumbs/Chip variants, index
+      // cards Studios/Franchises). 85% sur les 4 = garde-fou ferme contre
+      // régressions de couverture sur PRs futures.
       thresholds: {
         lines: 85,
         statements: 85,
-        branches: 75,
-        functions: 75,
+        branches: 85,
+        functions: 85,
       },
     },
   },
