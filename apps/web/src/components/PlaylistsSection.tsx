@@ -12,6 +12,30 @@ interface PlaylistsSectionProps {
   gameId: number;
 }
 
+/**
+ * Section "Let's Play" de la fiche jeu — stack de PlaylistAccordion + toggle sort.
+ *
+ * WHY : utilisé par `SectionPlaylists` de la fiche jeu (wrapper qui décide
+ *   d'afficher cette section ou un EmptyState selon `data.results.length`).
+ *   Le titre h2 "Let's Play (N)" est rendu directement par la route
+ *   `games.$slug.tsx`, ce composant fournit uniquement le toggle de sort
+ *   à droite + la liste. Sort CÔTÉ CLIENT (vs côté serveur pour la page
+ *   créateur où la liste peut faire des centaines d'items) : sur une
+ *   fiche jeu individuelle, la liste de playlists est typiquement < 20
+ *   items et déjà chargée. Refetch côté serveur = overkill.
+ * STRUCTURE :
+ *   - `usePlaylistsByGame(gameId)` (TanStack Query)
+ *   - Local state `sort` ("recent" | "alpha")
+ *   - `useMemo` qui trie la liste selon `sort` (created_at desc ou alpha fr)
+ *   - Toggle compact en haut-droite (Clock icône / ArrowDownAZ icône)
+ *   - Stack vertical de `PlaylistAccordion` (variant default "creator")
+ *   - Empty return null (les vraies empty sont gérées par `SectionPlaylists`)
+ * VARIANT : `PlaylistAccordion` rendu en `variant="creator"` (default) →
+ *   header avatar+nom du créateur. La fiche créateur utilise le variant
+ *   "game" pour montrer le jeu à la place.
+ * DEPS : `usePlaylistsByGame`, `LoadingSpinner`, `PlaylistAccordion`,
+ *   icônes Lucide.
+ */
 export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   const [sort, setSort] = useState<SortKey>("recent");
   const { data, isLoading } = usePlaylistsByGame(gameId);

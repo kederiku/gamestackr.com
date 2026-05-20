@@ -1,12 +1,17 @@
 import { Skeleton } from "../Skeleton";
 
-/** Skeleton de la fiche jeu. Mime la structure réelle pour limiter le CLS
- * (Cumulative Layout Shift) entre l'état chargement et l'état chargé :
- * hero h-clamp, title block max-w-7xl, grille 2-col desktop avec sidebar
- * 300px à droite + main à gauche.
+/**
+ * Skeleton complet de la fiche jeu — anti-CLS avant l'arrivée des données.
  *
- * Remplace l'ancien `<LoadingSpinner fullHeight />` qui était visuellement
- * pauvre et provoquait un saut de layout à la résolution. */
+ * WHY : mime exactement la structure réelle (hero clamp + title block +
+ *   grille 2-col desktop sidebar 300px + sections). Remplace l'ancien
+ *   `LoadingSpinner fullHeight` qui causait un layout shift à la résolution.
+ *   Important pour les Core Web Vitals (CLS).
+ * STRUCTURE : breadcrumbs placeholder + hero + title block overlap + mobile
+ *   accordion teaser + grid 2-col (main avec section nav + cards / sidebar
+ *   méta) cohérents avec `GameHero` / `GameMetaSidebar` / `GameSectionNav`.
+ * DEPS : `Skeleton` (composant frère).
+ */
 export function GameDetailSkeleton() {
   return (
     <div className="pb-12" role="status" aria-label="Chargement de la fiche jeu">

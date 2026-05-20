@@ -47,19 +47,29 @@ interface GlobalSearchProps {
 const MIN_QUERY_LENGTH = 2;
 const PER_CATEGORY_LIMIT = 5;
 
-/** Recherche globale multi-entités du site. Le bouton dans le header
- *  ouvre une **modal centrée** (pattern Linear / Vercel / GitHub).
+/**
+ * Recherche globale multi-entités — trigger dans le header, modal centrée.
  *
- *  - Trigger clavier : ⌘K (Mac) / Ctrl+K (Win/Linux), agit globalement
- *    sauf si l'utilisateur tape déjà dans un input/textarea.
- *  - 4 sections groupées : Jeux, Studios, Créateurs, Franchises
- *    (chaque section limit 5, fetch en parallèle via useQueries).
- *  - État vide au focus : recherches récentes (localStorage) + jeux vus
- *    récemment. Permet de reprendre une session.
- *  - Highlighting des termes matched dans les résultats (mark).
- *  - Loader spinner dans l'input pendant le fetch.
- *  - Anim fade+scale au mount (framer-motion, respecte reduced-motion).
- *  - Navigation clavier : ↑↓ Enter Escape. */
+ * WHY : pattern Linear / Vercel / GitHub. Point d'entrée unique pour
+ *   trouver n'importe quoi dans l'app (jeux, studios, créateurs, franchises)
+ *   sans devoir naviguer dans la taxonomie. Raccourci ⌘K / Ctrl+K global.
+ * STRUCTURE :
+ *   - Trigger button dans le header (icône Search + raccourci affiché)
+ *   - Modal portal vers `document.body` (le `backdrop-blur` du header crée
+ *     un containing block CSS qui casserait `position: fixed` sinon)
+ *   - Backdrop opaque (bg-black/70) + input search avec spinner
+ *   - 4 sections résultats groupées (Jeux, Studios, Créateurs, Franchises),
+ *     limit 5/section, fetch parallèle via useQueries
+ *   - État vide : recherches récentes (localStorage) + jeux vus récemment
+ *   - Highlighting des termes matched (mark)
+ *   - Nav clavier : ↑↓ Enter Esc, raccourci global ⌘K / Ctrl+K
+ *   - Anim fade+scale framer-motion, respecte prefers-reduced-motion
+ * DEPS :
+ *   - `useQueries` (4 fetchs parallèles via `apiFetch`)
+ *   - `useDebounced` (api-client)
+ *   - `useRecentSearches` + `useRecentlyViewed` (localStorage)
+ *   - `useNavigate` (react-router)
+ */
 export function GlobalSearch({ className }: GlobalSearchProps) {
   const [open, setOpen] = useState(false);
 

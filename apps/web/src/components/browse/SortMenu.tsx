@@ -31,8 +31,32 @@ const OPTIONS = [
 
 const DEFAULT_OPTION = OPTIONS[0];
 
-/** Dropdown 5 options de tri. Pas de portail — popover absolu sous le bouton.
- *  Click outside / Esc / sélection ferment le menu. */
+/**
+ * Dropdown menu de tri — 5 options (Récents, A→Z, Z→A, Année récent/ancien).
+ *
+ * WHY : alternative compacte au segmented control. Un segmented avec 5
+ *   options prendrait toute la largeur de la sticky bar browse, en
+ *   compétition avec les autres contrôles (Filtres mobile, ViewModeToggle,
+ *   SurpriseMeButton). Le dropdown reste à largeur constante (~120px) et
+ *   ouvre un popover de 12rem sur demande. Pattern listbox a11y complet :
+ *   `aria-haspopup="listbox"`, `aria-expanded`, `role="option"`,
+ *   `aria-selected`, icône Check sur l'option active (signal visuel +
+ *   sémantique).
+ * STRUCTURE :
+ *   - Bouton trigger : icône du tri actuel + label ("Récents", "A → Z", etc.)
+ *   - Popover absolu (pas de portail — assez petit, pas clippé par les
+ *     parents avec overflow-hidden)
+ *   - Liste de 5 options avec icône + label + Check sur l'active
+ *   - 5 mappings UI → backend ordering :
+ *     - "Récents" → `-created_at` (default)
+ *     - "A → Z" → `name`
+ *     - "Z → A" → `-name`
+ *     - "Année (récent)" → `-first_release_year`
+ *     - "Année (ancien)" → `first_release_year`
+ *   - Listeners : click outside / Escape ferment, sélection ferme + push
+ * USAGE : `<SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />`.
+ * DEPS : type `Ordering` (lib/useBrowseFilters), `cn`, icônes Lucide.
+ */
 export function SortMenu({ ordering, onChange }: SortMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

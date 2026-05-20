@@ -14,22 +14,27 @@ const SLIDE_INTERVAL_MS = 6000;
  *  se dilue et les utilisateurs ratent les dernières slides. */
 const MAX_HERO_SLIDES = 5;
 
-/** Hero "Netflix-like" en carousel auto-rotatif : présente les N derniers
- * jeux ajoutés au catalogue avec leur cover HERO en arrière-plan, eyebrow
- * "À découvrir", titre, meta courte (année · catégorie) et 2 CTAs.
+/**
+ * Hero featured de la home — carousel "Netflix-like" auto-rotatif.
  *
- * Comportement :
- * - **Auto-rotate** toutes les 6s entre les slides (désactivé si
- *   `prefers-reduced-motion` ou si l'utilisateur hover/focus le hero).
- * - **Dots de pagination** en bas pour navigation directe + boutons
- *   prev/next discrets sur desktop.
- * - **Crossfade** entre les slides via `AnimatePresence`. Reduced-motion
- *   skip l'animation et coupe au slide suivant directement.
- *
- * Sélection des jeux : on prend les `MAX_HERO_SLIDES` plus récents qui ont
- * un asset HERO (l'image est conçue pour ce ratio paysage). Le `Game` de
- * la liste expose `name + slug + category + first_release_year + assets`
- * — suffisant pour le hero, on n'a pas besoin de la `description`. */
+ * WHY : première impression visuelle de la home, remplace l'ancien greeting
+ *   + H1. Met en avant les jeux récents avec leur cover HERO en arrière-
+ *   plan, eyebrow "À découvrir", titre, meta courte, 2 CTAs. Auto-rotate
+ *   pour signaler la profondeur du catalogue sans demander d'interaction.
+ * STRUCTURE :
+ *   - Auto-rotate 6s entre slides (off si prefers-reduced-motion / hover
+ *     / focus / pause manuelle)
+ *   - Crossfade via `AnimatePresence` (skip si reduced-motion)
+ *   - Dots de pagination en bas + boutons prev/next desktop
+ *   - Bouton pause/play discret (manuallyPaused override le hoverPaused)
+ *   - Preload des 2 slides suivantes via `<link rel="preload">` injecté
+ *     dynamiquement (évite le flash blanc au crossfade)
+ *   - Sélection : `MAX_HERO_SLIDES` plus récents AVEC asset HERO
+ * DEPS :
+ *   - `useGamesInfinite({ ordering: "-created_at" })` (TanStack Query)
+ *   - `useMe()` (greeting personnalisé si user connecté)
+ *   - `useReducedMotion` (framer-motion)
+ */
 export function HomeHero() {
   const { data: user } = useMe();
   const query = useGamesInfinite({ ordering: "-created_at" });

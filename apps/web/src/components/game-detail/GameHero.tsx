@@ -19,20 +19,27 @@ interface GameHeroProps {
   game: GameDetail;
 }
 
-/** Hero court + titre + meta line + CTA primaire + description.
+/**
+ * Hero court de la fiche jeu — image HERO + titre + CTA primaire + description.
  *
- * Hauteur : `h-[clamp(220px,38vh,520px)]` — court, signal visuel pas
- * destination. Sur grand écran on accepte une croissance modérée (520px max).
- * `HERO_HEIGHT` reste à 280px : c'est la fenêtre de référence du parallax
- * (legèrement off sur les très grands écrans mais imperceptible).
- *
- * Animations : conditionnées à `useReducedMotion()` — si l'utilisateur a
- * activé la préférence, le parallax et le fade-in sont désactivés.
- *
- * Layout (vague 2) : la grille 2-col de la route ne s'applique qu'au contenu
- * en-dessous du hero ; le hero garde sa propre largeur `max-w-7xl` pour
- * l'image full-bleed et le bloc titre reste centré sur `max-w-4xl` pour la
- * lisibilité du contenu prose. */
+ * WHY : signal visuel d'entrée pas une destination. Hauteur clamped (court
+ *   mobile, modérée desktop) pour laisser la place au contenu en dessous.
+ *   La grille 2-col de la route ne s'applique qu'au-dessous du hero ; ici
+ *   on garde max-w-7xl full-bleed pour l'image et max-w-4xl pour le bloc
+ *   titre (lisibilité prose).
+ * STRUCTURE :
+ *   - Image hero avec parallax léger (useScroll/useTransform), désactivé en
+ *     reduced-motion
+ *   - Bouton "Retour" (navigate -1)
+ *   - Titre + alt name original (si différent) + meta line + CTA primaire
+ *     (`HeroPrimaryCTA`) + description avec toggle "Voir plus" si clamped
+ *   - Detection dynamique du clamp via ResizeObserver (vs seuil char-based)
+ * DEPS :
+ *   - Props : `game` (GameDetail)
+ *   - `HERO_HEIGHT` (lib/dimensions), `getOriginalName` (lib/alternative-names)
+ *   - `GameImage`, `HeroPrimaryCTA` (composants frères)
+ *   - framer-motion : `useScroll`, `useTransform`, `useReducedMotion`
+ */
 export function GameHero({ game }: GameHeroProps) {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();

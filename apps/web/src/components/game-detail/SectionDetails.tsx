@@ -32,13 +32,25 @@ interface SectionDetailsProps {
 
 const TAGS_COLLAPSED_LIMIT = 10;
 
-/** Section "Détails" : tags, classifications détaillées (avec descriptors),
- * variantes du nom (hors acronymes) et DLC/extensions.
+/**
+ * Section "Détails" de la fiche jeu — tags, classifications, alt names, DLC.
  *
- * Ce qui se trouvait avant ici et qui est désormais dans `GameMetaSidebar` :
- * Genres, Franchise, Studio & éditeur, Acronymes, "Aussi disponible dans".
- * On garde ici uniquement le contenu éditorial à fort poids visuel et
- * lecture séquentielle. */
+ * WHY : contenu éditorial à fort poids visuel et lecture séquentielle
+ *   (vs `GameMetaSidebar` qui rassemble les facts compacts). Les données
+ *   factuelles (genres, franchise, studios) sont dans la sidebar — ici on
+ *   garde la richesse éditoriale.
+ * STRUCTURE :
+ *   - Tags collapsible (limit 10, expand "+N autres")
+ *   - Classification détaillée (rows avec image PEGI/ESRB + descriptors —
+ *     uniquement si au moins 1 rating a des descriptors)
+ *   - "Aussi connu sous" : alt names groupés (localisations / historical /
+ *     others), acronymes exclus (ils sont dans la sidebar)
+ *   - DLC & extensions : grille 2-cols cards avec cover thumb 48×64
+ * DEPS :
+ *   - Props : `game` (GameDetail)
+ *   - `groupAlternativeNames` + `KIND_LABELS` (lib/alternative-names)
+ *   - `gameCategoryLabel` (lib/), `Chip` (composant frère)
+ */
 export function SectionDetails({ game }: SectionDetailsProps) {
   const [tagsExpanded, setTagsExpanded] = useState(false);
 

@@ -19,13 +19,25 @@ const DENSITY_STORAGE_KEY = "gamestackr.game-detail.versions-density";
  * l'ordering serveur — souvent les plus récentes / plus jouées). */
 const PLATFORMS_OPEN_BY_DEFAULT = 3;
 
-/** Section "Versions" : releases groupées par plateforme. Pour les jeux à
- * beaucoup de plateformes (FFVII, Skyrim…), les groupes au-delà des 3
- * premiers sont collapse par défaut et un toggle densité permet de passer
- * en vue "compact" (cartes 56px au lieu de 160px).
+/**
+ * Section "Versions" de la fiche jeu — releases groupées par plateforme.
  *
- * La classification détaillée (descripteurs) est dans SectionDetails (donnée
- * éditoriale, pas liée à une release). */
+ * WHY : 1 jeu peut avoir 30+ releases (FFVII, Skyrim). Groupage par
+ *   plateforme + collapse au-delà des 3 premières + toggle densité
+ *   "Détaillé/Compact" pour permettre un scan rapide. La classification
+ *   détaillée vit dans `SectionDetails` (donnée éditoriale, pas par release).
+ * STRUCTURE :
+ *   - Toggle densité (visible si >= 5 releases)
+ *   - Groupes par plateforme (`useGroupedReleasesByPlatform`)
+ *   - Header collapsible : abbreviation + name + count + range années +
+ *     chevron rotate
+ *   - Liste de `ReleaseCard` + `CoverLightbox` partagé
+ *   - État d'ouverture par défaut : 3 premières, persiste en hover
+ * DEPS :
+ *   - `useGroupedReleasesByPlatform` (api-client), `useCountries`
+ *   - localStorage : densité préférée
+ *   - Sous-composants : `ReleaseCard`, `CoverLightbox`, `DensityToggle`
+ */
 export function SectionVersions({ game }: SectionVersionsProps) {
   const releases = game.releases ?? [];
   const groupedByPlatform = useGroupedReleasesByPlatform(releases);

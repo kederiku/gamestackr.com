@@ -26,16 +26,22 @@ const KIND_LABELS: Record<string, string> = {
  *  on contient pour préserver la lecture. */
 const TIMELINE_SCROLL_THRESHOLD = 20;
 
-/** Frise éditoriale verticale style Wikipedia "History" :
- *  - Colonne gauche : année (tabular-nums)
- *  - Ligne verticale gradient violet/bleu reliant les points
- *  - Bullet point au croisement avec la ligne
- *  - Titre + description + lien éventuel vers une related_company
+/**
+ * Frise chronologique verticale de l'histoire d'un studio — style Wikipedia.
  *
- *  Sémantique `<ol>` pour l'a11y (ordre chronologique signifie quelque
- *  chose). Pas d'event = pas de section rendue (graceful empty). Si la
- *  frise dépasse TIMELINE_SCROLL_THRESHOLD events, scroll interne avec
- *  fade-bottom indicatif. */
+ * WHY : feature éditoriale qui contextualise un studio (FromSoftware,
+ *   Nintendo, etc.). Sémantique `<ol>` car l'ordre chronologique signifie
+ *   quelque chose. Graceful empty : zéro event = section ne se rend pas.
+ *   Scroll interne avec fade-bottom au-delà de TIMELINE_SCROLL_THRESHOLD
+ *   pour préserver la lecture (Nintendo seedé avec 30+ events).
+ * STRUCTURE :
+ *   - Header h2 "Histoire (N)"
+ *   - `<ol>` avec ligne verticale gradient (`before:` pseudo-element)
+ *   - Chaque event : bullet point + année + kind label FR + titre +
+ *     description + related_company link + thumbnail logo (LOGO_CHANGED)
+ *   - Mapping `KIND_LABELS` pour traduire l'enum backend
+ * DEPS : props `events` (CompanyEvent[]) uniquement.
+ */
 export function StudioTimeline({ events }: StudioTimelineProps) {
   if (events.length === 0) return null;
 

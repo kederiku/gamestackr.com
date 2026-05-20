@@ -36,11 +36,35 @@ const LINK_META: Record<string, LinkMeta> = {
   OTHER: { label: "Lien externe", icon: ExternalLinkIcon },
 };
 
-/** Section "Liens externes" : rangée de pills (icône + label) externalisant
- *  les pointeurs Wikipedia / MobyGames / Twitter / etc. Gracieux empty si
- *  pas de liens. `OFFICIAL` est aussi exposé dans le hero — pas de
- *  duplication problématique car les rôles sont différents (CTA principal
- *  vs liste complète). */
+/**
+ * Section "Liens externes" du studio — pills cliquables vers ressources tierces.
+ *
+ * WHY : aggrégateur des pointeurs externes vers les ressources tierces
+ *   (Wikipedia, MobyGames, Twitter, LinkedIn, YouTube, IGDB, GiantBomb,
+ *   Bluesky, site officiel). Utile pour l'utilisateur qui veut creuser
+ *   au-delà de la fiche Gamestackr (encyclopédie, suivre le studio sur
+ *   les réseaux, voir le portfolio MobyGames). NOTE : `OFFICIAL` est
+ *   AUSSI exposé en CTA dans le `StudioHero` — duplication assumée car
+ *   les rôles sont différents (CTA principal "Site officiel" en évidence
+ *   vs liste complète plus discrète en bas de page). Pas de problème UX
+ *   ni de bug : l'utilisateur qui voit les 2 ne les perçoit pas comme
+ *   redondants. Graceful empty si zéro lien (la section ne se rend pas).
+ * STRUCTURE :
+ *   - `<section>` avec aria-labelledby (h2 "Liens externes")
+ *   - Mapping `LINK_META: Record<kind, {label, icon}>` :
+ *     - WIKIPEDIA → "Wikipédia" + Globe
+ *     - MOBYGAMES → "MobyGames" + Globe
+ *     - OFFICIAL → "Site officiel" + Globe
+ *     - TWITTER → "Twitter / X" + Twitter (icône brand Lucide)
+ *     - BLUESKY → "Bluesky" + Globe (Lucide n'a pas l'icône brand)
+ *     - LINKEDIN → "LinkedIn" + Linkedin (icône brand)
+ *     - YOUTUBE → "YouTube" + Youtube (icône brand)
+ *     - IGDB, GIANTBOMB, OTHER → fallback générique
+ *   - `<ul>` flex wrap de pills `<a target="_blank" rel="noopener noreferrer">`
+ *   - Pill = h-9 rounded-pill border + icône 14px + label
+ * DEPS : props `links` (CompanyExternalLink[] depuis CompanyDetail), icônes
+ *   Lucide (`ExternalLink` icon comme fallback, brand icons spécifiques).
+ */
 export function StudioExternalLinks({ links }: StudioExternalLinksProps) {
   if (links.length === 0) return null;
 

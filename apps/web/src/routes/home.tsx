@@ -12,6 +12,26 @@ import { buildWebSiteSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
+/**
+ * Page d'accueil — landing du site.
+ *
+ * WHY : première impression "Netflix-like" centrée sur la découverte. Hero
+ *   featured + suite de rows éditoriales (par tag / genre / franchise),
+ *   chargées progressivement au scroll infini. Pas de greeting personnalisé
+ *   (l'app reste consultable sans login).
+ * STRUCTURE :
+ *   - StructuredData (WebSite + SearchAction → searchbox SERP Google)
+ *   - HomeHero (cover featured rotatif)
+ *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
+ *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
+ *   - Squelette pendant la génération initiale
+ *   - EmptyState si la queue est vide (catalogue sans tag/genre utilisable)
+ * DEPS :
+ *   - Queries TanStack : `useTags`, `useGenres`, `useFranchises` (cache long)
+ *   - Store Zustand `useHomeStore` (queue de rows + visibleCount + generate/loadMore)
+ *   - `useInfiniteScroll(loadMore)` (sentinel ref)
+ *   - `useDocumentMeta` (title/description SEO)
+ */
 export default function HomeRoute() {
   useDocumentMeta({
     title: "Accueil",

@@ -11,12 +11,21 @@ interface FilterSheetProps {
   onClose: () => void;
 }
 
-/** Bottom-sheet plein écran pour mobile/tablet (cible : viewport < lg).
- *  Réutilise <FilterSidebar> à l'intérieur — la sidebar et le sheet partagent
- *  100% du contenu, seul le chrome (header + close) diffère.
+/**
+ * Bottom-sheet plein écran pour les filtres — mobile / tablet (`lg:hidden`).
  *
- *  Mode 100% live : chaque toggle s'applique immédiatement (pas de bouton
- *  "Appliquer" / "Réinitialiser"). Fermer le sheet ne change rien à l'état. */
+ * WHY : sur viewport < lg, pas de place pour une sidebar permanente. Sheet
+ *   90vh slide-up qui contient le même contenu que la sidebar desktop
+ *   (réutilise `<FilterSidebar>` à l'intérieur) — seul le chrome diffère.
+ *   100% live : pas de bouton Appliquer / Réinitialiser, fermer = no-op.
+ * STRUCTURE :
+ *   - Backdrop opaque (button aria-hidden, tabIndex=-1) → click ferme
+ *   - Dialog 90vh slide-up depuis le bas, header avec bouton close
+ *   - Escape ferme. Scroll lock du body pendant l'ouverture.
+ * DEPS :
+ *   - Props : `filters` (ReturnType useBrowseFilters), `open`, `onClose`
+ *   - Sous-composant : `FilterSidebar` (contenu identique au desktop)
+ */
 export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   // Esc ferme. AddEventListener uniquement quand ouvert.
   useEffect(() => {

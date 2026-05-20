@@ -10,9 +10,21 @@ interface FilterSidebarProps {
   filters: FiltersHook;
 }
 
-/** Contenu du panneau de filtres (sidebar desktop OU sheet mobile/tablet).
- *  Mode 100% live : chaque toggle pousse vers `applied` et déclenche le
- *  re-fetch immédiat de la grille (pas de bouton Appliquer / Réinitialiser). */
+/**
+ * Contenu du panneau de filtres — partagé entre sidebar desktop et sheet mobile.
+ *
+ * WHY : mêmes contrôles, même UX peu importe le device. 100% live (chaque
+ *   toggle pousse vers `applied` et déclenche le re-fetch immédiat de la
+ *   grille — pas de bouton Appliquer / Réinitialiser).
+ * STRUCTURE : empilement de `FilterSection` collapsible — Genre / Plateforme /
+ *   Tag / Année / Studio. La section Plateforme est groupée par constructeur,
+ *   la section Année est un slider double-poignée.
+ * DEPS :
+ *   - Props : `filters` (ReturnType useBrowseFilters)
+ *   - Queries : `useGenres`, `useTags`, `useCompanies` (cache long)
+ *   - Sous-composants : `CheckboxListSection`, `PlatformCheckboxSection`,
+ *     `YearRangeSection`
+ */
 export function FilterSidebar({ filters }: FilterSidebarProps) {
   const { data: genres } = useGenres();
   const { data: tags } = useTags();

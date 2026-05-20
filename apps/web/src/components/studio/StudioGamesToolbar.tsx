@@ -38,10 +38,21 @@ interface StudioGamesToolbarProps {
   availableDecades: readonly DecadeChipMeta[];
 }
 
-/** Toolbar de la section jeux d'un studio : sort + recherche +
- *  view-mode toggle + chips de décennies (pour filtrer rapidement). Le
- *  layout wrappe mobile, deux lignes (sort+toggle / chips) ; desktop il
- *  s'aligne en flex single-row. */
+/**
+ * Toolbar de la section jeux d'un studio — sort + search + view + décennies.
+ *
+ * WHY : compagnon contrôlé de `StudioGamesSection`. Les états (sort,
+ *   search, decadeFilter, viewMode) vivent dans le parent ; ce composant
+ *   est pur. Layout responsive : empilé mobile (sort / search+toggle / chips),
+ *   single-row desktop.
+ * STRUCTURE :
+ *   - Ligne 1 : segmented control sort (Récents / Anciens / A→Z) + input
+ *     recherche + `ViewModeToggle`
+ *   - Ligne 2 : chips décennies (scrollable horizontal mobile, wrap desktop)
+ *   - Helper export `sortToOrdering()` : map UI → string `?ordering=` backend
+ *   - Sous-composants internes : `SortButton`, `DecadeChip`
+ * DEPS : `ViewModeToggle` (depuis browse/), `cn`.
+ */
 export function StudioGamesToolbar({
   viewMode,
   onViewModeChange,

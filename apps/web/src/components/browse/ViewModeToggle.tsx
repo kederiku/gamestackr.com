@@ -9,19 +9,33 @@ interface ViewModeToggleProps {
   onChange: (mode: BrowseViewMode) => void;
 }
 
-/** Toggle grille / liste pour les résultats du catalogue Browse.
+/**
+ * Toggle grille/liste pour Browse — segmented control animé avec layoutId.
  *
- * - **Grille** (défaut) : cards portrait 2-6 cols selon viewport. Visuel,
- *   privilégie la cover. Bon pour la découverte par scroll rapide.
- * - **Liste** : 1 col, cards landscape avec cover + métadonnées détaillées
- *   (studio, année, plateformes, tags). Bon pour les power-users qui
- *   filtrent finement et veulent voir plus d'info sans cliquer sur chaque
- *   fiche.
- *
- * Le mode est persisté en localStorage (préférence UI, pas un filtre URL).
- *
- * Indicateur actif : `motion.span` partagé via `layoutId` qui glisse d'un
- * bouton à l'autre avec ressort (pattern iOS Segmented Control / Apple Music).
+ * WHY : deux modes complémentaires sur la même grille de résultats :
+ *   - **Grille** (default) : cards portrait 2-6 cols selon viewport. Privilégie
+ *     la cover, optimal pour la découverte par scroll rapide. Pattern Steam
+ *     library / Netflix.
+ *   - **Liste** : 1 col, cards landscape avec cover + métadonnées détaillées
+ *     (studio, année, plateformes, tags). Optimal pour les power-users qui
+ *     filtrent finement et veulent voir plus d'info sans cliquer sur chaque
+ *     fiche. Pattern Letterboxd liste / IMDb advanced search.
+ *   Le mode est persisté en localStorage (`gamestackr.browse.view-mode`) car
+ *   c'est une préférence UI personnelle, pas un filtre partagé via URL.
+ *   Décision : ne pas écraser le scroll quand on toggle le mode (l'utilisateur
+ *   peut basculer en milieu de scroll sans perdre sa position).
+ * STRUCTURE :
+ *   - Wrapper rounded-pill bg-bg-chip (le "track" du segmented)
+ *   - 2 boutons icônes (LayoutGrid pour grid, List pour list)
+ *   - Indicateur actif : `motion.span` avec `layoutId="view-mode-toggle-pill"`
+ *     partagé entre les deux boutons → framer-motion anime le slide d'un
+ *     bouton à l'autre avec ressort spring (pattern iOS Segmented Control
+ *     / Apple Music genre switcher)
+ *   - `aria-pressed` sur chaque bouton, `aria-label` complet (les icônes
+ *     ne sont pas auto-descriptives pour les SR)
+ *   - `role="group"` sur le wrapper + `aria-label` "Mode d'affichage des résultats"
+ * USAGE : `<ViewModeToggle mode={viewMode} onChange={setViewMode} />`.
+ * DEPS : framer-motion (`motion`, `layoutId`), `cn`, icônes Lucide.
  */
 export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
   return (

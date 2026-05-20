@@ -19,23 +19,24 @@ interface GameSectionNavProps {
   sections: readonly [GameSection, ...GameSection[]];
 }
 
-/** Barre de navigation sticky de la fiche jeu. Plus de "tabs" qui cachent du
- * contenu : toutes les sections sont rendues simultanément dans le DOM avec
- * `<section id="section-<id>">`, et cette barre highlight celle qui est
- * actuellement à l'écran via `useScrollSpyTab`.
+/**
+ * Barre nav sticky de la fiche jeu — scroll-spy + ancres + Ctrl+F friendly.
  *
- * Bénéfices vs tabs cachés :
- * - SEO (Google voit tout le contenu).
- * - Ctrl+F natif fonctionne.
- * - Pas de re-anim au switch (le contenu est déjà rendu).
- * - Plus éditorial — pattern "document avec sommaire" (Letterboxd/IMDb).
- *
- * UX :
- * - Click → smooth scroll vers la section + update URL `?tab=<id>`.
- * - Scroll → l'active suit la section la plus haute encore visible.
- * - Backward compat URL : `?tab=about` (ancien id) → mappe vers `details`.
- * - Underline gradient animée via `layoutId` Framer Motion : glisse d'une
- *   section à l'autre au switch (pattern Apple Music). */
+ * WHY : abandonne le pattern "tabs qui cachent du contenu" — toutes les
+ *   sections sont rendues simultanément dans le DOM via `<section id="section-<id>">`.
+ *   Bénéfices : SEO complet, Ctrl+F natif fonctionne, pas de re-anim au
+ *   switch, pattern éditorial "sommaire" (Letterboxd/IMDb).
+ * STRUCTURE :
+ *   - Click sur tab → `useScrollSpyTab.select` (smooth scroll + URL `?tab=<id>`)
+ *   - Scroll → `active` suit la section la plus haute encore visible
+ *   - ←/→ arrow keys naviguent entre tabs
+ *   - Underline gradient animée via `layoutId` framer-motion (Apple Music)
+ *   - Backward compat URL : `?tab=about` (ancien id) → mappe vers `details`
+ * DEPS :
+ *   - Props : `sections` (readonly NonEmpty<GameSection>)
+ *   - `useScrollSpyTab` (lib) avec aliases
+ *   - framer-motion `layoutId`
+ */
 export function GameSectionNav({ sections }: GameSectionNavProps) {
   const ids = sections.map((s) => s.id) as unknown as readonly [GameSectionId, ...GameSectionId[]];
   const { active, select, isActive } = useScrollSpyTab<GameSectionId>(ids, {

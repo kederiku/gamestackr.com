@@ -16,9 +16,20 @@ interface HomeRowProps {
   featured?: boolean;
 }
 
-/** Dispatcher : route chaque type de row vers son `FilteredRow`. Les jeux
- *  récents ne sont plus rendus comme une row ici — ils alimentent désormais
- *  le HomeHero (carousel auto-slide en haut de page). */
+/**
+ * Row éditoriale de la home — dispatch tag / genre / franchise vers `FilteredRow`.
+ *
+ * WHY : chaque row de la home est un "carousel filtré" (tous les jeux d'un
+ *   tag, genre ou franchise). Le dispatcher construit les bons filtres
+ *   selon le `kind` de la row. Les jeux récents ne sont plus une row ici —
+ *   ils alimentent le HomeHero (carousel auto-slide en haut).
+ * STRUCTURE : 3 branches (tag/genre/franchise) → `FilteredRow` avec les
+ *   filtres adéquats. `FilteredRow` lazy-mount (vue viewport) puis fetch.
+ * DEPS :
+ *   - `useHomeRowQuery` (TanStack Query infinite)
+ *   - `Carousel` (sous-composant)
+ *   - Store : type `HomeRow` (home/store)
+ */
 export function HomeRow({ row, featured = false }: HomeRowProps) {
   if (row.kind === "tag") {
     return (

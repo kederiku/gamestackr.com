@@ -1,22 +1,17 @@
 import { useEffect } from "react";
 
-/** Composant qui injecte un bloc `<script type="application/ld+json">`
- * dans `<head>` pour le ressort courant. Les bots qui supportent JSON-LD
- * (Google, Bing, DuckDuckGo) en dérivent les Rich Results.
+/**
+ * Injecte un `<script type="application/ld+json">` JSON-LD dans `<head>`.
  *
- * - Le schéma est sérialisé et inséré au mount.
- * - Au démontage / changement de data, l'ancien tag est retiré pour ne
- *   pas accumuler de scripts orphelins entre routes.
- *
- * Schemas typiques :
- * - VideoGame (fiche détail jeu)
- * - Person (fiche créateur)
- * - VideoObject (video player)
- * - BreadcrumbList (hiérarchie de navigation)
- *
- * Le `data` doit être un objet conforme à schema.org. On ne valide pas
- * la structure ici — le caller est responsable. Test post-mortem via
- * https://search.google.com/test/rich-results. */
+ * WHY : Rich Results Google/Bing — schemas typiques utilisés : VideoGame
+ *   (fiche jeu), Person (créateur), VideoObject (player), BreadcrumbList,
+ *   Organization (studio), CollectionPage (taxonomies index).
+ * STRUCTURE : insertion au mount (`useEffect`), suppression au démontage
+ *   ou changement de data — évite l'accumulation de scripts orphelins
+ *   entre routes. Marqueur `data-structured-data` pour debug/cleanup ciblé.
+ * DEPS : le caller passe un objet conforme à schema.org — pas de validation
+ *   ici (test post-mortem via https://search.google.com/test/rich-results).
+ */
 export function StructuredData({ data }: { data: object }) {
   useEffect(() => {
     const script = document.createElement("script");

@@ -13,6 +13,23 @@ const NAV_LINKS = [
   { to: "/browse", label: "Catalogue" },
 ];
 
+/**
+ * Header global du site — sticky top, présent sur toutes les routes (sauf /login).
+ *
+ * WHY : navigation principale + recherche globale + auth (avatar dropdown ou
+ *   CTA "Se connecter"). Sticky avec backdrop-blur pour rester visible au
+ *   scroll sans dominer le contenu (glassmorphism subtil).
+ * STRUCTURE :
+ *   - Logo (gauche)
+ *   - NavLinks principaux (Accueil, Catalogue)
+ *   - `GlobalSearch` (centre, push à droite via ml-auto)
+ *   - Right : avatar dropdown (si user) OU CTA "Se connecter" (si anonyme)
+ *   - Mobile burger + sheet (md:hidden)
+ * DEPS :
+ *   - `useMe()` + `useLogout()` (TanStack Query)
+ *   - `useNavigate` + `useLocation` (react-router)
+ *   - Sous-composants : `Avatar`, `GlobalSearch`, `Skeleton`
+ */
 export function Header() {
   const { data: user, isLoading: isUserLoading } = useMe();
   const logout = useLogout();

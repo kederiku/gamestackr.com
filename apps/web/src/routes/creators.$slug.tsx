@@ -35,6 +35,23 @@ function sortToOrdering(sort: SortKey): string | undefined {
   }
 }
 
+/**
+ * Page créateur — fiche d'un YouTuber + ses playlists Let's Play.
+ *
+ * WHY : valorise les creators couverts par l'app — hero (avatar + bio +
+ *   stats) puis liste de leurs playlists avec sort + filtre par jeu. Le
+ *   tri et le filtre paramètrent la requête backend (pas un slice client),
+ *   donc lifted ici pour passer à la query.
+ * STRUCTURE :
+ *   - StructuredData : Person + BreadcrumbList JSON-LD
+ *   - Breadcrumbs
+ *   - CreatorHero (avatar + nom + bio + CTA YouTube)
+ *   - CreatorPlaylistsSection (sort/filtre/scroll infini, mode contrôlé)
+ *   - Empty state si aucune playlist (basé sur stat backend `playlists_count`)
+ * DEPS :
+ *   - `useCreator(slug)` + `useCreatorGames(slug)` (index complet pour autocomplete)
+ *   - `usePlaylistsByCreatorInfinite(creatorId, { ordering, gameId })`
+ */
 export default function CreatorRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: creator, isLoading, isError } = useCreator(slug);

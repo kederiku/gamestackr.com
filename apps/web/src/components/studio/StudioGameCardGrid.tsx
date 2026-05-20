@@ -11,10 +11,30 @@ interface StudioGameCardGridProps {
   year?: number | null;
 }
 
-/** Variante de GameCardGrid pour la fiche studio : ajoute un badge année
- *  en overlay bottom-left sur la cover. Donne un signal temporel immédiat
- *  quand on scanne une grille de 50+ jeux. Le reste du look (portrait 2/3,
- *  hover lift, ring accent) reste identique à GameCardGrid pour cohérence. */
+/**
+ * Variante de `GameCardGrid` pour la fiche studio — badge année en overlay cover.
+ *
+ * WHY : sur une fiche studio, l'utilisateur scanne potentiellement 50+ jeux
+ *   regroupés par décennie. Le contexte temporel est crucial pour discriminer
+ *   un studio prolifique sur 30 ans (Nintendo, Square Enix). Le badge année
+ *   en overlay bottom-left de la cover donne un signal temporel immédiat
+ *   sans nécessiter de hover ni d'aller lire le nom du jeu. Pattern Steam
+ *   library "release date filter" / Letterboxd movie posters avec année
+ *   overlay.
+ * STRUCTURE :
+ *   - Identique à `GameCardGrid` (composant frère racine) pour cohérence :
+ *     Link wrap + GameImage portrait 2:3 + line-clamp-2 sur nom + ring accent
+ *     hover
+ *   - Différence : `<span>` absolu bottom-1.5 left-1.5 avec :
+ *     - `bg-black/60` + `backdrop-blur-sm` (lisible sur cover claire ou sombre)
+ *     - `tabular-nums` pour alignement vertical si année 4 chiffres
+ *     - `aria-hidden="true"` car l'année est aussi annonçable via la fiche
+ *       détail (évite le doublon SR avec le nom du jeu déjà annoncé)
+ *   - Pas de badge si `year === undefined/null` (graceful — pas de "—")
+ * USAGE : `StudioGamesDecadeBlock` qui rend les décennies de jeux d'un
+ *   studio en mode grille.
+ * DEPS : `GameImage` (composant racine), `Link` react-router.
+ */
 export function StudioGameCardGrid({
   slug,
   name,

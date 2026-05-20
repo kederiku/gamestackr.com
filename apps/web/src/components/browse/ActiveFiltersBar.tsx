@@ -19,11 +19,19 @@ interface ActivePill {
   onRemove: () => void;
 }
 
-/** Affiche les filtres actuellement appliqués sous forme de pills cliquables.
- *  Click × → retrait LIVE de l'item correspondant (≠ drawer qui bufferise).
+/**
+ * Pills des filtres actuellement appliqués — clic × retire l'item en live.
  *
- *  Cette barre est rendue au-dessus de la grille de résultats. Elle remplace
- *  l'ancien chip "Franchise: X" individuel et ajoute les autres catégories. */
+ * WHY : signal visuel agrégé des filtres actifs au-dessus de la grille
+ *   Browse. Retrait individuel (click pill) ou global ("Tout effacer").
+ *   Live (pas de buffer comme un drawer "Appliquer").
+ * STRUCTURE : pour chaque filtre actif → 1 pill `[Catégorie] Valeur ×` →
+ *   `onClick` appelle `filters.removeOne(...)` → la query se re-fetch.
+ * DEPS :
+ *   - Props : `filters` (ReturnType de `useBrowseFilters`)
+ *   - Queries résolutoires de noms : `useGenres`, `useTags`, `usePlatforms`,
+ *     `useFranchises`, `useCompanies` (cache long, partagé avec la sidebar)
+ */
 export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
   const { applied } = filters;
 

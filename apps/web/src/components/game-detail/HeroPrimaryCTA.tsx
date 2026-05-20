@@ -8,24 +8,22 @@ interface HeroPrimaryCTAProps {
   game: GameDetail;
 }
 
-/** Bloc CTA du hero : 1 bouton primaire gradient violet/bleu + éventuellement
- * un bouton ghost secondaire à côté.
+/**
+ * CTA du hero — bouton primaire dynamique selon la valeur produit + ghost secondaire.
  *
- * Primaire : dynamique selon la valeur produit de la fiche.
- *   1. COLLECTION → "Explorer les N jeux"
- *   2. Let's Play présentes → "Voir les Let's Play" (valeur principale du produit)
- *   3. Pas de Let's Play, franchise existe → "Découvrir la franchise"
- *   4. Pas de franchise, releases existent → "Voir les versions"
- *   (Si rien → pas de CTA, la fiche reste navigable via la section nav.)
- *
- * Secondaire (ghost) : "Découvrir la franchise" si une franchise existe ET
- * que le primaire ne pointe pas déjà dessus. Permet de garder une porte
- * d'exploration éditoriale ouverte même quand le primaire est sur Let's Play.
- *
- * Actions :
- * - "in-page" (playlists/games/versions) : sync URL `?tab=<id>` + smooth-scroll
- *   vers l'ancre, la nav scroll-spy reprend la main ensuite.
- * - "out-page" (franchise) : navigate vers la page hub `/franchises/<slug>`.
+ * WHY : adapte le CTA au type de fiche pour pousser la valeur principale :
+ *   COLLECTION → "Explorer les N jeux", sinon Let's Play présent → "Voir
+ *   les Let's Play", sinon franchise → "Découvrir la franchise", sinon
+ *   versions. Ghost secondaire "Découvrir la franchise" si franchise existe
+ *   ET primaire ne pointe pas déjà dessus.
+ * STRUCTURE :
+ *   - `pickPrimaryCta()` : règles de priorité
+ *   - `pickSecondaryCta()` : franchise si non-duplicate
+ *   - Actions : "scroll-to-section" (URL sync `?tab=` + smooth scroll) ou
+ *     "navigate" (out-page vers franchise hub)
+ *   - subLabel discret sous le CTA pour contextualiser ("par des creators
+ *     YouTube" sous "Voir les Let's Play")
+ * DEPS : `useNavigate`, `useSearchParams`, types `GameDetail`.
  */
 export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
   const navigate = useNavigate();

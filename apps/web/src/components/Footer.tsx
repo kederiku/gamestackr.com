@@ -18,6 +18,30 @@ const TAXONOMY_INDEX_LINKS = [
   { to: "/age-ratings", label: "Classifications" },
 ] as const;
 
+/**
+ * Footer global du site — rendu par `AppLayout` sur toutes les routes.
+ *
+ * WHY : double objectif :
+ *   1. **Maillage SEO interne dense** : liens vers les 6 index taxonomies
+ *      (`/genres`, `/franchises`, `/tags`, `/studios`, `/platforms`,
+ *      `/age-ratings`) + nav principale. Présent sur CHAQUE page → les
+ *      bots suivent ces liens depuis n'importe quelle URL et découvrent
+ *      tout le maillage interne. Effet sitemap.xml gratuit et toujours
+ *      à jour (vs sitemap statique qu'il faudrait régénérer).
+ *   2. **Signature brand** : copyright + wordmark stylé "fait avec
+ *      [passion gradient] pour les joueurs" — ton produit.
+ * STRUCTURE :
+ *   - Liseré gradient top subtil (signal "fin de page" sans dominer)
+ *   - Grille lg:grid-cols-12 :
+ *     - lg:col-span-5 : logo + nom Gamestackr (gradient sur "Stackr") +
+ *       baseline en text-muted
+ *     - lg:col-span-3 : nav "Navigation" (depuis const `NAV_LINKS`)
+ *     - lg:col-span-4 : nav "Catégories" (depuis const `TAXONOMY_INDEX_LINKS`)
+ *   - Bottom bar : copyright `© ${currentYear}` + signature gradient
+ *   - Sous-composant interne `FooterLink` : hover underline gradient
+ *     accent (animation discrète qu'on n'utilise nulle part ailleurs)
+ * DEPS : `Link` react-router, constantes statiques en haut du fichier.
+ */
 export function Footer() {
   return (
     <footer className="mt-20 border-bg-divider/40 border-t bg-gradient-to-b from-bg to-bg-elevated/40">

@@ -22,15 +22,22 @@ interface CheckboxListSectionProps {
 
 const DEFAULT_PAGE_SIZE = 10;
 
-/** Section générique : champ de recherche + checkbox-list paginée.
- *  Powers Genre, Tag, Studio/Éditeur — tous les multi-select dont la donnée
- *  tient dans une liste pré-chargée (useGenres / useTags / useCompanies).
+/**
+ * Section générique du panneau de filtres — search + checkbox-list paginée.
  *
- *  - Recherche locale instantanée (icontains case-insensitive).
- *  - Tri alphabétique stable.
- *  - Quand search est actif, la pagination est bypassée (la recherche EST
- *    le filtre, double bouton inutile).
- *  - "Afficher plus (N)" incrémente par `pageSize` jusqu'à épuisement. */
+ * WHY : abstraction commune à Genre / Tag / Studio (multi-select dont la
+ *   donnée tient dans une liste pré-chargée). Plateforme a son propre
+ *   composant car groupée par constructeur (impossible à factoriser ici).
+ * STRUCTURE :
+ *   - `<FilterSection>` collapsible
+ *   - Input de recherche local (icontains case-insensitive)
+ *   - Liste triée alpha stable, paginée par batch (`pageSize`)
+ *   - Quand search est actif, pagination bypassée (search EST le filtre)
+ *   - Bouton "Afficher plus (N)" incrémente jusqu'à épuisement
+ *   - Sous-composant `CheckboxRow` : checkbox native sr-only + faux visuel
+ *     gradient (focus-visible via `peer` Tailwind)
+ * DEPS : `cn`, `FilterSection` (composant parent), props pures.
+ */
 export function CheckboxListSection({
   title,
   items,

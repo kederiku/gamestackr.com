@@ -20,10 +20,28 @@ const SIZE_CLASS: Record<Size, string> = {
   lg: "size-10",
 };
 
-/** Spinner circulaire commun à toutes les zones de chargement. Utilise la
- * couleur d'accent (border-accent-to) pour rester cohérent avec le brand.
- * Centralisé pour éviter de dupliquer la combinaison
- * `animate-spin rounded-full border-2 border-accent-to border-t-transparent`. */
+/**
+ * Spinner circulaire générique — animate-spin + border accent.
+ *
+ * WHY : centralisé pour éviter de dupliquer la combinaison de classes
+ *   `animate-spin rounded-full border-2 border-accent-to border-t-transparent`
+ *   à chaque endroit où on veut un indicateur de chargement. Garantit la
+ *   cohérence brand (border accent partout, pas de divergence couleur entre
+ *   composants) et l'a11y (role="status" + aria-label "Chargement" annoncés
+ *   par les screen readers — sans ça, l'utilisateur SR ne saurait pas que
+ *   quelque chose se passe).
+ * STRUCTURE :
+ *   - 3 tailles preset alignées sur les contextes d'usage :
+ *     - `sm` (24px) : inline section, pagination next page
+ *     - `md` (32px) : bouton, état neutre
+ *     - `lg` (40px) : full-page loading (route loading initial)
+ *   - `fullHeight` ajoute un wrapper `flex min-h-[60vh] items-center justify-center`
+ *     pour centrer verticalement (évite de dupliquer le wrapper dans les routes)
+ *   - `label` paramétrable (default "Chargement") — utile pour annoncer
+ *     le contexte spécifique ("Chargement des playlists...")
+ * USAGE : `{isLoading ? <LoadingSpinner size="lg" fullHeight /> : null}`.
+ * DEPS : `cn` (clsx + tailwind-merge).
+ */
 export function LoadingSpinner({
   size = "md",
   className,

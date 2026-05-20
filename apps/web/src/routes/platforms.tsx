@@ -21,11 +21,18 @@ interface ManufacturerGroup {
 }
 
 /**
- * Page d'index des plateformes, groupées par constructeur (Sony, Microsoft,
- * Nintendo…). Layout différent des autres index taxonomies : le tri purement
- * alphabétique d'une liste de consoles n'a pas de sens — l'utilisateur cherche
- * "les consoles Sony" plutôt qu'"une console qui commence par P". Donc on
- * regroupe par fabricant + tri par release_year DESC dans chaque groupe.
+ * Page d'index des plateformes — groupées par constructeur.
+ *
+ * WHY : layout custom plutôt qu'A-Z plat. L'utilisateur cherche "les
+ *   consoles Sony" plutôt qu'"une console qui commence par P" — donc on
+ *   bucket par fabricant, et chaque bucket trié release_year DESC.
+ *   Bucket "Autres" (PC, mobiles génériques sans manufacturer) en fin.
+ * STRUCTURE :
+ *   - StructuredData : CollectionPage + ItemList + BreadcrumbList JSON-LD
+ *   - Header (h1 + count + nb constructeurs)
+ *   - Sections par groupe constructeur (titre clickable si Company connue,
+ *     maillage SEO vers `/studios/<slug>`) + grille de PlatformCard
+ * DEPS : `usePlatforms()` (TanStack Query, cache long).
  */
 export default function PlatformsIndexRoute() {
   const { data: platforms, isLoading, isError } = usePlatforms();

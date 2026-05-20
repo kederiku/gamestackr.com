@@ -1,52 +1,15 @@
 import type { components } from "@gamestackr/api-types";
-import {
-  BookOpen,
-  Database,
-  ExternalLink,
-  Gamepad2,
-  Globe,
-  ShoppingBag,
-} from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
 import { Chip } from "@/components/Chip";
 import { type AlternativeName, groupAlternativeNames } from "@/lib/alternative-names";
 import { cn } from "@/lib/cn";
+import { EXTERNAL_LINK_ICONS, EXTERNAL_LINK_LABELS } from "./externalLinks";
 import { MetaBadges } from "./MetaBadges";
 
 type GameDetail = components["schemas"]["GameDetail"];
 type PlatformMini = components["schemas"]["PlatformMini"];
-type ExternalLinkKind = components["schemas"]["GameExternalLinkKindEnum"];
-
-/** Mapping kind → libellé court affiché à l'utilisateur. */
-const EXTERNAL_LINK_LABELS: Record<ExternalLinkKind, string> = {
-  STEAM: "Steam",
-  EPIC: "Epic Games",
-  GOG: "GOG",
-  NINTENDO: "Nintendo eShop",
-  PLAYSTATION: "PlayStation Store",
-  XBOX: "Xbox / Microsoft Store",
-  WIKIPEDIA: "Wikipédia",
-  IGDB: "IGDB",
-  OFFICIAL: "Site officiel",
-  OTHER: "Lien externe",
-};
-
-/** Mapping kind → icône lucide. Les boutiques partagent un `ShoppingBag`
- *  générique (lucide n'a pas de logo brand). On garde des icônes
- *  spécifiques pour les ressources éditoriales (Wikipedia, IGDB, official). */
-const EXTERNAL_LINK_ICONS: Record<ExternalLinkKind, typeof ExternalLink> = {
-  STEAM: ShoppingBag,
-  EPIC: ShoppingBag,
-  GOG: ShoppingBag,
-  NINTENDO: Gamepad2,
-  PLAYSTATION: Gamepad2,
-  XBOX: Gamepad2,
-  WIKIPEDIA: BookOpen,
-  IGDB: Database,
-  OFFICIAL: Globe,
-  OTHER: ExternalLink,
-};
 
 interface GameMetaSidebarProps {
   game: GameDetail;
@@ -63,16 +26,24 @@ const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
   year: "numeric",
 });
 
-/** Sidebar "facts panel" de la fiche jeu, type Letterboxd/IMDb. Definition
- * list sémantique (`<dl>`) qui répond aux questions factuelles courantes
- * sans scroll, libère la section "Détails" qui contient le contenu éditorial
- * (tags, alt names, DLC).
+/**
+ * Sidebar "facts panel" de la fiche jeu (style Letterboxd/IMDb).
  *
- * Les sections vides sont entièrement omises (jamais "—" en placeholder).
- *
- * Le wrapper sticky / accordion est géré par le caller (route) — ce
- * composant ne rend QUE le `<dl>` content, ce qui le rend réutilisable
- * desktop sticky et mobile accordion.
+ * WHY : répond aux questions factuelles (date, studio, plateformes, scores…)
+ *   sans scroll, libère la section "Détails" pour le contenu éditorial.
+ *   Sections vides entièrement omises — jamais "—" en placeholder.
+ * STRUCTURE :
+ *   - Definition list sémantique (`<dl>`) — accessible, indexable
+ *   - Rows : date sortie, statut, catégorie, plateformes, studios,
+ *     éditeurs, score, classification, liens externes
+ *   - Le wrapper sticky / accordion est géré par le caller (route) —
+ *     ce composant rend uniquement le `<dl>`, donc réutilisable en
+ *     desktop sticky ET en mobile accordion
+ * DEPS :
+ *   - Props : `game` (GameDetail, contient toutes les méta nested)
+ *   - `groupAlternativeNames` (lib/) pour les noms alternatifs
+ *   - `MetaBadges` (sous-composant)
+ *   - `EXTERNAL_LINK_LABELS` / `_ICONS` (externalLinks.ts co-localisé)
  */
 export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
   const developers = useMemo(

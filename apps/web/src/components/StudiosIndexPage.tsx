@@ -25,23 +25,23 @@ const DESCRIPTION =
   "Triés par défaut alphabétiquement, avec en tête les plus prolifiques.";
 
 /**
- * Page d'index dédiée aux studios — remplace le rendu générique
- * `TaxonomyIndexPage` (juste des pills) par une vue riche :
+ * Page d'index des studios — vue éditoriale riche (vs taxonomies génériques).
  *
- * - **Hero** : titre + intro + compteur + champ de recherche client-side
- *   (instantané, déferred pour ne pas bloquer le rendu si la liste est grosse).
- * - **Top studios** : top 12 par `games_count`, en cards visuelles
- *   (logo dominant + nom + nb jeux + status).
- * - **Liste A-Z** : sections lettrées avec header sticky. Chaque studio en
- *   card horizontale fine (logo 40×40 + nom + meta : flag pays / année /
- *   nb jeux). Tout en HTML → maillage SEO complet, JSON-LD CollectionPage
- *   + ItemList préservés.
- *
- * Filtrage : la search bar masque visuellement les studios non-matchés mais
- * ne supprime pas leurs liens du DOM (pour préserver le maillage SEO côté
- * crawl initial). Les cards filtrées sont marquées `hidden` (display:none)
- * — Google les voit toujours dans le HTML, l'utilisateur ne voit que les
- * matches.
+ * WHY : remplace le rendu pills de `TaxonomyIndexPage` (utilisé par genres/
+ *   franchises/tags) par une vue plus riche, car les studios méritent leur
+ *   identité visuelle (logos, pays, années). Filtrage SEO-friendly : les
+ *   cards non-matchées sont `hidden` (display:none) mais restent dans le
+ *   DOM — Google les voit toujours pour le maillage interne.
+ * STRUCTURE :
+ *   - StructuredData : CollectionPage + ItemList JSON-LD
+ *   - Hero : h1 + intro + compteur + recherche client-side (deferred)
+ *   - Section "Top studios" (top 12 par games_count, cards visuelles)
+ *   - Section "Liste A-Z" : groupes lettrés (header sticky) + cards
+ *     horizontales fines (logo 40×40 + nom + meta pays/année/jeux)
+ *   - Empty state si zéro match du filtre search
+ * DEPS :
+ *   - Props : `items` (Company[]), `isLoading`, `isError` (depuis route)
+ *   - `useDeferredValue` (filter non-bloquant si liste >200 entries)
  */
 export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPageProps) {
   const canonicalUrl = `${SITE_URL}/studios`;

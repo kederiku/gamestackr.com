@@ -53,11 +53,22 @@ const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
 const SITE_URL = "https://gamestackr.com";
 
 /**
- * Page hub réutilisable pour les taxonomies (Genre, Franchise, Tag, Studio,
- * Platform). Sert :
- * - 1 page indexable par slug avec title/description/H1 spécifiques
- * - Breadcrumbs visibles + JSON-LD pour les Rich Results SERP
- * - JSON-LD CollectionPage liant les jeux du catalogue
+ * Page hub réutilisable — wrapper visuel partagé par tous les hubs taxonomies.
+ *
+ * WHY : 1 composant pour /genres/:slug, /franchises/:slug, /tags/:slug,
+ *   /platforms/:slug, /age-ratings/:slug. Chaque route fait sa cascade
+ *   d'appels (entity → games) puis délègue le rendu ici. Garantit cohérence
+ *   visuelle et SEO across toutes les taxonomies.
+ * STRUCTURE :
+ *   - StructuredData : CollectionPage + BreadcrumbList JSON-LD
+ *   - Breadcrumbs (Home → Index taxonomy → page courante)
+ *   - Header : h1 (name) + subtitle (count ou prop) + description optionnelle
+ *   - headerExtra slot (logo studio, drapeau plateforme, etc.)
+ *   - Grille `GameCardGrid` des jeux + EmptyState si zéro
+ * DEPS :
+ *   - Props : `slug`, `taxonomyKind`, `name`, `description`, `subtitle`,
+ *     `gamesCount`, `games`, `isLoading`, `isError`, `headerExtra` slot
+ *   - Sous-composants partagés : Breadcrumbs, EmptyState, GameCardGrid, etc.
  * - Le grid des jeux filtrés par cette taxonomy
  *
  * Le maillage interne est dense : chaque GameCard linke vers /games/<slug>,

@@ -1,3 +1,25 @@
+/**
+ * Store Zustand de la home — queue de rows éditoriales (tag/genre/franchise).
+ *
+ * WHY : la home affiche une longue liste de carousels filtrés. Génération
+ *   randomisée à chaque visite pour la diversité éditoriale (Netflix-like).
+ *   Store global plutôt que state local : la queue doit survivre aux re-renders
+ *   du HomeRoute et persister tant que la session vit (sinon scroll → re-shuffle
+ *   = nouveau ordre, perte de repère utilisateur).
+ * STRUCTURE :
+ *   - `rowOrder: HomeRow[] | null` — queue figée après `generate()`. `null`
+ *     pendant le loading initial (avant que tags + genres + franchises soient chargés).
+ *   - `visibleCount: number` — pagination interne (infinite scroll côté UI).
+ *     Commence à `INITIAL_VISIBLE` (8), incrémente par `LOAD_MORE_INCREMENT` (4).
+ *   - `generate({tags, genres, franchises})` : filtre slug + count, shuffle
+ *     par type, dedup par titre (priorité genre > franchise > tag), shuffle final.
+ *   - `loadMore()` : avance `visibleCount` jusqu'à `rowOrder.length`.
+ *   - `reset()` : remet `rowOrder` à null (utile pour les tests).
+ * CAPS : 15 tags + 15 genres + 25 franchises = ~50 rows max après dedup —
+ *   dense mais pas exhaustif (chaque row = 1 fetch quand viewport-enter).
+ * DEPS : `shuffle` (lib/), API types via `NamedSlugged` interface locale.
+ */
+
 import { create } from "zustand";
 import { shuffle } from "@/lib/shuffle";
 

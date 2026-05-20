@@ -18,17 +18,18 @@ interface MobileBottomBarProps {
  *  ouvrir les filtres → la bottom bar prend le relais. */
 const SHOW_AFTER_SCROLL_PX = 240;
 
-/** Bottom sticky bar visible sur mobile (md:hidden) après ~240px de scroll.
- * Offre 2 informations / actions essentielles toujours accessibles : le
- * compteur de résultats courant et un bouton pour ouvrir le FilterSheet.
+/**
+ * Sticky bar bottom mobile — compteur + bouton Filtres, visible après scroll.
  *
- * Pattern emprunté à Booking / Doordash / Etsy — sur les pages de résultats
- * longs, on évite de forcer le user à scroller jusqu'en haut pour ajuster
- * ses filtres.
- *
- * Visibilité : suit `window.scrollY` (passive listener). Apparition via
- * AnimatePresence motion.div slide-up depuis le bas. `useReducedMotion`
- * respecté → apparition sans slide.
+ * WHY : pattern Booking / Doordash / Etsy — sur les pages de résultats
+ *   longs, on évite de forcer le user à scroller jusqu'en haut pour ajuster
+ *   ses filtres. Apparaît après `SHOW_AFTER_SCROLL_PX` (~240px), masqué md+.
+ * STRUCTURE : `AnimatePresence` slide-up depuis le bas (respecte reduced-
+ *   motion), backdrop-blur cohérent avec les autres sticky bars,
+ *   safe-area-inset-bottom pour respecter notches/home-indicators iOS.
+ * DEPS :
+ *   - Props : `count`, `hasMore`, `onOpenFilters` (passé depuis browse.tsx)
+ *   - framer-motion (AnimatePresence + useReducedMotion)
  */
 export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomBarProps) {
   const reduceMotion = useReducedMotion();

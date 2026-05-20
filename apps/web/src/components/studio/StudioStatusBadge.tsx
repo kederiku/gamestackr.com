@@ -52,6 +52,32 @@ const STATUS_STYLES: Record<Status, { label: string; classes: string }> = {
   },
 };
 
+/**
+ * Badge coloré du statut d'un studio — 5 valeurs alignées sur l'enum backend Company.
+ *
+ * WHY : signal visuel rapide et sémantique du statut. Un utilisateur scanne
+ *   une fiche studio et capte en 0.5s si le studio est encore en activité
+ *   ("Actif" vert) ou disparu ("Disparu" rouge atténué). Couleurs choisies
+ *   selon sémantique universelle :
+ *   - **ACTIVE** : vert emerald — signal positif "ça tourne"
+ *   - **ACQUIRED** : violet accent — filiale d'un groupe (toujours opérationnel)
+ *   - **MERGED** : ambre — fusionné, plus indépendant (transition / changement)
+ *   - **CLOSED** : gris zinc — neutre, fin propre
+ *   - **DEFUNCT** : rouge atténué — disparu, sans repreneur connu
+ *   Tokens light/dark explicites pour passer le contrast AA (4.5:1+) dans
+ *   les deux modes : light = bg-50 + text-800 + ring-200, dark = bg-500/10
+ *   + text-300 + ring-500/25. Tests manuels avec Axe DevTools sur les 5.
+ *   A11y : `role="img"` + `aria-label="Statut : X"` pour les SR (les
+ *   couleurs ne sont pas annonçables, le texte du badge n'est pas suffisant
+ *   sans contexte sémantique).
+ * STRUCTURE :
+ *   - Mapping `STATUS_STYLES: Record<Status, {label, classes}>` exhaustif
+ *   - Render `<span>` avec aria-label, classes mergées via `cn()`
+ *   - Pill rounded-full uppercase tracking-wider (style "badge" universel)
+ * USAGE : `<StudioStatusBadge status={company.status} />` (StudioHero,
+ *   StudioFamily cards, etc.).
+ * DEPS : `cn` uniquement, pas d'icône (le label texte suffit).
+ */
 export function StudioStatusBadge({ status, className }: StudioStatusBadgeProps) {
   const style = STATUS_STYLES[status];
   return (

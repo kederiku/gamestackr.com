@@ -9,14 +9,23 @@ interface CreatorHeroProps {
   creator: Creator;
 }
 
-/** Hero "profile" du créateur : avatar à gauche, infos à droite (mobile :
- * empilé centré). Pattern Letterboxd "Director" — sobre, métadonnées
- * lisibles, CTA YouTube discret.
+/**
+ * Hero profil créateur — avatar + nom + 4 stats + CTA YouTube.
  *
- * Les 4 stats viennent du `CreatorSerializer` annoté (cf. backend
- * `CreatorViewSet.get_queryset`). Quand `null` (cas du nested dans
- * PlaylistSerializer ou aucune playlist visible), on n'affiche pas la
- * meta line — pas de fallback inventé. */
+ * WHY : pattern Letterboxd "Director" — sobre, métadonnées lisibles, CTA
+ *   YouTube discret. 4 stats annotées par le `CreatorSerializer` backend
+ *   (cf. `CreatorViewSet.get_queryset`). Si `null` (nested ou pas de
+ *   playlist visible), pas de fallback inventé — la meta-line s'efface.
+ * STRUCTURE :
+ *   - Layout : avatar 120px à gauche + bloc texte (mobile centered, desktop
+ *     align-left, même rythme vertical via `flex gap`)
+ *   - Eyebrow "Creator" + h1 nom + meta-line stats + CTA YouTube
+ *   - Sous-composant interne `CreatorMetaLine`
+ * DEPS :
+ *   - Props : `creator` (API Creator)
+ *   - `formatDurationLong` (lib/duration)
+ *   - `CreatorAvatar` (composant frère)
+ */
 export function CreatorHero({ creator }: CreatorHeroProps) {
   const hasStats =
     creator.playlists_count != null &&

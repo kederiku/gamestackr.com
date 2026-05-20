@@ -4,6 +4,22 @@ import { BackToTop } from "@/components/BackToTop";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 
+/**
+ * Layout racine de l'app — chrome global appliqué à toutes les routes (sauf /login).
+ *
+ * WHY : héberge le Header + Footer + Toaster + BackToTop sticky et la
+ *   restauration de scroll React Router. Permet aussi le fade-in CSS pur
+ *   sur chaque navigation (pas Framer Motion — Framer casse le glassmorphism
+ *   des sticky bars internes via stacking/backdrop-root).
+ * STRUCTURE :
+ *   - ScrollRestoration (scroll-to-top forward, restore back/forward)
+ *   - Header (sticky top)
+ *   - <main> avec <Outlet> wrappé dans un div keyé par pathname (fade-in)
+ *   - Footer
+ *   - BackToTop (sticky fab)
+ *   - Toaster sonner (bottom-right, theme dark)
+ * DEPS : aucune query — pur shell. Les routes consomment leurs propres data.
+ */
 export default function AppLayout() {
   const location = useLocation();
   return (

@@ -6,11 +6,26 @@ interface StudioStatBannerProps {
   company: CompanyDetail;
 }
 
-/** Banner compact de stats sous le hero : N jeux · M développés ·
- *  K édités · X events historiques. Donne un signal de richesse
- *  immédiat à l'arrivée sur la fiche. <dl> sémantique pour l'a11y
- *  (terme/définition), tabular-nums pour l'alignement. Rendu uniquement
- *  si au moins une stat est > 0 (sinon section silencieuse).
+/**
+ * Banner compact de stats studio sous le hero — `N jeux · M développés · …`.
+ *
+ * WHY : signal de richesse immédiat à l'arrivée sur la fiche studio. Sans
+ *   ce banner, l'utilisateur doit scroller pour saisir l'ampleur du studio
+ *   (FromSoftware ~30 jeux, Nintendo 200+, indé ~5). Compact (1 ligne)
+ *   pour ne pas dominer le hero. `<dl>` sémantique (term/definition) pour
+ *   l'a11y — le SR annonce "jeux : 47, développés : 30, édités : 12, events : 8".
+ *   `tabular-nums` pour l'alignement vertical des chiffres si la layout
+ *   wrap sur petit écran. Graceful empty : si TOUTES les stats sont à 0
+ *   (cas extrême — studio référencé mais aucun jeu encore seedé), la
+ *   section ne se rend pas (return null).
+ * STRUCTURE :
+ *   - Array `stats[]` filtré sur count > 0 (les zéros sont silencieux)
+ *   - Rendu en `<dl>` flex wrap avec séparateurs `·` aria-hidden
+ *   - Chaque stat = `<dt class="sr-only">label</dt><dd>{count} {label}</dd>`
+ *     (le `<dt>` est pour les SR, l'utilisateur voyant le voit comme inline)
+ *   - Counts venant des annotations backend `CompanyDetail.games_count`,
+ *     `developed_count`, `published_count`, et longueur de `events[]`
+ * DEPS : props `company` (CompanyDetail).
  */
 export function StudioStatBanner({ company }: StudioStatBannerProps) {
   const eventsCount = company.events?.length ?? 0;

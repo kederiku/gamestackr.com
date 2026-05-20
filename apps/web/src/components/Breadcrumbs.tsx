@@ -16,21 +16,18 @@ interface BreadcrumbsProps {
 }
 
 /**
- * Fil d'Ariane visible (HTML), à coupler avec `<StructuredData>` JSON-LD pour
- * que Google le voit en double — les Rich Results SERP s'affichent quand les
- * deux signaux sont présents. Aussi un signal de maillage interne fort
- * (chaque crumb = un `<a>` indexable).
+ * Fil d'Ariane visible — à coupler avec `BreadcrumbList` JSON-LD côté caller.
  *
- * Le dernier item est rendu avec `aria-current="page"` et sans `<Link>`.
- *
- * UX :
- * - Conteneur "pill" frosted glass (bg-elevated semi-transparent + ring) qui
- *   délimite visuellement le breadcrumb du contenu autour. Évite l'effet
- *   "texte orphelin" sur les pages avec un hero juste en dessous.
- * - Le 1er crumb pointant sur "/" reçoit une icône Maison (compact + iconique).
- * - Hover : underline avec offset.
- * - Truncation par item (max-w-[220px]) : un nom de franchise long ne casse
- *   pas le layout responsive.
+ * WHY : Rich Results SERP s'affichent quand les deux signaux (HTML + JSON-LD)
+ *   sont présents. Aussi maillage interne fort (chaque crumb = un `<a>`
+ *   indexable). Le dernier item porte `aria-current="page"` (pas de `<Link>`).
+ * STRUCTURE :
+ *   - Conteneur pill frosted glass (bg-elevated/50 + ring + backdrop-blur)
+ *     qui délimite visuellement le breadcrumb du hero en dessous
+ *   - Icône Maison sur le 1er crumb si path = "/"
+ *   - Chevron séparateur entre items (`aria-hidden`)
+ *   - Truncation par item (max-w-[220px]) pour les longs noms de franchise
+ * DEPS : `react-router` Link uniquement.
  */
 export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
   if (items.length === 0) return null;

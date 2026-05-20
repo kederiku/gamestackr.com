@@ -14,16 +14,18 @@ interface MobileMetaAccordionProps {
 
 const STORAGE_KEY = "gamestackr.game-detail.meta-expanded";
 
-/** Wrapper accordion mobile autour de `GameMetaSidebar`. Placé entre le bloc
- * titre/description du hero et la nav de sections.
+/**
+ * Accordion mobile autour de `GameMetaSidebar` — préserve le fold mobile.
  *
- * Fermé par défaut (le fold mobile est précieux ; l'utilisateur curieux
- * l'ouvre, et son choix persiste pour les fiches suivantes via localStorage).
- * Animé via Framer Motion height.
- *
- * Pourquoi ce composant uniquement mobile : sur desktop la sidebar est
- * sticky à droite (toujours visible). Sur mobile elle s'empilerait verticale
- * et écraserait le fold — d'où l'accordion. */
+ * WHY : sur desktop la sidebar méta est sticky à droite (toujours visible).
+ *   Sur mobile elle s'empilerait verticale et écraserait le fold. D'où
+ *   l'accordion fermé par défaut. Le `teaser` (ex: "2015 · CD Projekt ·
+ *   5 plateformes") signale ce qu'il y a derrière. Choix d'ouverture
+ *   persisté en localStorage (l'utilisateur curieux reste curieux).
+ * STRUCTURE : button toggle (aria-expanded + aria-controls) + AnimatePresence
+ *   sur la div content (height auto + opacity, skip si reduced-motion).
+ * DEPS : framer-motion, props `children` + `teaser`.
+ */
 export function MobileMetaAccordion({ children, teaser }: MobileMetaAccordionProps) {
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState<boolean>(() => {

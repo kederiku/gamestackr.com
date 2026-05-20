@@ -8,14 +8,22 @@ interface StudioLogoEvolutionProps {
   company: CompanyDetail;
 }
 
-/** Frise horizontale chronologique des versions de logo d'un studio.
+/**
+ * Frise chronologique des versions de logo d'un studio.
  *
- *  Rendu uniquement si au moins une entrée dans `logo_history` ET/OU un
- *  `logo_url` courant. Pattern : `<ol>` horizontal scrollable mobile,
- *  grille à partir de `sm`. Chaque cellule : thumbnail 80×80 + range
- *  d'années. Le logo courant (Company.logo) apparaît en bout de liste
- *  avec un label "Actuel". Anim stagger 50ms cascade (reduced-motion
- *  aware). */
+ * WHY : feature éditoriale enrichie. Permet de visualiser l'évolution de
+ *   l'identité visuelle d'un studio (utile pour les studios anciens :
+ *   Nintendo 1889 → 2024). Logo actuel toujours en bout de liste avec
+ *   label "Actuel" et ring accent. Rendu uniquement si au moins une
+ *   entrée `logo_history` OU `logo_url` courant.
+ * STRUCTURE :
+ *   - `<ol>` horizontal scrollable mobile (snap-x), grid wrap desktop
+ *   - Chaque cellule : thumbnail 80×80 + range années (format
+ *     "1994–2002" / "Depuis 1994" / "Avant 2002" / "—")
+ *   - Anim stagger 50ms cascade (cap 400ms), reduced-motion aware
+ *   - Sous-composant interne `LogoCell`
+ * DEPS : props `company` (CompanyDetail), framer-motion.
+ */
 export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
   const reduceMotion = useReducedMotion();
 

@@ -20,6 +20,23 @@ interface PlaylistAccordionProps {
   variant?: "creator" | "game";
 }
 
+/**
+ * Carte playlist repliable — header avec visuel + meta, vidéos au déploiement.
+ *
+ * WHY : composant partagé entre fiche jeu (variant "creator" → avatar/nom
+ *   créateur) et fiche créateur (variant "game" → cover/nom du jeu). Header
+ *   toujours visible, vidéos chargées dans le DOM dès le mount mais
+ *   collapse via height auto + AnimatePresence (anim douce open/close).
+ * STRUCTURE :
+ *   - Wrapper section avec liseré gradient gauche quand open
+ *   - Header : visuel cliquable (lien vers jeu/créateur) + titre + meta button
+ *   - Bouton toggle (aria-expanded) avec chevron rotatif
+ *   - Content : `VideoStackedList`, anim height/opacity (skip si reduced-motion)
+ * DEPS :
+ *   - Props : `playlist` (Playlist API), `variant` ("creator" | "game")
+ *   - `formatDurationLong` (lib/duration)
+ *   - Sous-composants : `CreatorAvatar`, `GameImage`, `VideoStackedList`
+ */
 export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAccordionProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);

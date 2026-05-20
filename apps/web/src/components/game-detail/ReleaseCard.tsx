@@ -26,6 +26,26 @@ interface ReleaseCardProps {
   density?: ReleaseDensity;
 }
 
+/**
+ * Carte release individuelle dans `SectionVersions` — jaquette + meta.
+ *
+ * WHY : 1 release = 1 édition du jeu sur une plateforme (édition standard,
+ *   GOTY, collector, etc.). Card avec cover thumb cliquable (ouvre lightbox
+ *   sur toutes les covers de la release), édition (si non-standard),
+ *   statut, année, drapeau pays. Densité paramétrable pour les jeux à
+ *   beaucoup de releases (Skyrim, FFVII).
+ * STRUCTURE :
+ *   - Bouton cover thumb (front en priorité, ouvre `CoverLightbox`)
+ *   - Bloc texte : édition + status badge + meta-line (year + GeoBadge)
+ *   - EAN visible en mode "comfortable" uniquement
+ *   - Sous-composant `GeoBadge` : matching_group (NTSC-J / PAL) ou drapeaux
+ *     individuels (img Country.flag ou fallback emoji Unicode)
+ * DEPS :
+ *   - Props : `release`, `gameName`, `countriesByCode`, `onOpenLightbox`,
+ *     `density`
+ *   - `RELEASE_STATUS_*` (@gamestackr/constants), `countryFlagEmoji`
+ *   - `CoverLightbox` type `LightboxCover`
+ */
 export function ReleaseCard({
   release,
   gameName,

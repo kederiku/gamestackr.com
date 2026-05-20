@@ -7,8 +7,28 @@ interface SectionGamesProps {
   game: GameDetail;
 }
 
-/** Section "Jeux inclus" — rendue seulement pour les Game de catégorie
- * COLLECTION (la route filtre la section quand la liste est vide). */
+/**
+ * Section "Jeux inclus" de la fiche jeu — visible pour les Game COLLECTION.
+ *
+ * WHY : les compilations / bundles (ex: "The Witcher: Enhanced Edition
+ *   Collection", "Halo: Master Chief Collection", "Resident Evil Origins
+ *   Collection") agrègent plusieurs jeux que l'utilisateur doit pouvoir
+ *   explorer individuellement (chacun ayant ses Let's Play, ses méta, etc.).
+ *   La route `games.$slug.tsx` ajoute cette section UNIQUEMENT pour les
+ *   `game.category === "COLLECTION"` ET filtre quand `included_games` est
+ *   vide (ce composant retourne quand même `null` si vide — double safety).
+ *   Pour les COLLECTION, c'est typiquement la 1ère section dans l'ordre
+ *   des tabs (priorité "focus produit" — l'utilisateur explore le contenu
+ *   de la compilation avant tout).
+ * STRUCTURE :
+ *   - Phrase d'introduction "Cette compilation regroupe N jeux accessibles
+ *     individuellement" (text-muted, donne le contexte)
+ *   - Grille responsive 2-4 cols de `GameCardGrid`
+ *     (mobile: grid-cols-2, sm: grid-cols-3, lg: grid-cols-4)
+ *   - Pluralisation native FR (1 jeu accessible / N jeux accessibles)
+ * DEPS : props `game` (GameDetail), `GameCardGrid` (composant racine), pas
+ *   de query (les `included_games` sont déjà nested dans la GameDetail).
+ */
 export function SectionGames({ game }: SectionGamesProps) {
   const included = game.included_games ?? [];
   if (included.length === 0) return null;

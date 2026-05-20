@@ -13,6 +13,19 @@ interface GameCardProps {
   className?: string;
 }
 
+/**
+ * Carte de jeu compacte pour les carousels — avec prefetch au hover/focus.
+ *
+ * WHY : utilisée dans les rows home + carousels franchise. Le prefetch au
+ *   hover/focus charge la fiche jeu en cache avant que l'utilisateur clique
+ *   → navigation instantanée si le hover dure > ~100ms. Distinct de
+ *   `GameCardGrid` (browse) qui n'a pas de prefetch (50+ cards → flood).
+ * STRUCTURE : Link avec onMouseEnter/onFocus prefetch + GameImage portrait.
+ *   `group/card` nommé (vs `group` simple) pour éviter le bug carousel : si
+ *   le parent a aussi un `group`, le hover sur une card déclencherait des
+ *   effets dans tout le parent (ex: flèches du Carousel).
+ * DEPS : `usePrefetchGame` (api/queries), `GameImage`, `cn`.
+ */
 export function GameCard({ slug, name, assets, className }: GameCardProps) {
   const prefetch = usePrefetchGame();
   return (

@@ -64,9 +64,20 @@ function computeCanonical(custom: string | undefined): string {
 }
 
 /**
- * Met à jour `document.title`, les meta tags (description, Open Graph,
- * Twitter Card) et le `<link rel="canonical">` pour la page courante.
- * Restaure les valeurs par défaut au démontage.
+ * Met à jour `document.title` + meta tags SEO/Open Graph/Twitter au mount.
+ *
+ * WHY : SPA Vite client-side → pas de meta tags par défaut côté serveur,
+ *   ce hook injecte les balises dynamiquement pour chaque route. Crucial
+ *   pour le partage social (OG image apparaît dans Discord/Slack/FB previews)
+ *   et le SEO (description + canonical). Restaure les defaults au démontage
+ *   pour ne pas leak les métadonnées entre routes.
+ * STRUCTURE :
+ *   - Title : `<page> — Gamestackr` (suffix global)
+ *   - Description : passée ou fallback `DEFAULT_DESCRIPTION`
+ *   - Open Graph : og:title / og:description / og:type / og:url / og:image
+ *   - Twitter Card : `summary_large_image` si ogImage, sinon `summary`
+ *   - Canonical : URL strippée des params tracking (utm_*, fbclid, gclid, mc_*)
+ * DEPS : aucune lib externe, juste DOM API + `useEffect`.
  */
 export function useDocumentMeta({
   title,

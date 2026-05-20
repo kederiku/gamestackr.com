@@ -45,19 +45,23 @@ function loadDecadeState(key: string): Record<number, boolean> {
   }
 }
 
-/** Section orchestrateur des jeux d'un studio.
+/**
+ * Section orchestrateur des jeux d'un studio — par rôle (DEVELOPER / PUBLISHER).
  *
- *  Coordonne :
- *  - useCompanyGamesDecades → liste des décennies + counts par rôle
- *  - state local : sort, search debouncé, decadeFilter, viewMode,
- *    openMap (décennies dépliées)
- *  - render N StudioGamesDecadeBlock (chacun fetch lazy ses jeux)
- *  - persistance localStorage : viewMode (global) + openMap (par slug+role)
- *
- *  Logique d'ouverture par défaut :
- *  - Au mount : seule la décennie max (la plus récente) est ouverte
- *  - Si search non vide → toutes les décennies se déplient automatiquement
- *  - Si decadeFilter set → seule cette décennie est visible et ouverte
+ * WHY : agrège la toolbar (sort + recherche + view-mode + chips décennies)
+ *   et la liste de `StudioGamesDecadeBlock`. Une fiche studio peut avoir
+ *   2 instances de cette section : une pour les jeux développés, une pour
+ *   les jeux édités. Logique d'ouverture intelligente : décennie la plus
+ *   récente ouverte par défaut, search/filter forcent toutes à s'ouvrir.
+ * STRUCTURE :
+ *   - Header h2 "Développés par X" / "Édités par X" + count
+ *   - `StudioGamesToolbar` (sort + recherche debouncée + view-mode + chips)
+ *   - Liste de `StudioGamesDecadeBlock` (chaque block fetch lazy)
+ *   - localStorage : viewMode (global), openMap (par slug+role)
+ * DEPS :
+ *   - `useCompanyGamesDecades(slug)` (TanStack Query — counts par décennie)
+ *   - `useDebounced` (api-client)
+ *   - Sous-composants : `StudioGamesToolbar`, `StudioGamesDecadeBlock`
  */
 export function StudioGamesSection({
   slug,

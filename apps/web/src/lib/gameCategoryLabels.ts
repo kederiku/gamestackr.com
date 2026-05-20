@@ -2,14 +2,17 @@ import type { components } from "@gamestackr/api-types";
 
 type CategoryEnum = components["schemas"]["CategoryEnum"];
 
-/** Labels FR pour Game.category. Étend le mapping historiquement local
- *  à SectionDetails (DLC/Extension/Remake/Collection) avec `MAIN_GAME`
- *  → "Jeu" pour les contextes où les jeux principaux apparaissent
- *  taggés (ex: modal GlobalSearch qui mixe les catégories).
+/**
+ * Mapping FR de `Game.category` (enum backend).
  *
- *  Si l'API ajoute une nouvelle catégorie à l'enum, elle tombera sur
- *  la valeur brute (ex: "STANDALONE_EXPANSION") via le fallback du
- *  helper ci-dessous — pas de crash. */
+ * WHY : tagging contextuel pour distinguer DLC / extensions / remakes / etc.
+ *   dans les listings (résultats GlobalSearch, sections "DLC & extensions",
+ *   etc.). `MAIN_GAME` mappe à "Jeu" pour les contextes où on mixe toutes
+ *   les catégories (ex: GlobalSearch — sinon l'utilisateur ne sait pas que
+ *   c'est un jeu principal vs un DLC).
+ * EDGE : nouvelle catégorie ajoutée à l'enum (ex: "STANDALONE_EXPANSION") →
+ *   le helper `gameCategoryLabel` fallback sur la valeur brute, pas de crash.
+ */
 export const CATEGORY_LABELS_FR: Record<CategoryEnum, string> = {
   MAIN_GAME: "Jeu",
   DLC: "DLC",
@@ -18,8 +21,11 @@ export const CATEGORY_LABELS_FR: Record<CategoryEnum, string> = {
   COLLECTION: "Collection",
 };
 
-/** Helper avec fallback. Renvoie le label FR, sinon la valeur brute,
- *  sinon `""` si pas de category. */
+/**
+ * Helper safe pour `CATEGORY_LABELS_FR` — fallback gracieux sur valeur brute.
+ *
+ * USAGE : `gameCategoryLabel(game.category)` → "Jeu" / "DLC" / "" si null.
+ */
 export function gameCategoryLabel(category?: CategoryEnum | null): string {
   if (!category) return "";
   return CATEGORY_LABELS_FR[category] ?? category;

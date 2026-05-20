@@ -44,12 +44,26 @@ interface CreatorPlaylistsSectionProps {
   onLoadMore: () => void;
 }
 
-/** Section "Playlists" enrichie de la fiche créateur :
- *  - Tri serveur (Récents par défaut, A→Z par nom de jeu, Durée desc)
- *  - Filtre serveur par jeu, via un input autocomplete indexé sur tous
- *    les jeux du créateur (pas seulement ceux des pages chargées).
- *  - Banner "Filtré : {jeu} · N playlists" quand un filtre est actif.
- *  - Scroll infini via sentinel IntersectionObserver. */
+/**
+ * Section "Playlists" de la fiche créateur — sort + filtre + scroll infini.
+ *
+ * WHY : la section principale de la page créateur. Sort et filtre sont
+ *   server-driven (paramètres de la query) — l'autocomplete s'indexe sur
+ *   TOUS les jeux du créateur (endpoint dédié, pas seulement la page
+ *   courante de playlists). Composant contrôlé : l'état vit dans la route.
+ * STRUCTURE :
+ *   - Toolbar : sort segmented (Récents / A→Z / Durée) + input autocomplete
+ *     "Filtrer par jeu" + bouton clear filtre
+ *   - Banner "Filtré : {jeu} · N playlists" quand un filtre est actif
+ *   - Liste de `PlaylistAccordion` (1 par playlist)
+ *   - Sentinel IntersectionObserver (rootMargin 200px → pre-fetch fluide)
+ *   - Empty state si zéro résultat
+ * DEPS :
+ *   - Props : `playlists`, `uniqueGames`, `totalCount`, `sort`/`onSortChange`,
+ *     `gameFilter`/`onGameFilterChange`, `hasNextPage`, `isFetchingNextPage`,
+ *     `onLoadMore` (tout contrôlé depuis la route)
+ *   - Sous-composant : `PlaylistAccordion`
+ */
 export function CreatorPlaylistsSection({
   playlists,
   uniqueGames,

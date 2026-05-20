@@ -10,6 +10,31 @@ interface GameCardGridProps {
   assets?: Asset[];
 }
 
+/**
+ * Carte de jeu pour les grilles catalogue (browse, hubs taxonomies, fiches).
+ *
+ * WHY : version distincte de `GameCard` (utilisé dans les carousels home /
+ *   fiche jeu). Différences :
+ *   1. **Pas de prefetch au hover** : une grille browse peut afficher 50-200
+ *      cards. Si chacune prefetch au hover, scroller la grille flood le
+ *      réseau (50 requêtes au passage du curseur). Trade-off accepté : un
+ *      léger délai au clic vs un browse qui rame.
+ *   2. **Nom en line-clamp-2** (vs truncate dans `GameCard`) : la grille
+ *      browse a un layout plus aéré et l'info nom complet est cruciale en
+ *      mode discovery. Truncate cacherait souvent l'info la plus importante.
+ *   Utilisé par : `apps/web/src/routes/browse.tsx` (mode grille), tous les
+ *   `TaxonomyHubPage` (hubs taxonomies), `SectionGames` (jeux inclus dans une
+ *   Collection), `RecentlyViewedRow` (rang "Vous regardiez").
+ * STRUCTURE :
+ *   - `<Link>` react-router wrappant le tout (hover-lift CSS pur)
+ *   - Wrapper rounded-lg + ring accent au hover (cohérent avec GameCard pour
+ *     l'identité visuelle)
+ *   - `<GameImage>` portrait 2:3 (cover principale)
+ *   - Nom en line-clamp-2 sous l'image
+ *   - `group/card` nommé (évite cascade depuis un parent ayant `group` simple,
+ *     bug repéré sur Carousel et reproduit ici par précaution)
+ * DEPS : `GameImage` (composant frère), `Link` react-router, aucune query.
+ */
 export function GameCardGrid({ slug, name, assets }: GameCardGridProps) {
   return (
     <Link

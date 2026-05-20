@@ -21,14 +21,20 @@ interface PlatformGroup {
 const OTHER_KEY = "other";
 const OTHER_LABEL = "Autre";
 
-/** Liste à checkbox de plateformes, groupée par constructeur, triée par
- *  release_year DESC dans chaque groupe. Groupes constructeur classés
- *  alphabétiquement, "Autre" toujours en dernier.
+/**
+ * Section filtre plateformes — groupée par constructeur, year DESC.
  *
- *  Auto-fetch des plateformes — la section possède sa donnée et ne dépend
- *  pas du caller pour la lui passer (la logique de groupement par
- *  manufacturer la rendrait sinon impossible à factoriser dans
- *  CheckboxListSection). */
+ * WHY : variante spécialisée de `CheckboxListSection`. Layout différent
+ *   (groupes par manufacturer, ordre intra-groupe par release_year) → pas
+ *   factorisable dans la version générique. Auto-fetch ses propres données
+ *   pour rester self-contained (pas de prop `items`).
+ * STRUCTURE : `<FilterSection>` + boucle `groups[]` (manufacturer Sony /
+ *   Microsoft / Nintendo / …), bucket "Autre" en fin de liste. Tri
+ *   intra-groupe : year DESC + tiebreaker name ASC.
+ * DEPS :
+ *   - `usePlatforms()` (TanStack Query, cache long)
+ *   - `FilterSection`, `cn`
+ */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
   const { data: platforms } = usePlatforms();
 

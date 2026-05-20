@@ -30,9 +30,24 @@ interface StudioGamesDecadeBlockProps {
   viewMode: BrowseViewMode;
 }
 
-/** Block d'une décennie : header collapsible + lazy fetch des jeux de
- *  cette décennie quand isOpen vire à true. Sentinel IntersectionObserver
- *  pour la pagination interne. Rendu grid ou list selon viewMode. */
+/**
+ * Bloc d'une décennie — header collapsible + lazy fetch des jeux.
+ *
+ * WHY : pour les studios à long historique (Nintendo, EA, Square), grouper
+ *   les jeux par décennie + collapse rend la lecture digérable. Lazy fetch
+ *   (slug `undefined` si fermé → `enabled: false`) évite N requêtes au mount.
+ * STRUCTURE :
+ *   - Header button (aria-expanded, aria-controls) avec chevron rotatif
+ *   - AnimatePresence sur le content (height auto + opacity)
+ *   - Grille ou liste selon `viewMode` parent
+ *   - Sentinel IntersectionObserver interne pour la pagination DRF
+ *   - Loader pendant fetchNextPage + message "Faire défiler pour charger plus"
+ * DEPS :
+ *   - Props : `slug`, `role`, `decade`, `count`, `ordering`, `search`,
+ *     `isOpen`, `onToggle`, `viewMode`
+ *   - `useCompanyDevelopedGames` / `useCompanyPublishedGames` (TanStack)
+ *   - Sous-composants : `StudioGameCardGrid`, `GameCardList` (depuis browse/)
+ */
 export function StudioGamesDecadeBlock({
   slug,
   role,

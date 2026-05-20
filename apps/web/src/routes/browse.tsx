@@ -25,6 +25,29 @@ import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
 const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
 
+/**
+ * Page catalogue — grille filtrable de tous les jeux.
+ *
+ * WHY : point d'entrée principal pour explorer le catalogue avec filtres
+ *   (genre, plateforme, franchise, etc.) + tri + recherche. Filtres
+ *   persistés dans l'URL (deep-link friendly) via `useBrowseFilters`.
+ *   La recherche live a été déplacée dans `GlobalSearch` (Header) ; ici on
+ *   se concentre sur les filtres avancés.
+ * STRUCTURE :
+ *   - Header éditorial (h1 + sous-titre, scroll-away)
+ *   - Sticky bar : count + actions (SurpriseMe / ViewToggle / Filtres / Sort)
+ *     + pills filtres actifs sur row 2 (si présents)
+ *   - Layout 2 cols (desktop) : FilterSidebar permanente + grille
+ *   - "Vous regardiez" en tête de grille si historique vide de filtres
+ *   - GameCardGrid (mode grid) ou GameCardList (mode list) + sentinel infini
+ *   - FilterSheet (bottom sheet mobile) + MobileBottomBar (sticky)
+ * DEPS :
+ *   - `useBrowseFilters` (état URL + applied filters + setters)
+ *   - `useGamesInfinite(filters)` (TanStack Query infinite)
+ *   - `useRecentlyViewed` (historique localStorage)
+ *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
+ *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
+ */
 export default function BrowseRoute() {
   useDocumentMeta({
     title: "Catalogue",

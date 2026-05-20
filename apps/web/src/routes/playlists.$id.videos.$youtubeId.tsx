@@ -14,6 +14,20 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type Video = components["schemas"]["Video"];
 
+/**
+ * Page lecteur vidéo — embed YouTube + playlist sidebar.
+ *
+ * WHY : expérience "binge" — lecture séquentielle d'une playlist avec
+ *   header créateur/jeu et liste cliquable des autres vidéos. URL deep-
+ *   linkable (`/playlists/:id/videos/:youtubeId`). Switch de vidéo utilise
+ *   `navigate(..., { replace: true })` — pas de pollution de l'historique.
+ * STRUCTURE :
+ *   - StructuredData : VideoObject JSON-LD (rich snippet vidéo)
+ *   - Bouton retour
+ *   - Layout 2 cols : VideoEmbed (70%) + VideoStackedList sidebar (30%)
+ *   - Header sidebar : avatar créateur + jeu + total vidéos/durée
+ * DEPS : `usePlaylist(id)` (TanStack Query) + `useNavigate`.
+ */
 export default function VideoPlayerRoute() {
   const { id, youtubeId } = useParams<{ id: string; youtubeId: string }>();
   const navigate = useNavigate();

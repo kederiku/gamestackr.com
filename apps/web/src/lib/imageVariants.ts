@@ -3,11 +3,14 @@ import type { components } from "@gamestackr/api-types";
 type Asset = components["schemas"]["Asset"];
 
 /**
- * Construit l'attribut srcset pour un format donné à partir de `asset.variants`.
- * Format : "<url> <width>w, <url> <width>w, ..."
+ * Construit l'attribut `srcset` pour un format donné à partir d'`asset.variants`.
  *
- * Retourne `undefined` si le format n'a pas de variantes (image trop petite
- * pour bénéficier du redimensionnement, ou asset legacy non rétro-converti).
+ * WHY : le backend pré-génère des variantes responsive par format
+ *   (`{avif: {360: url, 720: url, 1080: url}, webp: {...}}`) lors de l'upload.
+ *   Le navigateur choisit la variante optimale selon DPI + viewport via
+ *   `sizes`. Retourne `undefined` si pas de variantes (asset legacy ou trop
+ *   petit pour bénéficier du redimensionnement).
+ * FORMAT SORTIE : `"<url> <width>w, <url> <width>w, ..."`.
  */
 export function buildVariantSrcset(
   asset: Pick<Asset, "variants">,
@@ -24,8 +27,13 @@ export function buildVariantSrcset(
 export type AspectRatio = "portrait" | "landscape" | "square";
 
 /**
- * `sizes` par défaut selon le contexte d'affichage. Cohérent avec les
- * dimensions visées dans l'app (cartes de jeu, hero, icônes).
+ * Attribut `sizes` par défaut selon l'aspect ratio — calé sur les layouts réels.
+ *
+ * WHY : `sizes` indique au navigateur la largeur réelle à laquelle l'image
+ *   sera rendue (vs la taille naturelle de l'asset). Sans `sizes` correct,
+ *   le navigateur télécharge une variante trop grande → bande passante
+ *   gâchée. Valeurs alignées sur les grilles browse (`grid-cols-2` mobile →
+ *   `lg:grid-cols-5` desktop).
  */
 export const DEFAULT_SIZES: Record<AspectRatio, string> = {
   portrait: "(min-width: 1024px) 240px, (min-width: 640px) 200px, 50vw",

@@ -38,14 +38,33 @@ const KIND_DESCRIPTIONS: Record<TaxonomyIndexPageProps["taxonomyKind"], string> 
 const SITE_URL = "https://gamestackr.com";
 
 /**
- * Page d'index pour une taxonomy : liste alphabétiquement TOUTES les entrées
- * cliquables, chaque entrée linkant vers sa page hub `/<taxonomy>/<slug>`.
+ * Page d'index générique pour une taxonomie — wrapper pills alpha plat.
  *
- * Sert deux objectifs :
- * - **UX** : les power users peuvent découvrir les genres / franchises sans
- *   passer par une fiche jeu.
- * - **SEO maillage** : 1 page indexable qui linke vers ~50-500 hub pages →
- *   Google découvre toute la taxonomy en 1 click depuis l'index.
+ * WHY : composant partagé par les routes `/genres`, `/franchises`, `/tags`.
+ *   Ces 3 taxonomies ont la même UX (alphabétique plat) car elles ont peu
+ *   de méta visuelle (pas de logo comme un studio, pas de hiérarchie comme
+ *   les plateformes). Couvre 2 objectifs distincts :
+ *   1. **UX power user** : découverte directe d'un genre/franchise/tag sans
+ *      passer par une fiche jeu (raccourci pour les utilisateurs qui savent
+ *      déjà ce qu'ils cherchent).
+ *   2. **Maillage SEO** : 1 page indexable qui linke vers ~50-500 hub pages
+ *      (`/genres/rpg`, `/franchises/the-witcher`, etc.). Google découvre
+ *      toute la taxonomy en 1 click depuis l'index.
+ *   3 taxonomies ont leur propre layout custom car alpha plat ne suffit pas :
+ *     - `/studios` → `StudiosIndexPage` (top + A-Z avec logos)
+ *     - `/platforms` → layout par constructeur (Sony, MS, Nintendo)
+ *     - `/age-ratings` → layout par organisme (PEGI, ESRB, USK)
+ * STRUCTURE :
+ *   - StructuredData : CollectionPage + ItemList JSON-LD (rich results)
+ *   - Breadcrumbs (Home → index)
+ *   - Header h1 + description (libellés mappés par `KIND_*` constants)
+ *   - Grille de pills cliquables (`<Link>` vers `/{kind}/{slug}`)
+ *   - States : `LoadingSpinner` pendant load, `EmptyState` si erreur ou vide
+ * DEPS :
+ *   - Props : `taxonomyKind` ("genres" | "franchises" | "tags" | "studios"),
+ *     `items`, `isLoading`, `isError`
+ *   - Sous-composants : Breadcrumbs, EmptyState, LoadingSpinner, StructuredData
+ *   - `useDocumentMeta` pour title + description SEO
  */
 export function TaxonomyIndexPage({
   taxonomyKind,

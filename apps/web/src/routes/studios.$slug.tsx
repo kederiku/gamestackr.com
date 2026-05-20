@@ -16,15 +16,26 @@ import { StudioTimeline } from "@/components/studio/StudioTimeline";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
-/** /studios/<slug> est l'URL publique. Backend appelle ça `Company` (modèle
- * unique pour développeurs ET éditeurs), mais "studio" parle plus aux users.
+/**
+ * Page studio (hub par slug) — fiche éditoriale d'un développeur/éditeur.
  *
- * Page éditoriale Wikipedia / Letterboxd-Director : hero (logo + pays +
- * dates + statut) → timeline d'événements → famille (parent + filiales) →
- * jeux développés + édités (sections distinctes, scroll infini) → liens
- * externes. Pour les studios non-flagships (qui n'ont pas encore reçu
- * d'enrichissement éditorial), les sections vides ne se rendent pas —
- * la page tombe gracieusement sur "hero minimal + liste de jeux". */
+ * WHY : `/studios/<slug>` est l'URL publique. Backend l'appelle `Company`
+ *   (modèle unique dev + publisher), mais "studio" parle plus aux users.
+ *   Page éditoriale Wikipedia / Letterboxd-Director — graceful empty :
+ *   pour les studios non-enrichis, les sections vides se retirent et la
+ *   page tombe sur "hero minimal + liste de jeux".
+ * STRUCTURE :
+ *   - StructuredData : Organization + BreadcrumbList JSON-LD
+ *   - StudioHero (logo + pays + dates + statut)
+ *   - StudioStatBanner (signal de richesse compact)
+ *   - Description courte (si présente)
+ *   - StudioLogoEvolution (frise des versions de logo)
+ *   - StudioTimeline (events, si présents)
+ *   - StudioFamily (parent + filiales, si présents)
+ *   - StudioGamesSection x2 (DEVELOPER + PUBLISHER, sections distinctes)
+ *   - StudioExternalLinks (si présents)
+ * DEPS : `useCompany(slug)` + `useReducedMotion`.
+ */
 export default function StudioHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: company, isLoading, isError } = useCompany(slug);

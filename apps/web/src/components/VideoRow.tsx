@@ -11,6 +11,26 @@ interface VideoRowProps {
   onClick?: () => void;
 }
 
+/**
+ * Ligne vidéo dans une liste — thumbnail + titre + sous-titre + durée.
+ *
+ * WHY : item de liste réutilisable. Utilisé dans deux contextes :
+ *   1. `VideoStackedList` dans le player sidebar (`/playlists/:id/videos/:y`)
+ *      — affiche la playlist complète avec la vidéo courante highlightée
+ *   2. Content déplié de `PlaylistAccordion` (fiche jeu et fiche créateur)
+ *      — affiche toutes les vidéos d'une playlist sous l'accordion header
+ *   Le contrat est identique : on clique → l'app navigue vers le player de
+ *   cette vidéo (ou switch in-place sur la route player).
+ * STRUCTURE :
+ *   - `<button>` (vraie cible cliquable, pas un div onClick — accessible)
+ *   - Thumbnail YouTube 120px aspect-video (fallback `i.ytimg.com/vi/.../hqdefault.jpg`
+ *     si `thumbnail_url` absent — l'URL existe toujours côté Google CDN)
+ *   - Bloc texte : titre semibold + subtitle muted (optionnel) + durée formatée
+ *   - Si `highlighted` : border-l-2 accent-to + bg-accent-muted/15 + icône Play
+ *     filled au lieu de chevron (signal visuel "vous êtes là")
+ * USAGE : `<VideoRow video={v} highlighted={v.youtube_id === currentId} onClick={...} />`.
+ * DEPS : `formatDuration` (lib/duration), `cn`, icônes Lucide.
+ */
 export function VideoRow({ video, highlighted = false, onClick }: VideoRowProps) {
   const thumbUrl =
     video.thumbnail_url || `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`;

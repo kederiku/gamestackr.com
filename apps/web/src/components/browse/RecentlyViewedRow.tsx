@@ -6,13 +6,19 @@ interface RecentlyViewedRowProps {
   items: readonly RecentlyViewedGame[];
 }
 
-/** Row "Vous regardiez" affichée en haut du Browse — uniquement si
- * l'utilisateur a un historique récent ET qu'aucun filtre n'est actif
- * (sinon ça pollue les résultats filtrés). Les jeux viennent du localStorage
- * (cf. useRecentlyViewed), pas d'appel API supplémentaire.
+/**
+ * Row "Vous regardiez" en haut du Browse — historique localStorage.
  *
- * Layout : header eyebrow + liste horizontale scrollable (pas une vraie
- * grille). 5-10 jeux max via le hook. */
+ * WHY : reprise rapide après une session précédente. Affiché uniquement si
+ *   l'utilisateur a un historique ET aucun filtre actif (sinon pollue les
+ *   résultats filtrés). Pas d'appel API — les jeux viennent du localStorage
+ *   (cf. `useRecentlyViewed`).
+ * STRUCTURE : header eyebrow "Vous regardiez" + grille responsive identique
+ *   à celle de Browse (anti-mismatch visuel), max 6 items.
+ * DEPS :
+ *   - Props : `items` (RecentlyViewedGame[] depuis le hook)
+ *   - Sous-composant : `GameCardGrid`
+ */
 export function RecentlyViewedRow({ items }: RecentlyViewedRowProps) {
   if (items.length === 0) return null;
   return (

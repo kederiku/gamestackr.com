@@ -25,11 +25,20 @@ const TYPE_LABELS: Record<string, string> = {
   COVER_DISC: "Disque",
 };
 
-/** Lightbox plein écran : zoom + navigation entre les covers d'une même release.
+/**
+ * Lightbox plein écran pour les covers d'une release — zoom + navigation.
  *
- * Implémentation volontairement simple (pas de pinch-to-zoom natif sur web,
- * juste un scale par double-click). Pour le zoom continu cross-device,
- * on remettrait `react-medium-image-zoom` ou similaire.
+ * WHY : affiche les multiples covers d'une release (recto, verso, étui,
+ *   disque) en grand format. Implémentation volontairement simple (zoom
+ *   par double-click, pas de pinch natif web). Patterns a11y complets
+ *   (focus trap, focus retour à l'élément déclencheur, Escape pour fermer).
+ * STRUCTURE :
+ *   - Portal vers document.body (au-dessus du chrome)
+ *   - Backdrop opaque + bouton close (data-lightbox-close)
+ *   - Image principale + scale au double-click
+ *   - Boutons prev/next si plusieurs covers + label du type (Recto/Verso/…)
+ *   - `previousActiveRef` capturé à l'ouverture, focus restauré au close
+ * DEPS : framer-motion (AnimatePresence), createPortal (react-dom).
  */
 export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: CoverLightboxProps) {
   const [index, setIndex] = useState(initialIndex);

@@ -17,13 +17,18 @@ interface OrganizationGroup {
 }
 
 /**
- * Page d'index des classifications d'âge, groupées par organisme (PEGI /
- * ESRB / USK / CERO). Layout custom plutôt qu'alpha plat : un utilisateur
- * cherche "les jeux PEGI 18" et veut voir tous les ratings PEGI ensemble,
- * pas un PEGI 12 entre un ESRB E10+ et un USK 6.
+ * Page d'index des classifications d'âge — groupées par organisme.
  *
- * Tri intra-bucket : par valeur numérique du code quand possible (PEGI 3 →
- * 7 → 12 → 16 → 18), sinon alpha (ESRB E, E10+, T, M, AO).
+ * WHY : layout custom plutôt qu'A-Z plat. Un utilisateur cherche "les jeux
+ *   PEGI 18" et veut voir tous les ratings PEGI ensemble, pas un PEGI 12
+ *   entre un ESRB E10+ et un USK 6. Tri intra-bucket : numérique quand
+ *   possible (PEGI 3 → 7 → 12 → 16 → 18), sinon alpha (ESRB E, E10+, T, M, AO).
+ * STRUCTURE :
+ *   - StructuredData : CollectionPage + ItemList + BreadcrumbList JSON-LD
+ *   - Header (h1 + count + nb organismes)
+ *   - Sections par organisme + grille de RatingCard (avec image PEGI/ESRB
+ *     officielle quand disponible)
+ * DEPS : `useAgeRatings()` (TanStack Query, cache long).
  */
 export default function AgeRatingsIndexRoute() {
   const { data: ratings, isLoading, isError } = useAgeRatings();

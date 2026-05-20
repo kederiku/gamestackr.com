@@ -13,6 +13,28 @@ interface EmptyStateProps {
   fullHeight?: boolean;
 }
 
+/**
+ * État vide générique — icône + titre + description + action optionnelle.
+ *
+ * WHY : pattern réutilisé dans tous les contextes "rien à montrer" :
+ *   - Browse sans résultat filtré (icône SearchX + bouton clear filtres)
+ *   - Fiche jeu introuvable (404 produit, icône PackageX)
+ *   - Catalogue vierge (icône PackageOpen)
+ *   - Section Let's Play vide (icône Film)
+ *   - Route /not-found (icône Compass)
+ *   Centralise le style — un dev qui ajoute une feature trouve d'emblée la
+ *   forme attendue et n'invente pas un nouvel empty state ad-hoc.
+ * STRUCTURE :
+ *   - Wrapper flex column centré (px-8 py-16)
+ *   - Cercle bg-bg-elevated 80px avec icône Lucide centrée (stroke 1.5)
+ *   - h3 titre semibold center
+ *   - Description optionnelle (text-text-muted, max-w-sm, center)
+ *   - Action optionnelle (slot CTA — typiquement un GradientButton ou Link)
+ *   - `fullHeight` ajoute `min-h-[60vh]` pour les routes loading/erreur qui
+ *     veulent occuper l'écran sans wrapper externe
+ * USAGE : `<EmptyState icon={SearchX} title="Aucun jeu" description="..." action={<Button .../>} />`.
+ * DEPS : `cn`, lucide `LucideIcon` type (les icônes sont passées en prop).
+ */
 export function EmptyState({
   icon: Icon,
   title,

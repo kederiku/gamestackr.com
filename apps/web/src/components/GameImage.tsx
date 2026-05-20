@@ -37,6 +37,22 @@ const ASPECT_CLASSES: Record<AspectRatio, string> = {
   square: "aspect-square",
 };
 
+/**
+ * Image de jeu responsive — `<picture>` AVIF/WebP + srcset + blurhash.
+ *
+ * WHY : composant central pour toute image de jeu (cover portrait/landscape/
+ *   square, icônes). Gère seul : sélection d'asset par type avec fallback,
+ *   placeholder si rien trouvé, blurhash de preview pendant le téléchargement,
+ *   AVIF/WebP avec fallback, lazy/eager selon `priority`.
+ * STRUCTURE :
+ *   - Sélection d'asset : `preferredType` puis chaque `fallbackTypes`
+ *   - Si aucun asset : `PlaceholderImage` (gradient + nom/initiale)
+ *   - Sinon : `<picture>` avec sources AVIF + WebP + `<img>` fallback
+ *   - `BlurhashBackground` en absolute fill pendant `!loaded`, fade-out au load
+ * DEPS :
+ *   - `buildVariantSrcset` + `DEFAULT_SIZES` (lib/imageVariants)
+ *   - `BlurhashBackground`, `PlaceholderImage` (composants frères)
+ */
 export function GameImage({
   slug,
   name,

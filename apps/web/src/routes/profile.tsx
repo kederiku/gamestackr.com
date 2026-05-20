@@ -5,6 +5,30 @@ import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
+/**
+ * Page profil utilisateur `/profile` — infos compte + bouton déconnexion.
+ *
+ * WHY : page minimale derrière le gate `ProtectedRoute` (auth requise pour
+ *   y accéder). Volontairement simple pour l'instant — l'app Gamestackr
+ *   n'a pas de profil utilisateur riche (pas d'upload avatar, pas de bio,
+ *   pas de stats publiques). Choix produit : la valeur de l'app est le
+ *   catalogue + Let's Play, le profil est juste un compte technique.
+ *   Logout redirige vers la home `/` (pas vers `/login`) car l'app reste
+ *   100% consultable en anonyme — forcer le user vers /login après logout
+ *   serait redondant et contre-productif (UX hostile).
+ * STRUCTURE :
+ *   - Title h1 "Profil"
+ *   - Loading → spinner centré
+ *   - Avatar (taille lg, 96px)
+ *   - Username en h2
+ *   - Email avec icône Mail (si présent — pas tous les comptes ont email)
+ *   - Badge "Admin" gradient accent si `user.is_staff === true` (signal
+ *     visuel pour Cedric en dev/staging — invisible chez les users normaux)
+ *   - Bouton "Se déconnecter" full-width avec icône LogOut, mutation
+ *     `useLogout()` puis navigate("/") replace
+ * DEPS : `useMe()` + `useLogout()` (mutation TanStack qui invalide le
+ *   cache), `Avatar`, `LoadingSpinner`, `useDocumentMeta`.
+ */
 export default function ProfileRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = useMe();

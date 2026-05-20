@@ -24,18 +24,29 @@ interface CarouselProps {
   loop?: boolean;
 }
 
-/** Carrousel horizontal avec deux modes :
+/**
+ * Carrousel horizontal de GameCard — modes pagination ou seamless loop.
  *
- * 1. **Mode pagination** (`hasNextPage === true`) : rendu standard du tableau
- *    `games`. Au scroll, quand l'utilisateur dépasse 80% de la largeur, on
- *    appelle `onLoadMore` pour pré-fetch silencieux la page suivante.
- *
- * 2. **Mode seamless loop** (`hasNextPage === false`, fini de paginer) : on
- *    rend `[...games, ...games, ...games]` (triple-buffer). Le scroll
- *    démarre au début du 2e bloc. Quand l'utilisateur atteint la fin du
- *    2e bloc, on snap silencieusement scrollLeft au début du 2e bloc
- *    (même rendu visuel, mais offset shifté). Idem dans l'autre sens.
- *    L'utilisateur a l'impression d'un carrousel infini sans bout.
+ * WHY : pattern réutilisé partout (HomeRow, fiche jeu "Plus de franchise",
+ *   etc.). Deux modes selon le contexte : pagination quand on a une page
+ *   suivante à fetch, ou loop infini quand le set est fini (UX "il y a
+ *   toujours plus" sans bout visible).
+ * STRUCTURE :
+ *   - Mode pagination (`hasNextPage === true`) : rendu standard de `games`.
+ *     `onLoadMore` déclenché à 80% du scroll droit (pre-fetch silencieux).
+ *   - Mode seamless loop (`loop && !hasNextPage`) : rend `[...g, ...g, ...g]`
+ *     via `useTripleBuffer`. Scroll démarre au 2e bloc. Snap silencieux au
+ *     centre quand on touche les bords (`getLoopSnapOffset` → impression
+ *     d'infini sans bout).
+ *   - Flèches prev/next visibles tant que `canScrollLeft/Right`, masquées
+ *     à la limite.
+ *   - Skeleton si `isLoading`.
+ * DEPS :
+ *   - Props : `games`, `isLoading`, `onLoadMore`, `hasNextPage`,
+ *     `isFetchingNextPage`, `loop`
+ *   - `useTripleBuffer` + `getLoopSnapOffset` (api-client — logique loop)
+ *   - `CAROUSEL_SCROLL_AMOUNT` (lib/dimensions)
+ *   - Sous-composants : `GameCard`, `SkeletonCard`
  */
 export function Carousel({
   games,

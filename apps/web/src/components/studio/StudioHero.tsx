@@ -10,10 +10,23 @@ interface StudioHeroProps {
   company: CompanyDetail;
 }
 
-/** Hero éditorial : logo + nom + drapeau pays + dates + statut + parent.
- *  Pattern Letterboxd Director / Wikipedia infobox sobre — l'identité du
- *  studio prime. Le bloc description courte vit en-dessous, les sections
- *  riches (timeline, jeux) sont des sections séparées. */
+/**
+ * Hero éditorial de la fiche studio — logo + nom + meta + CTA site officiel.
+ *
+ * WHY : pattern Letterboxd Director / Wikipedia infobox sobre. Identité du
+ *   studio en premier (logo + nom), métadonnées factuelles compactes
+ *   (pays + dates + statut), parent en ligne discrète, CTA Site officiel
+ *   si présent. Les sections riches (timeline, jeux) viennent après.
+ * STRUCTURE :
+ *   - Logo 120×120 (ou placeholder gradient initiale) avec ring + soft shadow
+ *   - Eyebrow "Studio" + h1 nom + meta-line (pays + dates + status)
+ *   - Ligne parent "Filiale de X" / "Propriété de X" (libellé FR par
+ *     `parentRelationLabel` mappé sur l'enum backend)
+ *   - CTA Site officiel (external_link `OFFICIAL`)
+ * DEPS :
+ *   - Props : `company` (CompanyDetail)
+ *   - `StudioStatusBadge` (composant frère)
+ */
 export function StudioHero({ company }: StudioHeroProps) {
   const founded = company.founded_year;
   const closed = company.closed_year;

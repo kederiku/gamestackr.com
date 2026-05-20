@@ -20,6 +20,27 @@ import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
+/**
+ * Page détail d'un jeu — fiche complète : hero, méta, Let's Play, versions, détails.
+ *
+ * WHY : la vraie destination produit de l'app — c'est là qu'on découvre les
+ *   playlists YouTube et qu'on explore la franchise. Toutes les sections
+ *   sont rendues simultanément (plus de tabs cachés) : SEO + Ctrl+F friendly,
+ *   nav par scroll-spy + ancres `#section-<id>`.
+ * STRUCTURE :
+ *   - Structured data : VideoGame + BreadcrumbList JSON-LD
+ *   - Breadcrumbs (insère la franchise principale entre Catalogue et le jeu)
+ *   - GameHero (cover + titre + actions principales)
+ *   - Mobile : MobileMetaAccordion (méta repliable sous le hero)
+ *   - Desktop : grille 2 cols [main + sidebar 300px sticky avec GameMetaSidebar]
+ *   - Main : GameSectionNav (sticky scroll-spy) + sections playlists/versions/
+ *     details/games dans un ordre dépendant de la catégorie du jeu
+ *   - Bloc "Plus de <franchise>" en bas si jeux franchise restants
+ * DEPS :
+ *   - `useGame(slug)` + `useGamesByFranchise(franchiseId)`
+ *   - `useRecentlyViewed.add` (tracking auto sur load)
+ *   - `useDocumentMeta` (title/description/og)
+ */
 export default function GameDetailRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: game, isLoading, isError } = useGame(slug);

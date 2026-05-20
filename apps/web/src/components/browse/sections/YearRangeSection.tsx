@@ -10,11 +10,19 @@ interface YearRangeSectionProps {
   onChange: (range: { min?: number; max?: number }) => void;
 }
 
-/** Slider plage d'années double-poignée (zéro lib externe).
- *  - Range bounds dynamiques depuis `/v1/games/year-range/`.
- *  - Deux <input type="range"> superposés via grid + pointer-events selectifs.
- *    Le track visuel est dessiné par-dessus avec gradient pour la sélection.
- *  - Affiche "[2015 — 2024]" ou "Toutes les années" en regard du titre. */
+/**
+ * Section filtre plage d'années — slider double-poignée zero-dep.
+ *
+ * WHY : pas de lib externe pour rester léger. 2 `<input type="range">`
+ *   superposés + pointer-events sélectifs + track custom CSS pour le visuel
+ *   gradient de la sélection. Bornes dynamiques depuis `/v1/games/year-range/`.
+ * STRUCTURE :
+ *   - `<FilterSection>` titre + subtitle "[2015 — 2024]" ou "Toutes les années"
+ *   - `YearRangeSlider` (composant interne) : 2 inputs natifs + track custom
+ *   - Buffer local (committedRef) : commit `onChange` uniquement au pointerup
+ *     pour éviter de re-fetch à chaque mouvement de poignée
+ * DEPS : `useGameYearRange()` (bornes dynamiques), `FilterSection`.
+ */
 export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectionProps) {
   const { data: bounds } = useGameYearRange();
 

@@ -18,10 +18,21 @@ interface StudioFamilyProps {
  *  un DOM trop long et un mur de cards à scroller. */
 const CHILDREN_VISIBLE_DEFAULT = 12;
 
-/** Section "Famille de studios" : parent + filiales en cards compactes.
- *  Affichée uniquement si au moins une relation existe (parent OU children
- *  non vide). Pattern Letterboxd "Studio family" ou Wikipedia subsidiaries.
- *  Anim stagger sur les enfants (delay cascade), respecte reduced-motion. */
+/**
+ * Section "Famille de studios" — parent + filiales en cards compactes.
+ *
+ * WHY : pattern Letterboxd "Studio family" / Wikipedia subsidiaries.
+ *   Visualise la structure corporate (Xbox Game Studios → 343i / Mojang / …).
+ *   Affichée uniquement si au moins une relation existe. Cap les filiales à
+ *   12 visibles + bouton "Afficher les N restantes" pour les groupes massifs.
+ * STRUCTURE :
+ *   - Header h2 "Famille de studios"
+ *   - Block "Maison mère" : 1 card pour le parent (si présent)
+ *   - Block "Filiales (N)" : grille 1-2 cols de `StudioFamilyCard`
+ *   - Anim stagger 50ms (cap 400ms), reduced-motion aware
+ *   - Sous-composants : `StudioFamilyCard`, `FamilyLogoPlaceholder`
+ * DEPS : framer-motion, `StudioStatusBadge` (composant frère).
+ */
 export function StudioFamily({ parent, children }: StudioFamilyProps) {
   const reduceMotion = useReducedMotion();
   const [showAll, setShowAll] = useState(false);

@@ -15,6 +15,18 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
+/**
+ * Page de connexion — formulaire username/password.
+ *
+ * WHY : seule route hors `AppLayout` (pas de Header/Footer) — full-screen
+ *   centré. Supporte `?next=<path>` pour rediriger après login (sanitisé
+ *   contre les open-redirects via `safeNext`).
+ * STRUCTURE : carte centrée, logo + h1, 2 champs (username/password) + CTA.
+ * DEPS :
+ *   - `useMe()` (redirect si déjà connecté)
+ *   - `useLogin()` (mutation TanStack — toast success + navigate)
+ *   - `useSearchParams()` (lecture `?next=`)
+ */
 export default function LoginRoute() {
   useDocumentMeta({
     title: "Se connecter",
