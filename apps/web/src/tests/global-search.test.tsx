@@ -63,3 +63,107 @@ describe("GlobalSearch — interaction modal", () => {
     expect(input.value).toBe("");
   });
 });
+
+describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
+  it("clic sur résultat ferme le modal", async () => {
+    const user = userEvent.setup();
+    // Routes avec destination existante /games/:slug pour que navigate ne
+    // crash pas (sinon "No route matches URL").
+    renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/games/:slug", element: <div>Page jeu</div> },
+    ]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+
+    // Attendre les résultats. "Hollow Knight" apparaît à la fois dans la
+    // section Jeux et dans Franchises (cf. MSW handlers), donc on a 2+
+    // options avec ce nom. On click la première (le jeu).
+    await waitFor(
+      () =>
+        expect(
+          screen.getAllByRole("option", { name: /hollow knight/i }).length,
+        ).toBeGreaterThan(0),
+      { timeout: 3000 },
+    );
+
+    // Click sur le 1er résultat — onMouseDown préventDefault sert à éviter
+    // blur de l'input avant le navigate. userEvent.click déclenche
+    // mousedown + click, donc le flux fonctionne en test.
+    const firstOption = screen.getAllByRole("option", { name: /hollow knight/i })[0];
+    if (firstOption) await user.click(firstOption);
+
+    // Le modal doit se fermer après navigation (close() interne).
+    await waitFor(
+      () => expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
+      { timeout: 2000 },
+    );
+  });
+
+  it("Ctrl+K ouvre le modal depuis n'importe où", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    // Le keyboard handler est attaché à window — fonctionne sans focus initial.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+  });
+
+  it("⌘K (Meta) ouvre aussi le modal", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+  });
+});
+
+describe("GlobalSearch — focus management (P1)", () => {
+  it("input search reçoit le focus à l'ouverture du modal", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+
+    // Focus management : l'input search est focusé au mount (cf. useEffect
+    // setTimeout 50ms dans GlobalSearchModal).
+    await waitFor(() => {
+      const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  it("Escape ferme et restaure le focus au trigger", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Le previousActiveRef du modal capture le trigger à l'ouverture et
+    // le restaure au démontage (cleanup du useEffect).
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("focus trap garde le focus dans le dialog au Tab", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+
+    // Tape qq chars pour faire apparaître le bouton clear (focusable de plus
+    // dans le dialog, garantit >= 2 focusables).
+    await user.type(input, "x");
+
+    // Tab depuis input. Le focus trap garantit qu'on reste dans le dialog
+    // (jamais sur body ou un élément externe au modal).
+    await user.tab();
+    const dialog = screen.getByRole("dialog");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+});

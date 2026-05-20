@@ -85,10 +85,22 @@ describe("GameHero", () => {
       });
       render(withQueryClientAndRouter(<GameHero game={game} />));
       const toggle = await screen.findByRole("button", { name: "Voir plus" });
+      // Pattern disclosure : aria-expanded="false" au mount, aria-controls
+      // pointe vers le <p id="game-hero-description">.
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-controls")).toBe("game-hero-description");
+      // Le <p> ciblé existe bien dans le DOM avec l'id attendu.
+      expect(document.getElementById("game-hero-description")).toBeTruthy();
+
       await user.click(toggle);
-      expect(screen.getByRole("button", { name: "Voir moins" })).toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Voir moins" }));
-      expect(screen.getByRole("button", { name: "Voir plus" })).toBeInTheDocument();
+      const expanded = screen.getByRole("button", { name: "Voir moins" });
+      // Après click : aria-expanded sync à "true".
+      expect(expanded.getAttribute("aria-expanded")).toBe("true");
+      expect(expanded.getAttribute("aria-controls")).toBe("game-hero-description");
+
+      await user.click(expanded);
+      const collapsed = screen.getByRole("button", { name: "Voir plus" });
+      expect(collapsed.getAttribute("aria-expanded")).toBe("false");
     } finally {
       // biome-ignore lint/performance/noDelete: nettoyage du mock prototype
       delete (HTMLElement.prototype as unknown as { scrollHeight?: number }).scrollHeight;

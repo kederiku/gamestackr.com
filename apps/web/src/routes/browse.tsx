@@ -59,13 +59,25 @@ export default function BrowseRoute() {
 
   // Mode d'affichage (grille vs liste). Préférence UI persistée en
   // localStorage — pas un filtre URL (ne fait pas partie du deep-link).
+  // try/catch : Safari en navigation privée throw QuotaExceededError sur
+  // toute opération localStorage ; on dégrade silencieusement à "grid"
+  // plutôt que de crasher la route.
   const [viewMode, setViewMode] = useState<BrowseViewMode>(() => {
     if (typeof window === "undefined") return "grid";
-    return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list" ? "list" : "grid";
+    try {
+      return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list" ? "list" : "grid";
+    } catch {
+      return "grid";
+    }
   });
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
+    } catch {
+      // Mode privé / quota plein — pas de persistance possible, on
+      // continue sans bloquer l'utilisateur.
+    }
   }, [viewMode]);
 
   // "Vous regardiez" — affiché uniquement si historique récent ET aucun

@@ -82,6 +82,26 @@ Object.defineProperty(globalThis, "matchMedia", {
   })),
 });
 
+// Filtre l'unhandled rejection connue entre react-router 7 + jsdom + undici.
+// Quand un test trigger un `navigate()` réel, react-router crée une Request
+// avec un AbortSignal node:undici qui n'est pas reconnu comme `instanceof
+// AbortSignal` côté webidl global → TypeError. La navigation memory router
+// fonctionne, mais Vitest exit 1 sur l'unhandled rejection. On suppress
+// uniquement cette erreur SPÉCIFIQUE (TypeError contenant "AbortSignal").
+// Les autres rejections ne sont pas re-throw (Vitest a son propre listener).
+process.on("unhandledRejection", (reason: unknown) => {
+  if (
+    reason instanceof TypeError &&
+    typeof reason.message === "string" &&
+    reason.message.includes("AbortSignal")
+  ) {
+    return;
+  }
+  // Pour les autres rejections : pas d'action (Vitest les attrape en
+  // parallèle via son propre handler). Surtout ne pas re-throw ici sinon
+  // ça crash Vitest et tous les tests qui suivent.
+});
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();

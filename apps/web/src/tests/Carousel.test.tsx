@@ -87,6 +87,34 @@ describe("Carousel", () => {
     expect(onLoadMore).toHaveBeenCalled();
   });
 
+  it("n'appelle pas onLoadMore quand isFetchingNextPage=true (debounce concurrent fetch)", () => {
+    const onLoadMore = vi.fn();
+    const games = makeGames(10);
+    render(
+      withQueryClientAndRouter(
+        <Carousel
+          // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape
+          games={games as any}
+          hasNextPage
+          onLoadMore={onLoadMore}
+          isFetchingNextPage
+        />,
+      ),
+    );
+    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
+    Object.defineProperty(scrollable, "scrollLeft", {
+      configurable: true,
+      writable: true,
+      value: 850,
+    });
+    Object.defineProperty(scrollable, "clientWidth", { configurable: true, value: 150 });
+    Object.defineProperty(scrollable, "scrollWidth", { configurable: true, value: 1000 });
+    fireEvent.scroll(scrollable);
+    // Pendant un fetch en cours, scroll au-delà du seuil ne déclenche PAS
+    // un nouvel onLoadMore (sinon doublon de fetch concurrent).
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
   it("n'appelle pas onLoadMore en mode loop (loop=true + hasNextPage=false)", () => {
     const onLoadMore = vi.fn();
     const games = makeGames(5);
