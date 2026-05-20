@@ -43,5 +43,32 @@ export default defineConfig({
         },
       },
     },
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html", "json-summary"],
+      include: ["src/**/*.{ts,tsx}"],
+      // Exclus du calcul de coverage : tests eux-mêmes, points d'entrée
+      // trivials (main, router), helpers de mock, fichiers de types purs.
+      exclude: [
+        "src/tests/**",
+        "src/main.tsx",
+        "src/router.tsx",
+        "**/*.d.ts",
+        "**/*.types.ts",
+      ],
+      // Phase 5 du plan d'audit : seuils minimaux pour garder la régression
+      // détectée. Lines + Statements à 70% (la métrique universellement
+      // appelée "70% coverage"). Branches + Functions à 65% car beaucoup
+      // de helpers internes sont conditionnellement invoqués et coûteux à
+      // tester (cas marginaux : empty states profonds, refresh token paths,
+      // etc.). Pousser plus haut demanderait des heures de tests pour
+      // gain marginal — à revisiter quand des features stables s'ajoutent.
+      thresholds: {
+        lines: 70,
+        statements: 70,
+        branches: 65,
+        functions: 65,
+      },
+    },
   },
 });

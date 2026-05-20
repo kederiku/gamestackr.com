@@ -13,10 +13,25 @@ const fakeGames = [
     name: "Hollow Knight",
     slug: "hollow-knight",
     description: "Metroidvania de Team Cherry.",
+    category: "MAIN_GAME",
+    first_release_year: 2017,
     genres: [{ id: 1, name: "Metroidvania", slug: "metroidvania" }],
     franchises: [{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }],
     tags: [{ id: 1, name: "Indie", slug: "indie" }],
     assets: [],
+    platforms: ["PC", "Switch"],
+    companies: [
+      { role: "DEVELOPER", company: { id: 1, name: "Team Cherry", slug: "team-cherry" } },
+    ],
+    releases: [],
+    age_ratings: [],
+    external_links: [],
+    children: [],
+    included_games: [],
+    part_of_collections: [],
+    playlists_count: 0,
+    total_playlists_duration_seconds: 0,
+    parent_game: null,
     created_at: "2026-01-15T10:00:00Z",
   },
   {
@@ -24,21 +39,108 @@ const fakeGames = [
     name: "Celeste",
     slug: "celeste",
     description: "Plateformer de Maddy Makes Games.",
+    category: "MAIN_GAME",
+    first_release_year: 2018,
     genres: [{ id: 2, name: "Platformer", slug: "platformer" }],
     franchises: [],
     tags: [{ id: 1, name: "Indie", slug: "indie" }],
     assets: [],
+    platforms: ["PC", "Switch"],
+    companies: [],
+    releases: [],
+    age_ratings: [],
+    external_links: [],
+    children: [],
+    included_games: [],
+    part_of_collections: [],
+    playlists_count: 0,
+    total_playlists_duration_seconds: 0,
+    parent_game: null,
     created_at: "2026-02-01T10:00:00Z",
   },
 ];
+
+const fakeCompany = {
+  id: 1,
+  name: "Team Cherry",
+  slug: "team-cherry",
+  description: "Studio indé australien créateur de Hollow Knight.",
+  logo_url: null,
+  country: { id: 1, name: "Australie", code: "AU", slug: "australia", flag_url: null },
+  status: "ACTIVE",
+  founded_year: 2014,
+  closed_year: null,
+  parent: null,
+  parent_relation: null,
+  children: [],
+  events: [],
+  external_links: [],
+  logo_history: [],
+  games_count: 1,
+  developed_count: 1,
+  published_count: 0,
+};
+
+const fakeCreator = {
+  id: 1,
+  name: "Squeezie",
+  slug: "squeezie",
+  avatar_url: null,
+  channel_url: "https://youtube.com/@squeezie",
+  playlists_count: 1,
+  videos_count: 5,
+  total_duration_seconds: 18000,
+  unique_games_count: 1,
+};
+
+const fakePlaylist = {
+  id: 1,
+  name: "Let's Play Hollow Knight",
+  creator: fakeCreator,
+  game: fakeGames[0],
+  videos: [
+    {
+      id: 1,
+      youtube_id: "abc123",
+      title: "Hollow Knight #1",
+      subtitle: "Premier pas",
+      thumbnail_url: null,
+      duration_seconds: 1200,
+    },
+  ],
+  created_at: "2026-02-15T10:00:00Z",
+};
+
+const fakePlatform = {
+  id: 1,
+  name: "PlayStation 5",
+  abbreviation: "PS5",
+  slug: "playstation-5",
+  release_year: 2020,
+  manufacturer: { id: 1, name: "Sony", slug: "sony", code: "SONY" },
+  games_count: 2,
+};
+
+const fakeAgeRating = {
+  id: 1,
+  label: "PEGI 18",
+  code: "18",
+  slug: "pegi-18",
+  description: "Réservé aux adultes.",
+  image: null,
+  organization: { id: 1, code: "PEGI", name: "PEGI", slug: "pegi" },
+  games_count: 1,
+};
 
 function paginated<T>(results: T[]) {
   return { count: results.length, next: null, previous: null, results };
 }
 
 /**
- * Handlers MSW pour les tests d'intégration.
- * Couvre les endpoints lus par les flows critiques : login, /me, /games, /genres, /franchises, /tags.
+ * Handlers MSW pour les tests d'intégration — couvre tous les endpoints
+ * publics consommés par les routes web. Données minimales (mocks plats)
+ * volontairement pauvres pour ne pas surcharger les tests : on teste le
+ * câblage de chaque route, pas la complétude des données.
  */
 export const handlers = [
   // Auth
@@ -53,7 +155,8 @@ export const handlers = [
   http.post("*/v1/auth/web/logout/", () => HttpResponse.json({})),
   http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({})),
 
-  // Catalogs
+  // Games
+  http.get("*/v1/games/year-range/", () => HttpResponse.json({ min: 1985, max: 2026 })),
   http.get("*/v1/games/", ({ request }) => {
     const url = new URL(request.url);
     const search = url.searchParams.get("search");
@@ -68,19 +171,97 @@ export const handlers = [
       ? HttpResponse.json(game)
       : HttpResponse.json({ detail: "Not found" }, { status: 404 });
   }),
+
+  // Taxonomies — list + detail
   http.get("*/v1/genres/", () =>
     HttpResponse.json(
       paginated([
-        { id: 1, name: "Metroidvania", slug: "metroidvania" },
-        { id: 2, name: "Platformer", slug: "platformer" },
+        { id: 1, name: "Metroidvania", slug: "metroidvania", description: "", games_count: 1 },
+        { id: 2, name: "Platformer", slug: "platformer", description: "", games_count: 1 },
       ]),
     ),
   ),
+  http.get("*/v1/genres/:slug/", ({ params }) =>
+    HttpResponse.json({
+      id: 1,
+      name: "Metroidvania",
+      slug: params.slug,
+      description: "Genre métroidvanesque",
+      games_count: 1,
+    }),
+  ),
   http.get("*/v1/franchises/", () =>
-    HttpResponse.json(paginated([{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }])),
+    HttpResponse.json(
+      paginated([
+        { id: 1, name: "Hollow Knight", slug: "hollow-knight", description: "", games_count: 1 },
+      ]),
+    ),
+  ),
+  http.get("*/v1/franchises/:slug/", ({ params }) =>
+    HttpResponse.json({
+      id: 1,
+      name: "Hollow Knight",
+      slug: params.slug,
+      description: "Franchise indé",
+      games_count: 1,
+    }),
   ),
   http.get("*/v1/tags/", () =>
-    HttpResponse.json(paginated([{ id: 1, name: "Indie", slug: "indie" }])),
+    HttpResponse.json(
+      paginated([{ id: 1, name: "Indie", slug: "indie", description: "", games_count: 2 }]),
+    ),
   ),
+  http.get("*/v1/tags/:slug/", ({ params }) =>
+    HttpResponse.json({
+      id: 1,
+      name: "Indie",
+      slug: params.slug,
+      description: "Jeux indépendants",
+      games_count: 2,
+    }),
+  ),
+
+  // Companies (studios)
+  http.get("*/v1/companies/", () => HttpResponse.json(paginated([fakeCompany]))),
+  http.get("*/v1/companies/:slug/", ({ params }) => {
+    if (params.slug === "team-cherry") return HttpResponse.json(fakeCompany);
+    return HttpResponse.json({ detail: "Not found" }, { status: 404 });
+  }),
+  http.get("*/v1/companies/:slug/games-decades/", () =>
+    HttpResponse.json([{ decade: 2010, role: "DEVELOPER", count: 1 }]),
+  ),
+  http.get("*/v1/companies/:slug/developed-games/", () => HttpResponse.json(paginated(fakeGames))),
+  http.get("*/v1/companies/:slug/published-games/", () => HttpResponse.json(paginated([]))),
+
+  // Creators
+  http.get("*/v1/creators/", () => HttpResponse.json(paginated([fakeCreator]))),
+  http.get("*/v1/creators/:slug/", ({ params }) => {
+    if (params.slug === "squeezie") return HttpResponse.json(fakeCreator);
+    return HttpResponse.json({ detail: "Not found" }, { status: 404 });
+  }),
+  http.get("*/v1/creators/:slug/games/", () => HttpResponse.json(fakeGames)),
+
+  // Playlists
   http.get("*/v1/playlists/", () => HttpResponse.json(paginated([]))),
+  http.get("*/v1/playlists/:id/", ({ params }) => {
+    if (params.id === "1") return HttpResponse.json(fakePlaylist);
+    return HttpResponse.json({ detail: "Not found" }, { status: 404 });
+  }),
+
+  // Platforms — paginated (api-client utilise fetchAllPages)
+  http.get("*/v1/platforms/", () => HttpResponse.json(paginated([fakePlatform]))),
+  http.get("*/v1/platforms/:slug/", ({ params }) => {
+    if (params.slug === "playstation-5") return HttpResponse.json(fakePlatform);
+    return HttpResponse.json({ detail: "Not found" }, { status: 404 });
+  }),
+
+  // Age ratings — paginated (api-client utilise fetchAllPages)
+  http.get("*/v1/age-ratings/", () => HttpResponse.json(paginated([fakeAgeRating]))),
+  http.get("*/v1/age-ratings/:slug/", ({ params }) => {
+    if (params.slug === "pegi-18") return HttpResponse.json(fakeAgeRating);
+    return HttpResponse.json({ detail: "Not found" }, { status: 404 });
+  }),
+
+  // Countries — paginated (api-client utilise fetchAllPages)
+  http.get("*/v1/countries/", () => HttpResponse.json(paginated([]))),
 ];

@@ -1,0 +1,285 @@
+/**
+ * Tests d'intégration des routes — chaque route mount = couverture de
+ * l'arbre de composants qu'elle utilise. Pattern `renderRoute` + waitFor
+ * sur du contenu key. Assertions minimales : on teste le câblage data →
+ * rendu, pas le détail des composants (couvert ailleurs).
+ *
+ * Couvre les routes qui étaient à 0% de coverage avant Phase 5 :
+ * home, _layout, not-found, profile, age-ratings (index + slug),
+ * platforms (index + slug), franchises.$slug, tags.$slug,
+ * creators.$slug, studios.$slug, playlists.$id.videos.$youtubeId.
+ */
+
+import { screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import AgeRatingHubRoute from "@/routes/age-ratings.$slug";
+import AgeRatingsIndexRoute from "@/routes/age-ratings";
+import CreatorRoute from "@/routes/creators.$slug";
+import FranchiseHubRoute from "@/routes/franchises.$slug";
+import FranchisesIndexRoute from "@/routes/franchises";
+import GenreHubRoute from "@/routes/genres.$slug";
+import HomeRoute from "@/routes/home";
+import NotFoundRoute from "@/routes/not-found";
+import PlatformHubRoute from "@/routes/platforms.$slug";
+import PlatformsIndexRoute from "@/routes/platforms";
+import VideoPlayerRoute from "@/routes/playlists.$id.videos.$youtubeId";
+import ProfileRoute from "@/routes/profile";
+import StudioHubRoute from "@/routes/studios.$slug";
+import TagHubRoute from "@/routes/tags.$slug";
+import TagsIndexRoute from "@/routes/tags";
+import { server } from "./msw/server";
+import { renderRoute } from "./utils";
+
+describe("Route home", () => {
+  it("rend la page d'accueil avec hero featured", async () => {
+    renderRoute([{ path: "/", Component: HomeRoute }]);
+    // Le HomeHero finit par afficher au moins un jeu featured ou un skeleton
+    await waitFor(() => {
+      expect(document.title).toMatch(/Accueil/);
+    });
+  });
+});
+
+describe("Route not-found", () => {
+  it("rend EmptyState 'Page introuvable'", () => {
+    renderRoute([{ path: "/anything", Component: NotFoundRoute }], {
+      initialEntries: ["/anything"],
+    });
+    expect(screen.getByText("Page introuvable")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /accueil/i })).toBeInTheDocument();
+  });
+});
+
+describe("Route profile (auth)", () => {
+  it("affiche les infos du user connecté", async () => {
+    renderRoute([{ path: "/profile", Component: ProfileRoute }], {
+      initialEntries: ["/profile"],
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /admin/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /se déconnecter/i })).toBeInTheDocument();
+  });
+});
+
+describe("Routes index taxonomies", () => {
+  it("franchises — rend l'index", async () => {
+    renderRoute([{ path: "/franchises", Component: FranchisesIndexRoute }], {
+      initialEntries: ["/franchises"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /franchises/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("tags — rend l'index", async () => {
+    renderRoute([{ path: "/tags", Component: TagsIndexRoute }], { initialEntries: ["/tags"] });
+    await waitFor(() => expect(screen.getByRole("heading", { name: /tags/i })).toBeInTheDocument());
+  });
+
+  it("platforms — groupage par constructeur", async () => {
+    renderRoute([{ path: "/platforms", Component: PlatformsIndexRoute }], {
+      initialEntries: ["/platforms"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /plateformes/i, level: 1 })).toBeInTheDocument(),
+    );
+  });
+
+  it("age-ratings — groupage par organisme", async () => {
+    renderRoute([{ path: "/age-ratings", Component: AgeRatingsIndexRoute }], {
+      initialEntries: ["/age-ratings"],
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /classifications/i, level: 1 }),
+      ).toBeInTheDocument(),
+    );
+  });
+});
+
+describe("Routes hubs taxonomies", () => {
+  it("genres/:slug — rend la fiche genre", async () => {
+    renderRoute([{ path: "/genres/:slug", Component: GenreHubRoute }], {
+      initialEntries: ["/genres/metroidvania"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /metroidvania/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("franchises/:slug — rend la fiche franchise", async () => {
+    renderRoute([{ path: "/franchises/:slug", Component: FranchiseHubRoute }], {
+      initialEntries: ["/franchises/hollow-knight"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /hollow knight/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("tags/:slug — rend la fiche tag", async () => {
+    renderRoute([{ path: "/tags/:slug", Component: TagHubRoute }], {
+      initialEntries: ["/tags/indie"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /indie/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("platforms/:slug — rend la fiche plateforme", async () => {
+    renderRoute([{ path: "/platforms/:slug", Component: PlatformHubRoute }], {
+      initialEntries: ["/platforms/playstation-5"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /playstation 5/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("age-ratings/:slug — rend la fiche rating", async () => {
+    renderRoute([{ path: "/age-ratings/:slug", Component: AgeRatingHubRoute }], {
+      initialEntries: ["/age-ratings/pegi-18"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /pegi 18/i })).toBeInTheDocument(),
+    );
+  });
+});
+
+describe("Route creators.$slug", () => {
+  it("rend la fiche créateur avec hero", async () => {
+    renderRoute([{ path: "/creators/:slug", Component: CreatorRoute }], {
+      initialEntries: ["/creators/squeezie"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /squeezie/i, level: 1 })).toBeInTheDocument(),
+    );
+  });
+
+  it("rend EmptyState quand le slug n'existe pas", async () => {
+    renderRoute([{ path: "/creators/:slug", Component: CreatorRoute }], {
+      initialEntries: ["/creators/inexistant"],
+    });
+    await waitFor(() => expect(screen.getByText(/créateur introuvable/i)).toBeInTheDocument());
+  });
+});
+
+describe("Route studios.$slug", () => {
+  it("rend la fiche studio avec hero + stats", async () => {
+    renderRoute([{ path: "/studios/:slug", Component: StudioHubRoute }], {
+      initialEntries: ["/studios/team-cherry"],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /team cherry/i, level: 1 })).toBeInTheDocument(),
+    );
+  });
+
+  it("rend EmptyState quand le studio n'existe pas", async () => {
+    renderRoute([{ path: "/studios/:slug", Component: StudioHubRoute }], {
+      initialEntries: ["/studios/inexistant"],
+    });
+    await waitFor(() => expect(screen.getByText(/studio introuvable/i)).toBeInTheDocument());
+  });
+});
+
+describe("Route playlists.$id.videos.$youtubeId (player vidéo)", () => {
+  it("rend le player avec la vidéo + sidebar", async () => {
+    renderRoute(
+      [
+        {
+          path: "/playlists/:id/videos/:youtubeId",
+          Component: VideoPlayerRoute,
+        },
+      ],
+      { initialEntries: ["/playlists/1/videos/abc123"] },
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /hollow knight #1/i })).toBeInTheDocument(),
+    );
+  });
+
+  it("rend EmptyState quand la playlist n'existe pas", async () => {
+    renderRoute(
+      [
+        {
+          path: "/playlists/:id/videos/:youtubeId",
+          Component: VideoPlayerRoute,
+        },
+      ],
+      { initialEntries: ["/playlists/999/videos/abc123"] },
+    );
+    await waitFor(() => expect(screen.getByText(/playlist introuvable/i)).toBeInTheDocument());
+  });
+});
+
+describe("AppLayout + ProtectedRoute (chrome global)", () => {
+  it("mount AppLayout avec un Outlet enfant", async () => {
+    const { default: AppLayout } = await import("@/routes/_layout");
+    renderRoute(
+      [
+        {
+          path: "/",
+          Component: AppLayout,
+          children: [{ index: true, element: <div>Page de test</div> }],
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    await waitFor(() => expect(screen.getByText("Page de test")).toBeInTheDocument());
+    // Header rendu (logo "Game" / "Stackr" split en 2 spans)
+    expect(screen.getAllByText("Game").length).toBeGreaterThan(0);
+  });
+
+  it("ProtectedRoute laisse passer si user connecté", async () => {
+    const { default: ProtectedRoute } = await import("@/routes/_protected");
+    renderRoute(
+      [
+        {
+          path: "/p",
+          Component: ProtectedRoute,
+          children: [{ index: true, element: <div>Zone privée</div> }],
+        },
+      ],
+      { initialEntries: ["/p"] },
+    );
+    await waitFor(() => expect(screen.getByText("Zone privée")).toBeInTheDocument());
+  });
+
+  it("ProtectedRoute affiche un spinner pendant le loading initial", async () => {
+    const { default: ProtectedRoute } = await import("@/routes/_protected");
+    // Délai artificiel pour observer le spinner avant la résolution.
+    server.use(
+      http.get("*/v1/me/", async () => {
+        await new Promise((r) => setTimeout(r, 50));
+        return HttpResponse.json(null, { status: 401 });
+      }),
+    );
+    const { container } = renderRoute(
+      [
+        {
+          path: "/p",
+          Component: ProtectedRoute,
+          children: [{ index: true, element: <div>Zone privée</div> }],
+        },
+      ],
+      { initialEntries: ["/p"] },
+    );
+    // Le spinner role=status est rendu pendant que useMe résout.
+    expect(container.querySelector('[role="status"]')).toBeTruthy();
+  });
+});
+
+describe("MSW handlers d'erreur (404)", () => {
+  it("game introuvable affiche l'EmptyState dédié", async () => {
+    server.use(
+      http.get("*/v1/games/:slug/", () =>
+        HttpResponse.json({ detail: "Not found" }, { status: 404 }),
+      ),
+    );
+    const { default: GameDetailRoute } = await import("@/routes/games.$slug");
+    renderRoute([{ path: "/games/:slug", Component: GameDetailRoute }], {
+      initialEntries: ["/games/any"],
+    });
+    await waitFor(() => expect(screen.getByText(/jeu introuvable/i)).toBeInTheDocument());
+  });
+});
