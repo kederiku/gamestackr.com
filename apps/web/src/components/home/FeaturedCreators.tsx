@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
+import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";
 
 /** Stub creator pour la section "à la une". L'endpoint backend
@@ -159,9 +160,7 @@ function CreatorStat({
 }) {
   return (
     <div>
-      <dd
-        className={`font-display font-semibold text-[14px] ${valueClassName}`}
-      >
+      <dd className={cn("font-display font-semibold text-[14px]", valueClassName)}>
         {value}
       </dd>
       <dt className="font-mono text-[10px] text-text-dim uppercase tracking-[0.06em]">

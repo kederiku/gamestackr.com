@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { CoverLightbox, type LightboxCover } from "@/components/CoverLightbox";
+import { cn } from "@/lib/cn";
 
 type CompanyDetail = components["schemas"]["CompanyDetail"];
 type CompanyLogoHistory = components["schemas"]["CompanyLogoHistory"];
@@ -163,7 +164,11 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
 
   const logoVisual = (
     <div
-      className={`size-28 overflow-hidden rounded-xl bg-bg-elevated transition-shadow ${ringClass} ${onOpenLightbox ? "group-hover/logo-cell:ring-accent-to/40" : ""}`}
+      className={cn(
+        "size-28 overflow-hidden rounded-xl bg-bg-elevated transition-shadow",
+        ringClass,
+        onOpenLightbox && "group-hover/logo-cell:ring-accent-to/40",
+      )}
     >
       {item.imageUrl ? (
         <img
