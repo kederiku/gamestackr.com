@@ -495,9 +495,14 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   // ---------- Browse (infinite) ----------
 
   function useGamesInfinite(filters: InfiniteFilters) {
+    // `queryString` est la sérialisation canonique des filtres (mêmes filtres
+    // → même string, ordre des clés déterministe via URLSearchParams). On
+    // l'utilise comme queryKey plutôt que l'objet `filters` : clé lisible dans
+    // les Devtools (`?genre=1&ordering=...` vs un objet imbriqué) et identité
+    // de cache strictement fondée sur ce qui part dans l'URL.
     const queryString = buildQueryString(filters);
     return useInfiniteQuery({
-      queryKey: ["games", "infinite", filters],
+      queryKey: ["games", "infinite", queryString],
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         // Cursor pagination : le serveur renvoie `next` avec le cursor encodé,
         // on suit cette URL telle quelle (et on retombe sur l'origin courant).
