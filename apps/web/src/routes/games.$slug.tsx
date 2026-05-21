@@ -186,7 +186,7 @@ export default function GameDetailRoute() {
        * la même donnée vit dans <aside className="hidden lg:block"> ci-dessous
        * (la sidebar méta sticky). On rend les deux blocs en parallèle plutôt
        * qu'en conditional render — plus simple à raisonner. */}
-      <div className="mx-auto mt-6 max-w-7xl lg:hidden">
+      <div className="mx-auto mt-6 max-w-[1680px] lg:hidden">
         <MobileMetaAccordion teaser={mobileTeaser || undefined}>
           <GameMetaSidebar game={game} />
         </MobileMetaAccordion>
@@ -196,7 +196,7 @@ export default function GameDetailRoute() {
        * À 1024px : ~628px main content (lisible). À 1280px+ : ~884px (bien).
        * Mobile : single column (la sidebar desktop est masquée, l'accordion
        * mobile ci-dessus prend le relais). */}
-      <div className="mx-auto mt-2 max-w-7xl px-4 sm:px-6 lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8 lg:px-8">
+      <div className="mx-auto mt-2 max-w-[1680px] px-4 sm:px-6 lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8 lg:px-8">
         <main className="min-w-0">
           <GameSectionNav sections={navSections} />
 
@@ -213,11 +213,11 @@ export default function GameDetailRoute() {
               >
                 <h2
                   id={`section-${s.id}-title`}
-                  className="mb-4 font-semibold text-2xl tracking-tight"
+                  className="mb-4 font-display font-semibold text-[22px] text-text -tracking-[0.02em] sm:text-[24px]"
                 >
                   {s.label}
                   {s.count !== undefined ? (
-                    <span className="ml-2 font-normal text-base text-text-dim tabular-nums">
+                    <span className="ml-2 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
                       ({s.count})
                     </span>
                   ) : null}
@@ -255,9 +255,9 @@ export default function GameDetailRoute() {
           // sections de la page (text-2xl semibold tracking-tight), pas un
           // eyebrow discret. C'est une section principale (carousel de
           // découverte croisée), elle mérite la même typographie.
-          className="mx-auto mt-12 max-w-7xl"
+          className="mx-auto mt-12 max-w-[1680px]"
         >
-          <h2 className="mb-4 px-4 font-semibold text-2xl tracking-tight sm:px-6 lg:px-8">
+          <h2 className="mb-4 px-4 font-display font-semibold text-[22px] text-text -tracking-[0.02em] sm:px-6 sm:text-[24px] lg:px-8">
             Plus de {primaryFranchise.name}
           </h2>
           <Carousel games={otherFranchiseGames} />

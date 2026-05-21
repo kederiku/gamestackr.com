@@ -26,7 +26,10 @@ interface VideoStackedListProps {
  */
 export function VideoStackedList({ videos, currentVideoId, onSelect }: VideoStackedListProps) {
   return (
-    <ul className="divide-y divide-bg-divider overflow-hidden rounded-2xl bg-bg-elevated">
+    // Cohérence DS : bg-card + border subtle white/[0.05] + dividers
+    // white/[0.04] (vs bg-divider plus contrasté avant). Aligné sur
+    // les autres "panels" (PlaylistAccordion, GameMetaSidebar).
+    <ul className="divide-y divide-white/[0.04] overflow-hidden rounded-card border border-white/[0.05] bg-bg-card/70">
       {videos.map((video) => (
         <li key={video.id}>
           <VideoRow

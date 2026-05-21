@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -50,7 +51,7 @@ export function EmptyState({
       )}
     >
       <div className="mb-4 flex size-20 items-center justify-center rounded-full bg-bg-elevated">
-        <Icon size={36} className="text-text-muted" strokeWidth={1.5} />
+        <Icon size={ICON_SIZE.hero} className="text-text-muted" strokeWidth={1.5} />
       </div>
       <h3 className="text-center font-semibold text-lg text-text">{title}</h3>
       {description ? (

@@ -167,25 +167,34 @@ export function TaxonomyHubPage({
       <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
-      <header className="mx-auto max-w-7xl px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+      <header className="mx-auto max-w-[1680px] px-4 pt-10 pb-8 sm:px-6 lg:px-8 lg:pt-14">
         {headerExtra ? <div className="mb-4">{headerExtra}</div> : null}
-        <p className="font-semibold text-accent-to text-xs uppercase tracking-wider">
+        {/* Eyebrow kindLabel — passe en mono uppercase tracking-wide aligné
+         *  sur le DS (vs accent-to bold qui doublonnait visuellement avec
+         *  les autres signaux accent de la page). */}
+        <span className="inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
           {kindLabel}
-        </p>
-        <h1 className="mt-1 font-bold text-3xl text-text sm:text-4xl">{name}</h1>
+        </span>
+        <h1 className="mt-3 h-display-xl text-text">
+          {name}
+        </h1>
         {subtitle ? (
-          <p className="mt-2 text-sm text-text-muted">{subtitle}</p>
+          <p className="mt-3 font-mono text-[12px] text-text-muted tracking-[0.02em]">
+            {subtitle}
+          </p>
         ) : gamesCount !== undefined ? (
-          <p className="mt-2 text-sm text-text-muted">
+          <p className="mt-3 font-mono text-[12px] text-text-muted tabular-nums tracking-[0.02em]">
             {gamesCount} jeu{gamesCount > 1 ? "x" : ""}
           </p>
         ) : null}
         {description && description.trim().length > 0 ? (
-          <p className="mt-4 max-w-3xl text-sm text-text-muted leading-relaxed">{description}</p>
+          <p className="mt-5 max-w-prose text-[15px] text-text-muted leading-relaxed sm:text-base">
+            {description}
+          </p>
         ) : null}
       </header>
 
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
         {games.length === 0 ? (
           <EmptyState
             icon={PackageX}
@@ -193,9 +202,16 @@ export function TaxonomyHubPage({
             description={`Pas encore de jeu rattaché à ce ${kindLabel.toLowerCase()}.`}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {games.map((g) => (
-              <GameCardGrid key={g.id} slug={requireSlug(g)} name={g.name} assets={g.assets} />
+              <GameCardGrid
+                key={g.id}
+                slug={requireSlug(g)}
+                name={g.name}
+                assets={g.assets}
+                year={g.first_release_year}
+                ageRating={g.primary_age_rating}
+              />
             ))}
           </div>
         )}

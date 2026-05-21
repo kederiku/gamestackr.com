@@ -20,20 +20,25 @@ interface GameHeroProps {
 }
 
 /**
- * Hero court de la fiche jeu — image HERO + titre + CTA primaire + description.
+ * Hero de la fiche jeu — refonte design "GameStackr Redesign".
  *
- * WHY : signal visuel d'entrée pas une destination. Hauteur clamped (court
- *   mobile, modérée desktop) pour laisser la place au contenu en dessous.
- *   La grille 2-col de la route ne s'applique qu'au-dessous du hero ; ici
- *   on garde max-w-7xl full-bleed pour l'image et max-w-4xl pour le bloc
- *   titre (lisibilité prose).
+ * WHY : signal visuel d'entrée pas une destination. Backdrop landscape avec
+ *   parallax + cover portrait à gauche (signature Letterboxd / IMDb), méta
+ *   enrichie, CTAs dynamiques (cf. `HeroPrimaryCTA`). Le bloc texte garde
+ *   toute son intelligence (eyebrow franchise, alt name "aka", parent
+ *   label DLC/Remake, description voir-plus).
  * STRUCTURE :
- *   - Image hero avec parallax léger (useScroll/useTransform), désactivé en
- *     reduced-motion
- *   - Bouton "Retour" (navigate -1)
- *   - Titre + alt name original (si différent) + meta line + CTA primaire
- *     (`HeroPrimaryCTA`) + description avec toggle "Voir plus" si clamped
- *   - Detection dynamique du clamp via ResizeObserver (vs seuil char-based)
+ *   - Image hero landscape (parallax désactivé en reduced-motion)
+ *   - Bouton "Retour" (mobile only)
+ *   - Layout content 2 cols desktop : cover portrait sticky-ish + texte
+ *     - Cover portrait 2:3 ~200px wide (signature fiche jeu)
+ *     - Bloc texte :
+ *       - Eyebrow franchise mono uppercase ("Franchise · The Witcher")
+ *       - Parent label (DLC de X / Remake de X) si applicable
+ *       - Titre display + "aka original-name" en italic
+ *       - Meta line enrichie : year · studio · ~Xh de Let's Play · age (accent)
+ *       - CTAs dynamiques (HeroPrimaryCTA)
+ *       - Description avec toggle voir plus
  * DEPS :
  *   - Props : `game` (GameDetail)
  *   - `HERO_HEIGHT` (lib/dimensions), `getOriginalName` (lib/alternative-names)
@@ -76,6 +81,29 @@ export function GameHero({ game }: GameHeroProps) {
 
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const primaryStudio = developers[0]?.company.name;
+  const primaryFranchise = game.franchises?.[0];
+
+  // Eyebrow line — choix éditorial selon contexte :
+  // - Franchise présente → "Franchise · {Nom}"
+  // - Sinon catégorie → "Jeu vidéo" / "Extension" / "Remake" / "Compilation"
+  const categoryLabel: Record<string, string> = {
+    MAIN_GAME: "Jeu vidéo",
+    DLC: "DLC",
+    EXPANSION: "Extension",
+    REMAKE: "Remake",
+    COLLECTION: "Compilation",
+  };
+  const eyebrowLabel = primaryFranchise
+    ? `Franchise · ${primaryFranchise.name}`
+    : (categoryLabel[game.category ?? "MAIN_GAME"] ?? "Jeu vidéo");
+
+  // Age rating : 1er rating attaché, format compact "{org} {code}" (ex
+  // "PEGI 18") — aligné sur le pattern home/cards. Affiché en accent-to
+  // dans la meta line pour signaler le contenu sensible.
+  const firstRating = game.age_ratings?.[0]?.age_rating;
+  const ageRatingLabel = firstRating
+    ? `${firstRating.organization.code} ${firstRating.code}`
+    : null;
 
   // `alternative_names` est exposé par GameDetailSerializer mais pas encore
   // typé dans api-types (régénérer via `make gen-types` après le déploiement
@@ -92,9 +120,15 @@ export function GameHero({ game }: GameHeroProps) {
         ? `Remake de ${game.parent_game?.name ?? ""}`
         : null;
 
+  const totalHours =
+    (game.total_playlists_duration_seconds ?? 0) >= 3600
+      ? Math.round((game.total_playlists_duration_seconds ?? 0) / 3600)
+      : null;
+
   return (
     <>
-      <div className="relative mx-auto max-w-7xl">
+      {/* Image hero — full-bleed à l'intérieur du container 1680px. */}
+      <div className="relative mx-auto max-w-[1680px]">
         {/* Back button : utile uniquement sur mobile — sur desktop les
          * breadcrumbs au-dessus du hero servent le même but, le doublon est
          * inutile. md:hidden cache à partir de 768px. */}
@@ -106,7 +140,7 @@ export function GameHero({ game }: GameHeroProps) {
         >
           <ChevronLeft size={22} strokeWidth={2.5} />
         </button>
-        <div className="relative h-[clamp(220px,38vh,520px)] overflow-hidden">
+        <div className="relative h-[clamp(260px,42vh,540px)] overflow-hidden">
           <motion.div
             style={reduceMotion ? undefined : { scale: heroScale, y: heroY }}
             className="size-full"
@@ -121,7 +155,13 @@ export function GameHero({ game }: GameHeroProps) {
               priority
             />
           </motion.div>
-          <div className="absolute right-0 bottom-0 left-0 h-2/3 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
+          {/* Multi-gradient overlay : vertical noir bottom → transparent,
+           *  horizontal left noir → transparent (lisibilité texte sur côté
+           *  gauche), radial vignette centrale. Cohérent avec le hero home. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_0%,rgba(10,10,10,0.85)_30%,rgba(10,10,10,0.4)_60%,rgba(10,10,10,0.1)_100%),linear-gradient(to_right,rgba(10,10,10,0.85)_0%,rgba(10,10,10,0.4)_55%,rgba(10,10,10,0.1)_100%)]"
+          />
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -132,89 +172,130 @@ export function GameHero({ game }: GameHeroProps) {
         </div>
       </div>
 
-      {/* Title block aligné avec la grille 2-col en-dessous (max-w-7xl) :
-       * le contenu démarre au même rail gauche que les sections, donnant la
-       * continuité visuelle "document éditorial" (style Letterboxd) au lieu
-       * du précédent centrage 4xl qui désalignait. La description elle-même
-       * est limitée à max-w-prose à l'intérieur pour rester lisible (~65ch). */}
+      {/* Bloc content remonté sur l'image (signature fiche jeu Letterboxd).
+       *  Layout 2 cols desktop : cover portrait à gauche (~190px) + texte
+       *  à droite. Mobile : cover masquée (gain de place), texte full width. */}
       <motion.div
         initial={reduceMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: "easeOut" }}
-        className="relative z-10 mx-auto -mt-20 max-w-7xl px-4 sm:px-6 lg:px-8"
+        className="relative z-10 mx-auto -mt-32 flex max-w-[1680px] flex-col gap-7 px-4 sm:px-6 lg:-mt-40 lg:flex-row lg:items-end lg:gap-8 lg:px-8"
       >
-        {parentLabel && game.parent_game ? (
-          <button
-            type="button"
-            onClick={() => navigate(`/games/${game.parent_game?.slug}`)}
-            className="mb-1.5 inline-flex items-center gap-1 text-accent-from text-sm underline-offset-4 hover:underline"
-          >
-            <ChevronLeft size={14} />
-            <span>{parentLabel}</span>
-          </button>
-        ) : null}
-
-        <h1 className="text-shadow-hero font-bold text-3xl text-text leading-tight -tracking-tight sm:text-4xl lg:text-5xl">
-          {game.name}
-        </h1>
-        {originalName ? (
-          <p className="mt-1 text-sm text-text-muted italic sm:text-base">
-            aka <span className="not-italic">{originalName.name}</span>
-          </p>
-        ) : null}
-
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-text-muted">
-          {game.first_release_year ? (
-            <span className="tabular-nums">{game.first_release_year}</span>
-          ) : null}
-          {primaryStudio ? <span>{primaryStudio}</span> : null}
-          {/* Durée totale de Let's Play disponibles sur ce jeu (somme des
-           * durations des videos des playlists visibles). Masquée si < 1h
-           * (peu informative). Donne un signal de volume de contenu créateur. */}
-          {(game.total_playlists_duration_seconds ?? 0) >= 3600 ? (
-            <span className="tabular-nums">
-              ~{Math.round((game.total_playlists_duration_seconds ?? 0) / 3600)}h
-              {" "}de Let's Play
-            </span>
-          ) : null}
+        {/* Cover portrait 2:3 — signature fiche jeu vs hero landscape seul.
+         *  Hidden mobile (gain d'espace, le hero landscape suffit). Aspect
+         *  fixe via aspect-[2/3], width fixe ~190px en desktop pour caler
+         *  avec la grille interne. */}
+        <div className="hidden w-[190px] shrink-0 overflow-hidden rounded-card shadow-[0_24px_48px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.06)] lg:block">
+          <GameImage
+            slug={requireSlug(game)}
+            name={game.name}
+            assets={game.assets}
+            preferredType="LIBRARY"
+            fallbackTypes={["BANNER", "HERO"]}
+            aspectRatio="portrait"
+            className="size-full rounded-none"
+            priority
+          />
         </div>
 
-        <HeroPrimaryCTA game={game} />
-
-        {game.description ? (
-          <div className="mt-5 max-w-prose">
-            <p
-              ref={descriptionRef}
-              id="game-hero-description"
-              className={cn(
-                "text-base text-text-muted leading-relaxed",
-                // Clamp 3 lignes mobile, 6 lignes desktop — au-delà, le user
-                // déplie. Évite que les descriptions fleuves (50+ lignes)
-                // mangent tout l'écran avant la nav.
-                !descriptionExpanded && "line-clamp-3 lg:line-clamp-6",
-              )}
-            >
-              {game.description}
-            </p>
-            {/* Bouton "Voir plus" affiché seulement si le `<p>` est réellement
-             * tronqué (scrollHeight > clientHeight, mesuré dynamiquement) OU
-             * si on est en mode déplié (pour permettre "Voir moins"). Évite
-             * un bouton trompeur sur les descriptions courtes.
-             * Pattern disclosure : aria-expanded + aria-controls vers le <p>
-             * → les SR annoncent l'état (déplié/replié) et le contrôle. */}
-            {showToggle ? (
+        <div className="min-w-0 flex-1">
+          {/* Eyebrow franchise/catégorie — mono uppercase tracking-wide, sur
+           *  une ligne avec le parent label (DLC de X / Remake de X) si
+           *  applicable. */}
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
+              {eyebrowLabel}
+            </span>
+            {parentLabel && game.parent_game ? (
               <button
                 type="button"
-                onClick={() => setDescriptionExpanded((v) => !v)}
-                aria-expanded={descriptionExpanded}
-                aria-controls="game-hero-description"
-                className="mt-1 text-accent-from text-sm underline-offset-4 hover:underline"
+                onClick={() => navigate(`/games/${game.parent_game?.slug}`)}
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-accent-to underline-offset-4 transition-opacity hover:opacity-80 hover:underline"
               >
-                {descriptionExpanded ? "Voir moins" : "Voir plus"}
+                <ChevronLeft size={13} aria-hidden="true" />
+                <span>{parentLabel}</span>
               </button>
             ) : null}
           </div>
-        ) : null}
+
+          <h1 className="text-shadow-hero font-display font-semibold text-[clamp(2rem,4.5vw,3.75rem)] text-text leading-[1] -tracking-[0.03em]">
+            {game.name}
+          </h1>
+          {originalName ? (
+            <p className="mt-2 text-text-muted text-sm italic sm:text-base">
+              aka <span className="not-italic">{originalName.name}</span>
+            </p>
+          ) : null}
+
+          {/* Meta line enrichie : year · studio · ~Xh de Let's Play · age
+           *  (en accent-to). Dividers `·` en text-faint. Wrap si étroit. */}
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 font-medium font-mono text-[12px] text-text-muted tracking-[0.04em]">
+            {game.first_release_year ? (
+              <span className="tabular-nums">{game.first_release_year}</span>
+            ) : null}
+            {primaryStudio ? (
+              <>
+                <span aria-hidden="true" className="text-text-faint">
+                  ·
+                </span>
+                <span>{primaryStudio}</span>
+              </>
+            ) : null}
+            {totalHours ? (
+              <>
+                <span aria-hidden="true" className="text-text-faint">
+                  ·
+                </span>
+                <span className="tabular-nums">~{totalHours}h de Let's Play</span>
+              </>
+            ) : null}
+            {ageRatingLabel ? (
+              <>
+                <span aria-hidden="true" className="text-text-faint">
+                  ·
+                </span>
+                <span className="text-accent-to">{ageRatingLabel}</span>
+              </>
+            ) : null}
+          </div>
+
+          <HeroPrimaryCTA game={game} />
+
+          {game.description ? (
+            <div className="mt-5 max-w-prose">
+              <p
+                ref={descriptionRef}
+                id="game-hero-description"
+                className={cn(
+                  "text-base text-text-muted leading-relaxed",
+                  // Clamp 3 lignes mobile, 6 lignes desktop — au-delà, le user
+                  // déplie. Évite que les descriptions fleuves (50+ lignes)
+                  // mangent tout l'écran avant la nav.
+                  !descriptionExpanded && "line-clamp-3 lg:line-clamp-6",
+                )}
+              >
+                {game.description}
+              </p>
+              {/* Bouton "Voir plus" affiché seulement si le `<p>` est réellement
+               * tronqué (scrollHeight > clientHeight, mesuré dynamiquement) OU
+               * si on est en mode déplié (pour permettre "Voir moins"). Évite
+               * un bouton trompeur sur les descriptions courtes.
+               * Pattern disclosure : aria-expanded + aria-controls vers le <p>
+               * → les SR annoncent l'état (déplié/replié) et le contrôle. */}
+              {showToggle ? (
+                <button
+                  type="button"
+                  onClick={() => setDescriptionExpanded((v) => !v)}
+                  aria-expanded={descriptionExpanded}
+                  aria-controls="game-hero-description"
+                  className="mt-1 text-accent-to text-sm underline-offset-4 hover:underline"
+                >
+                  {descriptionExpanded ? "Voir moins" : "Voir plus"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </motion.div>
     </>
   );

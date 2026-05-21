@@ -142,7 +142,7 @@ export function TaxonomyIndexPage({
       <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
-      <header className="mx-auto max-w-7xl px-4 pt-6 pb-8 sm:px-6 lg:px-8">
+      <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
         <h1 className="font-bold text-3xl text-text sm:text-4xl">{pluralLabel}</h1>
         <p className="mt-2 text-sm text-text-muted">{description}</p>
         <p className="mt-1 text-text-dim text-xs">
@@ -150,7 +150,7 @@ export function TaxonomyIndexPage({
         </p>
       </header>
 
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
         {sorted.length === 0 ? (
           <EmptyState
             icon={PackageX}

@@ -13,6 +13,7 @@ import {
   CreatorPlaylistsSection,
   type SortKey,
 } from "@/components/creator/CreatorPlaylistsSection";
+import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
 import { StructuredData } from "@/components/StructuredData";
@@ -151,9 +152,16 @@ export default function CreatorRoute() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
-        className="mx-auto max-w-5xl px-4 pt-4 sm:px-6 lg:px-8"
+        className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
       >
         <CreatorHero creator={creator} />
+
+        {/* Stats inline (Playlists / Vidéos / Durée / Jeux) sous le hero,
+         *  séparées par un border-t. Cohérent avec StudioStatBanner.
+         *  Rendu uniquement si au moins une stat est > 0 (graceful empty). */}
+        <section className="mt-10">
+          <CreatorStatBanner creator={creator} />
+        </section>
 
         {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
         <div className="mt-10">
@@ -199,17 +207,26 @@ export default function CreatorRoute() {
 
 function CreatorSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
-      {/* Header skeleton : avatar à gauche, infos à droite (cohérent
-       *  avec CreatorHero post-load — anti-CLS). */}
-      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-        <Skeleton className="size-[120px] shrink-0 rounded-full" />
-        <div className="flex-1 space-y-3">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-9 w-64" />
-          <Skeleton className="h-4 w-80" />
-          <Skeleton className="h-10 w-44 rounded-button" />
+    <div className="mx-auto max-w-[1680px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+      {/* Hero skeleton : avatar 160 à gauche + bloc texte. Anti-CLS aligné
+       *  sur le hero post-load (eyebrow + h1 gros + CTA pill). */}
+      <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start sm:gap-10">
+        <Skeleton className="size-[160px] shrink-0 rounded-full" />
+        <div className="flex w-full flex-1 flex-col gap-4 sm:items-start">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-14 w-72 sm:h-20" />
+          <Skeleton className="mt-2 h-10 w-48 rounded-pill" />
         </div>
+      </div>
+
+      {/* Stats banner skeleton : 4 stats inline avec border-t. */}
+      <div className="mt-10 flex flex-wrap gap-x-10 gap-y-6 border-white/[0.06] border-t pt-8 sm:gap-x-12">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <Skeleton className="h-7 w-12 sm:h-8 sm:w-14" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+        ))}
       </div>
 
       {/* Playlists skeleton */}

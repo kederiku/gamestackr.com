@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BACK_TO_TOP_THRESHOLD } from "@/lib/dimensions";
+import { ICON_SIZE } from "@/lib/icons";
 
 /**
  * Bouton flottant "retour en haut" — apparaît au scroll long.
@@ -46,7 +47,7 @@ export function BackToTop() {
           aria-label="Retour en haut"
           className="fixed right-5 bottom-5 z-40 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to text-white shadow-lg shadow-black/40 transition-opacity hover:opacity-90"
         >
-          <ArrowUp size={20} strokeWidth={2.5} />
+          <ArrowUp size={ICON_SIZE.xl} strokeWidth={2.5} />
         </motion.button>
       ) : null}
     </AnimatePresence>

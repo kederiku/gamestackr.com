@@ -99,7 +99,14 @@ export function StudioGamesDecadeBlock({
   }, [isOpen, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
 
   return (
-    <section className="rounded-xl border border-bg-divider/30 bg-bg-elevated/40">
+    <section
+      className={cn(
+        "group/decade rounded-card border transition-[border-color,background-color] duration-200",
+        isOpen
+          ? "border-accent-to/20 bg-bg-card"
+          : "border-white/[0.05] bg-bg-card/70 hover:border-white/10 hover:bg-bg-card",
+      )}
+    >
       {/* Header collapsible. Chevron rotate 0→90° à l'ouverture. Le bouton
        *  prend toute la largeur pour augmenter la cible click. */}
       <button
@@ -107,23 +114,28 @@ export function StudioGamesDecadeBlock({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-controls={`decade-${decade}-${role}`}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-card px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40 sm:px-5"
       >
         <motion.span
           animate={{ rotate: isOpen ? 90 : 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
-          className="shrink-0 text-text-muted"
+          className={cn(
+            "shrink-0 transition-colors",
+            isOpen
+              ? "text-accent-to"
+              : "text-text-muted group-hover/decade:text-text",
+          )}
         >
           <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
         </motion.span>
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-[15px] text-text tracking-tight">
+          <h3 className="font-display font-semibold text-[16px] text-text -tracking-[0.015em]">
             Années {decade}{" "}
-            <span className="ml-1 font-normal text-text-dim text-xs tabular-nums">
+            <span className="ml-1.5 font-mono font-normal text-[12px] text-text-dim tabular-nums tracking-normal">
               ({count})
             </span>
           </h3>
-          <p className="text-text-dim text-[11px] tabular-nums">
+          <p className="mt-0.5 font-mono text-[11px] text-text-dim tabular-nums tracking-[0.04em]">
             {decade}–{decade + 9}
           </p>
         </div>
@@ -143,7 +155,7 @@ export function StudioGamesDecadeBlock({
             }}
             className="overflow-hidden"
           >
-            <div className="border-bg-divider/40 border-t p-4">
+            <div className="border-white/[0.04] border-t p-4 sm:p-5">
               {query.isLoading ? (
                 <div className="flex items-center justify-center py-6 text-text-muted">
                   <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" />

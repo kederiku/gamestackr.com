@@ -1,4 +1,5 @@
 import { createBrowserRouter } from "react-router";
+import { RouteError } from "@/components/RouteError";
 import AppLayout from "@/routes/_layout";
 import ProtectedRoute from "@/routes/_protected";
 
@@ -12,9 +13,15 @@ export const router = createBrowserRouter([
   {
     path: "/login",
     lazy: lazyDefault(() => import("@/routes/login")),
+    errorElement: <RouteError />,
   },
   {
     Component: AppLayout,
+    // ErrorBoundary attaché au layout : si une route enfant throw au render
+    // ou si un chunk lazy échoue à charger, AppLayout reste monté (Header
+    // + Footer + Toaster) et seul l'<Outlet> est remplacé par RouteError.
+    // Sans ça, l'arbre est démonté depuis le shell → page blanche complète.
+    errorElement: <RouteError />,
     children: [
       // Routes publiques : navigation libre sans login
       { index: true, lazy: lazyDefault(() => import("@/routes/home")) },

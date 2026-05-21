@@ -1,7 +1,7 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { toast } from "sonner";
+import { notify } from "@/lib/toast";
 
 /** Options de tri exposées par le SortMenu (parité backend ordering_fields). */
 export type Ordering =
@@ -277,7 +277,7 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
   const clearAll = useCallback(() => {
     setSearchInput("");
     setSearchParams(new URLSearchParams(), { replace: false, preventScrollReset: true });
-    toast.success("Filtres effacés");
+    notify.success("Filtres effacés");
   }, [setSearchParams]);
 
   // filters → useGamesInfinite (mémoïsé pour éviter les re-fetch redondants).

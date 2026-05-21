@@ -1,6 +1,6 @@
 import { useParams } from "react-router";
 import { useFranchise, useGamesByFranchise } from "@/api/queries";
-import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
 
 /**
  * Page hub d'une franchise `/franchises/:slug` — fiche franchise + jeux associés.
@@ -16,9 +16,12 @@ import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
  *   navigation utilisateur.
  * STRUCTURE :
  *   - Cascade `useFranchise(slug)` → `useGamesByFranchise(franchise.id)`
- *   - Délégation à `TaxonomyHubPage` avec `taxonomyKind="franchises"`
+ *   - Délégation à `FranchiseHubPage` (layout dédié, vs TaxonomyHubPage
+ *     générique partagé avec genres/tags) — la franchise a une signature
+ *     visuelle propre (badge gradient brand + frise temporelle) qui mérite
+ *     un layout sur-mesure.
  * DEPS : `useFranchise`, `useGamesByFranchise` (TanStack), composant
- *   générique `TaxonomyHubPage`.
+ *   dédié `FranchiseHubPage`.
  */
 export default function FranchiseHubRoute() {
   const { slug } = useParams<{ slug: string }>();
@@ -26,12 +29,9 @@ export default function FranchiseHubRoute() {
   const { data: gamesData, isLoading: isGamesLoading } = useGamesByFranchise(franchise?.id);
 
   return (
-    <TaxonomyHubPage
+    <FranchiseHubPage
       slug={slug ?? ""}
-      taxonomyKind="franchises"
-      name={franchise?.name}
-      description={franchise?.description}
-      gamesCount={franchise?.games_count}
+      franchise={franchise}
       games={gamesData?.results ?? []}
       isLoading={isFranchiseLoading || isGamesLoading}
       isError={isError}

@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { Link } from "react-router";
 import { useFranchises, useGenres, useTags } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
+import { ContinueWatching } from "@/components/home/ContinueWatching";
+import { FeaturedCreators } from "@/components/home/FeaturedCreators";
 import { HomeHero } from "@/components/home/HomeHero";
 import { HomeRow } from "@/components/HomeRow";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -65,18 +67,24 @@ export default function HomeRoute() {
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
   return (
-    <div className="mx-auto max-w-7xl pb-8">
+    <div className="pb-8">
       {/* WebSite + SearchAction JSON-LD : permet à Google d'afficher une
        *  searchbox dans les SERP pour les requêtes "gamestackr <terme>". */}
       <StructuredData data={buildWebSiteSchema()} />
-      {/* Hero featured Netflix-like : remplace l'ancien greeting+H1, donne
-       *  une vraie première impression visuelle avec un jeu mis en avant.
-       *  `pt-6` mobile pour éviter que le hero touche le header sticky. */}
-      <div className="px-4 pt-6 sm:px-6 sm:pt-4 lg:px-8">
-        <HomeHero />
+      {/* Hero featured fullscreen : full-bleed (sort de tout container)
+       *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
+       *  Pas de padding wrapper ici — le hero internalise son propre
+       *  container interne `max-w-[1680px]` pour le bloc texte. */}
+      <HomeHero />
+
+      {/* Continue à regarder — mock pour l'instant (cf. composant). Placé
+       *  juste après le hero pour matcher le pattern Netflix : "qu'as-tu
+       *  laissé en plan ?" est la question prioritaire au retour de l'user. */}
+      <div className="mx-auto mt-12 max-w-[1680px]">
+        <ContinueWatching />
       </div>
 
-      <div className="mt-8">
+      <div className="mx-auto max-w-[1680px]">
         {rowOrder === null ? (
           <HomeSkeleton />
         ) : rowOrder.length === 0 ? (
@@ -127,6 +135,9 @@ export default function HomeRoute() {
               aria-label="Chargement de nouvelles rangées"
               className="h-1"
             />
+            {/* Creators à la une — placée en fin de home pour clôturer le
+             *  scroll sur une note "humaine" (vs un mur de carousels jeux). */}
+            <FeaturedCreators />
           </>
         )}
       </div>

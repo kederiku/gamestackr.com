@@ -102,7 +102,7 @@ export default function BrowseRoute() {
   function renderResults() {
     if (isLoading) {
       return (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
           {Array.from({ length: 12 }).map((_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
             <SkeletonCard key={i} />
@@ -143,13 +143,15 @@ export default function BrowseRoute() {
     return (
       <>
         {viewMode === "grid" ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {games.map((game) => (
               <GameCardGrid
                 key={game.id}
                 slug={requireSlug(game)}
                 name={game.name}
                 assets={game.assets}
+                year={game.first_release_year}
+                ageRating={game.primary_age_rating}
               />
             ))}
           </div>
@@ -179,19 +181,23 @@ export default function BrowseRoute() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl pb-8">
-      {/* Header éditorial : titre + sous-titre de positionnement. Scroll-
-          away — la sticky bar en dessous prend le relais une fois ce bloc
-          dépassé. Le sous-titre donne du contexte avant d'arriver sur la
-          grille (qui peut paraître brute sans intro). */}
-      <header className="px-4 pt-6 pb-4 sm:px-6 lg:px-8">
-        <h1 className="font-semibold text-text text-2xl tracking-tight sm:text-3xl">
+    <div className="mx-auto max-w-[1680px] pb-12">
+      {/* Header éditorial — refonte design : eyebrow "Bibliothèque" mono
+          uppercase + titre display géant + sous-titre de positionnement.
+          Donne le ton "catalogue éditorialisé" vs "résultats de moteur de
+          recherche". Scroll-away — la sticky bar en dessous prend le relais
+          une fois ce bloc dépassé. */}
+      <header className="px-4 pt-10 pb-6 sm:px-6 lg:px-8 lg:pt-14">
+        <span className="mb-3 inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
+          Bibliothèque
+        </span>
+        <h1 className="h-display-xl text-text">
           Catalogue
         </h1>
-        <p className="mt-2 max-w-prose text-sm text-text-muted sm:text-base">
-          Le catalogue complet de gamestackr : jeux, extensions, remakes et
-          compilations. Filtre par genre, plateforme, franchise — chaque
-          fiche regroupe les Let's Play de creators YouTube.
+        <p className="mt-4 max-w-[640px] text-[15px] text-text-muted leading-relaxed sm:text-base">
+          Le catalogue complet de GameStackr — jeux, extensions, remakes et
+          compilations. Filtre par genre, plateforme ou studio ; chaque fiche
+          regroupe les Let's Play de creators YouTube.
         </p>
       </header>
 
@@ -247,7 +253,10 @@ export default function BrowseRoute() {
           aria-label="Filtres"
           className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-[10.5rem] lg:block"
         >
-          <FilterSidebar filters={filters} />
+          {/* `showHeader` ajoute l'eyebrow "Filtres" + Reset au-dessus des
+           *  sections — utile uniquement en sidebar desktop. Le sheet mobile
+           *  (`FilterSheet`) a déjà son propre header. */}
+          <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
           {showRecentlyViewed ? <RecentlyViewedRow items={recentlyViewed} /> : null}

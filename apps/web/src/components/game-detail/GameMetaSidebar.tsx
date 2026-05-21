@@ -15,10 +15,14 @@ interface GameMetaSidebarProps {
   game: GameDetail;
 }
 
-const LABEL = "text-xs uppercase tracking-wider font-medium text-text-dim";
-const VALUE = "text-sm text-text font-medium";
-const VALUE_MUTED = "text-sm text-text-muted";
-const ROW = "py-3.5 first:pt-0 last:pb-0";
+// Tokens typo de la sidebar — centralisés ici pour cohérence avec les
+// autres eyebrows du DS (`.eyebrow` global utilise les mêmes valeurs).
+const LABEL =
+  "font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]";
+const VALUE = "text-[14px] text-text font-medium";
+const VALUE_MUTED = "text-[14px] text-text-muted";
+// Padding plus généreux (py-4) + divider plus subtil (white/[0.04]).
+const ROW = "py-4 first:pt-0 last:pb-0";
 
 const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -120,13 +124,23 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
   if (!hasAnything) return null;
 
   return (
-    <dl className="divide-y divide-bg-divider/30">
+    // Wrapper card "panneau facts" : border subtle + bg légèrement
+    // élevé + radius/padding généreux → effet panel pro vs `<dl>` plat.
+    // Divider entre rows passe en `white/[0.04]` (vs bg-divider/30) :
+    // plus subtle, ne segmente pas trop visuellement.
+    <dl className="divide-y divide-white/[0.04] rounded-card border border-white/[0.05] bg-white/[0.02] p-5 sm:p-6">
       {game.first_release_year != null ? (
         <div className={ROW}>
           <dt className={LABEL}>Première sortie</dt>
-          <dd className={cn("mt-1.5 tabular-nums", VALUE)}>{game.first_release_year}</dd>
+          {/* Année en display big (28px) — pattern "fact panel" Letterboxd
+           *  où la donnée principale est mise en avant typographiquement. */}
+          <dd className="mt-1.5 font-display font-semibold text-[28px] text-text leading-none -tracking-[0.02em] tabular-nums">
+            {game.first_release_year}
+          </dd>
           {fullDateLabel ? (
-            <dd className="mt-0.5 text-text-dim text-xs tabular-nums">{fullDateLabel}</dd>
+            <dd className="mt-1.5 font-mono text-[11.5px] text-text-dim tabular-nums">
+              {fullDateLabel}
+            </dd>
           ) : null}
         </div>
       ) : null}
@@ -140,7 +154,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/studios/${c.company.slug}`}
-                  className="text-text underline decoration-text-dim/40 underline-offset-4 hover:decoration-text"
+                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
                 >
                   {c.company.name}
                 </Link>
@@ -159,7 +173,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/studios/${c.company.slug}`}
-                  className="text-text underline decoration-text-dim/40 underline-offset-4 hover:decoration-text"
+                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
                 >
                   {c.company.name}
                 </Link>
@@ -237,7 +251,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
               <span
                 key={`${a.kind}-${a.language}-${a.name}`}
                 title={a.comment || undefined}
-                className="inline-flex items-center rounded-full bg-bg-elevated px-2 py-0.5 font-medium font-mono text-text text-xs ring-1 ring-bg-divider/40"
+                className="inline-flex items-center rounded-pill border border-white/[0.06] bg-white/[0.03] px-2 py-0.5 font-medium font-mono text-[11px] text-text"
               >
                 {a.name}
               </span>
@@ -255,7 +269,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/games/${c.slug}`}
-                  className="text-text underline decoration-text-dim/40 underline-offset-4 hover:decoration-text"
+                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
                 >
                   {c.name}
                 </Link>
@@ -268,7 +282,11 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
       {externalLinks.length > 0 ? (
         <div className={ROW}>
           <dt className={LABEL}>Liens</dt>
-          <dd className="mt-2 flex flex-col gap-1.5">
+          {/* Liens externes en chips horizontales — pattern "outbound" Steam
+           *  / IGDB / Wikipedia / site officiel. Plus compact que la stack
+           *  verticale précédente (qui prenait beaucoup de hauteur), et plus
+           *  proche du look "boutons d'action" du design. */}
+          <dd className="mt-2.5 flex flex-wrap gap-1.5">
             {externalLinks.map((link) => {
               const Icon = EXTERNAL_LINK_ICONS[link.kind];
               return (
@@ -278,11 +296,21 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                   target="_blank"
                   // noopener / noreferrer : protection tabnabbing + privacy.
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm text-text underline decoration-text-dim/40 underline-offset-4 hover:decoration-text"
+                  className="group/extlink inline-flex h-8 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3 font-medium text-[12px] text-text-muted transition-[border-color,background-color,color] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-text"
                 >
-                  <Icon size={14} strokeWidth={2} aria-hidden="true" className="text-text-dim" />
+                  <Icon
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="text-text-dim transition-colors group-hover/extlink:text-text-muted"
+                  />
                   <span>{EXTERNAL_LINK_LABELS[link.kind]}</span>
-                  <ExternalLink size={11} strokeWidth={2} aria-hidden="true" className="text-text-dim/60" />
+                  <ExternalLink
+                    size={11}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="text-text-dim/60 transition-colors group-hover/extlink:text-text-dim"
+                  />
                 </a>
               );
             })}

@@ -26,9 +26,16 @@ function StudiosIndexTopCardImpl({ studio }: StudiosIndexTopCardProps) {
   return (
     <Link
       to={`/studios/${studio.slug}`}
-      className="group/card flex flex-col items-center gap-3 rounded-xl border border-bg-divider/30 bg-bg-elevated/60 p-4 text-center transition-all hover:-translate-y-0.5 hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+      className="card-interactive group/card relative flex flex-col items-center gap-3 overflow-hidden p-5 text-center hover:-translate-y-0.5"
     >
-      <div className="flex size-16 items-center justify-center overflow-hidden rounded-lg bg-bg-elevated ring-1 ring-bg-divider/40">
+      {/* Halo accent subtil top quand hover — signature signe "premium" qui
+       *  rappelle les game cards. Caché par défaut, fade-in au hover. */}
+      <span
+        aria-hidden="true"
+        className="-translate-x-1/2 pointer-events-none absolute top-0 left-1/2 h-[60px] w-[120px] bg-gradient-to-b from-accent-to/15 to-transparent opacity-0 blur-xl transition-opacity duration-300 group-hover/card:opacity-100"
+      />
+
+      <div className="relative flex size-[72px] items-center justify-center overflow-hidden rounded-xl bg-bg-elevated p-2 ring-1 ring-white/[0.06] transition-[box-shadow] group-hover/card:ring-white/15">
         {studio.logo_url ? (
           <img
             src={studio.logo_url}
@@ -37,18 +44,37 @@ function StudiosIndexTopCardImpl({ studio }: StudiosIndexTopCardProps) {
             loading="lazy"
           />
         ) : (
-          <span className="font-semibold text-2xl text-text-dim">
+          <span className="font-display font-semibold text-[28px] text-text-dim">
             {studio.name.charAt(0).toUpperCase()}
           </span>
         )}
       </div>
-      <div className="min-w-0">
-        <p className="line-clamp-2 font-semibold text-sm text-text leading-tight">
+
+      <div className="relative min-w-0">
+        <p className="line-clamp-2 font-display font-semibold text-[13px] text-text leading-tight -tracking-[0.005em]">
           {studio.name}
         </p>
-        <p className="mt-1 text-text-dim text-xs tabular-nums">
-          {studio.games_count} jeu{studio.games_count > 1 ? "x" : ""}
-        </p>
+        {/* Meta ligne : pays + année, mono dim. Évite l'overflow par
+         *  truncate global. Skip gracieux si rien à afficher. */}
+        {studio.country?.name || studio.founded_year ? (
+          <p className="mt-1 truncate font-mono text-[10px] text-text-dim tabular-nums tracking-[0.02em]">
+            {[studio.country?.name, studio.founded_year]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Stat games_count en bas — séparée typographiquement comme une
+       *  "fact" : chiffre en font-display + "JEUX" en mono uppercase dim.
+       *  Pattern similaire aux stat cards du HeroStat. */}
+      <div className="relative flex items-baseline gap-1.5 border-white/[0.05] border-t pt-3">
+        <span className="font-display font-semibold text-[18px] text-text leading-none -tracking-[0.01em] tabular-nums">
+          {studio.games_count}
+        </span>
+        <span className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
+          {studio.games_count > 1 ? "jeux" : "jeu"}
+        </span>
       </div>
     </Link>
   );

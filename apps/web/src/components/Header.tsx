@@ -1,9 +1,10 @@
 import { Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
-import { toast } from "sonner";
 import { useLogout, useMe } from "@/api/queries";
 import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
+import { notify } from "@/lib/toast";
 import { Avatar } from "./Avatar";
 import { GlobalSearch } from "./GlobalSearch";
 import { Skeleton } from "./Skeleton";
@@ -11,6 +12,12 @@ import { Skeleton } from "./Skeleton";
 const NAV_LINKS = [
   { to: "/", label: "Accueil", end: true },
   { to: "/browse", label: "Catalogue" },
+  // Studios + Franchises promus dans la nav top : les hubs taxonomiques
+  // sont des entrées d'exploration de premier niveau dans le design, pas
+  // juste des liens noyés dans le footer. Cohérent avec l'eyebrow
+  // "Du studio · CD Projekt Red" qu'on met en avant dans le hero.
+  { to: "/studios", label: "Studios" },
+  { to: "/franchises", label: "Franchises" },
 ];
 
 /**
@@ -76,7 +83,7 @@ export function Header() {
   const handleLogout = async () => {
     await logout.mutateAsync();
     setDropdownOpen(false);
-    toast.success("Déconnecté");
+    notify.success("Déconnecté");
     // Mode anonyme : on reste sur place plutôt que de forcer /login.
     // Si l'utilisateur était sur /profile (auth-only), ProtectedRoute
     // le redirigera de lui-même.
@@ -84,8 +91,8 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-bg-divider/50 border-b bg-bg/75 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 border-white/5 border-b bg-bg-glass backdrop-blur-xl backdrop-saturate-[1.8]">
+      <div className="mx-auto flex h-16 max-w-[1680px] items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
         {/* Logo */}
         <NavLink
           to="/"
@@ -94,7 +101,7 @@ export function Header() {
           {/* Icône dans un petit container gradient subtil — relie l'icône
            *  au texte gradient sans surcharge visuelle. */}
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent-from/20 to-accent-to/20 ring-1 ring-accent-to/30">
-            <Gamepad2 size={18} className="text-accent-to" strokeWidth={2.4} />
+            <Gamepad2 size={ICON_SIZE.lg} className="text-accent-to" strokeWidth={2.4} />
           </span>
           {/* Logo texte : "Game" en text-text + "Stackr" en gradient.
            *  Caché sur très petit viewport pour laisser de l'air à la
@@ -169,7 +176,7 @@ export function Header() {
                     onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-2 px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
                   >
-                    <UserIcon size={16} strokeWidth={2} />
+                    <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
                     Profil
                   </NavLink>
                   <button
@@ -177,7 +184,7 @@ export function Header() {
                     onClick={handleLogout}
                     className="flex w-full items-center gap-2 border-bg-divider border-t px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
                   >
-                    <LogOut size={16} strokeWidth={2} />
+                    <LogOut size={ICON_SIZE.md} strokeWidth={2} />
                     Se déconnecter
                   </button>
                 </div>
@@ -202,7 +209,7 @@ export function Header() {
             aria-label="Menu"
             aria-expanded={menuOpen}
           >
-            {menuOpen ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
+            {menuOpen ? <X size={ICON_SIZE.xl} strokeWidth={2} /> : <Menu size={ICON_SIZE.xl} strokeWidth={2} />}
           </button>
         </div>
       </div>
@@ -243,7 +250,7 @@ export function Header() {
                     )
                   }
                 >
-                  <UserIcon size={16} strokeWidth={2} />
+                  <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
                   Profil
                 </NavLink>
                 <button
@@ -254,7 +261,7 @@ export function Header() {
                   }}
                   className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-sm text-text-muted transition-colors hover:bg-bg-elevated hover:text-text"
                 >
-                  <LogOut size={16} strokeWidth={2} />
+                  <LogOut size={ICON_SIZE.md} strokeWidth={2} />
                   Se déconnecter
                 </button>
               </>
@@ -264,7 +271,7 @@ export function Header() {
                 onClick={() => setMenuOpen(false)}
                 className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-3 py-2.5 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90"
               >
-                <UserIcon size={16} strokeWidth={2} />
+                <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
                 Se connecter
               </NavLink>
             )}

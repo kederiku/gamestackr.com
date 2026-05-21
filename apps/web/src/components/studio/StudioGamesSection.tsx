@@ -139,9 +139,9 @@ export function StudioGamesSection({
   return (
     <section>
       <header className="mb-4">
-        <h2 className="font-semibold text-text text-2xl tracking-tight">
+        <h2 className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]">
           {title}{" "}
-          <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
+          <span className="ml-1.5 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
             ({totalCount})
           </span>
         </h2>

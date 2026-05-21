@@ -11,11 +11,12 @@ interface FranchisesIndexListCardProps {
  * Card horizontale fine pour la liste A-Z de la page d'index `/franchises`.
  *
  * WHY : équivalent franchise de `StudiosIndexListCard`. Pas de logo donc
- *   on remplace par un badge initiale 40×40 (gradient emerald-teal) pour
- *   donner une signature visuelle scannable. Meta line : year range +
- *   games_count séparés par `·` typo.
+ *   on remplace par un badge initiale 40×40 (gradient brand) pour donner
+ *   une signature visuelle scannable. Pattern card unifié DS (bg-bg-card/70
+ *   + border subtle + hover-lift).
  * STRUCTURE : Link wrapper → badge initiale 40×40 + bloc texte (nom +
- *   meta single-line). Hover : ring accent subtil.
+ *   meta single-line en mono). Pas de status badge (les franchises n'ont
+ *   pas ce concept).
  */
 export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardProps) {
   const initial = franchise.name.charAt(0).toUpperCase();
@@ -27,20 +28,24 @@ export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardPr
   return (
     <Link
       to={`/franchises/${franchise.slug}`}
-      className="group/row flex items-center gap-3 rounded-lg border border-bg-divider/20 bg-bg-elevated/40 px-3 py-2.5 transition-all hover:border-bg-divider/50 hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+      className="card-interactive group/row flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
     >
       <div
         aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-emerald-500/80 to-teal-600/80 font-bold text-sm text-white ring-1 ring-white/10"
+        className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-accent-from to-accent-to font-display font-semibold text-[14px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white/10 transition-[box-shadow] group-hover/row:ring-white/20"
       >
         {initial}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-sm text-text">{franchise.name}</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-text-dim text-xs tabular-nums">
+        <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.005em]">
+          {franchise.name}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-text-dim tabular-nums tracking-[0.02em]">
           {yearRange ? <span>{yearRange}</span> : null}
           {yearRange && franchise.games_count > 0 ? (
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true" className="text-text-faint">
+              ·
+            </span>
           ) : null}
           {franchise.games_count > 0 ? (
             <span>

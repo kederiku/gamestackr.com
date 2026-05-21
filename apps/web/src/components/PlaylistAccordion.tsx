@@ -1,7 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, Youtube } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
@@ -90,10 +90,10 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       className={cn(
         // group/accordion : permet aux enfants (chevron, ring icône) de
         // réagir au hover du conteneur sans cascade vers d'autres groups.
-        "group/accordion relative overflow-hidden rounded-xl border transition-all duration-200",
+        "group/accordion relative overflow-hidden rounded-card border transition-[border-color,background-color,transform] duration-200",
         open
-          ? "border-accent-to/25 bg-bg-elevated shadow-sm"
-          : "border-bg-divider/30 bg-bg-elevated/60 hover:-translate-y-px hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-sm",
+          ? "border-accent-to/25 bg-bg-card shadow-card"
+          : "border-white/[0.05] bg-bg-card/70 hover:-translate-y-px hover:border-white/10 hover:bg-bg-card",
       )}
     >
       {/* Liseré gradient à gauche quand l'accordéon est ouvert — signal
@@ -106,16 +106,33 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             animate={{ opacity: 1, scaleY: 1 }}
             exit={{ opacity: 0, scaleY: 0.4 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            className="absolute top-0 bottom-0 left-0 w-0.5 origin-center bg-gradient-to-b from-accent-from to-accent-to"
+            className="absolute top-0 bottom-0 left-0 w-[3px] origin-center bg-gradient-to-b from-accent-from to-accent-to"
             aria-hidden="true"
           />
         ) : null}
       </AnimatePresence>
 
-      <div className="flex items-center gap-3 px-4 py-3.5">
+      {/* Header en bouton complet : le toggle s'étend sur toute la zone (le
+       *  visuel + le titre restent cliquables via leur propre Link grâce à
+       *  stopPropagation — Link prend la priorité sur le bouton parent en
+       *  capture). Plus généreux verticalement (py-4 vs py-3.5) pour matcher
+       *  la respiration du design. */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={`playlist-accordion-${playlist.id}`}
+        aria-label={
+          open
+            ? `Réduire la playlist ${playlist.name}`
+            : `Développer la playlist ${playlist.name} (${videoCount} vidéo${videoCount > 1 ? "s" : ""})`
+        }
+        className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-4 text-left sm:px-5"
+      >
         {visualLink ? (
           <Link
             to={visualLink}
+            onClick={(e) => e.stopPropagation()}
             className="shrink-0 transition-opacity hover:opacity-80"
           >
             {visual}
@@ -124,14 +141,15 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           visual
         )}
         <div className="min-w-0 flex-1">
-          {/* Le titre (nom du jeu ou du créateur) est cliquable et mène à
-           *  l'entité — ne plus capturer ce clic dans le toggle accordion.
-           *  Le toggle accordion se déclenche sur la ligne meta + chevron. */}
-          <h3 className="truncate font-semibold text-[15px] text-text tracking-tight">
+          {/* Titre cliquable séparément (Link) — stopPropagation évite que
+           *  le clic toggle l'accordéon. Le bouton parent capture le reste
+           *  de la ligne. */}
+          <h3 className="truncate font-display font-semibold text-[15px] text-text -tracking-[0.01em]">
             {visualLink ? (
               <Link
                 to={visualLink}
-                className="underline decoration-text-dim/0 underline-offset-4 transition-colors hover:decoration-text-dim/60"
+                onClick={(e) => e.stopPropagation()}
+                className="underline decoration-transparent underline-offset-4 transition-colors hover:decoration-text-dim/60"
               >
                 {headerTitle}
               </Link>
@@ -139,34 +157,40 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
               headerTitle
             )}
           </h3>
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls={`playlist-accordion-${playlist.id}`}
-            aria-label={
-              open
-                ? `Réduire la playlist ${playlist.name}`
-                : `Développer la playlist ${playlist.name} (${videoCount} vidéo${videoCount > 1 ? "s" : ""})`
-            }
-            className="-mx-1 mt-0.5 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded px-1 text-left text-[11.5px] text-text-dim tracking-wide transition-colors hover:text-text-muted"
-          >
-            <span className="flex-1 tabular-nums">{metaText}</span>
-            <motion.span
-              animate={{ rotate: open ? 90 : 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
-              className={cn(
-                "shrink-0 transition-colors",
-                open
-                  ? "text-accent-to"
-                  : "text-text-muted group-hover/accordion:text-text",
-              )}
-            >
-              <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
-            </motion.span>
-          </button>
+          <p className="mt-1 truncate font-mono text-[11.5px] text-text-dim tabular-nums tracking-[0.02em]">
+            {metaText}
+          </p>
         </div>
-      </div>
+
+        {/* Icon YouTube discret variant "creator" — signal "playlist YouTube
+         *  de creator", aligné avec le design. Masqué sur variant "game"
+         *  (sur la fiche creator, on est déjà dans le contexte créateur,
+         *  le badge serait redondant). */}
+        {!isGameVariant ? (
+          <Youtube
+            size={20}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={cn(
+              "shrink-0 transition-colors",
+              open ? "text-text-muted" : "text-text-dim group-hover/accordion:text-text-muted",
+            )}
+          />
+        ) : null}
+
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
+          className={cn(
+            "shrink-0 transition-colors",
+            open
+              ? "text-accent-to"
+              : "text-text-muted group-hover/accordion:text-text",
+          )}
+        >
+          <ChevronDown size={18} strokeWidth={2.25} aria-hidden="true" />
+        </motion.span>
+      </button>
 
       {/* Anim douce ouvre/ferme : height: auto + fade. AnimatePresence
        *  monte/démonte le contenu après transition. Respecte
@@ -185,7 +209,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             }}
             className="overflow-hidden"
           >
-            <div className="border-bg-divider/40 border-t bg-bg/40 p-3">
+            <div className="border-white/[0.04] border-t bg-bg/40 p-3 sm:p-4">
               <VideoStackedList videos={playlist.videos} onSelect={handleSelectVideo} />
             </div>
           </motion.div>

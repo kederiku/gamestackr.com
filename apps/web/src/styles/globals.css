@@ -9,33 +9,69 @@
 /* Tokens de couleur — palette dark uniquement. */
 @theme {
   --color-bg: #0a0a0a;
-  --color-bg-elevated: #161616;
-  --color-bg-card: #1c1c1c;
-  --color-bg-chip: #262626;
-  --color-bg-chip-active: #3b3b3b;
-  --color-bg-divider: #2a2a2a;
+  --color-bg-elevated: #141416;
+  --color-bg-card: #1a1a1d;
+  --color-bg-chip: #232326;
+  --color-bg-chip-active: #313135;
+  --color-bg-divider: #26262a;
+  /* `bg-glass` est utilisé par le header sticky + cards glass — surface
+     opaque dark avec alpha 0.72, doit être lue à travers `backdrop-blur`. */
+  --color-bg-glass: rgba(14, 14, 16, 0.72);
   /* Overlay sombre : pour foncer une image (back button sur hero, fond
      lightbox). Toujours en sombre absolu, indépendant des tokens bg. */
   --color-overlay: rgba(0, 0, 0, 0.5);
-  --color-overlay-strong: rgba(0, 0, 0, 0.95);
-  --color-overlay-vignette: rgba(10, 10, 10, 0.5);
+  --color-overlay-strong: rgba(0, 0, 0, 0.85);
+  --color-overlay-vignette: rgba(10, 10, 10, 0.6);
 
   --color-accent: #7c3aed;
+  --color-accent-hover: #8b4ff5;
   --color-accent-from: #3b82f6;
   --color-accent-to: #a855f7;
-  --color-accent-muted: #3730a3;
+  --color-accent-muted: rgba(124, 58, 237, 0.16);
+  /* `accent-ring` : alpha 40% — utilisé en outline focus, ring autour des
+     cards hover, glow autour des CTAs. Plus marqué que `accent-muted`. */
+  --color-accent-ring: rgba(124, 58, 237, 0.4);
 
-  --color-text: #f5f5f5;
-  --color-text-muted: #a3a3a3;
+  /* Status — succès (badge "vu", chips success) + erreur. */
+  --color-success: #10b981;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-danger: #ef4444;
+
+  --color-text: #f5f5f7;
+  --color-text-muted: #a3a3a8;
   /* `text-dim` pour les labels secondaires (eyebrow, counts entre
      parenthèses, sub-label CTA). Ratio ~5:1 sur fond #0a0a0a → AA OK
-     tout en restant un cran sous `text-muted` (#a3a3a3, ratio ~8:1). */
-  --color-text-dim: #808080;
+     tout en restant un cran sous `text-muted` (#a3a3a8, ratio ~8:1). */
+  --color-text-dim: #707074;
+  /* `text-faint` : encore un cran sous `text-dim`, pour les séparateurs
+     "·" entre items de méta, les hints très discrets. Sous le seuil AA
+     pour de la lecture courante, OK pour de la déco (pas de texte
+     significatif rendu uniquement en faint). */
+  --color-text-faint: #4d4d52;
+
+  /* Polices — Geist + Geist Mono (chargés depuis Google Fonts dans
+     index.html). `font-display` aliasé sur Geist (même police, juste un
+     nom sémantique pour les gros titres). */
+  --font-sans:
+    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+  --font-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:
+    "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Easings — `ease-out` pour la majorité des transitions UI, `ease-spring`
+     pour les apparitions (play overlay, scale-in) qui doivent "rebondir"
+     légèrement. Centralisés ici pour éviter les magic numbers dispersés. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Shadows opaques (alpha 0.5/0.4) pour rester visibles sur fond dark.
      Tailwind v4 expose `shadow-card` / `shadow-popover` automatiquement. */
   --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-popover: 0 10px 25px -3px rgb(0 0 0 / 0.6), 0 6px 10px -4px rgb(0 0 0 / 0.4);
+  --shadow-hero: 0 24px 48px -12px rgba(0, 0, 0, 0.8);
+  /* `shadow-glow` : halo accent autour des cards en hover (game card,
+     creator card). Donne la signature "premium" du design. */
+  --shadow-glow: 0 0 32px rgba(124, 58, 237, 0.25);
 
   /* Radius tokens nommés sémantiquement. Tailwind v4 expose
      automatiquement les utility classes `rounded-{name}` à partir des
@@ -54,9 +90,15 @@ body,
   color: var(--color-text);
   min-height: 100%;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+  font-family: var(--font-sans);
+  /* OpenType features Geist — ss01 (alt. a), ss03 (alt. g), cv11 (tabular
+     figures). Active la version "design system" de la fonte recommandée
+     par Vercel. Si la fonte ne se charge pas, le fallback ignore ces
+     features (no-op). */
+  font-feature-settings: "ss01", "ss03", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Texture noise très subtile sur le body : casse l'aplat du dark mode en
@@ -131,6 +173,16 @@ html {
   to { transform: scaleX(1); }
 }
 
+/* Pulse-dot — petit cercle qui respire à côté de l'eyebrow du hero pour
+   signaler que le contenu est "vivant" (auto-rotate). Indépendant de
+   `reduced-motion` côté CSS — la balise html data-motion="reduced" mise
+   par framer-motion ne couvre pas les keyframes CSS, donc on respecte le
+   `prefers-reduced-motion` ci-dessous. */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.3); }
+}
+
 /* Fade-in léger des pages à la navigation. CSS pur (pas framer-motion)
    pour éviter que `will-change`/stacking context isolent les sticky bars
    internes du `backdrop-filter` global → sinon glassmorphism cassé sur
@@ -141,6 +193,17 @@ html {
 }
 .page-fade-in {
   animation: page-fade-in 0.15s ease-out;
+}
+
+/* Respect du `prefers-reduced-motion` : neutralise les animations
+   ambiantes (pulse-dot, hero-progress, shimmer) pour les utilisateurs
+   sensibles aux mouvements. Les framer-motion components gèrent déjà
+   leur propre `useReducedMotion`, ici on couvre uniquement le CSS pur. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 /* Accessibilité : focus rings cohérents sur les éléments interactifs.
@@ -159,9 +222,75 @@ input:focus-visible,
    (hero detail jeu, placeholder). Centralisés ici pour éviter les inline
    styles dupliqués. */
 .text-shadow-hero {
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
 .text-shadow-card {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Utilities typographiques du design system — `eyebrow` (label mono
+   uppercase au-dessus d'une section), `h-display` (titres Geist tight),
+   `text-meta` (méta mono courte). Réutilisés sur 7 pages, donc factorisés
+   ici plutôt que dupliqués à chaque appel. */
+@layer components {
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-dim);
+  }
+
+  .h-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  /* Échelle typographique display — variantes nommées au lieu de
+     `text-[clamp(...)]` arbitraires dupliqués sur plusieurs pages
+     (FranchisesIndexPage, StudiosIndexPage, TaxonomyHubPage). Chaque
+     variante embarque taille + leading + tracking + font + weight pour
+     ne pas avoir à les répéter sur chaque h1/h2/stat.
+
+     - `xl` : titres de pages d'index (Studios, Franchises, TaxonomyHub),
+       clamp 2rem → 3.5rem
+     - `lg` : stat numbers ("128 jeux"), clamp 1.75rem → 2.25rem
+  */
+  .h-display-xl {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .h-display-lg {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .text-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--color-text-muted);
+    letter-spacing: 0.02em;
+  }
+
+  /* Surface card interactive — pattern partagé par 5 cards d'index (Studios
+     Top + List, Franchises Top + List, StudioFamily). Couvre la base visuelle
+     (border, bg, rounded-card), la transition multi-prop, l'état hover
+     (border + bg) et le focus-visible (ring accent). Le `hover:-translate-y-*`
+     reste inline sur l'élément car la magnitude varie (px pour List card
+     dense, 0.5 pour Top card visuel). Évite ~70 chars de classes Tailwind
+     dupliquées par card. */
+  .card-interactive {
+    @apply rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color,transform] duration-200 hover:border-white/10 hover:bg-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60;
+  }
 }

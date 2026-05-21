@@ -66,16 +66,16 @@ export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
       {/* Pas de <h2> ici : le titre "Let's Play" est rendu au niveau section
        * dans la route (cf. games.$slug.tsx). On garde uniquement le toggle de
        * tri, aligné à droite. */}
-      <div className="mb-3 flex justify-end">
+      <div className="-mt-1 mb-4 flex justify-end">
         <button
           type="button"
           onClick={() => setSort((s) => (s === "recent" ? "alpha" : "recent"))}
-          className="flex items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.04] px-3 font-medium font-mono text-[12px] text-text-muted tracking-[0.02em] transition-colors hover:border-white/10 hover:bg-white/[0.07] hover:text-text"
         >
           {sort === "recent" ? (
-            <Clock size={14} strokeWidth={2} />
+            <Clock size={13} strokeWidth={2} aria-hidden="true" />
           ) : (
-            <ArrowDownAZ size={14} strokeWidth={2} />
+            <ArrowDownAZ size={13} strokeWidth={2} aria-hidden="true" />
           )}
           {sort === "recent" ? "Récents" : "A → Z"}
         </button>

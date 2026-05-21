@@ -1134,6 +1134,8 @@ export interface components {
             slug?: string;
             description?: string;
             readonly games_count: number;
+            readonly first_release_year: number | null;
+            readonly last_release_year: number | null;
         };
         /**
          * @description Forme allégée pour /v1/games/ (browse / cartes).
@@ -1151,6 +1153,11 @@ export interface components {
             readonly genres: components["schemas"]["Genre"][];
             readonly assets: components["schemas"]["Asset"][];
             readonly platforms: string[];
+            readonly primary_age_rating: {
+                label: string;
+                /** Format: uri */
+                image: string | null;
+            } | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

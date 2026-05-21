@@ -1,10 +1,11 @@
 import { Gamepad2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
-import { toast } from "sonner";
 import { useLogin, useMe } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
+import { ICON_SIZE } from "@/lib/icons";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { notify } from "@/lib/toast";
 
 function safeNext(raw: string | null): string {
   // Refuser les redirections externes ou vides — on accepte uniquement
@@ -50,10 +51,10 @@ export default function LoginRoute() {
       { username, password },
       {
         onSuccess: () => {
-          toast.success("Connecté");
+          notify.success("Connecté");
           navigate(next, { replace: true });
         },
-        onError: () => toast.error("Identifiants incorrects"),
+        onError: () => notify.error("Identifiants incorrects"),
       },
     );
   };
@@ -63,7 +64,7 @@ export default function LoginRoute() {
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
         <div className="mb-10 flex flex-col items-center">
           <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <Gamepad2 size={36} className="text-accent-to" strokeWidth={2} />
+            <Gamepad2 size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
           </div>
           <h1 className="font-bold text-3xl text-text">Gamestackr</h1>
           <p className="mt-1 text-sm text-text-muted">Votre catalogue de jeux</p>

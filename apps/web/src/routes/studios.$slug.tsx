@@ -96,22 +96,17 @@ export default function StudioHubRoute() {
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
         transition={reduceMotion ? undefined : { duration: 0.3, ease: "easeOut" }}
-        className="mx-auto max-w-5xl px-4 pt-4 sm:px-6 lg:px-8"
+        className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
       >
         <StudioHero company={company} />
 
-        {/* Banner stats compact — signal de richesse immédiat. Rendu
-         *  uniquement si au moins une stat est > 0 (graceful empty). */}
-        <section className="mt-6">
+        {/* Stats inline (4 chiffres + labels) sous le hero, séparées par
+         *  un border-t. Signal de richesse immédiat. Rendu uniquement si
+         *  au moins une stat est > 0 (graceful empty). Note : description
+         *  est désormais intégrée au StudioHero — plus de section séparée. */}
+        <section className="mt-10">
           <StudioStatBanner company={company} />
         </section>
-
-        {/* Description courte sous le hero (prose 65ch). Optionnelle. */}
-        {company.description ? (
-          <section className="mt-10 max-w-prose text-text leading-relaxed">
-            <p>{company.description}</p>
-          </section>
-        ) : null}
 
         {/* Frise visuelle des versions de logo. Rendu uniquement si
          *  logo_history non vide OU logo_url courant existe (composant
@@ -182,7 +177,7 @@ export default function StudioHubRoute() {
 
 function StudioSkeleton() {
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1680px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
       {/* Hero skeleton : logo carré + bloc texte. Anti-CLS. */}
       <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start">
         <Skeleton className="size-[120px] shrink-0 rounded-2xl" />

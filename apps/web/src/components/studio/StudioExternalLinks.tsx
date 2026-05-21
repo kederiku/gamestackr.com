@@ -73,7 +73,7 @@ export function StudioExternalLinks({ links }: StudioExternalLinksProps) {
       <header className="mb-3">
         <h2
           id="studio-external-links-heading"
-          className="font-semibold text-text text-xl tracking-tight"
+          className="font-display font-semibold text-text text-[20px] -tracking-[0.02em]"
         >
           Liens externes
         </h2>
@@ -89,7 +89,7 @@ export function StudioExternalLinks({ links }: StudioExternalLinksProps) {
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-2 rounded-pill border border-bg-divider/40 bg-bg-elevated/60 px-3 font-medium text-sm text-text transition-colors hover:border-text-dim/60 hover:bg-bg-elevated"
+                className="inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3.5 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text"
               >
                 <Icon size={14} strokeWidth={2} aria-hidden="true" />
                 <span>{meta.label}</span>

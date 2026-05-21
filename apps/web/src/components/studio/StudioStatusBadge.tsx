@@ -85,7 +85,7 @@ export function StudioStatusBadge({ status, className }: StudioStatusBadgeProps)
       role="img"
       aria-label={`Statut : ${style.label}`}
       className={cn(
-        "inline-flex h-6 items-center rounded-full px-2.5 font-medium text-[11px] uppercase tracking-wider ring-1 ring-inset",
+        "inline-flex h-6 items-center rounded-full px-2.5 font-medium font-mono text-[10px] uppercase tracking-[0.1em] ring-1 ring-inset",
         style.classes,
         className,
       )}

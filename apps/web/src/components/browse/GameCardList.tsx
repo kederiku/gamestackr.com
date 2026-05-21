@@ -42,9 +42,9 @@ function GameCardListImpl({ game }: GameCardListProps) {
   return (
     <Link
       to={`/games/${game.slug}`}
-      className="group/card flex items-center gap-4 rounded-card bg-bg-elevated/40 p-3 transition-all hover:bg-bg-elevated hover:ring-2 hover:ring-accent-to/40"
+      className="group/card flex items-center gap-4 rounded-card border border-white/[0.04] bg-white/[0.02] p-3 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-white/10 hover:bg-white/[0.04]"
     >
-      <div className="h-36 w-24 shrink-0 overflow-hidden rounded-md shadow-sm">
+      <div className="h-[108px] w-[72px] shrink-0 overflow-hidden rounded-md shadow-sm">
         <GameImage
           slug={game.slug ?? ""}
           name={game.name}
@@ -53,18 +53,19 @@ function GameCardListImpl({ game }: GameCardListProps) {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="truncate font-semibold text-base text-text transition-colors group-hover/card:text-accent-from">
+        <h3 className="truncate font-display font-semibold text-[15px] text-text -tracking-[0.01em] transition-colors group-hover/card:text-accent-to">
           {game.name}
         </h3>
-        {/* Meta line : année + 3 premiers genres. Séparateurs `·` typo. */}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-text-muted">
+        {/* Meta line : année + 3 premiers genres. Séparateurs `·` typo en
+         *  text-faint pour ne pas voler la vedette au contenu. */}
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[12px] text-text-muted">
           {game.first_release_year ? (
             <span className="tabular-nums">{game.first_release_year}</span>
           ) : null}
           {genres.slice(0, 3).map((g, i) => (
             <span key={g.id} className="flex items-center gap-2">
               {i === 0 && !game.first_release_year ? null : (
-                <span className="text-text-dim" aria-hidden="true">
+                <span className="text-text-faint" aria-hidden="true">
                   ·
                 </span>
               )}
@@ -72,20 +73,21 @@ function GameCardListImpl({ game }: GameCardListProps) {
             </span>
           ))}
         </div>
-        {/* Plateformes en mini-badges. Affiche les 5 premières, +N pour le reste. */}
+        {/* Plateformes en mini-chips. Affiche les 5 premières, +N pour le
+         *  reste — au-delà ça déborde sur 2 lignes en mode tablet portrait. */}
         {platforms.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-1">
             {platforms.slice(0, 5).map((p, i) => (
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: platforms is a string[] of abbreviations, no stable id
                 key={`${p}-${i}`}
-                className="rounded bg-bg-chip px-1.5 py-0.5 font-medium text-text-muted text-xs"
+                className="rounded-[4px] bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted tracking-[0.04em]"
               >
                 {p}
               </span>
             ))}
             {platforms.length > 5 ? (
-              <span className="rounded bg-bg-chip px-1.5 py-0.5 font-medium text-text-dim text-xs">
+              <span className="rounded-[4px] bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-dim">
                 +{platforms.length - 5}
               </span>
             ) : null}

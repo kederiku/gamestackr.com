@@ -35,7 +35,10 @@ describe("FranchisesIndexTopCard", () => {
     expect(screen.getByText("H")).toBeInTheDocument();
     expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
     expect(screen.getByText("2017 → 2024")).toBeInTheDocument();
-    expect(screen.getByText("3 jeux")).toBeInTheDocument();
+    // Stat games_count split en 2 spans (chiffre `font-display` + label
+    // mono uppercase) — pattern signature "fact panel" du DS.
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("jeux")).toBeInTheDocument();
   });
 
   it("affiche année unique quand first == last", () => {
@@ -49,13 +52,15 @@ describe("FranchisesIndexTopCard", () => {
     expect(screen.getByText("2020")).toBeInTheDocument();
   });
 
-  it("singular '1 jeu' (pas '1 jeux')", () => {
+  it("singular 'jeu' (pas 'jeux') quand games_count == 1", () => {
     render(
       withQueryClientAndRouter(
         <FranchisesIndexTopCard franchise={buildFranchise({ games_count: 1 })} />,
       ),
     );
-    expect(screen.getByText("1 jeu")).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
+    // Singulier : "jeu" sans s.
+    expect(screen.getByText("jeu")).toBeInTheDocument();
   });
 
   it("ne rend pas de year range si first et last sont null", () => {

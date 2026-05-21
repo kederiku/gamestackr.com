@@ -52,10 +52,10 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
       <header className="mb-6">
         <h2
           id="studio-timeline-heading"
-          className="font-semibold text-text text-2xl tracking-tight"
+          className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]"
         >
           Histoire{" "}
-          <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
+          <span className="ml-1.5 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
             ({events.length})
           </span>
         </h2>
@@ -79,9 +79,11 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
 
             <div className="flex gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-dim tabular-nums">
-                  <span className="font-medium text-text">{event.year}</span>
-                  <span className="text-[11px] uppercase tracking-wider">
+                <p className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="font-display font-semibold text-[15px] text-text tabular-nums -tracking-[0.01em]">
+                    {event.year}
+                  </span>
+                  <span className="font-medium font-mono text-[10px] text-accent-to uppercase tracking-[0.1em]">
                     {KIND_LABELS[event.kind] ?? event.kind}
                   </span>
                 </p>
@@ -98,7 +100,7 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
                     <span className="text-text-dim">→ </span>
                     <Link
                       to={`/studios/${event.related_company.slug}`}
-                      className="font-medium text-text underline decoration-text-dim/40 underline-offset-4 transition-colors hover:decoration-text-dim"
+                      className="font-medium text-text underline decoration-transparent underline-offset-4 transition-colors hover:decoration-accent-to/60"
                     >
                       {event.related_company.name}
                     </Link>

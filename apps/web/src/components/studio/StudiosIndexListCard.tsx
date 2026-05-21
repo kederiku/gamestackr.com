@@ -28,9 +28,9 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
   return (
     <Link
       to={`/studios/${studio.slug}`}
-      className="group/row flex items-center gap-3 rounded-lg border border-bg-divider/20 bg-bg-elevated/40 px-3 py-2.5 transition-all hover:border-bg-divider/50 hover:bg-bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+      className="card-interactive group/row flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
     >
-      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-bg-elevated ring-1 ring-bg-divider/30">
+      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-bg-elevated p-1 ring-1 ring-white/[0.06] transition-[box-shadow] group-hover/row:ring-white/15">
         {studio.logo_url ? (
           <img
             src={studio.logo_url}
@@ -39,14 +39,16 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
             loading="lazy"
           />
         ) : (
-          <span className="font-semibold text-text-dim text-xs">
+          <span className="font-display font-semibold text-[14px] text-text-dim">
             {studio.name.charAt(0).toUpperCase()}
           </span>
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-sm text-text">{studio.name}</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-text-dim text-xs">
+        <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.005em]">
+          {studio.name}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-text-dim tracking-[0.02em]">
           {studio.country?.flag_url ? (
             <img
               src={studio.country.flag_url}
@@ -57,14 +59,20 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
           ) : null}
           {studio.founded_year ? (
             <>
-              {studio.country?.flag_url ? <span aria-hidden="true">·</span> : null}
+              {studio.country?.flag_url ? (
+                <span aria-hidden="true" className="text-text-faint">
+                  ·
+                </span>
+              ) : null}
               <span className="tabular-nums">{studio.founded_year}</span>
             </>
           ) : null}
           {studio.games_count > 0 ? (
             <>
               {(studio.country?.flag_url || studio.founded_year) ? (
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-text-faint">
+                  ·
+                </span>
               ) : null}
               <span className="tabular-nums">
                 {studio.games_count} jeu{studio.games_count > 1 ? "x" : ""}

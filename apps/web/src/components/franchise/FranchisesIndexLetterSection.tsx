@@ -9,7 +9,8 @@
  *   voit toujours. Section entière cachée si zéro match dans le groupe.
  * STRUCTURE :
  *   - Wrapper avec class conditionnelle `hidden` si filtré et zéro match
- *   - h3 sticky `top-14` (sous Header) avec lettre gradient + count visible
+ *   - h3 sticky `top-16` (sous Header global h-16). Letter row signature :
+ *     lettre gradient brand + dot accent solid + ligne subtile + count mono
  *   - `<ul>` grid responsive 1-3 cols de `FranchisesIndexListCard`
  *   - Chaque `<li>` peut être individuellement `hidden` selon le filtre
  * DEPS : props `letter` + `franchises` + `matchesSearch` (callback) +
@@ -17,6 +18,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
+import { letterToSectionId } from "@/components/TaxonomyLetterNav";
 import { cn } from "@/lib/cn";
 import { FranchisesIndexListCard } from "./FranchisesIndexListCard";
 
@@ -39,13 +41,30 @@ export function FranchisesIndexLetterSection({
     ? franchises.filter(matchesSearch).length
     : franchises.length;
   return (
-    <div className={cn("mb-8", hasSearch && visibleCount === 0 && "hidden")}>
-      <h3 className="sticky top-14 z-10 mb-3 border-bg-divider/40 border-b bg-bg/75 py-2 font-bold text-2xl text-text backdrop-blur-xl">
-        <span className="bg-gradient-to-r from-accent-from to-accent-to bg-clip-text text-transparent">
+    <div
+      id={letterToSectionId(letter)}
+      className={cn("mb-10", hasSearch && visibleCount === 0 && "hidden")}
+    >
+      {/* Letter row — lettre big gradient brand + dot accent + rule + count.
+       *  Pas sticky : la `TaxonomyLetterNav` au-dessus de la page reste
+       *  sticky avec la search bar et couvre la nav A-Z. La row ici reste
+       *  un séparateur visuel inline (signature gradient unique de la
+       *  page). `scroll-padding-top: 120px` global cale la row sous la
+       *  sticky bar au clic LetterNav. */}
+      <h3 className="mb-5 flex items-center gap-3 py-3">
+        <span className="bg-gradient-to-br from-accent-from to-accent-to bg-clip-text font-display font-semibold text-[34px] text-transparent leading-none -tracking-[0.04em] sm:text-[40px]">
           {letter}
         </span>
-        <span className="ml-2 font-normal text-text-dim text-sm tabular-nums">
-          {visibleCount}
+        <span
+          aria-hidden="true"
+          className="size-1.5 shrink-0 rounded-full bg-accent-to"
+        />
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-white/[0.06]"
+        />
+        <span className="shrink-0 font-medium font-mono text-[11px] text-text-dim uppercase tabular-nums tracking-[0.1em]">
+          {visibleCount} franchise{visibleCount > 1 ? "s" : ""}
         </span>
       </h3>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

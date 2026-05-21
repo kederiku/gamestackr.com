@@ -70,7 +70,7 @@ export function StudioGamesToolbar({
     <div className="flex flex-col gap-3" role="toolbar" aria-label="Outils de la liste des jeux">
       {/* Ligne 1 : sort + recherche + view-mode toggle */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1 self-start rounded-pill bg-bg-chip p-0.5">
+        <div className="flex items-center gap-0.5 self-start rounded-pill border border-white/[0.06] bg-white/[0.03] p-0.5">
           <SortButton current={sort} value="recent" onChange={onSortChange} icon={Sparkles}>
             Récents
           </SortButton>
@@ -88,7 +88,7 @@ export function StudioGamesToolbar({
               size={14}
               strokeWidth={2}
               aria-hidden="true"
-              className="-translate-y-1/2 absolute top-1/2 left-3 text-text-muted"
+              className="-translate-y-1/2 absolute top-1/2 left-3 text-text-dim"
             />
             <input
               id={searchId}
@@ -97,14 +97,14 @@ export function StudioGamesToolbar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Rechercher un jeu…"
               aria-label="Rechercher dans les jeux du studio"
-              className="h-9 w-full rounded-pill bg-bg-chip pr-3 pl-9 text-sm text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to/40 sm:w-56"
+              className="h-9 w-full rounded-pill border border-white/[0.06] bg-white/[0.03] pr-8 pl-9 text-[13px] text-text outline-none transition-[border-color,background-color] placeholder:text-text-dim hover:border-white/10 hover:bg-white/[0.05] focus-visible:border-accent-to/40 focus-visible:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-accent-to/20 sm:w-56"
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Effacer la recherche"
-                className="-translate-y-1/2 absolute top-1/2 right-2 rounded-full p-0.5 text-text-muted hover:text-text"
+                className="-translate-y-1/2 absolute top-1/2 right-2 rounded-full p-0.5 text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
               >
                 <X size={12} strokeWidth={2.5} aria-hidden="true" />
               </button>
@@ -160,8 +160,10 @@ function SortButton({ current, value, onChange, icon: Icon, children }: SortButt
       onClick={() => onChange(value)}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-pill px-2.5 font-medium text-xs transition-colors",
-        active ? "bg-bg-elevated text-text shadow-sm" : "text-text-muted hover:text-text",
+        "inline-flex h-7 items-center gap-1.5 rounded-pill px-3 font-medium font-mono text-[11px] tracking-[0.04em] transition-colors",
+        active
+          ? "bg-white/[0.08] text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+          : "text-text-muted hover:text-text",
       )}
     >
       <Icon size={12} strokeWidth={2} aria-hidden="true" />
@@ -183,10 +185,10 @@ function DecadeChip({ active, onClick, children }: DecadeChipProps) {
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-7 shrink-0 items-center rounded-pill px-3 font-medium text-xs transition-colors",
+        "inline-flex h-7 shrink-0 items-center rounded-pill px-3 font-medium font-mono text-[11px] tracking-[0.04em] transition-colors",
         active
-          ? "bg-gradient-to-r from-accent-from to-accent-to text-white"
-          : "bg-bg-chip text-text-muted hover:bg-bg-chip-active hover:text-text",
+          ? "bg-gradient-to-r from-accent-from to-accent-to text-white shadow-[0_2px_8px_-2px_rgba(124,58,237,0.4)]"
+          : "border border-white/[0.06] bg-white/[0.03] text-text-muted hover:border-white/10 hover:bg-white/[0.06] hover:text-text",
       )}
     >
       {children}

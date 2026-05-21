@@ -30,3 +30,25 @@ export function colorFromString(input: string): { from: string; to: string } {
     to: `hsl(${(hue + 30) % 360}, 55%, 45%)`,
   };
 }
+
+/**
+ * Palette de gradients pour les avatars creators (stubs design).
+ *
+ * WHY : la home affiche 4 creators stubs dans 2 sections différentes
+ *   (`ContinueWatching` + `FeaturedCreators`). Sans constante partagée, les
+ *   4 strings `linear-gradient(...)` étaient dupliquées entre les deux
+ *   fichiers — toute modif palette imposait 2 endroits à toucher. Indexé
+ *   par slug pour qu'un même creator garde son gradient signature dans
+ *   toutes les sections où il apparaît.
+ *
+ * À TERME : quand l'endpoint `/v1/creators/` exposera une couleur signature
+ *   par creator (champ `accent_gradient` à ajouter au Creator serializer),
+ *   ce mapping local pourra être supprimé. En attendant : seule source de
+ *   vérité pour les 4 creators stubs.
+ */
+export const CREATOR_GRADIENTS = {
+  vykker: "linear-gradient(135deg, #ef4444, #f59e0b)",
+  "loot-vault": "linear-gradient(135deg, #10b981, #3b82f6)",
+  kael: "linear-gradient(135deg, #6366f1, #a855f7)",
+  "pixel-academy": "linear-gradient(135deg, #ec4899, #8b5cf6)",
+} as const;

@@ -83,10 +83,24 @@ class FranchiseSerializer(serializers.ModelSerializer):
 
 class FranchiseDetailSerializer(serializers.ModelSerializer):
     games_count = serializers.IntegerField(read_only=True)
+    # Annotations identiques au list serializer pour permettre au frontend
+    # de rendre la frise temporelle « 1987 → 2024 » directement sur la
+    # fiche détail sans round-trip vers /v1/franchises/. Null si aucun
+    # jeu ne renseigne l'année — le front gère le fallback gracieusement.
+    first_release_year = serializers.IntegerField(read_only=True, allow_null=True)
+    last_release_year = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta:
         model = Franchise
-        fields = ("id", "name", "slug", "description", "games_count")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "description",
+            "games_count",
+            "first_release_year",
+            "last_release_year",
+        )
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -677,6 +691,7 @@ class GameListSerializer(serializers.ModelSerializer):
     genres = GenreSerializer(many=True, read_only=True)
     assets = AssetSerializer(many=True, read_only=True)
     platforms = serializers.SerializerMethodField()
+    primary_age_rating = serializers.SerializerMethodField()
 
     class Meta:
         model = Game
@@ -690,6 +705,7 @@ class GameListSerializer(serializers.ModelSerializer):
             "genres",
             "assets",
             "platforms",
+            "primary_age_rating",
             "created_at",
             "updated_at",
         )
@@ -702,6 +718,41 @@ class GameListSerializer(serializers.ModelSerializer):
             abbrev = release.platform.abbreviation or release.platform.name
             seen.setdefault(release.platform_id, abbrev)
         return sorted(seen.values())
+
+    @extend_schema_field(
+        # Schéma OpenAPI manuel : on doit pouvoir retourner null si aucun
+        # rating n'est attaché, et `inline_serializer` de drf-spectacular ne
+        # propage pas `allow_null` au niveau de l'objet wrapper (seulement
+        # ses champs). On définit le shape à la main pour avoir un type front
+        # `PrimaryAgeRating | null` qui matche la réalité runtime.
+        {
+            "type": "object",
+            "nullable": True,
+            "required": ["label", "image"],
+            "properties": {
+                "label": {"type": "string"},
+                "image": {"type": "string", "format": "uri", "nullable": True},
+            },
+        },
+    )
+    def get_primary_age_rating(self, obj: Game) -> dict[str, str | None] | None:
+        # Forme compacte du 1er rating attaché — `{label, image}` où :
+        # - `label` = "PEGI 18", "ESRB M", "USK 16"… (code organism + code rating)
+        # - `image` = URL absolue de l'icône officielle si présente, sinon null
+        # Le frontend préfère afficher l'icône quand dispo, fallback sur le
+        # label texte. Évite de fetcher le GameDetail juste pour ce chip meta.
+        # `obj.age_ratings.all()` est itéré depuis le prefetch — pas de query.
+        # Si plusieurs orgs ont classé le jeu (PEGI + ESRB + USK…), on prend le
+        # 1er dans l'ordre du Meta.ordering du modèle GameAgeRating
+        # (`age_rating__organization`).
+        for game_rating in obj.age_ratings.all():
+            rating = game_rating.age_rating
+            request = self.context.get("request")
+            return {
+                "label": f"{rating.organization.code} {rating.code}",
+                "image": _absolute(request, rating.image.url) if rating.image else None,
+            }
+        return None
 
 
 class GameExternalLinkSerializer(serializers.ModelSerializer):

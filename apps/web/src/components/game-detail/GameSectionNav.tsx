@@ -86,13 +86,22 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
             onClick={() => select(s.id)}
             onKeyDown={onKey}
             className={cn(
-              "relative flex h-full shrink-0 items-center px-3 font-medium text-sm transition-colors",
-              isActive(s.id) ? "text-text" : "text-text-dim hover:text-text-muted",
+              "relative flex h-full shrink-0 items-center px-3.5 font-medium text-sm transition-colors",
+              isActive(s.id)
+                ? "text-text"
+                : "text-text-muted hover:text-text",
             )}
           >
             <span>{s.label}</span>
             {s.count !== undefined ? (
-              <span className="ml-1.5 font-normal text-text-dim tabular-nums">({s.count})</span>
+              <span
+                className={cn(
+                  "ml-1.5 font-mono font-normal text-[12px] tabular-nums tracking-normal",
+                  isActive(s.id) ? "text-text-muted" : "text-text-dim",
+                )}
+              >
+                ({s.count})
+              </span>
             ) : null}
             {isActive(s.id) ? (
               <motion.span

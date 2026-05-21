@@ -52,7 +52,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
       <header className="mb-4">
         <h2
           id="studio-family-heading"
-          className="font-semibold text-text text-2xl tracking-tight"
+          className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]"
         >
           Famille de studios
         </h2>
@@ -61,7 +61,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
       <div className="flex flex-col gap-6">
         {hasParent ? (
           <div>
-            <p className="mb-2 font-medium text-text-dim text-[11px] uppercase tracking-wider">
+            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
               Maison mère
             </p>
             <StudioFamilyCard company={parent} reduceMotion={reduceMotion} index={0} />
@@ -70,7 +70,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
 
         {hasChildren ? (
           <div>
-            <p className="mb-2 font-medium text-text-dim text-[11px] uppercase tracking-wider">
+            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
               Filiales{" "}
               <span className="ml-1 font-normal text-text-dim tabular-nums">
                 ({children.length})
@@ -90,7 +90,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="mt-3 inline-flex h-9 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-4 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
               >
                 Afficher les {remaining} restante{remaining > 1 ? "s" : ""}
               </button>
@@ -126,10 +126,10 @@ function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProp
     >
       <Link
         to={`/studios/${company.slug}`}
-        className="group/family-card flex items-center gap-3 rounded-xl border border-bg-divider/30 bg-bg-elevated/60 px-3 py-2.5 transition-all duration-200 hover:-translate-y-px hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+        className="card-interactive group/family-card flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
       >
         {/* Logo : petit, ICON-style avec ring subtil. Placeholder initial si null. */}
-        <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-bg-divider/40">
+        <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-white/[0.06] transition-shadow group-hover/family-card:ring-white/15">
           {company.logo_url ? (
             <img
               src={company.logo_url}
@@ -144,11 +144,11 @@ function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProp
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-[15px] text-text tracking-tight">
+          <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.01em]">
             {company.name}
           </p>
           {company.status ? (
-            <p className="mt-0.5">
+            <p className="mt-1">
               <StudioStatusBadge status={company.status} />
             </p>
           ) : null}

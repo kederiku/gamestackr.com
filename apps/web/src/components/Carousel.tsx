@@ -159,7 +159,13 @@ export function Carousel({
               key={`${block}-${game.id}`}
               className="w-[140px] shrink-0 snap-start sm:w-[160px]"
             >
-              <GameCard slug={requireSlug(game)} name={game.name} assets={game.assets} />
+              <GameCard
+                slug={requireSlug(game)}
+                name={game.name}
+                assets={game.assets}
+                year={game.first_release_year}
+                ageRating={game.primary_age_rating}
+              />
             </div>
           );
         })}

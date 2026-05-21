@@ -18,6 +18,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
+import { letterToSectionId } from "@/components/TaxonomyLetterNav";
 import { cn } from "@/lib/cn";
 import { StudiosIndexListCard } from "./StudiosIndexListCard";
 
@@ -38,16 +39,34 @@ export function StudiosIndexLetterSection({
 }: StudiosIndexLetterSectionProps) {
   const visibleCount = hasSearch ? studios.filter(matchesSearch).length : studios.length;
   return (
-    <div className={cn("mb-8", hasSearch && visibleCount === 0 && "hidden")}>
-      {/* Letter header sticky : reste accroché sous le Header (z-40) +
-       *  GameSectionNav-equivalent absent ici, mais le scroll-padding-top
-       *  global (120px) garantit qu'on ne saute pas dessous. */}
-      <h3 className="sticky top-14 z-10 mb-3 border-bg-divider/40 border-b bg-bg/75 py-2 font-bold text-2xl text-text backdrop-blur-xl">
-        <span className="bg-gradient-to-r from-accent-from to-accent-to bg-clip-text text-transparent">
+    <div
+      id={letterToSectionId(letter)}
+      className={cn("mb-10", hasSearch && visibleCount === 0 && "hidden")}
+    >
+      {/* Letter row — lettre big gradient + dot accent + rule + count.
+       *  Pas sticky : la `TaxonomyLetterNav` au-dessus reste sticky avec
+       *  la search bar et couvre la navigation A-Z. La row ici reste un
+       *  séparateur visuel inline (pattern Letterboxd / Dribbble), avec
+       *  un `scroll-margin-top` géré globalement via `scroll-padding-top:
+       *  120px` (cf. globals.css:131) pour que le clic LetterNav cale
+       *  la row sous la sticky bar. */}
+      <h3 className="mb-5 flex items-center gap-3 py-3">
+        <span className="bg-gradient-to-br from-accent-from to-accent-to bg-clip-text font-display font-semibold text-[34px] text-transparent leading-none -tracking-[0.04em] sm:text-[40px]">
           {letter}
         </span>
-        <span className="ml-2 font-normal text-text-dim text-sm tabular-nums">
-          {visibleCount}
+        {/* Marker pattern : dot accent solid + ligne subtile unie. Le
+         *  gradient est réservé à la lettre seule pour ne pas diluer la
+         *  signature visuelle. */}
+        <span
+          aria-hidden="true"
+          className="size-1.5 shrink-0 rounded-full bg-accent-to"
+        />
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-white/[0.06]"
+        />
+        <span className="shrink-0 font-medium font-mono text-[11px] text-text-dim uppercase tabular-nums tracking-[0.1em]">
+          {visibleCount} studio{visibleCount > 1 ? "s" : ""}
         </span>
       </h3>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

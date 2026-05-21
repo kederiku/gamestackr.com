@@ -8,6 +8,10 @@ type FiltersHook = ReturnType<typeof useBrowseFilters>;
 
 interface FilterSidebarProps {
   filters: FiltersHook;
+  /** Affiche l'en-tête "Filtres" + bouton Reset au-dessus des sections.
+   *  Désactivé par défaut quand utilisé dans le FilterSheet mobile (qui a
+   *  déjà son propre header). */
+  showHeader?: boolean;
 }
 
 /**
@@ -25,13 +29,29 @@ interface FilterSidebarProps {
  *   - Sous-composants : `CheckboxListSection`, `PlatformCheckboxSection`,
  *     `YearRangeSection`
  */
-export function FilterSidebar({ filters }: FilterSidebarProps) {
+export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
   const { data: genres } = useGenres();
   const { data: tags } = useTags();
   const { data: companies } = useCompanies();
 
   return (
     <div className="h-full overflow-y-auto px-4 py-2">
+      {showHeader ? (
+        <div className="mb-2 flex items-baseline justify-between border-white/[0.05] border-b pb-3">
+          <span className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
+            Filtres
+          </span>
+          {filters.hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={filters.clearAll}
+              className="font-mono text-[11px] text-accent-to transition-opacity hover:opacity-80"
+            >
+              Reset
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <CheckboxListSection
         title="Genre"
         items={genres}

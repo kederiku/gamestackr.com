@@ -1,42 +1,50 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Compass, Pause, Play } from "lucide-react";
+import { Bookmark, Compass, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useGame, useGamesInfinite, useMe } from "@/api/queries";
+import { useGame, useGamesInfinite } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
 
-/** Délai entre 2 slides en mode auto. 6s = assez long pour lire le titre,
- *  assez court pour ne pas s'endormir sur le hero. */
-const SLIDE_INTERVAL_MS = 6000;
+/** Délai entre 2 slides en mode auto. 7s = aligné sur la durée de
+ *  l'animation `hero-progress` (cf. globals.css). Assez long pour lire
+ *  le titre + meta + description, assez court pour ne pas s'endormir. */
+const SLIDE_INTERVAL_MS = 7000;
 /** Nombre max de jeux affichés dans le carousel hero. Au-delà, l'attention
  *  se dilue et les utilisateurs ratent les dernières slides. */
 const MAX_HERO_SLIDES = 5;
 
 /**
- * Hero featured de la home — carousel "Netflix-like" auto-rotatif.
+ * Hero featured de la home — refonte design "GameStackr Redesign".
  *
- * WHY : première impression visuelle de la home, remplace l'ancien greeting
- *   + H1. Met en avant les jeux récents avec leur cover HERO en arrière-
- *   plan, eyebrow "À découvrir", titre, meta courte, 2 CTAs. Auto-rotate
- *   pour signaler la profondeur du catalogue sans demander d'interaction.
+ * WHY : passage de l'ancien hero "carte landscape" (aspect 16/9 dans un
+ *   container) à un vrai hero **fullscreen** (88vh) avec backdrop
+ *   full-bleed sous le header sticky transparent. Pose le ton premium
+ *   dès l'arrivée sur le site : gros titre, description longue, CTAs
+ *   clairs. Le bloc texte interne reste contraint à `max-w-[1680px]`
+ *   pour rester aligné avec le reste de l'app.
  * STRUCTURE :
- *   - Auto-rotate 6s entre slides (off si prefers-reduced-motion / hover
- *     / focus / pause manuelle)
- *   - Crossfade via `AnimatePresence` (skip si reduced-motion)
- *   - Dots de pagination en bas + boutons prev/next desktop
- *   - Bouton pause/play discret (manuallyPaused override le hoverPaused)
- *   - Preload des 2 slides suivantes via `<link rel="preload">` injecté
- *     dynamiquement (évite le flash blanc au crossfade)
- *   - Sélection : `MAX_HERO_SLIDES` plus récents AVEC asset HERO
+ *   - Fond image + multi-gradients (overlay bottom→bg, left→bg, radial
+ *     center) + glow accent bottom-left + grain noise (du body)
+ *   - Eyebrow mono uppercase avec dot pulsant accent (signale "live")
+ *   - Titre display clamp(40px, 6.5vw, 84px), letter-spacing -0.035em
+ *   - Méta enrichie : year · studio · durée walkthrough · age rating
+ *   - Description longue (du GameDetail) limitée à 560px
+ *   - 2 CTAs : "Voir la fiche" (primaire gradient) + secondaire (franchise
+ *     ou catalogue) + bouton bookmark icon-only (glass)
+ *   - Dots de pagination bottom-right + bouton pause/play
+ *   - Crossfade AnimatePresence en mode wait
+ *   - Preload des 2 prochaines slides via `<link rel="preload">`
+ *   - Pause sur hover/focus/clic-pause, reduced-motion neutralise tout
  * DEPS :
  *   - `useGamesInfinite({ ordering: "-created_at" })` (TanStack Query)
- *   - `useMe()` (greeting personnalisé si user connecté)
+ *   - `useGame(slug)` pour récupérer companies/age_ratings/duration du
+ *     slide courant (champs absents du GameList, présents sur GameDetail).
+ *     Cache TanStack → 0 surcoût sur les slides déjà visités.
  *   - `useReducedMotion` (framer-motion)
  */
 export function HomeHero() {
-  const { data: user } = useMe();
   const query = useGamesInfinite({ ordering: "-created_at" });
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -95,17 +103,11 @@ export function HomeHero() {
     };
   }, [index, slides]);
 
-  const goPrev = useCallback(() => {
-    setIndex((i) => (i - 1 + slides.length) % slides.length);
-  }, [slides.length]);
-  const goNext = useCallback(() => {
-    setIndex((i) => (i + 1) % slides.length);
-  }, [slides.length]);
-
-  // Fetch le détail du slide courant pour récupérer sa franchise (non exposée
-  // par GameListSerializer). Cache TanStack Query → 0 surcoût sur les slides
-  // déjà visités, et l'utilisateur qui clique "Voir la fiche" trouve le
-  // détail déjà en cache. `useGame` gère le slug undefined (early return).
+  // Fetch le détail du slide courant pour récupérer companies + age_ratings
+  // + total_playlists_duration_seconds + franchise + description (champs
+  // absents du GameList, exposés par GameDetail). Cache TanStack Query →
+  // 0 surcoût sur les slides déjà visités, et l'utilisateur qui clique
+  // "Voir la fiche" trouve le détail déjà en cache.
   const currentSlug = slides[index]?.slug;
   const { data: currentDetail } = useGame(currentSlug);
   const primaryFranchise = currentDetail?.franchises?.[0];
@@ -115,35 +117,71 @@ export function HomeHero() {
 
   const current = slides[index];
   if (!current) return null;
-  const isLoggedIn = Boolean(user);
+
+  // Studio principal = la 1ère company avec rôle DEVELOPER. Si absent,
+  // fallback sur la 1ère company tout court (ex: PUBLISHER only).
+  const developer =
+    currentDetail?.companies?.find((c) => c.role === "DEVELOPER")?.company.name ??
+    currentDetail?.companies?.[0]?.company.name;
+
+  // Durée totale des walkthroughs en heures. Arrondi entier pour matcher
+  // l'esthétique "14h de Let's Play" du design (vs 13.7h). On affiche
+  // uniquement si > 0 — un jeu sans playlist n'a rien d'utile à montrer.
+  const totalDurationSeconds = currentDetail?.total_playlists_duration_seconds ?? null;
+  const totalHours =
+    totalDurationSeconds && totalDurationSeconds > 0
+      ? Math.round(totalDurationSeconds / 3600)
+      : null;
+
+  // Age rating : 1er rating exposé, ex "PEGI 18". On compose
+  // `{organization.code} {code}` — `code` côté organisation est l'acronyme
+  // court ("PEGI", "ESRB", "USK") tandis que `name` est le libellé long
+  // ("Pan European Game Information") qui alourdirait la meta-line.
+  // Optionnel — un jeu seedé récemment peut ne pas avoir de rating.
+  const firstRating = currentDetail?.age_ratings?.[0]?.age_rating;
+  const ageRatingLabel = firstRating
+    ? `${firstRating.organization.code} ${firstRating.code}`
+    : undefined;
+
+  const eyebrowLabel = buildEyebrow({
+    year: current.first_release_year ?? undefined,
+    developer,
+    franchiseName: primaryFranchise?.name,
+  });
 
   return (
     <motion.section
       aria-label="Jeux à découvrir"
       aria-roledescription="carousel"
-      className="group/hero relative mx-auto max-w-7xl overflow-hidden rounded-card"
+      // `group/hero` nommé pour ne pas conflicter avec les `group` des
+      // composants enfants (CTAs avec hover icon shift, dots, etc.).
+      className="group/hero relative isolate overflow-hidden"
+      // -64px = remonte sous le header sticky transparent (h-16). Le
+      // header sticky a `bg-bg-glass` + `backdrop-blur` → reste lisible
+      // mais laisse passer la couleur de l'image dessous.
+      style={{ marginTop: "-64px" }}
       onMouseEnter={() => setHoverPaused(true)}
       onMouseLeave={() => setHoverPaused(false)}
       onFocus={() => setHoverPaused(true)}
       onBlur={() => setHoverPaused(false)}
-      // Entrée du hero au mount de la page : fade-in + translate-y léger
-      // pour matcher l'animation des rows (whileInView dans HomeRow), donne
-      // une cohérence de "tout glisse en place" au chargement.
-      initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
     >
-      <div className="relative h-[clamp(260px,46vh,460px)]">
-        {/* Crossfade entre les slides : seul le current est dans le DOM, exit
-         *  → fade-out, le nouveau current → fade-in. AnimatePresence gère le
-         *  cycle de vie. `mode="wait"` évite l'overlap pendant la transition. */}
+      {/* Hauteur fullscreen : `min` au cas où l'écran est très court
+       *  (laptop 13" en barre OS = ~620px), `max` plafonne sur ultra-wide
+       *  pour éviter un hero de 1200px sur un 4K. */}
+      <div className="relative h-[clamp(540px,88vh,820px)] w-full">
+        {/* Crossfade entre les slides : seul le current est dans le DOM,
+         *  exit → fade-out, le nouveau current → fade-in. `mode="wait"` évite
+         *  l'overlap pendant la transition. */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.slug ?? current.id}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeInOut" }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, ease: "easeInOut" }}
             className="absolute inset-0"
           >
             <GameImage
@@ -151,49 +189,82 @@ export function HomeHero() {
               name={current.name}
               assets={current.assets}
               preferredType="HERO"
+              fallbackTypes={["BANNER", "LIBRARY"]}
               aspectRatio="landscape"
               className="size-full rounded-none"
               priority={index === 0}
             />
-            {/* Gradients overlay pour lisibilité texte sur image */}
-            <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-bg/70 via-transparent to-transparent" />
+            {/* Multi-gradients overlay du design pour profondeur + lisibilité :
+             *  - vertical : noir bottom → transparent top (texte en bas)
+             *  - horizontal : noir left → transparent right (CTAs à gauche)
+             *  - radial center → noir 40% en bas (vignette texte) */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_0%,rgba(10,10,10,0.85)_30%,rgba(10,10,10,0.4)_60%,rgba(10,10,10,0.1)_100%),linear-gradient(to_right,rgba(10,10,10,0.92)_0%,rgba(10,10,10,0.5)_45%,rgba(10,10,10,0.15)_100%),radial-gradient(ellipse_at_30%_60%,rgba(10,10,10,0.4),transparent_70%)]"
+            />
           </motion.div>
         </AnimatePresence>
 
-        {/* Bloc texte ancré en bas-gauche, par-dessus l'image. On utilise un
-         *  second AnimatePresence pour faire crossfader le texte en synchro
-         *  avec l'image (sinon le texte changerait abruptement). */}
+        {/* Glow accent bottom-left — signature visuelle du design qui
+         *  donne le ton "premium violet". Très flou (blur-3xl) pour ne pas
+         *  paraître comme un blob mais comme une "lumière dans la salle". */}
+        <div
+          aria-hidden="true"
+          className="-bottom-32 pointer-events-none absolute left-[5%] z-[1] size-[600px] rounded-full bg-accent-to/25 blur-3xl"
+        />
+
+        {/* Bloc texte ancré en bottom-left, par-dessus l'image. */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`text-${current.slug ?? current.id}`}
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+            exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
             transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeOut" }}
-            className="absolute inset-x-0 bottom-0 z-10 p-5 pb-14 sm:p-8 sm:pb-16 lg:p-10 lg:pb-20"
+            className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1680px] flex-col px-4 pb-16 sm:px-6 lg:px-8"
           >
-            <p className="mb-2 font-medium text-text-dim text-xs uppercase tracking-wider">
-              À découvrir
-            </p>
-            <h1 className="text-shadow-hero font-bold text-2xl text-text leading-tight -tracking-tight sm:text-3xl lg:text-5xl">
+            {/* Eyebrow : dot pulsant + label mono uppercase tracking-wide.
+             *  Glow halo 8px (vs 12px précédent) — plus discret, le pulse
+             *  porte déjà l'attention sans surbrillance trop forte. */}
+            <div className="mb-4 inline-flex items-center gap-2.5 font-medium font-mono text-[11px] text-text uppercase tracking-[0.12em]">
+              <span
+                aria-hidden="true"
+                className="size-1.5 animate-[pulse-dot_2.4s_ease-in-out_infinite] rounded-full bg-accent-to shadow-[0_0_8px_rgba(168,85,247,0.65)]"
+              />
+              {eyebrowLabel}
+            </div>
+
+            {/* Titre display : très grand, line-height tight, max-w pour
+             *  éviter une ligne unique qui s'étire sur tout le viewport. */}
+            <h1 className="text-shadow-hero font-display font-semibold text-[clamp(2.5rem,6.5vw,5.25rem)] text-text leading-[0.95] -tracking-[0.035em]">
               {current.name}
             </h1>
+
+            {/* Méta line — wrap si écran étroit, dividers `·` en text-faint */}
             <HeroMetaLine
               year={current.first_release_year ?? undefined}
-              category={current.category}
+              developer={developer}
+              totalHours={totalHours}
+              ageRatingLabel={ageRatingLabel}
             />
-            {!isLoggedIn ? (
-              <p className="mt-2 max-w-prose text-shadow-hero text-sm text-text-muted sm:text-base">
-                Découvre les Let's Play de creators YouTube sur 300+ jeux.
+
+            {/* Description longue depuis GameDetail. Max 3 lignes en clamp
+             *  pour éviter un mur de texte qui mange le bouton. Skip si
+             *  description vide (jeu pas seedé complètement). */}
+            {currentDetail?.description ? (
+              <p className="mt-5 max-w-[560px] text-shadow-card text-[15px] text-text-muted leading-[1.55] line-clamp-3 sm:text-base">
+                {currentDetail.description}
               </p>
             ) : null}
-            <div className="mt-5 flex flex-wrap gap-3">
+
+            {/* CTAs — primaire gradient + secondaire glass + bookmark icon
+             *  (placeholder, pas encore branché sur un store). */}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 to={`/games/${current.slug}`}
-                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110 active:scale-[0.98]"
+                className="inline-flex h-[52px] items-center gap-2 rounded-button bg-gradient-to-br from-accent-from to-accent-to px-7 font-medium text-[15px] text-white shadow-[0_4px_16px_rgba(124,58,237,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all hover:brightness-110 active:translate-y-px"
               >
-                <Play size={18} strokeWidth={2.25} aria-hidden="true" />
+                <Play size={18} strokeWidth={0} fill="currentColor" aria-hidden="true" />
                 <span>Voir la fiche</span>
               </Link>
               {/* CTA secondaire ghost : pointe vers la franchise du jeu si
@@ -203,53 +274,43 @@ export function HomeHero() {
               {primaryFranchise ? (
                 <Link
                   to={`/franchises/${primaryFranchise.slug}`}
-                  className="inline-flex h-12 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-5 font-medium text-text backdrop-blur transition-colors hover:border-text-dim hover:bg-bg-elevated active:scale-[0.98]"
+                  className="inline-flex h-[52px] items-center gap-2 rounded-button border border-white/10 bg-white/10 px-6 font-medium text-[15px] text-text backdrop-blur-md transition-colors hover:border-white/15 hover:bg-white/15 active:translate-y-px"
                 >
-                  <Compass size={18} strokeWidth={2} aria-hidden="true" />
+                  <Compass size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Découvrir la franchise</span>
                 </Link>
               ) : (
                 <Link
                   to="/browse"
-                  className="inline-flex h-12 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-5 font-medium text-text backdrop-blur transition-colors hover:border-text-dim hover:bg-bg-elevated active:scale-[0.98]"
+                  className="inline-flex h-[52px] items-center gap-2 rounded-button border border-white/10 bg-white/10 px-6 font-medium text-[15px] text-text backdrop-blur-md transition-colors hover:border-white/15 hover:bg-white/15 active:translate-y-px"
                 >
-                  <Compass size={18} strokeWidth={2} aria-hidden="true" />
+                  <Compass size={16} strokeWidth={2} aria-hidden="true" />
                   <span>Explorer le catalogue</span>
                 </Link>
               )}
+              {/* Bouton bookmark icon-only — placeholder. Pas encore
+               *  fonctionnel (pas de store wishlist côté front). On le
+               *  laisse pour matcher le design ; il faudra le brancher
+               *  quand la feature wishlist arrivera. */}
+              <button
+                type="button"
+                aria-label="Sauvegarder (bientôt disponible)"
+                title="Bientôt disponible"
+                className="flex size-11 items-center justify-center rounded-button border border-white/10 bg-white/[0.08] text-text backdrop-blur-md transition-colors hover:bg-white/15"
+              >
+                <Bookmark size={18} strokeWidth={2} aria-hidden="true" />
+              </button>
             </div>
           </motion.div>
         </AnimatePresence>
 
-        {/* Flèches prev/next : visible au hover, focus-visible pour le clavier.
-         *  Pas affichées s'il y a 1 seul slide. */}
+        {/* Dots de pagination bottom-right + bouton pause/play. WCAG 2.2.2 :
+         *  tout contenu auto-rotatif > 5s doit fournir un contrôle pour
+         *  mettre en pause. */}
         {slides.length > 1 ? (
-          <>
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="Jeu précédent"
-              className="absolute top-1/2 left-2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text opacity-0 shadow-lg backdrop-blur transition-opacity focus-visible:opacity-100 group-hover/hero:opacity-100 md:flex"
-            >
-              <ChevronLeft size={22} strokeWidth={2} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="Jeu suivant"
-              className="absolute top-1/2 right-2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text opacity-0 shadow-lg backdrop-blur transition-opacity focus-visible:opacity-100 group-hover/hero:opacity-100 md:flex"
-            >
-              <ChevronRight size={22} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </>
-        ) : null}
-
-        {/* Dots de pagination + bouton pause/play. WCAG 2.2.2 : tout contenu
-         *  auto-rotatif > 5s doit fournir un contrôle pour mettre en pause. */}
-        {slides.length > 1 ? (
-          <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-3 sm:bottom-4">
+          <div className="absolute right-6 bottom-8 z-20 flex items-center gap-2 sm:right-8">
             <div
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-2"
               role="tablist"
               aria-label="Sélectionner un jeu"
             >
@@ -264,10 +325,10 @@ export function HomeHero() {
                     aria-label={`Jeu ${i + 1} sur ${slides.length} : ${slide.name}`}
                     onClick={() => setIndex(i)}
                     className={cn(
-                      "relative h-1.5 rounded-full transition-all",
-                      isActive
-                        ? "w-8 overflow-hidden bg-white/30"
-                        : "w-1.5 bg-white/40 hover:bg-white/60",
+                      "relative h-[3px] overflow-hidden rounded-[2px] transition-all",
+                      // Active = barre 36px qui contient l'animation de
+                      // progression. Inactive = barre 36px gris 20%, hover 30%.
+                      isActive ? "w-9 bg-white/25" : "w-9 bg-white/20 hover:bg-white/30",
                     )}
                   >
                     {/* Barre de progression dans le dot actif : remplit le
@@ -280,13 +341,11 @@ export function HomeHero() {
                         aria-hidden="true"
                         className="absolute inset-0 origin-left bg-white"
                         style={{
-                          animation: "hero-progress 6s linear forwards",
+                          animation: "hero-progress 7s linear forwards",
                           animationPlayState: isPaused ? "paused" : "running",
                         }}
                       />
                     ) : isActive ? (
-                      // Reduced-motion : dot actif rempli en plein blanc sans
-                      // animation.
                       <span aria-hidden="true" className="absolute inset-0 bg-white" />
                     ) : null}
                   </button>
@@ -299,12 +358,12 @@ export function HomeHero() {
               aria-label={
                 manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"
               }
-              className="flex size-6 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur transition-colors hover:bg-white/30"
+              className="ml-1.5 flex size-7 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
               {manuallyPaused ? (
-                <Play size={12} strokeWidth={2.5} aria-hidden="true" className="ml-0.5" />
+                <Play size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />
               ) : (
-                <Pause size={12} strokeWidth={2.5} aria-hidden="true" />
+                <Pause size={11} strokeWidth={2.5} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -314,29 +373,65 @@ export function HomeHero() {
   );
 }
 
-/** Ligne meta courte sous le titre du hero : année · catégorie traduite.
- *  Toujours sur 1 ligne — l'éditorial du hero doit rester aéré. */
-function HeroMetaLine({ year, category }: { year?: number; category?: string }) {
+/** Construit le label eyebrow du hero — heuristique simple :
+ *  - franchise présente ET sortie récente (≤ 1 an) → "Nouveau · {Franchise}"
+ *  - franchise présente seule → "Du studio · {Studio}" si studio connu,
+ *    sinon "Franchise · {Franchise}"
+ *  - rien → "À l'affiche · Tendance" (fallback générique du design)
+ *  Le but : créer une variété éditoriale sans demander à l'API un champ
+ *  `editorial_label` qu'on n'a pas. */
+function buildEyebrow({
+  year,
+  developer,
+  franchiseName,
+}: {
+  year?: number;
+  developer?: string;
+  franchiseName?: string;
+}): string {
+  const currentYear = new Date().getFullYear();
+  if (year && year >= currentYear - 1) return "À l'affiche · Nouveauté";
+  if (franchiseName) return `Franchise · ${franchiseName}`;
+  if (developer) return `Du studio · ${developer}`;
+  return "À l'affiche · Tendance";
+}
+
+/** Ligne meta enrichie sous le titre — year · studio · durée · age rating.
+ *  Items conditionnels (skip si valeur absente). Wrap si écran étroit pour
+ *  éviter l'overflow. */
+function HeroMetaLine({
+  year,
+  developer,
+  totalHours,
+  ageRatingLabel,
+}: {
+  year?: number;
+  developer?: string;
+  totalHours: number | null;
+  ageRatingLabel?: string;
+}) {
   const parts: string[] = [];
   if (year) parts.push(String(year));
-  if (category && category !== "MAIN_GAME") {
-    const label =
-      category === "DLC"
-        ? "DLC"
-        : category === "EXPANSION"
-          ? "Extension"
-          : category === "REMAKE"
-            ? "Remake"
-            : category === "COLLECTION"
-              ? "Compilation"
-              : category;
-    parts.push(label);
-  }
+  if (developer) parts.push(developer);
+  if (totalHours) parts.push(`${totalHours}h de Let's Play`);
+  if (ageRatingLabel) parts.push(ageRatingLabel);
+
   if (parts.length === 0) return null;
+
   return (
-    <p className="mt-2 text-shadow-hero text-sm text-text-muted tabular-nums">
-      {parts.join(" · ")}
-    </p>
+    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 font-medium font-mono text-[12px] text-text-muted tracking-[0.04em]">
+      {parts.map((part, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: liste statique d'une ligne meta, pas de réordering
+        <span key={`${i}-${part}`} className="inline-flex items-center gap-4">
+          {i > 0 ? (
+            <span aria-hidden="true" className="text-text-faint">
+              ·
+            </span>
+          ) : null}
+          <span>{part}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -344,15 +439,21 @@ function HeroMetaLine({ year, category }: { year?: number; category?: string }) 
  *  pour minimiser le CLS au moment de la résolution. */
 function HomeHeroSkeleton() {
   return (
-    <section className="relative mx-auto max-w-7xl overflow-hidden rounded-card">
-      <Skeleton className="h-[clamp(260px,46vh,460px)] w-full rounded-none" />
-      <div className="absolute inset-x-0 bottom-0 z-10 p-5 pb-14 sm:p-8 sm:pb-16 lg:p-10 lg:pb-20">
-        <Skeleton className="mb-3 h-3 w-24" />
-        <Skeleton className="mb-3 h-8 w-2/3 sm:h-10 lg:h-14" />
-        <Skeleton className="mb-5 h-4 w-32" />
+    <section
+      className="relative overflow-hidden"
+      style={{ marginTop: "-64px" }}
+      aria-hidden="true"
+    >
+      <Skeleton className="h-[clamp(540px,88vh,820px)] w-full rounded-none" />
+      <div className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1680px] flex-col px-4 pb-16 sm:px-6 lg:px-8">
+        <Skeleton className="mb-4 h-3 w-40" />
+        <Skeleton className="mb-5 h-12 w-2/3 sm:h-16 lg:h-20" />
+        <Skeleton className="mb-5 h-4 w-72" />
+        <Skeleton className="mb-7 h-16 w-[560px] max-w-full" />
         <div className="flex gap-3">
-          <Skeleton className="h-12 w-44 rounded-button" />
-          <Skeleton className="h-12 w-52 rounded-button" />
+          <Skeleton className="h-[52px] w-44 rounded-button" />
+          <Skeleton className="h-[52px] w-52 rounded-button" />
+          <Skeleton className="size-11 rounded-button" />
         </div>
       </div>
     </section>

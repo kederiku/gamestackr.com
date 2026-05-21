@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { ExternalLink } from "lucide-react";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
-import { formatDurationLong } from "@/lib/duration";
+import { ICON_SIZE } from "@/lib/icons";
 
 type Creator = components["schemas"]["Creator"];
 
@@ -10,112 +10,63 @@ interface CreatorHeroProps {
 }
 
 /**
- * Hero profil créateur — avatar + nom + 4 stats + CTA YouTube.
+ * Hero profil créateur — avatar + nom + CTA YouTube. Aligné sur le pattern
+ * `StudioHero` (eyebrow mono, h1 display géant, CTA pill bg-bg-card).
  *
  * WHY : pattern Letterboxd "Director" — sobre, métadonnées lisibles, CTA
- *   YouTube discret. 4 stats annotées par le `CreatorSerializer` backend
- *   (cf. `CreatorViewSet.get_queryset`). Si `null` (nested ou pas de
- *   playlist visible), pas de fallback inventé — la meta-line s'efface.
+ *   YouTube cohérent avec le DS. Les stats (playlists, vidéos, durée, jeux)
+ *   sont rendues *en dessous* du hero par `<CreatorStatBanner>` (séparées
+ *   par un border-t) — identique au pattern Studio. Le hero reste focus
+ *   sur l'identité visuelle première.
  * STRUCTURE :
- *   - Layout : avatar 120px à gauche + bloc texte (mobile centered, desktop
- *     align-left, même rythme vertical via `flex gap`)
- *   - Eyebrow "Creator" + h1 nom + meta-line stats + CTA YouTube
- *   - Sous-composant interne `CreatorMetaLine`
+ *   - Layout : avatar 160px (rond) à gauche + bloc texte
+ *   - Eyebrow "Creator" font-mono tracking-[0.12em]
+ *   - h1 nom display géant (clamp 2.5rem → 4.5rem)
+ *   - CTA Chaîne YouTube pill bg-bg-card (style "Site officiel" studio)
  * DEPS :
  *   - Props : `creator` (API Creator)
- *   - `formatDurationLong` (lib/duration)
- *   - `CreatorAvatar` (composant frère)
+ *   - `CreatorAvatar` (composant frère), `ICON_SIZE` (lib)
  */
 export function CreatorHero({ creator }: CreatorHeroProps) {
-  const hasStats =
-    creator.playlists_count != null &&
-    creator.videos_count != null &&
-    creator.total_duration_seconds != null &&
-    creator.unique_games_count != null;
-
   return (
-    <header className="flex flex-col items-center gap-7 text-center sm:flex-row sm:items-start sm:gap-7 sm:text-left">
-      {/* Avatar wrapper : ring subtil + soft shadow → décolle visuellement
-       *  du fond plat sans dénaturer (Letterboxd Director treatment). */}
+    <header className="flex flex-col items-center gap-7 text-center sm:flex-row sm:items-start sm:gap-10 sm:text-left">
+      {/* Avatar 160-180 — plus présent que l'ancien 120 pour matcher la
+       *  prestance du logo studio (200 carré). Ring subtle + shadow pour
+       *  le décoller du fond. */}
       <div
         className="shrink-0 rounded-full p-1 ring-1 ring-bg-divider/50 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.35)]"
       >
         <CreatorAvatar
           name={creator.name}
           avatarUrl={creator.avatar_url}
-          size={120}
+          size={160}
         />
       </div>
 
-      {/* Bloc texte : rythme vertical contrôlé par un `flex flex-col gap`
-       *  cohérent au lieu de margins ponctuelles. Mobile centré, desktop
-       *  aligné gauche — sans casser le rythme. */}
-      <div className="flex min-w-0 flex-1 flex-col items-center gap-3 sm:items-start">
-        <p className="font-medium text-text-dim text-[11px] uppercase tracking-[0.18em]">
+      <div className="flex min-w-0 max-w-3xl flex-1 flex-col items-center sm:items-start">
+        {/* Eyebrow normalisé : font-mono tracking-[0.12em] (DS) au lieu du
+         *  tracking-[0.18em] sans mono utilisé avant. */}
+        <p className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
           Creator
         </p>
-        <h1 className="font-bold text-text text-3xl leading-[1.1] -tracking-[0.02em] sm:text-4xl">
+        <h1 className="mt-2 font-display font-semibold text-text text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[1] -tracking-[0.035em]">
           {creator.name}
         </h1>
-        {hasStats ? (
-          <CreatorMetaLine
-            playlistsCount={creator.playlists_count as number}
-            videosCount={creator.videos_count as number}
-            totalDurationSeconds={creator.total_duration_seconds as number}
-            uniqueGamesCount={creator.unique_games_count as number}
-          />
-        ) : null}
+
+        {/* CTA Chaîne YouTube — style aligné sur "Site officiel" studio :
+         *  pill bg-bg-card + ring subtle + hover qui s'éclaire. */}
         {creator.channel_url ? (
           <a
             href={creator.channel_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex h-10 items-center gap-2 rounded-button border border-bg-divider/60 bg-bg-elevated/60 px-4 font-medium text-sm text-text transition-colors hover:border-text-dim hover:bg-bg-elevated"
+            className="mt-6 inline-flex h-10 items-center gap-2 rounded-pill bg-bg-card px-4 font-medium text-[13px] text-text-muted ring-1 ring-white/[0.06] transition-[background-color,color,box-shadow] hover:bg-bg-elevated hover:text-text hover:ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
-            <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+            <ExternalLink size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
             Chaîne YouTube
           </a>
         ) : null}
       </div>
     </header>
-  );
-}
-
-interface CreatorMetaLineProps {
-  playlistsCount: number;
-  videosCount: number;
-  totalDurationSeconds: number;
-  uniqueGamesCount: number;
-}
-
-/** Ligne meta éditoriale : N playlists · M vidéos · ~Xh cumulés · K jeux.
- *  Format compact, tabular-nums pour alignement. */
-function CreatorMetaLine({
-  playlistsCount,
-  videosCount,
-  totalDurationSeconds,
-  uniqueGamesCount,
-}: CreatorMetaLineProps) {
-  const parts = [
-    `${playlistsCount} playlist${playlistsCount > 1 ? "s" : ""}`,
-    `${videosCount} vidéo${videosCount > 1 ? "s" : ""}`,
-    totalDurationSeconds > 0 ? `~${formatDurationLong(totalDurationSeconds)} cumulées` : null,
-    `${uniqueGamesCount} jeu${uniqueGamesCount > 1 ? "x" : ""}`,
-  ].filter(Boolean);
-
-  return (
-    <p className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-sm text-text-muted tabular-nums sm:justify-start">
-      {parts.map((part, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: stats parts are static positions
-        <span key={i} className="flex items-center gap-2.5">
-          {i > 0 ? (
-            <span className="text-text-dim/70" aria-hidden="true">
-              ·
-            </span>
-          ) : null}
-          <span>{part}</span>
-        </span>
-      ))}
-    </p>
   );
 }

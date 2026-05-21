@@ -34,14 +34,14 @@ export function Breadcrumbs({ items, className = "" }: BreadcrumbsProps) {
   return (
     <nav
       aria-label="Fil d'Ariane"
-      // Pas de horizontal padding ici : le pill `<ol>` ci-dessous est
-      // `inline-flex` donc son bord gauche s'aligne sur celui de
-      // `max-w-7xl` — exactement le même container que le hero image
-      // (cf. `GameHero` : `mx-auto max-w-7xl` sans `px-`). Évite le
-      // décalage de ~32px (lg:px-8) qu'on avait avant.
-      className={`mx-auto max-w-7xl pt-5 pb-4 ${className}`}
+      // Container : même largeur que toutes les pages du site (home, browse,
+      // game detail, studios, franchises, etc.) — `max-w-[1680px]` standard
+      // du DS. Pas de horizontal padding ici : le pill `<ol>` ci-dessous est
+      // `inline-flex` donc son bord gauche s'aligne sur celui du container
+      // parent, évite le décalage de ~32px (lg:px-8) qu'on avait avant.
+      className={`mx-auto max-w-[1680px] pt-5 pb-4 ${className}`}
     >
-      <ol className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-full bg-bg-elevated/50 px-3.5 py-1.5 text-text-muted text-xs shadow-sm ring-1 ring-bg-divider/40 backdrop-blur-md sm:text-sm">
+      <ol className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 rounded-full bg-bg-elevated/50 px-3.5 py-1.5 font-mono text-[11px] text-text-muted tracking-[0.02em] shadow-sm ring-1 ring-bg-divider/40 backdrop-blur-md sm:text-[12px]">
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           const isHomeLink = i === 0 && item.path === "/";

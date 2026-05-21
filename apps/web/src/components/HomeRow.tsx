@@ -1,10 +1,11 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useHomeRowQuery } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
+import { cn } from "@/lib/cn";
 import { Carousel } from "./Carousel";
 
 interface HomeRowProps {
@@ -123,48 +124,40 @@ function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) 
   if (!isLoading && games.length < MIN_GAMES_PER_ROW && !hasNextPage) return null;
 
   return (
-    <section className={featured ? "mb-10" : "mb-7"}>
-      <header className="mb-3 flex items-baseline justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to={to} className="group inline-flex flex-col gap-0.5">
-          {/* Featured row : eyebrow "À la une" en small caps accent +
-           *  titre 1 cran au-dessus. Hiérarchie visuelle qui marque la
-           *  1ère row comme "édito du jour" vs les rows suivantes plus
-           *  standards (pattern Apple Music / Spotify "Made For You"). */}
-          {featured ? (
-            <span className="font-semibold text-[10px] text-accent-to uppercase tracking-[0.12em]">
-              À la une
-            </span>
-          ) : null}
-          <span className="inline-flex items-center gap-1.5">
-            {/* Gradient hover : au survol, le texte bascule en `bg-clip-text`
-             *  avec le gradient accent-from → accent-to (identique aux CTAs
-             *  primaires). Le pattern (bg-clip-text + text-transparent +
-             *  bg-gradient) n'est pas transitionnable nativement, donc le
-             *  changement est instantané — visuellement net et reconnaissable. */}
+    <section className={featured ? "mb-14" : "mb-11"}>
+      <header className="mb-4 px-4 sm:px-6 lg:px-8">
+        {featured ? (
+          <span className="mb-1.5 inline-block font-semibold font-mono text-[10px] text-accent-to uppercase tracking-[0.14em]">
+            À la une
+          </span>
+        ) : null}
+        <div className="flex items-baseline gap-3.5">
+          {/* Titre cliquable : Link wrappe titre + arrow. Hover :
+           *  - texte reste neutre (cohérent avec design "row-title")
+           *  - arrow translate-x + color accent-to (signale clickable). */}
+          <Link to={to} className="group/rowtitle inline-flex items-baseline gap-2">
             <h2
-              className={
-                featured
-                  ? "font-semibold text-2xl text-text tracking-tight transition-colors group-hover:bg-gradient-to-r group-hover:from-accent-from group-hover:to-accent-to group-hover:bg-clip-text group-hover:text-transparent sm:text-3xl"
-                  : "font-semibold text-text text-xl tracking-tight transition-colors group-hover:bg-gradient-to-r group-hover:from-accent-from group-hover:to-accent-to group-hover:bg-clip-text group-hover:text-transparent sm:text-2xl"
-              }
+              className={cn(
+                "font-display font-semibold text-text -tracking-[0.02em]",
+                featured ? "text-[26px] sm:text-[30px]" : "text-[22px]",
+              )}
             >
               {title}
             </h2>
-            {/* Chevron animé : opacité initiale faible + translate au hover —
-             *  signale visuellement que le titre est cliquable sans dominer
-             *  l'éditorial. Couleur passe à accent-to (fin du gradient du
-             *  titre) pour la cohérence avec le hover. */}
-            <ChevronRight
-              size={featured ? 24 : 20}
-              strokeWidth={2}
+            {/* Arrow ↗ animé : translate-x 2px + color accent-to au hover. */}
+            <ArrowUpRight
+              size={featured ? 22 : 18}
+              strokeWidth={2.25}
               aria-hidden="true"
-              className="text-text-dim opacity-60 transition-all group-hover:translate-x-0.5 group-hover:text-accent-to group-hover:opacity-100"
+              className="text-text-dim transition-[transform,color] duration-200 group-hover/rowtitle:translate-x-0.5 group-hover/rowtitle:text-accent-to"
             />
-          </span>
-        </Link>
-        <span className="font-medium text-text-dim text-xs tabular-nums">
-          {games.length || ""}
-        </span>
+          </Link>
+          {games.length > 0 ? (
+            <span className="font-medium font-mono text-[12px] text-text-dim tabular-nums">
+              {games.length}
+            </span>
+          ) : null}
+        </div>
       </header>
       <Carousel
         games={games}

@@ -228,6 +228,11 @@ class GameViewSet(_ReadOnlySlugViewSet):
                 "genres",
                 "assets",
                 "releases__platform",
+                # `primary_age_rating` (SerializerMethodField) lit le 1er
+                # AgeRating attaché. Sans ce prefetch, chaque card déclencherait
+                # 2 queries (age_ratings + age_rating + organization) → N+1
+                # massif sur les listes (20+ cards / page).
+                "age_ratings__age_rating__organization",
             )
             .distinct()
         )
@@ -327,12 +332,14 @@ class FranchiseViewSet(_TaxonomyViewSet):
 
     def get_queryset(self):
         # En plus de `games_count` (annoté par _TaxonomyViewSet), on annote
-        # la portée temporelle de la franchise sur list : Min/Max de
-        # `first_release_year` sur les jeux liés. Utilisé par la page
-        # /franchises pour afficher « 1987 → 2024 » par franchise. Null
-        # si aucun jeu ne renseigne l'année — le front gère le fallback.
+        # la portée temporelle de la franchise sur list ET retrieve : Min/Max
+        # de `first_release_year` sur les jeux liés. Utilisé par la page
+        # /franchises pour afficher « 1987 → 2024 » par franchise, et par
+        # la fiche détail /franchises/<slug> pour les mêmes meta (sans
+        # round-trip vers /v1/franchises/). Null si aucun jeu ne renseigne
+        # l'année — le front gère le fallback.
         qs = super().get_queryset()
-        if self.action == "list":
+        if self.action in ("list", "retrieve"):
             qs = qs.annotate(
                 first_release_year=Min("games__first_release_year"),
                 last_release_year=Max("games__first_release_year"),

@@ -1,5 +1,8 @@
 /**
- * Tests CreatorHero — meta line (stats counts + pluralisation) + CTA YouTube.
+ * Tests CreatorHero — eyebrow + h1 + CTA YouTube conditionnel.
+ *
+ * Note : les stats (playlists/vidéos/durée/jeux) sont désormais dans le
+ * composant frère `CreatorStatBanner` et testées séparément.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -7,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import { CreatorHero } from "@/components/creator/CreatorHero";
 import { withQueryClientAndRouter } from "../../utils";
 
-describe("CreatorHero — meta line + CTA", () => {
-  it("affiche les stats quand toutes présentes", () => {
+describe("CreatorHero — identité + CTA", () => {
+  it("affiche l'eyebrow + nom + CTA YouTube quand channel_url présent", () => {
     const creator = {
       id: 1,
       name: "Squeezie",
@@ -23,47 +26,12 @@ describe("CreatorHero — meta line + CTA", () => {
     render(
       withQueryClientAndRouter(<CreatorHero creator={creator as never} />),
     );
-    expect(screen.getByText(/10 playlists/i)).toBeInTheDocument();
-    expect(screen.getByText(/50 vidéos/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 jeux/i)).toBeInTheDocument();
-  });
-
-  it("singular labels pour comptes à 1", () => {
-    const creator = {
-      id: 1,
-      name: "Solo Creator",
-      slug: "solo",
-      avatar_url: null,
-      channel_url: null,
-      playlists_count: 1,
-      videos_count: 1,
-      total_duration_seconds: 0,
-      unique_games_count: 1,
-    };
-    render(
-      withQueryClientAndRouter(<CreatorHero creator={creator as never} />),
+    expect(screen.getByText(/^Creator$/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Squeezie", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /chaîne youtube/i })).toHaveAttribute(
+      "href",
+      "https://yt",
     );
-    expect(screen.getByText(/1 playlist/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 vidéo/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 jeu/i)).toBeInTheDocument();
-  });
-
-  it("ne rend pas la meta line si stats null", () => {
-    const creator = {
-      id: 1,
-      name: "Nested",
-      slug: "nested",
-      avatar_url: null,
-      channel_url: null,
-      playlists_count: null,
-      videos_count: null,
-      total_duration_seconds: null,
-      unique_games_count: null,
-    };
-    render(
-      withQueryClientAndRouter(<CreatorHero creator={creator as never} />),
-    );
-    expect(screen.queryByText(/playlists?/i)).not.toBeInTheDocument();
   });
 
   it("CTA YouTube absent si channel_url=null", () => {

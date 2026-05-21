@@ -12,10 +12,10 @@ interface FranchisesIndexTopCardProps {
  *
  * WHY : équivalent franchise de `StudiosIndexTopCard`. Les franchises n'ont
  *   pas de logo, donc l'identité visuelle vient d'un badge initiale +
- *   gradient emerald-teal (cohérent avec le code couleur "franchise" du
- *   GlobalSearch modal). Year range + count en meta secondaire.
- * STRUCTURE : Link wrapper rounded-card → InitialBadge 64×64 + nom +
- *   meta (year range · games_count).
+ *   gradient brand (accent-from → accent-to). Pattern card unifié aligné
+ *   sur le DS (bg-bg-card/70 + border subtle + halo au hover).
+ * STRUCTURE : Link wrapper rounded-card → badge initiale 72×72 + nom +
+ *   year range + stat games en bas avec border-top.
  */
 export function FranchisesIndexTopCard({ franchise }: FranchisesIndexTopCardProps) {
   const initial = franchise.name.charAt(0).toUpperCase();
@@ -27,28 +27,46 @@ export function FranchisesIndexTopCard({ franchise }: FranchisesIndexTopCardProp
   return (
     <Link
       to={`/franchises/${franchise.slug}`}
-      className="group/card flex flex-col items-center gap-3 rounded-xl border border-bg-divider/30 bg-bg-elevated/60 p-4 text-center transition-all hover:-translate-y-0.5 hover:border-bg-divider/60 hover:bg-bg-elevated hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+      className="card-interactive group/card relative flex flex-col items-center gap-3 overflow-hidden p-5 text-center hover:-translate-y-0.5"
     >
-      {/* Badge initiale + gradient emerald-teal (sémantique "franchise"
-       *  cohérente avec GlobalSearch.InitialBadge). Ring subtil pour
-       *  donner du relief sur le fond bg-elevated. */}
+      {/* Halo accent top au hover — signature "premium" cohérente avec
+       *  StudiosIndexTopCard. Caché par défaut, fade-in 300ms. */}
+      <span
+        aria-hidden="true"
+        className="-translate-x-1/2 pointer-events-none absolute top-0 left-1/2 h-[60px] w-[120px] bg-gradient-to-b from-accent-to/15 to-transparent opacity-0 blur-xl transition-opacity duration-300 group-hover/card:opacity-100"
+      />
+
+      {/* Badge initiale gradient brand (accent-from → accent-to) — cohérent
+       *  avec le logo mark Header/Footer. Ring subtile pour décoller du
+       *  fond + accentué au hover. */}
       <div
         aria-hidden="true"
-        className="flex size-16 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500/80 to-teal-600/80 font-bold text-2xl text-white ring-1 ring-white/10"
+        className="relative flex size-[72px] items-center justify-center rounded-xl bg-gradient-to-br from-accent-from to-accent-to font-display font-semibold text-[28px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white/10 transition-[box-shadow] group-hover/card:ring-white/20"
       >
         {initial}
       </div>
-      <div className="min-w-0">
-        <p className="line-clamp-2 font-semibold text-sm text-text leading-tight">
+
+      <div className="relative min-w-0">
+        <p className="line-clamp-2 font-display font-semibold text-[13px] text-text leading-tight -tracking-[0.005em]">
           {franchise.name}
         </p>
-        <p className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-text-dim text-xs tabular-nums">
-          {yearRange ? <span>{yearRange}</span> : null}
-          {yearRange ? <span aria-hidden="true">·</span> : null}
-          <span>
-            {franchise.games_count} jeu{franchise.games_count > 1 ? "x" : ""}
-          </span>
-        </p>
+        {yearRange ? (
+          <p className="mt-1 truncate font-mono text-[10px] text-text-dim tabular-nums tracking-[0.02em]">
+            {yearRange}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Stat games_count en bas — chiffre `font-display` + label mono
+       *  uppercase dim. Pattern signature "fact panel" cohérent avec
+       *  StudiosIndexTopCard / HeroStat. */}
+      <div className="relative flex items-baseline gap-1.5 border-white/[0.05] border-t pt-3">
+        <span className="font-display font-semibold text-[18px] text-text leading-none -tracking-[0.01em] tabular-nums">
+          {franchise.games_count}
+        </span>
+        <span className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
+          {franchise.games_count > 1 ? "jeux" : "jeu"}
+        </span>
       </div>
     </Link>
   );
