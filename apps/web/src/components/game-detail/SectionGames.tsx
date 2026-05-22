@@ -40,7 +40,13 @@ export function SectionGames({ game }: SectionGamesProps) {
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {included.map((g) => (
-          <GameCardGrid key={g.id} slug={g.slug ?? ""} name={g.name} assets={g.assets} />
+          <GameCardGrid
+            key={g.id}
+            slug={g.slug ?? ""}
+            name={g.name}
+            assets={g.assets}
+            category={g.category}
+          />
         ))}
       </div>
     </div>

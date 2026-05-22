@@ -10,10 +10,7 @@ import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
 import { RecentlyViewedRow } from "@/components/browse/RecentlyViewedRow";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
-import {
-  type BrowseViewMode,
-  ViewModeToggle,
-} from "@/components/browse/ViewModeToggle";
+import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -83,8 +80,7 @@ export default function BrowseRoute() {
   // "Vous regardiez" — affiché uniquement si historique récent ET aucun
   // filtre actif (sinon ça parasite les résultats filtrés).
   const { items: recentlyViewed } = useRecentlyViewed();
-  const showRecentlyViewed =
-    recentlyViewed.length > 0 && !filters.hasActiveFilters;
+  const showRecentlyViewed = recentlyViewed.length > 0 && !filters.hasActiveFilters;
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
     filters.filters,
@@ -151,7 +147,7 @@ export default function BrowseRoute() {
                 name={game.name}
                 assets={game.assets}
                 year={game.first_release_year}
-                ageRating={game.primary_age_rating}
+                category={game.category}
               />
             ))}
           </div>
@@ -191,13 +187,10 @@ export default function BrowseRoute() {
         <span className="mb-3 inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
           Bibliothèque
         </span>
-        <h1 className="h-display-xl text-text">
-          Catalogue
-        </h1>
+        <h1 className="h-display-xl text-text">Catalogue</h1>
         <p className="mt-4 max-w-[640px] text-[15px] text-text-muted leading-relaxed sm:text-base">
-          Le catalogue complet de GameStackr — jeux, extensions, remakes et
-          compilations. Filtre par genre, plateforme ou studio ; chaque fiche
-          regroupe les Let's Play de creators YouTube.
+          Le catalogue complet de GameStackr — jeux, extensions, remakes et compilations. Filtre par
+          genre, plateforme ou studio ; chaque fiche regroupe les Let's Play de creators YouTube.
         </p>
       </header>
 

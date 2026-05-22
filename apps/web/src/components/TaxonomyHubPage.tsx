@@ -175,13 +175,9 @@ export function TaxonomyHubPage({
         <span className="inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
           {kindLabel}
         </span>
-        <h1 className="mt-3 h-display-xl text-text">
-          {name}
-        </h1>
+        <h1 className="mt-3 h-display-xl text-text">{name}</h1>
         {subtitle ? (
-          <p className="mt-3 font-mono text-[12px] text-text-muted tracking-[0.02em]">
-            {subtitle}
-          </p>
+          <p className="mt-3 font-mono text-[12px] text-text-muted tracking-[0.02em]">{subtitle}</p>
         ) : gamesCount !== undefined ? (
           <p className="mt-3 font-mono text-[12px] text-text-muted tabular-nums tracking-[0.02em]">
             {gamesCount} jeu{gamesCount > 1 ? "x" : ""}
@@ -210,7 +206,7 @@ export function TaxonomyHubPage({
                 name={g.name}
                 assets={g.assets}
                 year={g.first_release_year}
-                ageRating={g.primary_age_rating}
+                category={g.category}
               />
             ))}
           </div>

@@ -203,6 +203,11 @@ html {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    /* Couvre aussi les transitions CSS (lift + ring sur les GameCard,
+       toutes les transitions à durée non nulle). Sans cette ligne, les
+       `transition-transform` et `transition-[box-shadow]` restent
+       animées même quand l'utilisateur a coché "Réduire les mouvements". */
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -281,6 +286,19 @@ input:focus-visible,
     font-size: 12px;
     color: var(--color-text-muted);
     letter-spacing: 0.02em;
+  }
+
+  /* Vignette permanente en bas d'un poster 2:3 — assombrit le quart bas
+     pour rendre lisible la méta superposée (année). Centralisé pour les
+     3 variantes de cards (GameCard, GameCardGrid, StudioGameCardGrid) qui
+     dupliquaient le même `style={{ background: linear-gradient... }}`
+     inline auparavant. */
+  .card-vignette {
+    background: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.6) 0%,
+      rgba(0, 0, 0, 0) 45%
+    );
   }
 
   /* Surface card interactive — pattern partagé par 5 cards d'index (Studios

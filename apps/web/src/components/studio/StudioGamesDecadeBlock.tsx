@@ -1,10 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import {
-  useCompanyDevelopedGames,
-  useCompanyPublishedGames,
-} from "@/api/queries";
+import { useCompanyDevelopedGames, useCompanyPublishedGames } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameCardList } from "@/components/browse/GameCardList";
 import { cn } from "@/lib/cn";
@@ -66,20 +63,19 @@ export function StudioGamesDecadeBlock({
   // section est ouverte (sinon on déclencherait N requêtes au mount pour
   // toutes les décennies fermées). Trick : passer un slug undefined quand
   // collapsed → `enabled: Boolean(slug)` empêche le fetch.
-  const developed = useCompanyDevelopedGames(
-    isOpen && role === "DEVELOPER" ? slug : undefined,
-    { decade, ordering, q: search || undefined },
-  );
-  const published = useCompanyPublishedGames(
-    isOpen && role === "PUBLISHER" ? slug : undefined,
-    { decade, ordering, q: search || undefined },
-  );
+  const developed = useCompanyDevelopedGames(isOpen && role === "DEVELOPER" ? slug : undefined, {
+    decade,
+    ordering,
+    q: search || undefined,
+  });
+  const published = useCompanyPublishedGames(isOpen && role === "PUBLISHER" ? slug : undefined, {
+    decade,
+    ordering,
+    q: search || undefined,
+  });
   const query = role === "DEVELOPER" ? developed : published;
 
-  const games = useMemo(
-    () => query.data?.pages.flatMap((p) => p.results) ?? [],
-    [query.data],
-  );
+  const games = useMemo(() => query.data?.pages.flatMap((p) => p.results) ?? [], [query.data]);
 
   // Sentinel IntersectionObserver → fetchNextPage automatique. Ne s'active
   // que si la section est ouverte ET qu'il y a une next page ET qu'on
@@ -121,9 +117,7 @@ export function StudioGamesDecadeBlock({
           transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
           className={cn(
             "shrink-0 transition-colors",
-            isOpen
-              ? "text-accent-to"
-              : "text-text-muted group-hover/decade:text-text",
+            isOpen ? "text-accent-to" : "text-text-muted group-hover/decade:text-text",
           )}
         >
           <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -176,6 +170,7 @@ export function StudioGamesDecadeBlock({
                       name={g.name}
                       assets={g.assets}
                       year={g.first_release_year}
+                      category={g.category}
                     />
                   ))}
                 </div>
@@ -203,9 +198,7 @@ export function StudioGamesDecadeBlock({
                       Chargement…
                     </span>
                   ) : (
-                    <span className="text-text-dim text-xs">
-                      Faire défiler pour charger plus
-                    </span>
+                    <span className="text-text-dim text-xs">Faire défiler pour charger plus</span>
                   )}
                 </div>
               ) : null}

@@ -99,9 +99,7 @@ export function FranchiseHubPage({
   // identiques (single-year), on omet (rien à dire). Sinon ça enrichit le
   // sous-titre avec un signal de longévité.
   const yearsSpan =
-    firstYear != null && lastYear != null && lastYear > firstYear
-      ? lastYear - firstYear
-      : null;
+    firstYear != null && lastYear != null && lastYear > firstYear ? lastYear - firstYear : null;
 
   const collectionSchema = {
     "@context": "https://schema.org",
@@ -182,7 +180,7 @@ export function FranchiseHubPage({
               ) : null}
               {yearRangeLabel ? (
                 <>
-                  {(gamesCount > 0 || yearsSpan) ? <Dot /> : null}
+                  {gamesCount > 0 || yearsSpan ? <Dot /> : null}
                   <span className="tabular-nums text-accent-to">{yearRangeLabel}</span>
                 </>
               ) : null}
@@ -228,7 +226,7 @@ export function FranchiseHubPage({
                 name={g.name}
                 assets={g.assets}
                 year={g.first_release_year}
-                ageRating={g.primary_age_rating}
+                category={g.category}
               />
             ))}
           </div>
@@ -248,10 +246,7 @@ function Dot() {
 
 /** Formate "1987 → 2024" / "Depuis 1987" / "Jusqu'à 2024" / null selon les
  *  valeurs présentes. Single-year ne s'affiche pas (le yearsSpan suffit). */
-function formatYearRange(
-  first: number | null,
-  last: number | null,
-): string | null {
+function formatYearRange(first: number | null, last: number | null): string | null {
   if (first == null && last == null) return null;
   if (first != null && last != null) {
     if (first === last) return String(first);

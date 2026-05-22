@@ -1,5 +1,6 @@
 /**
- * Tests GameCardList — branches (sans année / sans genres / sans plateformes / +N).
+ * Tests GameCardList — branches (sans année / sans genres / sans plateformes / +N)
+ * + eyebrow catégorie + badge status.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -32,11 +33,10 @@ describe("GameCardList — branches", () => {
       genres: [{ id: 1, name: "Indie", slug: "indie" }],
       platforms: [],
     };
-    const { container } = render(
-      withQueryClientAndRouter(<GameCardList game={game as never} />),
-    );
-    // Pas de badge platform.
-    expect(container.querySelectorAll(".bg-bg-chip").length).toBe(0);
+    const { container } = render(withQueryClientAndRouter(<GameCardList game={game as never} />));
+    // Pas de badge plateforme — distingué via data-kind pour ne pas matcher
+    // un éventuel badge status qui partage `bg-bg-chip`.
+    expect(container.querySelectorAll('[data-kind="platform"]').length).toBe(0);
   });
 
   it("rend exactement 5 plateformes + '+N' si > 5", () => {
@@ -77,7 +77,7 @@ describe("GameCardList — branches edges", () => {
       ),
     );
     expect(screen.getAllByText("Minimal").length).toBeGreaterThan(0);
-    expect(container.querySelector(".bg-bg-chip")).toBeNull();
+    expect(container.querySelector('[data-kind="platform"]')).toBeNull();
   });
 
   it("game sans year mais avec genres → premier genre sans · devant", () => {
@@ -148,6 +148,100 @@ describe("GameCardList — branches edges", () => {
     );
     expect(screen.getByText("PC")).toBeInTheDocument();
     expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GameCardList — eyebrow catégorie + badge status
+// ---------------------------------------------------------------------------
+
+describe("GameCardList — catégorie et status", () => {
+  it("affiche l'eyebrow Extension quand category=EXPANSION", () => {
+    render(
+      withQueryClientAndRouter(
+        <GameCardList
+          game={
+            {
+              id: 1,
+              name: "Some Expansion",
+              slug: "exp",
+              assets: [],
+              first_release_year: 2020,
+              genres: [],
+              platforms: [],
+              category: "EXPANSION",
+            } as never
+          }
+        />,
+      ),
+    );
+    expect(screen.getByText("Extension")).toBeInTheDocument();
+  });
+
+  it("n'affiche pas d'eyebrow pour MAIN_GAME", () => {
+    const { container } = render(
+      withQueryClientAndRouter(
+        <GameCardList
+          game={
+            {
+              id: 1,
+              name: "Regular Game",
+              slug: "rg",
+              assets: [],
+              first_release_year: 2020,
+              genres: [],
+              platforms: [],
+              category: "MAIN_GAME",
+            } as never
+          }
+        />,
+      ),
+    );
+    expect(container.querySelector(".eyebrow")).toBeNull();
+  });
+
+  it("rend le badge Early Access quand status=EARLY_ACCESS", () => {
+    render(
+      withQueryClientAndRouter(
+        <GameCardList
+          game={
+            {
+              id: 1,
+              name: "EA Game",
+              slug: "ea",
+              assets: [],
+              first_release_year: 2024,
+              genres: [],
+              platforms: [],
+              status: "EARLY_ACCESS",
+            } as never
+          }
+        />,
+      ),
+    );
+    expect(screen.getByText("Early Access")).toBeInTheDocument();
+  });
+
+  it("ne rend pas de badge status pour RELEASED", () => {
+    const { container } = render(
+      withQueryClientAndRouter(
+        <GameCardList
+          game={
+            {
+              id: 1,
+              name: "Released Game",
+              slug: "r",
+              assets: [],
+              first_release_year: 2020,
+              genres: [],
+              platforms: [],
+              status: "RELEASED",
+            } as never
+          }
+        />,
+      ),
+    );
+    expect(container.querySelector('[data-kind="status"]')).toBeNull();
   });
 });
 

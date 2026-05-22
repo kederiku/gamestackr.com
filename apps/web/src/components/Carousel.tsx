@@ -155,16 +155,13 @@ export function Carousel({
           // bloque les array-index keys, on combine avec game.id.
           const block = Math.floor(idx / Math.max(games.length, 1));
           return (
-            <div
-              key={`${block}-${game.id}`}
-              className="w-[140px] shrink-0 snap-start sm:w-[160px]"
-            >
+            <div key={`${block}-${game.id}`} className="w-[140px] shrink-0 snap-start sm:w-[160px]">
               <GameCard
                 slug={requireSlug(game)}
                 name={game.name}
                 assets={game.assets}
                 year={game.first_release_year}
-                ageRating={game.primary_age_rating}
+                category={game.category}
               />
             </div>
           );
