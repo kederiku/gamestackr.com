@@ -27,7 +27,11 @@ if (import.meta.env.PROD && !rawApiUrl) {
   );
 }
 
-const API_URL = rawApiUrl ?? "";
+/** Origin de l'API. Vide en dev (proxy Vite), absolu en prod (sous-domaine
+ *  `api.*`). Exporté pour les usages qui ne passent pas par `apiFetch` —
+ *  typiquement `navigator.sendBeacon` au unload où on ne peut pas attendre
+ *  la résolution de promesses. */
+export const API_URL = rawApiUrl ?? "";
 
 export class ApiError extends Error {
   constructor(

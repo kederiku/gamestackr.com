@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { ChevronRight, Play } from "lucide-react";
+import { CheckCircle2, ChevronRight, Play } from "lucide-react";
 import { memo } from "react";
 import { cn } from "@/lib/cn";
 import { formatDuration } from "@/lib/duration";
@@ -10,6 +10,14 @@ interface VideoRowProps {
   video: Video;
   highlighted?: boolean;
   onClick?: () => void;
+  /** Vidéo entièrement vue (`progress_seconds >= duration * 0.95`). Affiche
+   *  un check vert + opacity réduite sur toute la ligne (pattern YouTube
+   *  /Netflix). Source automatique via `useWatchedVideos(playlistId)`. */
+  isWatched?: boolean;
+  /** Ratio de progression (0..1) — affiche une barre proportionnelle sur
+   *  la thumbnail (style YouTube). 0 = pas démarré (pas de barre), 1 = vu
+   *  intégralement (combiné avec `isWatched`). */
+  progressRatio?: number;
 }
 
 /**
@@ -36,7 +44,15 @@ interface VideoRowProps {
  *   (l'ancienne highlight → false, la nouvelle → true) re-render.
  * DEPS : `formatDuration` (lib/duration), `cn`, icônes Lucide, `memo` React.
  */
-function VideoRowImpl({ video, highlighted = false, onClick }: VideoRowProps) {
+function VideoRowImpl({
+  video,
+  highlighted = false,
+  onClick,
+  isWatched = false,
+  progressRatio = 0,
+}: VideoRowProps) {
+  const clampedRatio = Math.min(Math.max(progressRatio, 0), 1);
+  const showProgressBar = clampedRatio > 0 && !isWatched;
   const thumbUrl =
     video.thumbnail_url || `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`;
 
@@ -44,12 +60,23 @@ function VideoRowImpl({ video, highlighted = false, onClick }: VideoRowProps) {
     <button
       type="button"
       onClick={onClick}
+      aria-label={
+        isWatched
+          ? `Vu : ${video.title}`
+          : highlighted
+            ? `Lecture en cours : ${video.title}`
+            : video.title
+      }
       className={cn(
         "group/video flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-white/[0.03]",
         // État highlight : liseré accent gradient à gauche (3px, plus marqué
         // que les 2px précédents) + bg-accent-muted subtle. Cohérent avec
         // le pattern actif de PlaylistAccordion.
         highlighted && "bg-accent-muted/15",
+        // Vidéo déjà vue : opacity dim sur toute la ligne (texte + thumb).
+        // Pattern Netflix : signale « consommé » sans cacher l'item (l'user
+        // doit pouvoir revisionner). On garde l'opacity full au hover.
+        isWatched && !highlighted && "opacity-60 hover:opacity-100",
       )}
     >
       {/* Thumbnail : ring subtle au repos, ring accent quand highlighted —
@@ -63,18 +90,27 @@ function VideoRowImpl({ video, highlighted = false, onClick }: VideoRowProps) {
         )}
         style={{ width: 120 }}
       >
-        <img
-          src={thumbUrl}
-          alt=""
-          loading="lazy"
-          className="aspect-video w-full object-cover"
-        />
+        <img src={thumbUrl} alt="" loading="lazy" className="aspect-video w-full object-cover" />
         {/* Duration badge bottom-right sur la thumbnail — pattern YouTube
          *  / Netflix. Plus discoverable que la durée en text-dim sous le
          *  titre, et libère une ligne pour les métas. */}
         <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 py-px font-medium font-mono text-[10px] text-white tabular-nums backdrop-blur-md">
           {formatDuration(video.duration_seconds)}
         </span>
+        {/* Indicateur "en cours" : barre de progression proportionnelle en
+         *  bas de la thumbnail (pattern YouTube). Track gris semi-transparent
+         *  pleine largeur + fill gradient accent jusqu'à `progressRatio`. */}
+        {showProgressBar ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-white/15"
+          >
+            <div
+              className="h-full bg-gradient-to-r from-accent-from to-accent-to"
+              style={{ width: `${Math.round(clampedRatio * 100)}%` }}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="min-w-0 flex-1">
         <p
@@ -91,8 +127,19 @@ function VideoRowImpl({ video, highlighted = false, onClick }: VideoRowProps) {
           </p>
         ) : null}
       </div>
+      {/* Icône statut côté droit, ordre de priorité :
+       *  1. highlighted (vidéo courante) → Play filled accent
+       *  2. isWatched (vue) → CheckCircle vert
+       *  3. fallback → chevron neutre */}
       {highlighted ? (
         <Play size={14} className="shrink-0 text-accent-to" fill="currentColor" strokeWidth={0} />
+      ) : isWatched ? (
+        <CheckCircle2
+          size={16}
+          aria-hidden="true"
+          className="shrink-0 text-emerald-400"
+          strokeWidth={2}
+        />
       ) : (
         <ChevronRight
           size={14}

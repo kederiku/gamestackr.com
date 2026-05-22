@@ -7,7 +7,7 @@ import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
 import { GameCardList } from "@/components/browse/GameCardList";
 import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
-import { RecentlyViewedRow } from "@/components/browse/RecentlyViewedRow";
+import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
@@ -18,7 +18,6 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
-import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
 const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
 
@@ -41,7 +40,7 @@ const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
  * DEPS :
  *   - `useBrowseFilters` (état URL + applied filters + setters)
  *   - `useGamesInfinite(filters)` (TanStack Query infinite)
- *   - `useRecentlyViewed` (historique localStorage)
+ *   - `ContinueWatching` (section partagée avec la home — affiche les épisodes en cours)
  *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
  *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
  */
@@ -77,10 +76,10 @@ export default function BrowseRoute() {
     }
   }, [viewMode]);
 
-  // "Vous regardiez" — affiché uniquement si historique récent ET aucun
-  // filtre actif (sinon ça parasite les résultats filtrés).
-  const { items: recentlyViewed } = useRecentlyViewed();
-  const showRecentlyViewed = recentlyViewed.length > 0 && !filters.hasActiveFilters;
+  // "Continue à regarder" — uniquement quand aucun filtre actif (sinon ça
+  // parasite les résultats filtrés). Le composant gère lui-même son empty
+  // state (return null si l'historique est vide).
+  const showContinueWatching = !filters.hasActiveFilters;
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
     filters.filters,
@@ -252,7 +251,7 @@ export default function BrowseRoute() {
           <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
-          {showRecentlyViewed ? <RecentlyViewedRow items={recentlyViewed} /> : null}
+          {showContinueWatching ? <ContinueWatching /> : null}
           {renderResults()}
         </div>
       </div>

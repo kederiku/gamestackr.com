@@ -64,4 +64,12 @@ export const {
   useCompanyDevelopedGames,
   useCompanyPublishedGames,
   useCompanyGamesDecades,
+  useWatchSessionsContinue,
+  useWatchSessionsHistory,
+  useWatchSessionsByPlaylist,
+  useUpsertWatchSession,
+  useResetWatchSession,
+  useDeleteWatchSession,
+  useBulkUpsertWatchSessions,
+  useClearAllWatchSessions,
 } = createApiHooks({ fetcher: apiFetch, auth });

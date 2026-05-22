@@ -7,6 +7,14 @@ interface VideoStackedListProps {
   videos: Video[];
   currentVideoId?: string;
   onSelect: (video: Video) => void;
+  /** Sets de `youtube_id` à marquer comme vus. Fourni par le caller via
+   *  `useWatchedVideos(playlistId).completed` — laissé undefined pour les
+   *  contextes où on n'expose pas l'état (ex: prévisualisation publique). */
+  watchedIds?: Set<string>;
+  /** Position de lecture (s) par `youtube_id`. Permet d'afficher une barre
+   *  de progression proportionnelle sur les vidéos en cours. Fourni par
+   *  `useWatchedVideos(playlistId).progressByYoutubeId`. */
+  progressByYoutubeId?: Map<string, number>;
 }
 
 /**
@@ -24,21 +32,34 @@ interface VideoStackedListProps {
  *   par vidéo, chacun contenant un `<VideoRow>` qui prend tout le clickable.
  * DEPS : sous-composant `VideoRow` (composant frère).
  */
-export function VideoStackedList({ videos, currentVideoId, onSelect }: VideoStackedListProps) {
+export function VideoStackedList({
+  videos,
+  currentVideoId,
+  onSelect,
+  watchedIds,
+  progressByYoutubeId,
+}: VideoStackedListProps) {
   return (
     // Cohérence DS : bg-card + border subtle white/[0.05] + dividers
     // white/[0.04] (vs bg-divider plus contrasté avant). Aligné sur
     // les autres "panels" (PlaylistAccordion, GameMetaSidebar).
     <ul className="divide-y divide-white/[0.04] overflow-hidden rounded-card border border-white/[0.05] bg-bg-card/70">
-      {videos.map((video) => (
-        <li key={video.id}>
-          <VideoRow
-            video={video}
-            highlighted={video.youtube_id === currentVideoId}
-            onClick={() => onSelect(video)}
-          />
-        </li>
-      ))}
+      {videos.map((video) => {
+        const progressSeconds = progressByYoutubeId?.get(video.youtube_id) ?? 0;
+        const progressRatio =
+          video.duration_seconds > 0 ? progressSeconds / video.duration_seconds : 0;
+        return (
+          <li key={video.id}>
+            <VideoRow
+              video={video}
+              highlighted={video.youtube_id === currentVideoId}
+              onClick={() => onSelect(video)}
+              isWatched={watchedIds?.has(video.youtube_id) ?? false}
+              progressRatio={progressRatio}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }

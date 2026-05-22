@@ -1,7 +1,9 @@
 import type { components } from "@gamestackr/api-types";
 import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
+import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { usePlaylist } from "@/api/queries";
+import { API_URL } from "@/api/client";
+import { useMe, usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -10,7 +12,9 @@ import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { formatDuration, formatDurationLong } from "@/lib/duration";
 import { buildVideoObjectSchema } from "@/lib/schemas";
+import { useContinueWatching } from "@/lib/useContinueWatching";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { useWatchedVideos } from "@/lib/useWatchedVideos";
 
 type Video = components["schemas"]["Video"];
 
@@ -35,6 +39,10 @@ export default function VideoPlayerRoute() {
   const navigate = useNavigate();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
+  // Auth state — pilote l'activation du beacon de flush final côté
+  // VideoEmbed (cf. plus bas). Le hook continue-watching gère déjà la
+  // bascule local/remote de son côté.
+  const me = useMe();
 
   const currentVideoMeta = playlist?.videos.find((v) => v.youtube_id === youtubeId);
   useDocumentMeta({
@@ -43,6 +51,58 @@ export default function VideoPlayerRoute() {
     ogImage: currentVideoMeta?.thumbnail_url,
     ogType: "video.other",
   });
+
+  // Tracking "Continue à regarder" : on N'OUVRE PAS de session au mount —
+  // la première propagation de `VideoEmbed.onProgress` arrive uniquement
+  // après 15 s de lecture (seuil interne au composant). C'est à ce moment-là
+  // qu'on créé la session via `add({...full snapshot, progressSeconds})`.
+  // Évite de polluer l'historique avec des visites éclair.
+  const { add, updateProgress } = useContinueWatching();
+  const hasTrackedRef = useRef(false);
+  // Reset du flag au switch de vidéo — chaque nouvelle vidéo doit pouvoir
+  // déclencher son propre `add` initial.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `youtubeId` est le trigger volontaire — body ne lit que des refs.
+  useEffect(() => {
+    hasTrackedRef.current = false;
+  }, [youtubeId]);
+
+  const handleProgress = useCallback(
+    (currentSeconds: number) => {
+      if (!playlist || !currentVideoMeta) return;
+      if (!hasTrackedRef.current) {
+        // Premier passage du seuil : on crée la session avec le snapshot
+        // complet (utile pour le rendu local sans re-fetch).
+        const videoIndex =
+          playlist.videos.findIndex((v) => v.youtube_id === currentVideoMeta.youtube_id) + 1;
+        add({
+          videoId: currentVideoMeta.id,
+          youtubeId: currentVideoMeta.youtube_id,
+          playlistId: playlist.id,
+          videoTitle: currentVideoMeta.title,
+          videoThumbnail: currentVideoMeta.thumbnail_url ?? "",
+          videoDurationSeconds: currentVideoMeta.duration_seconds,
+          epNum: videoIndex,
+          totalEpisodes: playlist.videos.length,
+          gameSlug: playlist.game.slug ?? "",
+          gameName: playlist.game.name,
+          creatorName: playlist.creator.name,
+          creatorSlug: playlist.creator.slug ?? "",
+          creatorAvatarUrl: playlist.creator.avatar_url ?? null,
+          progressSeconds: currentSeconds,
+        });
+        hasTrackedRef.current = true;
+        return;
+      }
+      updateProgress(currentVideoMeta.id, currentVideoMeta.youtube_id, currentSeconds);
+    },
+    [playlist, currentVideoMeta, add, updateProgress],
+  );
+
+  // Indicateurs "vu" / "en cours" pour la sidebar — même UX que sur les
+  // fiches jeu et créateur (PlaylistAccordion). `progressByYoutubeId` sert
+  // aussi à reprendre la lecture à la position sauvée (cf. `startSeconds`
+  // passé à VideoEmbed).
+  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(playlist?.id);
 
   const handleSwitch = (video: Video) => {
     navigate(`/playlists/${id}/videos/${video.youtube_id}`, { replace: true });
@@ -69,16 +129,22 @@ export default function VideoPlayerRoute() {
   // Index 1-based de la vidéo courante dans la playlist — utilisé dans
   // l'eyebrow "Épisode X sur N". Plus parlant que le titre brut (qui peut
   // déjà contenir "EP 04 : ...") et donne l'info de progression dans la série.
-  const videoIndex =
-    playlist.videos.findIndex((v) => v.youtube_id === youtubeId) + 1;
-  const totalDurationSeconds = playlist.videos.reduce(
-    (sum, v) => sum + v.duration_seconds,
-    0,
-  );
+  const videoIndex = playlist.videos.findIndex((v) => v.youtube_id === youtubeId) + 1;
+  const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
 
   // URL YouTube de la vidéo — ouverture externe via le bouton "Voir sur
   // YouTube" pour les users qui préfèrent l'app YT native (mobile / app TV).
   const youtubeUrl = `https://www.youtube.com/watch?v=${currentVideo.youtube_id}`;
+  // Reprend la lecture à la position sauvée si on a déjà vu une partie de
+  // cette vidéo. 0 = lecture depuis le début.
+  const startSeconds = progressByYoutubeId.get(currentVideo.youtube_id) ?? 0;
+  // Beacon de flush final activé UNIQUEMENT pour les users connectés — le
+  // path localStorage est synchrone, donc la dernière propagation
+  // `onProgress` est déjà persistée. Pour les users connectés, le POST
+  // habituel peut être annulé au unload : `sendBeacon` garantit la
+  // dernière position. URL absolue car en prod l'API est sur un sous-domaine.
+  const isConnected = !!me.data;
+  const beaconUrl = isConnected ? `${API_URL}/v1/me/watch-sessions/` : undefined;
 
   return (
     <div className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
@@ -99,7 +165,13 @@ export default function VideoPlayerRoute() {
        *  player en premier puis sidebar en dessous. */}
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         <div className="min-w-0 flex-1">
-          <VideoEmbed youtubeId={currentVideo.youtube_id} />
+          <VideoEmbed
+            youtubeId={currentVideo.youtube_id}
+            onProgress={handleProgress}
+            startSeconds={startSeconds}
+            beaconUrl={beaconUrl}
+            beaconVideoId={currentVideo.id}
+          />
 
           {/* Info bloc sous le player — refonte design : eyebrow épisode/
            *  durée/jeu en ligne, titre display, description, actions row. */}
@@ -213,6 +285,8 @@ export default function VideoPlayerRoute() {
               videos={playlist.videos}
               currentVideoId={currentVideo.youtube_id}
               onSelect={handleSwitch}
+              watchedIds={watchedIds}
+              progressByYoutubeId={progressByYoutubeId}
             />
           </div>
         </aside>

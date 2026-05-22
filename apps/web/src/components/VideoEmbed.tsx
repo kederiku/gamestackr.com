@@ -1,34 +1,70 @@
+import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { useYouTubePlayer } from "@/lib/useYouTubePlayer";
 
 interface VideoEmbedProps {
   youtubeId: string;
   className?: string;
+  /** Callback de progression filtré (seuil 15 s + delta ≥ 15 s). Si non
+   *  fourni, aucun polling — l'iframe reste en mode embed passif. */
+  onProgress?: (currentSeconds: number, durationSeconds: number) => void;
+  /** Position de départ (secondes). Appliquée via `player.seekTo()` au
+   *  `onReady` ou dès qu'elle est connue — JAMAIS via l'URL iframe pour
+   *  éviter un reload de l'embed quand la valeur arrive de façon async
+   *  (refetch des watch-sessions). Si 0/non fourni : lecture depuis le début. */
+  startSeconds?: number;
+  /** URL absolue de l'endpoint de tracking — utilisée par le `sendBeacon`
+   *  au `pagehide`. Si non fourni, pas de beacon (compat back). */
+  beaconUrl?: string;
+  /** ID Django de la `Video` — payload du beacon final. */
+  beaconVideoId?: number;
 }
 
 /**
- * Player YouTube embed — iframe 16:9 du parent avec autoplay direct.
+ * Player YouTube embed — iframe 16:9 purement présentationnel.
  *
- * WHY : seule manière fiable d'embed YouTube cross-platforms (vs `<video>`
- *   qui ne supporte pas YT directement, ou des SDK officiels lourds inutiles
- *   pour notre usage simple). Autoplay activé car l'utilisateur a
- *   explicitement cliqué pour ouvrir la vidéo (lecture du player route
- *   `/playlists/:id/videos/:youtubeId`). `rel=0` empêche YouTube d'afficher
- *   ses vidéos suggérées en fin de lecture (preserve l'UX in-app — la
- *   playlist Gamestackr est censée prendre le relais).
+ * WHY : la logique stateful (loading script, polling currentTime, seekTo,
+ *   visibility-change, sendBeacon) vit dans le hook custom [useYouTubePlayer]
+ *   pour être testable indépendamment. Ce composant n'est plus qu'un wrapper
+ *   iframe avec un `id` stable (pour le binding YT.Player) + l'appel du hook.
  * STRUCTURE :
- *   - Wrapper `aspect-video` (ratio 16:9 natif Tailwind)
- *   - `overflow-hidden rounded-xl bg-black` (style player)
- *   - iframe avec :
- *     - `allow` = liste complète des permissions YouTube standard
- *     - `allowFullScreen` pour le fullscreen natif
- * USAGE : `<VideoEmbed youtubeId="dQw4w9WgXcQ" />`.
- * DEPS : `cn` uniquement. iframe pure → pas de lib SDK YouTube.
+ *   - Wrapper `aspect-video` (ratio 16:9)
+ *   - iframe avec `enablejsapi=1&origin=...` + `id`
+ *   - PAS de `start=` dans l'URL (sinon reload au changement async de
+ *     `startSeconds` → boucle de lecture observée en prod). Le hook seek
+ *     via l'API JS après ready.
+ * USAGE : `<VideoEmbed youtubeId="..." onProgress={...} startSeconds={42} />`.
+ * DEPS : `cn`, `useYouTubePlayer`.
  */
-export function VideoEmbed({ youtubeId, className }: VideoEmbedProps) {
+export function VideoEmbed({
+  youtubeId,
+  className,
+  onProgress,
+  startSeconds,
+  beaconUrl,
+  beaconVideoId,
+}: VideoEmbedProps) {
+  const iframeId = useId();
+
+  useYouTubePlayer({
+    iframeId,
+    youtubeId,
+    onProgress,
+    startSeconds,
+    beaconUrl,
+    beaconVideoId,
+  });
+
+  // `enablejsapi=1` est indispensable pour que YT.Player puisse parler à
+  // l'iframe via postMessage. `origin` doit matcher pour passer la sandbox.
+  const origin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
+  const src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1&origin=${origin}`;
+
   return (
     <div className={cn("aspect-video w-full overflow-hidden rounded-xl bg-black", className)}>
       <iframe
-        src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0`}
+        id={iframeId}
+        src={src}
         title="YouTube video player"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen

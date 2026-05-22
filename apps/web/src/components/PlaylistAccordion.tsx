@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { formatDurationLong } from "@/lib/duration";
+import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";
@@ -44,6 +45,13 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
 
   const totalSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
   const videoCount = playlist.videos.length;
+  // Indicateurs « vu » / « en cours » par vidéo. Source automatique : API
+  // pour user connecté, localStorage côté visiteur anonyme.
+  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(playlist.id);
+  const watchedCount = playlist.videos.reduce(
+    (n, v) => n + (watchedIds.has(v.youtube_id) ? 1 : 0),
+    0,
+  );
 
   const handleSelectVideo = (video: Video) => {
     navigate(`/playlists/${playlist.id}/videos/${video.youtube_id}`);
@@ -83,7 +91,10 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       ? `/creators/${playlist.creator.slug}`
       : null;
 
-  const metaText = `${videoCount} vidéo${videoCount > 1 ? "s" : ""} · ${formatDurationLong(totalSeconds)}`;
+  // Affiche un suffixe "· X/Y vues" si l'user a déjà vu au moins une vidéo
+  // de la playlist (pas de bruit visuel sinon).
+  const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
+  const metaText = `${videoCount} vidéo${videoCount > 1 ? "s" : ""} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
 
   return (
     <section
@@ -183,9 +194,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
           className={cn(
             "shrink-0 transition-colors",
-            open
-              ? "text-accent-to"
-              : "text-text-muted group-hover/accordion:text-text",
+            open ? "text-accent-to" : "text-text-muted group-hover/accordion:text-text",
           )}
         >
           <ChevronDown size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -210,7 +219,12 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             className="overflow-hidden"
           >
             <div className="border-white/[0.04] border-t bg-bg/40 p-3 sm:p-4">
-              <VideoStackedList videos={playlist.videos} onSelect={handleSelectVideo} />
+              <VideoStackedList
+                videos={playlist.videos}
+                onSelect={handleSelectVideo}
+                watchedIds={watchedIds}
+                progressByYoutubeId={progressByYoutubeId}
+              />
             </div>
           </motion.div>
         ) : null}

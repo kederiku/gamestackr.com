@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
 
 /**
  * Layout racine de l'app — chrome global appliqué à toutes les routes (sauf /login).
@@ -22,6 +23,9 @@ import { Header } from "@/components/Header";
  */
 export default function AppLayout() {
   const location = useLocation();
+  // Migration localStorage → backend lors d'un (re)login. No-op si non
+  // connecté ou si le storage est déjà vide. Tourne 1x par session.
+  useMigrateLocalWatchOnLogin();
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       {/* Scroll-to-top sur nav forward + restauration sur back/forward.
