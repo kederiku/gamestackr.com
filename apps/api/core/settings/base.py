@@ -79,6 +79,7 @@ LOCAL_APPS: list[str] = [
     "users",
     "catalogs",
     "streaming",
+    "watch_history",
 ]
 
 # Doit être listé en DERNIER d'INSTALLED_APPS (cf. doc django-cleanup).

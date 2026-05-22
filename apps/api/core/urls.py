@@ -91,6 +91,7 @@ urlpatterns = [
     path("v1/", include("users.urls")),
     path("v1/", include("catalogs.urls")),
     path("v1/", include("streaming.urls")),
+    path("v1/", include("watch_history.urls")),
 ]
 
 if settings.DEBUG:

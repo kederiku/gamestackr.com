@@ -600,6 +600,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/watch-sessions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Sessions de visionnage de l'utilisateur courant.
+         *
+         *     Toutes les routes sont scopées à `request.user` — il n'y a pas d'accès
+         *     croisé inter-comptes. Le pattern :
+         *       - `GET /v1/me/watch-sessions/`           → list (filterable ?completed=, ?playlist=)
+         *       - `POST /v1/me/watch-sessions/`          → upsert (update_or_create par video)
+         *       - `DELETE /v1/me/watch-sessions/<id>/`   → supprime la session
+         *       - `POST /v1/me/watch-sessions/bulk/`     → batch upsert (migration localStorage)
+         *
+         *     L'upsert (POST) accepte `{video_id, progress_seconds}` et fait
+         *     `update_or_create` — pas besoin de PATCH séparé. Le client tape le même
+         *     endpoint à chaque flush du player. `completed` est recalculé serveur-side.
+         */
+        get: operations["me_watch_sessions_list"];
+        put?: never;
+        /** @description Upsert d'une session — `update_or_create` par (user, video). */
+        post: operations["me_watch_sessions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Sessions de visionnage de l'utilisateur courant.
+         *
+         *     Toutes les routes sont scopées à `request.user` — il n'y a pas d'accès
+         *     croisé inter-comptes. Le pattern :
+         *       - `GET /v1/me/watch-sessions/`           → list (filterable ?completed=, ?playlist=)
+         *       - `POST /v1/me/watch-sessions/`          → upsert (update_or_create par video)
+         *       - `DELETE /v1/me/watch-sessions/<id>/`   → supprime la session
+         *       - `POST /v1/me/watch-sessions/bulk/`     → batch upsert (migration localStorage)
+         *
+         *     L'upsert (POST) accepte `{video_id, progress_seconds}` et fait
+         *     `update_or_create` — pas besoin de PATCH séparé. Le client tape le même
+         *     endpoint à chaque flush du player. `completed` est recalculé serveur-side.
+         */
+        delete: operations["me_watch_sessions_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/{id}/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reset explicite d'une session : `progress_seconds=0` et `completed=False`. Permet à l'user de relancer une vidéo depuis le début (UI : option « Recommencer du début » du menu kebab d'une card « Continue à regarder »). Diffère d'un POST upsert avec `progress=0` qui PRÉSERVE l'existant — ici l'intention est de purger explicitement. */
+        post: operations["me_watch_sessions_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Upsert en lot — utilisé au login pour migrer l'historique localStorage du visiteur anonyme dans le compte qui vient de se connecter. */
+        post: operations["me_watch_sessions_bulk_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/clear/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Supprime TOUTES les sessions de visionnage de l'utilisateur courant. Idempotent (clear sur un compte vide → 204). Utilisé par le bouton « Effacer tout l'historique » de la page `/profile/history`. Pas de soft-delete : c'est une purge définitive — l'user est censé confirmer côté UI. */
+        delete: operations["me_watch_sessions_clear_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/continue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sessions « Continue à regarder » de l'user, dédoublonnées par playlist : pour chaque série où l'user a au moins une vidéo non terminée, on retourne UNIQUEMENT celle avec l'épisode le plus élevé (max `video.order`). L'ordre du résultat suit le `updated_at` de la session retenue (les playlists récemment touchées en tête). Cap à 10 playlists — au-delà l'UI doit pousser vers une page d'historique complet. */
+        get: operations["me_watch_sessions_continue_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platforms/": {
         parameters: {
             query?: never;
@@ -1512,6 +1641,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Tag"][];
         };
+        PaginatedWatchSessionList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["WatchSession"][];
+        };
         /**
          * @description * `OWNED_BY` - Propriété de
          *     * `SUBSIDIARY_OF` - Filiale de
@@ -1733,6 +1877,65 @@ export interface components {
             /** Format: uri */
             thumbnail_url?: string;
             order?: number;
+        };
+        /**
+         * @description Serializer principal — exposition d'une session enrichie.
+         *
+         *     On aplatit ici tout ce dont le client a besoin pour rendre la card
+         *     « Continue à regarder » sans re-fetcher (titre vidéo, thumbnail, créateur,
+         *     jeu, numéro d'épisode). C'est volontairement aligné avec le shape
+         *     `ContinueWatchingEntry` côté front, pour que le hook `useContinueWatching`
+         *     puisse swap localStorage ↔ API en gardant la même surface.
+         *     À l'écriture, on accepte uniquement `video_id` + `progress_seconds` —
+         *     `completed` est dérivé côté serveur (cf. `WatchSession.recompute_completed`).
+         */
+        WatchSession: {
+            readonly id: number;
+            readonly video_pk: number;
+            readonly youtube_id: string;
+            readonly playlist_id: number;
+            readonly video_title: string;
+            readonly video_thumbnail: string;
+            readonly duration_seconds: number;
+            readonly ep_num: number;
+            readonly total_episodes: number;
+            readonly game_slug: string;
+            readonly game_name: string;
+            readonly creator_name: string;
+            readonly creator_slug: string;
+            readonly creator_avatar_url: string;
+            /** Format: double */
+            progress_seconds: number;
+            readonly completed: boolean;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description Item du payload `bulk` — upload localStorage anonyme au login.
+         *
+         *     Pas d'unicité validée ici : c'est `update_or_create` côté view qui dédoublonne
+         *     par (user, video). On accepte juste `video_id` + `progress_seconds`.
+         */
+        WatchSessionBulkItemRequest: {
+            video_id: number;
+            /** Format: double */
+            progress_seconds: number;
+        };
+        /**
+         * @description Serializer principal — exposition d'une session enrichie.
+         *
+         *     On aplatit ici tout ce dont le client a besoin pour rendre la card
+         *     « Continue à regarder » sans re-fetcher (titre vidéo, thumbnail, créateur,
+         *     jeu, numéro d'épisode). C'est volontairement aligné avec le shape
+         *     `ContinueWatchingEntry` côté front, pour que le hook `useContinueWatching`
+         *     puisse swap localStorage ↔ API en gardant la même surface.
+         *     À l'écriture, on accepte uniquement `video_id` + `progress_seconds` —
+         *     `completed` est dérivé côté serveur (cf. `WatchSession.recompute_completed`).
+         */
+        WatchSessionRequest: {
+            video_id: number;
+            /** Format: double */
+            progress_seconds: number;
         };
     };
     responses: never;
@@ -2410,6 +2613,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_list: {
+        parameters: {
+            query?: {
+                /** @description Filtre les sessions terminées. */
+                completed?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Filtre par playlist (via la vidéo liée). */
+                playlist?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
+                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_watch_sessions_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
+                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_bulk_create: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionBulkItemRequest"][];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionBulkItemRequest"][];
+                "multipart/form-data": components["schemas"]["WatchSessionBulkItemRequest"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_clear_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_watch_sessions_continue_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"][];
                 };
             };
         };
