@@ -26,6 +26,8 @@ export type RegionGroupMini = components["schemas"]["RegionGroupMini"];
 export type GameCompanyNested = components["schemas"]["GameCompanyNested"];
 export type GameReleaseNested = components["schemas"]["GameReleaseNested"];
 export type GameAgeRatingNested = components["schemas"]["GameAgeRatingNested"];
+export type WatchSession = components["schemas"]["WatchSession"];
+export type PaginatedWatchSessions = components["schemas"]["PaginatedWatchSessionList"];
 
 export type PaginatedGames = components["schemas"]["PaginatedGameList"];
 export type PaginatedGenres = components["schemas"]["PaginatedGenreList"];
@@ -38,15 +40,27 @@ export type PaginatedAgeRatings = components["schemas"]["PaginatedAgeRatingList"
 export type PaginatedContentDescriptors = components["schemas"]["PaginatedContentDescriptorList"];
 export type PaginatedCountries = components["schemas"]["PaginatedCountryList"];
 
+/** Options minimales pour mutation via `ApiFetch`. Sous-ensemble strict de
+ *  `RequestInit` partagé entre les implémentations web et mobile — chaque app
+ *  étend localement son propre `FetchOptions` (cookies, timeout, retry, …)
+ *  mais doit accepter ce shape minimal. */
+export interface ApiFetchOptions {
+  method?: string;
+  body?: string | null;
+  headers?: Record<string, string>;
+}
+
 /**
- * Signature du `apiFetch` injecté par chaque app pour les lectures (GET).
+ * Signature du `apiFetch` injecté par chaque app pour la majorité des appels
+ * (GET pour les lectures, POST/PATCH/DELETE pour quelques mutations user-scoped
+ * comme `useUpsertWatchSession`).
  * Web : cookies + auto-refresh via /v1/auth/web/refresh/
  * Mobile : Bearer token + auto-refresh via /v1/auth/token/refresh/
  *
- * Les mutations (POST login/logout) restent côté app via l'`AuthAdapter` car
- * leurs options diffèrent par plateforme (credentials, headers, body).
+ * Les mutations d'auth (login/logout) restent côté app via l'`AuthAdapter`
+ * car leurs options diffèrent par plateforme (credentials, headers, body).
  */
-export type ApiFetch = <T = unknown>(path: string) => Promise<T>;
+export type ApiFetch = <T = unknown>(path: string, options?: ApiFetchOptions) => Promise<T>;
 
 export interface InfiniteFilters {
   search?: string;

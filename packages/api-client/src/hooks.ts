@@ -27,15 +27,24 @@ import type {
   LoginInput,
   PaginatedGames,
   PaginatedPlaylists,
+  PaginatedWatchSessions,
   Platform,
   PlatformDetail,
   Playlist,
   Tag,
   TagDetail,
+  WatchSession,
 } from "./types";
 import { extractRelativePath, fetchAllPages } from "./utils";
 
 export type GameYearRange = components["schemas"]["GameYearRange"];
+
+/** Stale time long pour les queries watch-sessions. Les mutations
+ *  (`useUpsertWatchSession`, `useDeleteWatchSession`, `useResetWatchSession`)
+ *  patchent les caches en `setQueryData` partiel, donc on n'a pas besoin
+ *  d'un stale time agressif pour rester cohérent. Un refetch automatique au
+ *  focus (`refetchOnWindowFocus`) rattrape les sync multi-tabs / multi-devices. */
+const WATCH_SESSIONS_STALE_TIME = 5 * 60 * 1000;
 
 interface CreateApiHooksOptions {
   fetcher: ApiFetch;
@@ -220,10 +229,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
    *  avec le pattern Playlists/Creator. La 1ʳᵉ page passe par le path
    *  complet (avec query string), les suivantes via `next` cursor du
    *  serveur (l'URL `next` conserve déjà les params). */
-  function useCompanyDevelopedGames(
-    slug: string | undefined,
-    params: CompanyRoleGamesParams = {},
-  ) {
+  function useCompanyDevelopedGames(slug: string | undefined, params: CompanyRoleGamesParams = {}) {
     const { decade, ordering, q } = params;
     return useInfiniteQuery({
       queryKey: ["companies", "developed-games", slug, decade, ordering, q],
@@ -241,10 +247,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
-  function useCompanyPublishedGames(
-    slug: string | undefined,
-    params: CompanyRoleGamesParams = {},
-  ) {
+  function useCompanyPublishedGames(slug: string | undefined, params: CompanyRoleGamesParams = {}) {
     const { decade, ordering, q } = params;
     return useInfiniteQuery({
       queryKey: ["companies", "published-games", slug, decade, ordering, q],
@@ -467,8 +470,7 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
   function useCreatorGames(slug: string | undefined) {
     return useQuery({
       queryKey: ["creators", "games", slug],
-      queryFn: () =>
-        fetcher<Game[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/games/`),
+      queryFn: () => fetcher<Game[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/games/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
     });
@@ -524,6 +526,208 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
    *   pagination dès que la limite est atteinte (active alors le seamless loop).
    *
    * Les deux apps (web, mobile) consomment ce hook avec le même contrat. */
+  // ---------- Watch history (user authentifié) ----------
+
+  /** Sessions de visionnage en cours pour l'user connecté — DÉJÀ DÉDOUBLONNÉES
+   *  par playlist côté serveur (1 vidéo par série, celle avec le `video.order`
+   *  le plus élevé), capées à 10 playlists. Tri par `updated_at` desc.
+   *  Désactivé tant que `useMe()` ne renvoie pas d'utilisateur — pas d'appel
+   *  401 inutile. Retour : array direct (non paginé). */
+  function useWatchSessionsContinue(options: { enabled: boolean }) {
+    return useQuery({
+      queryKey: ["watch-sessions", "continue"],
+      queryFn: () => fetcher<WatchSession[]>("/v1/me/watch-sessions/continue/"),
+      enabled: options.enabled,
+      // 5 min : on s'appuie sur les `setQueryData` partiels des mutations
+      // (`useUpsertWatchSession`, `useDeleteWatchSession`, `useResetWatchSession`)
+      // pour maintenir le cache à jour entre temps. Un refetch automatique
+      // au focus rattrape les sync multi-tabs / multi-devices.
+      staleTime: WATCH_SESSIONS_STALE_TIME,
+    });
+  }
+
+  /** Historique paginé infini — utilisé par la page `/profile/history`.
+   *  `completed` filtre côté serveur (true | false | undefined = tout). Tri
+   *  `-updated_at` (les dernières sessions touchées en haut). Page size 20
+   *  pour matcher la pagination DRF par défaut. */
+  function useWatchSessionsHistory(options: { completed?: boolean; enabled: boolean }) {
+    const completedParam = options.completed !== undefined ? `&completed=${options.completed}` : "";
+    return useInfiniteQuery({
+      queryKey: ["watch-sessions", "history", options.completed ?? "all"],
+      queryFn: ({ pageParam }) =>
+        fetcher<PaginatedWatchSessions>(
+          `/v1/me/watch-sessions/?page=${pageParam}&page_size=20${completedParam}`,
+        ),
+      initialPageParam: 1,
+      getNextPageParam: (lastPage, allPages) => (lastPage.next ? allPages.length + 1 : undefined),
+      enabled: options.enabled,
+      staleTime: WATCH_SESSIONS_STALE_TIME,
+    });
+  }
+
+  /** Sessions liées à une playlist (pour les indicateurs « vu » sur les listes
+   *  de vidéos). On récupère TOUTES les sessions de cette playlist — completed
+   *  ou en cours — pour pouvoir afficher progress et état « vu » par vidéo. */
+  function useWatchSessionsByPlaylist(
+    playlistId: number | undefined,
+    options: { enabled: boolean },
+  ) {
+    return useQuery({
+      queryKey: ["watch-sessions", "by-playlist", playlistId],
+      queryFn: () =>
+        fetcher<PaginatedWatchSessions>(
+          `/v1/me/watch-sessions/?playlist=${playlistId}&page_size=200`,
+        ),
+      enabled: options.enabled && playlistId !== undefined,
+      staleTime: WATCH_SESSIONS_STALE_TIME,
+    });
+  }
+
+  /** Upsert d'une session (POST). Tapé toutes les ~15s pendant la lecture —
+   *  on évite donc d'INVALIDER les caches (qui déclencherait un refetch à
+   *  chaque tick : on est probablement sur la route lecteur où `/continue/`
+   *  est monté). À la place on PATCH les caches existants via `setQueryData` :
+   *  - `/continue/` : update si la session y figure déjà (sinon on ne touche
+   *    pas — une nouvelle session apparaîtra au prochain refetch automatique
+   *    quand la query repassera en focus / au staleTime).
+   *  - `/by-playlist/<id>/` : update si présent, sinon insert en tête (la
+   *    sidebar lecteur doit refléter immédiatement la vidéo en cours). */
+  function useUpsertWatchSession() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: (input: { video_id: number; progress_seconds: number }) =>
+        fetcher<WatchSession>("/v1/me/watch-sessions/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        }),
+      onSuccess: (session) => {
+        // /continue/ : patch en place uniquement. Une nouvelle session ne
+        // sera visible sur la home qu'au prochain refetch (focus / staleTime).
+        qc.setQueryData<WatchSession[]>(
+          ["watch-sessions", "continue"],
+          (old) => old?.map((s) => (s.id === session.id ? session : s)) ?? old,
+        );
+        // /by-playlist/<id>/ : patch ou insert si nouvelle. La sidebar
+        // lecteur doit voir la session immédiatement (sinon l'indicateur
+        // de progress ne s'affiche pas tant qu'on ne refetch pas).
+        qc.setQueryData<PaginatedWatchSessions>(
+          ["watch-sessions", "by-playlist", session.playlist_id],
+          (old) => {
+            if (!old) return old;
+            const exists = old.results.some((s) => s.id === session.id);
+            if (exists) {
+              return {
+                ...old,
+                results: old.results.map((s) => (s.id === session.id ? session : s)),
+              };
+            }
+            return { ...old, results: [session, ...old.results], count: old.count + 1 };
+          },
+        );
+      },
+    });
+  }
+
+  /** Reset explicite d'une session (POST /reset/). Utilisé par l'option
+   *  « Recommencer du début » du menu kebab. Différent du POST upsert avec
+   *  progress=0 qui PRÉSERVE l'existant — `reset` purge explicitement.
+   *  Optimistic patch : on met à jour le cache immédiatement pour que la
+   *  card affiche 0% sans attendre le round-trip. */
+  function useResetWatchSession() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: (id: number) =>
+        fetcher<WatchSession>(`/v1/me/watch-sessions/${id}/reset/`, { method: "POST" }),
+      onSuccess: (session) => {
+        // /continue/ : patch en place si l'item y figure.
+        qc.setQueryData<WatchSession[]>(
+          ["watch-sessions", "continue"],
+          (old) => old?.map((s) => (s.id === session.id ? session : s)) ?? old,
+        );
+        // /by-playlist/<id>/ : patch en place.
+        qc.setQueryData<PaginatedWatchSessions>(
+          ["watch-sessions", "by-playlist", session.playlist_id],
+          (old) =>
+            old
+              ? {
+                  ...old,
+                  results: old.results.map((s) => (s.id === session.id ? session : s)),
+                }
+              : old,
+        );
+      },
+    });
+  }
+
+  /** Supprime une session. Utilisé par le bouton « remove » sur la card.
+   *  Optimistic : la card disparaît instantanément du cache `continue` (pas
+   *  d'attente du round-trip). Snapshot du cache restauré sur erreur. */
+  function useDeleteWatchSession() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: (id: number) =>
+        fetcher<void>(`/v1/me/watch-sessions/${id}/`, { method: "DELETE" }),
+      onMutate: async (id) => {
+        // Annule les fetches en vol pour éviter qu'une réponse tardive ne
+        // ré-injecte la session supprimée juste après le filtre optimist.
+        await qc.cancelQueries({ queryKey: ["watch-sessions"] });
+        const continueKey = ["watch-sessions", "continue"] as const;
+        const previousContinue = qc.getQueryData<WatchSession[]>(continueKey);
+        if (previousContinue) {
+          qc.setQueryData<WatchSession[]>(
+            continueKey,
+            previousContinue.filter((s) => s.id !== id),
+          );
+        }
+        // On retourne le snapshot pour pouvoir rollback en `onError`.
+        return { previousContinue };
+      },
+      onError: (_err, _id, context) => {
+        if (context?.previousContinue) {
+          qc.setQueryData(["watch-sessions", "continue"], context.previousContinue);
+        }
+      },
+      onSettled: () => {
+        // Re-fetch source de vérité — couvre aussi `["watch-sessions", "by-playlist", ...]`
+        // qui aurait pu être affecté indirectement.
+        qc.invalidateQueries({ queryKey: ["watch-sessions"] });
+      },
+    });
+  }
+
+  /** Purge totale de l'historique de l'user (DELETE /clear/). Utilisé par
+   *  le bouton « Effacer tout l'historique » de `/profile/history`.
+   *  Vide aussi les caches TanStack en local — pas besoin de refetch puisque
+   *  l'état attendu est explicitement « vide ». */
+  function useClearAllWatchSessions() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: () => fetcher<void>("/v1/me/watch-sessions/clear/", { method: "DELETE" }),
+      onSuccess: () => {
+        // Remove en place : le serveur n'a plus rien, donc refetch retournerait
+        // une liste vide. Plus rapide d'effacer le cache directement.
+        qc.removeQueries({ queryKey: ["watch-sessions"] });
+      },
+    });
+  }
+
+  /** Bulk upsert — destiné à la migration localStorage → backend au login. */
+  function useBulkUpsertWatchSessions() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: (items: { video_id: number; progress_seconds: number }[]) =>
+        fetcher<WatchSession[]>("/v1/me/watch-sessions/bulk/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(items),
+        }),
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ["watch-sessions"] });
+      },
+    });
+  }
+
   function useHomeRowQuery(filters: InfiniteFilters, options?: { cap?: number }) {
     const query = useGamesInfinite(filters);
     const cap = options?.cap;
@@ -584,6 +788,14 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePlaylist,
     useGamesInfinite,
     useHomeRowQuery,
+    useWatchSessionsContinue,
+    useWatchSessionsHistory,
+    useWatchSessionsByPlaylist,
+    useUpsertWatchSession,
+    useResetWatchSession,
+    useDeleteWatchSession,
+    useBulkUpsertWatchSessions,
+    useClearAllWatchSessions,
   };
 }
 
