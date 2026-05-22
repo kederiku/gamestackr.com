@@ -1,5 +1,5 @@
-import { LogOut, Mail, Shield } from "lucide-react";
-import { useNavigate } from "react-router";
+import { ChevronRight, History, LogOut, Mail, Shield } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -73,7 +73,27 @@ export default function ProfileRoute() {
         </div>
       ) : null}
 
-      <div className="mt-12">
+      {/* Section navigation — point d'entrée vers les pages liées au compte
+       *  (historique, etc.). Affiché uniquement quand connecté. */}
+      {user ? (
+        <nav className="mt-10 space-y-2">
+          <Link
+            to="/profile/history"
+            className="group/link flex items-center gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 transition-colors hover:bg-bg-chip"
+          >
+            <History size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
+            <span className="flex-1 font-medium text-text">Mon historique</span>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="text-text-muted transition-transform group-hover/link:translate-x-0.5"
+            />
+          </Link>
+        </nav>
+      ) : null}
+
+      <div className="mt-8">
         <button
           type="button"
           onClick={handleLogout}

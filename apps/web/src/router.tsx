@@ -60,7 +60,13 @@ export const router = createBrowserRouter([
       // Routes auth-only : redirigent vers /login?next=… via ProtectedRoute
       {
         Component: ProtectedRoute,
-        children: [{ path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) }],
+        children: [
+          { path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) },
+          {
+            path: "profile/history",
+            lazy: lazyDefault(() => import("@/routes/profile.history")),
+          },
+        ],
       },
       { path: "*", lazy: lazyDefault(() => import("@/routes/not-found")) },
     ],
