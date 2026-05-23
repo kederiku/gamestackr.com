@@ -21,9 +21,7 @@ describe("HeroPrimaryCTA — secondary CTA + actions", () => {
     };
     render(withQueryClientAndRouter(<HeroPrimaryCTA game={game as never} />));
     expect(screen.getByRole("button", { name: /voir les let's play/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /découvrir la franchise/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /découvrir la franchise/i })).toBeInTheDocument();
   });
 
   it("primaire franchise + secondaire null (pas de doublon)", () => {
@@ -100,9 +98,7 @@ describe("HeroPrimaryCTA — pickPrimary branches", () => {
   });
 
   it("Game sans aucune signal → null (rien rendu)", () => {
-    const { container } = render(
-      withQueryClientAndRouter(<HeroPrimaryCTA game={buildGame()} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<HeroPrimaryCTA game={buildGame()} />));
     expect(container.firstChild).toBeNull();
   });
 });

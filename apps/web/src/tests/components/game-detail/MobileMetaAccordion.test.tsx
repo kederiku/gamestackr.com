@@ -20,9 +20,7 @@ describe("MobileMetaAccordion — toggle + persistance", () => {
     );
     expect(screen.getByText(/2015 · cd projekt/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /détails du jeu/i }));
-    await waitFor(() =>
-      expect(screen.queryByText(/2015 · cd projekt/i)).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByText(/2015 · cd projekt/i)).not.toBeInTheDocument());
   });
 
   it("click toggle → localStorage persist 'true'", async () => {

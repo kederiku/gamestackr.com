@@ -209,7 +209,11 @@ export function Header() {
             aria-label="Menu"
             aria-expanded={menuOpen}
           >
-            {menuOpen ? <X size={ICON_SIZE.xl} strokeWidth={2} /> : <Menu size={ICON_SIZE.xl} strokeWidth={2} />}
+            {menuOpen ? (
+              <X size={ICON_SIZE.xl} strokeWidth={2} />
+            ) : (
+              <Menu size={ICON_SIZE.xl} strokeWidth={2} />
+            )}
           </button>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { usePlatforms } from "@/api/queries";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
@@ -86,10 +86,7 @@ export default function PlatformsIndexRoute() {
     canonicalUrl,
   });
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { name: "Accueil", path: "/" },
-    { name: "Plateformes" },
-  ];
+  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Plateformes" }];
 
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;

@@ -4,8 +4,8 @@ import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLogin, useMe } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { notify } from "@/lib/toast";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 function safeNext(raw: string | null): string {
   // Refuser les redirections externes ou vides — on accepte uniquement

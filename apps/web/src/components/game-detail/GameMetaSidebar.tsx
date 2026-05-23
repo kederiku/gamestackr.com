@@ -17,8 +17,7 @@ interface GameMetaSidebarProps {
 
 // Tokens typo de la sidebar — centralisés ici pour cohérence avec les
 // autres eyebrows du DS (`.eyebrow` global utilise les mêmes valeurs).
-const LABEL =
-  "font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]";
+const LABEL = "font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]";
 const VALUE = "text-[14px] text-text font-medium";
 const VALUE_MUTED = "text-[14px] text-text-muted";
 // Padding plus généreux (py-4) + divider plus subtil (white/[0.04]).
@@ -85,12 +84,12 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
 
   // `alternative_names` pas encore typé dans api-types — cast local en
   // attendant `make gen-types`. Cf. note dans GameHero / SectionDetails.
-  const alternativeNames = (
-    game as unknown as { alternative_names?: AlternativeName[] }
-  ).alternative_names;
-  const aliases = useMemo(() => groupAlternativeNames(alternativeNames).aliases, [
-    alternativeNames,
-  ]);
+  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
+    .alternative_names;
+  const aliases = useMemo(
+    () => groupAlternativeNames(alternativeNames).aliases,
+    [alternativeNames],
+  );
 
   const collections = game.part_of_collections ?? [];
   const genres = game.genres ?? [];

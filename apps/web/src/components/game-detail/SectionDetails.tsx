@@ -2,11 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import {
-  type AlternativeName,
-  groupAlternativeNames,
-  KIND_LABELS,
-} from "@/lib/alternative-names";
+import { type AlternativeName, groupAlternativeNames, KIND_LABELS } from "@/lib/alternative-names";
 import { gameCategoryLabel } from "@/lib/gameCategoryLabels";
 import { Chip } from "../Chip";
 
@@ -60,9 +56,8 @@ export function SectionDetails({ game }: SectionDetailsProps) {
 
   // `alternative_names` pas encore typé dans api-types. Cf. note dans
   // GameHero / GameMetaSidebar.
-  const alternativeNames = (
-    game as unknown as { alternative_names?: AlternativeName[] }
-  ).alternative_names;
+  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
+    .alternative_names;
   const groupedAltNames = groupAlternativeNames(alternativeNames);
   // Les acronymes (aliases) sont désormais dans la sidebar. Cette section
   // garde la richesse éditoriale : localisations, anciens noms, autres.
@@ -78,9 +73,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
     <div className="space-y-7">
       {allTags.length > 0 ? (
         <section>
-          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
-            Tags
-          </h3>
+          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">Tags</h3>
           <div className="flex flex-wrap gap-2">
             {visibleTags.map((t) => (
               <Chip key={t.id} label={t.label} to={`/tags/${t.slug}`} />
@@ -225,9 +218,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {game.children.map((c) => {
               const categoryLabel =
-                c.category && c.category !== "MAIN_GAME"
-                  ? gameCategoryLabel(c.category)
-                  : null;
+                c.category && c.category !== "MAIN_GAME" ? gameCategoryLabel(c.category) : null;
               const libraryAsset = pickLibraryAsset(c.assets);
               return (
                 <li key={c.id}>

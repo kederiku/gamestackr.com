@@ -9,10 +9,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
 import { FranchisesIndexLetterSection } from "@/components/franchise/FranchisesIndexLetterSection";
 import { FranchisesIndexListCard } from "@/components/franchise/FranchisesIndexListCard";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
-import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
 import { withQueryClientAndRouter } from "../utils";
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture minimale
@@ -29,9 +29,7 @@ const buildFranchise = (overrides: Record<string, unknown> = {}): any => ({
 
 describe("FranchisesIndexTopCard", () => {
   it("rend l'initiale, le nom, year range + count jeux", () => {
-    render(
-      withQueryClientAndRouter(<FranchisesIndexTopCard franchise={buildFranchise()} />),
-    );
+    render(withQueryClientAndRouter(<FranchisesIndexTopCard franchise={buildFranchise()} />));
     expect(screen.getByText("H")).toBeInTheDocument();
     expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
     expect(screen.getByText("2017 → 2024")).toBeInTheDocument();
@@ -80,9 +78,7 @@ describe("FranchisesIndexTopCard", () => {
 
 describe("FranchisesIndexListCard", () => {
   it("rend la card horizontale avec year range + count", () => {
-    render(
-      withQueryClientAndRouter(<FranchisesIndexListCard franchise={buildFranchise()} />),
-    );
+    render(withQueryClientAndRouter(<FranchisesIndexListCard franchise={buildFranchise()} />));
     expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
     expect(screen.getByText("2017 → 2024")).toBeInTheDocument();
     expect(screen.getByText("3 jeux")).toBeInTheDocument();

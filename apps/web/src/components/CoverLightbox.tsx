@@ -64,9 +64,8 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
     previousActiveRef.current = document.activeElement as HTMLElement | null;
     // Léger délai pour laisser AnimatePresence monter le DOM avant le focus.
     const t = setTimeout(() => {
-      const closeBtn = containerRef.current?.querySelector<HTMLButtonElement>(
-        "[data-lightbox-close]",
-      );
+      const closeBtn =
+        containerRef.current?.querySelector<HTMLButtonElement>("[data-lightbox-close]");
       closeBtn?.focus();
     }, 50);
     return () => {

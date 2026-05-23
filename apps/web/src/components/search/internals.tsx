@@ -14,7 +14,7 @@
  *   `TriangleAlert` pour le no-results.
  */
 
-import { Library, TriangleAlert } from "lucide-react";
+import { type Library, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -29,12 +29,7 @@ export function SectionWrapper({ title, icon: Icon, count, children }: SectionWr
   return (
     <div className="border-bg-divider/40 border-b last:border-b-0">
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
-        <Icon
-          size={12}
-          strokeWidth={2.25}
-          aria-hidden="true"
-          className="text-accent-to/70"
-        />
+        <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent-to/70" />
         <h3 className="font-semibold text-[10px] text-text-muted uppercase tracking-[0.12em]">
           {title}
           {count != null ? (
@@ -126,8 +121,8 @@ export function GlobalSearchNoResults({ query }: { query: string }) {
       <div className="space-y-1">
         <p className="font-medium text-sm text-text">Aucun résultat</p>
         <p className="text-text-muted text-xs">
-          Pour <span className="font-medium italic text-text">« {query} »</span> —
-          essaie avec d'autres mots-clés.
+          Pour <span className="font-medium italic text-text">« {query} »</span> — essaie avec
+          d'autres mots-clés.
         </p>
       </div>
     </div>

@@ -85,13 +85,9 @@ describe("useRecentSearches — cross-tab + edge cases (P2)", () => {
     act(() => {
       localStorage.setItem(
         "gamestackr.recent-searches",
-        JSON.stringify([
-          { query: "from-other-tab", searchedAt: new Date().toISOString() },
-        ]),
+        JSON.stringify([{ query: "from-other-tab", searchedAt: new Date().toISOString() }]),
       );
-      window.dispatchEvent(
-        new StorageEvent("storage", { key: "gamestackr.recent-searches" }),
-      );
+      window.dispatchEvent(new StorageEvent("storage", { key: "gamestackr.recent-searches" }));
     });
 
     expect(result.current.items.length).toBe(1);

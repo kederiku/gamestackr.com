@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
 import { useDebounced } from "@gamestackr/api-client";
+import { useEffect, useMemo, useState } from "react";
 import { useCompanyGamesDecades } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
-import {
-  type StudioGamesSort,
-  StudioGamesToolbar,
-  sortToOrdering,
-} from "./StudioGamesToolbar";
+import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
 type Role = "DEVELOPER" | "PUBLISHER";
 
@@ -63,21 +59,14 @@ function loadDecadeState(key: string): Record<number, boolean> {
  *   - `useDebounced` (api-client)
  *   - Sous-composants : `StudioGamesToolbar`, `StudioGamesDecadeBlock`
  */
-export function StudioGamesSection({
-  slug,
-  role,
-  title,
-  totalCount,
-}: StudioGamesSectionProps) {
+export function StudioGamesSection({ slug, role, title, totalCount }: StudioGamesSectionProps) {
   const [sort, setSort] = useState<StudioGamesSort>("recent");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounced(searchInput, 250);
   const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<BrowseViewMode>(loadViewMode);
   const openKey = decadeStateKey(slug, role);
-  const [openMap, setOpenMap] = useState<Record<number, boolean>>(() =>
-    loadDecadeState(openKey),
-  );
+  const [openMap, setOpenMap] = useState<Record<number, boolean>>(() => loadDecadeState(openKey));
 
   // Persiste view mode (global) + openMap (par slug+role) à chaque change.
   useEffect(() => {

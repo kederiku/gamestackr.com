@@ -87,8 +87,8 @@ export function Footer() {
               </span>
             </Link>
             <p className="mt-3.5 max-w-[340px] text-[13px] text-text-muted leading-relaxed">
-              Trouve et regarde les Let's Play de tes jeux préférés. Le catalogue
-              + les playlists des creators, réunis.
+              Trouve et regarde les Let's Play de tes jeux préférés. Le catalogue + les playlists
+              des creators, réunis.
             </p>
           </div>
 

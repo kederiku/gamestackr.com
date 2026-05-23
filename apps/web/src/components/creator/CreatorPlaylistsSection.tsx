@@ -2,9 +2,9 @@ import type { components } from "@gamestackr/api-types";
 import { motion } from "framer-motion";
 import {
   ArrowDownAZ,
-  type LucideIcon,
   Hourglass,
   Loader2,
+  type LucideIcon,
   Search,
   SearchX,
   Sparkles,
@@ -168,9 +168,7 @@ export function CreatorPlaylistsSection({
             <SearchX size={22} strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <p className="font-medium text-base text-text">
-              Aucune playlist ne correspond
-            </p>
+            <p className="font-medium text-base text-text">Aucune playlist ne correspond</p>
             <p className="text-sm text-text-muted">
               {activeGame
                 ? `Essaie un autre jeu ou retire le filtre actif.`
@@ -271,7 +269,10 @@ function GameFilterAutocomplete({ games, value, onChange }: GameFilterAutocomple
     const normalized = trimmed.normalize("NFD").replace(/\p{Diacritic}/gu, "");
     return games
       .filter((g) => {
-        const name = g.name.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+        const name = g.name
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/\p{Diacritic}/gu, "");
         return name.includes(normalized);
       })
       .slice(0, AUTOCOMPLETE_LIMIT);
@@ -405,9 +406,7 @@ function GameFilterAutocomplete({ games, value, onChange }: GameFilterAutocomple
 
       {focused && query.trim().length > 0 && suggestions.length === 0 ? (
         <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 p-3 shadow-popover backdrop-blur-xl">
-          <p className="text-center text-sm text-text-muted">
-            Aucun jeu correspondant.
-          </p>
+          <p className="text-center text-sm text-text-muted">Aucun jeu correspondant.</p>
         </div>
       ) : null}
     </div>

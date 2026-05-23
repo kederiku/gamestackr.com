@@ -84,9 +84,7 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
           </button>
         ) : null}
       </div>
-      {primary.subLabel ? (
-        <p className="mt-1.5 text-text-dim text-xs">{primary.subLabel}</p>
-      ) : null}
+      {primary.subLabel ? <p className="mt-1.5 text-text-dim text-xs">{primary.subLabel}</p> : null}
     </div>
   );
 }

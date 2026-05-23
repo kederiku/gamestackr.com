@@ -69,9 +69,7 @@ export function PlaceholderImage({
             {initial}
           </span>
         ) : (
-          <span className="text-shadow-card text-center font-bold text-lg text-white">
-            {name}
-          </span>
+          <span className="text-shadow-card text-center font-bold text-lg text-white">{name}</span>
         )}
       </div>
     </div>

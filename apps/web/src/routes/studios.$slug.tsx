@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
 import { useCompany } from "@/api/queries";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
 import { StructuredData } from "@/components/StructuredData";
@@ -44,8 +44,7 @@ export default function StudioHubRoute() {
   useDocumentMeta({
     title: company?.name,
     description: company
-      ? company.description ||
-        `${company.name} — fiche studio sur gamestackr.`
+      ? company.description || `${company.name} — fiche studio sur gamestackr.`
       : undefined,
     ogImage: company?.logo_url ?? undefined,
     ogType: "article",

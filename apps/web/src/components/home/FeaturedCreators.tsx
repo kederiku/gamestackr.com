@@ -133,9 +133,7 @@ function CreatorCard({ creator }: { creator: CreatorStub }) {
           <p className="truncate font-mono text-[12px] text-text-muted">{creator.handle}</p>
         </div>
       </div>
-      <p className="line-clamp-2 text-[12px] text-text-muted leading-[1.5]">
-        {creator.bio}
-      </p>
+      <p className="line-clamp-2 text-[12px] text-text-muted leading-[1.5]">{creator.bio}</p>
       <dl className="grid grid-cols-3 gap-2 border-white/[0.06] border-t pt-3">
         <CreatorStat label="Abonnés" value={creator.subs} />
         <CreatorStat label="Jeux" value={String(creator.gamesCovered)} />
@@ -160,12 +158,8 @@ function CreatorStat({
 }) {
   return (
     <div>
-      <dd className={cn("font-display font-semibold text-[14px]", valueClassName)}>
-        {value}
-      </dd>
-      <dt className="font-mono text-[10px] text-text-dim uppercase tracking-[0.06em]">
-        {label}
-      </dt>
+      <dd className={cn("font-display font-semibold text-[14px]", valueClassName)}>{value}</dd>
+      <dt className="font-mono text-[10px] text-text-dim uppercase tracking-[0.06em]">{label}</dt>
     </div>
   );
 }

@@ -21,10 +21,9 @@ describe("RouteError", () => {
     // jsdom + react-router loggent l'error capturée — silence le bruit
     // pour garder la sortie test propre.
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    renderRoute(
-      [{ path: "/", Component: CrashComponent, errorElement: <RouteError /> }],
-      { initialEntries: ["/"] },
-    );
+    renderRoute([{ path: "/", Component: CrashComponent, errorElement: <RouteError /> }], {
+      initialEntries: ["/"],
+    });
     expect(await screen.findByText(/quelque chose s'est mal passé/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /rafraîchir/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /retour à l'accueil/i })).toBeInTheDocument();
@@ -44,10 +43,9 @@ describe("RouteError", () => {
       value: { ...originalLocation, reload: reloadMock },
     });
     const user = userEvent.setup();
-    renderRoute(
-      [{ path: "/", Component: CrashComponent, errorElement: <RouteError /> }],
-      { initialEntries: ["/"] },
-    );
+    renderRoute([{ path: "/", Component: CrashComponent, errorElement: <RouteError /> }], {
+      initialEntries: ["/"],
+    });
     await screen.findByText(/quelque chose s'est mal passé/i);
     await user.click(screen.getByRole("button", { name: /rafraîchir/i }));
     expect(reloadMock).toHaveBeenCalledOnce();

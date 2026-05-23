@@ -3,7 +3,7 @@ import { PackageX, ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { useAgeRatings } from "@/api/queries";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
@@ -66,8 +66,7 @@ export default function AgeRatingsIndexRoute() {
   }, [ratings]);
 
   const total = ratings?.length ?? 0;
-  const description =
-    "Toutes les classifications d'âge des jeux, regroupées par organisme.";
+  const description = "Toutes les classifications d'âge des jeux, regroupées par organisme.";
   const canonicalUrl = `${SITE_URL}/age-ratings`;
 
   useDocumentMeta({
@@ -164,10 +163,7 @@ function OrganizationSection({ group }: { group: OrganizationGroup }) {
   return (
     <section aria-labelledby={`organization-${group.organization}`}>
       <header className="mb-4 flex items-baseline gap-2">
-        <h2
-          id={`organization-${group.organization}`}
-          className="font-bold text-2xl text-text"
-        >
+        <h2 id={`organization-${group.organization}`} className="font-bold text-2xl text-text">
           {group.organization}
         </h2>
         <span className="text-text-dim text-xs">

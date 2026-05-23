@@ -91,9 +91,7 @@ describe("Studios index page", () => {
   });
 
   it("rend les studios triés alphabétiquement avec slugs corrects", async () => {
-    server.use(
-      http.get("*/v1/companies/", () => HttpResponse.json(studiosWithGames)),
-    );
+    server.use(http.get("*/v1/companies/", () => HttpResponse.json(studiosWithGames)));
 
     renderRoute([{ path: "/studios", Component: StudiosIndexRoute }], {
       initialEntries: ["/studios"],

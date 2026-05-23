@@ -56,7 +56,9 @@ describe("GlobalSearch — interaction modal", () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
     await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = (await screen.findByRole("searchbox", { name: /recherche globale/i })) as HTMLInputElement;
+    const input = (await screen.findByRole("searchbox", {
+      name: /recherche globale/i,
+    })) as HTMLInputElement;
     await user.type(input, "test");
     expect(input.value).toBe("test");
     await user.click(screen.getByRole("button", { name: /effacer la recherche/i }));
@@ -82,9 +84,7 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
     // options avec ce nom. On click la première (le jeu).
     await waitFor(
       () =>
-        expect(
-          screen.getAllByRole("option", { name: /hollow knight/i }).length,
-        ).toBeGreaterThan(0),
+        expect(screen.getAllByRole("option", { name: /hollow knight/i }).length).toBeGreaterThan(0),
       { timeout: 3000 },
     );
 
@@ -96,7 +96,10 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
 
     // Le modal doit se fermer après navigation (close() interne).
     await waitFor(
-      () => expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
+      () =>
+        expect(
+          screen.queryByRole("dialog", { name: /recherche globale/i }),
+        ).not.toBeInTheDocument(),
       { timeout: 2000 },
     );
   });

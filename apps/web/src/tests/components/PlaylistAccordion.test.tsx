@@ -69,9 +69,7 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
 
-    await user.click(
-      screen.getByRole("button", { name: /développer la playlist hollow knight/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /développer la playlist hollow knight/i }));
 
     // Le label du bouton change ET aria-expanded passe à true.
     await waitFor(() => {
@@ -91,15 +89,11 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
 
     // Open
-    await user.click(
-      screen.getByRole("button", { name: /développer la playlist/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /développer la playlist/i }));
     await waitFor(() => expect(screen.getByText("Premier épisode")).toBeInTheDocument());
 
     // Close
-    await user.click(
-      screen.getByRole("button", { name: /réduire la playlist/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /réduire la playlist/i }));
 
     await waitFor(() => {
       const reclosed = screen.getByRole("button", {
@@ -116,9 +110,7 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
       ),
     );
     // En variant=game, le headerTitle = playlist.game.name = "Hollow Knight"
-    expect(
-      screen.getByRole("heading", { name: /hollow knight/i, level: 3 }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /hollow knight/i, level: 3 })).toBeInTheDocument();
   });
 
   it("compteur singular '1 vidéo' avec 1 seule vidéo", () => {
@@ -188,9 +180,7 @@ describe("PlaylistAccordion — variant + visualLink branches", () => {
 
   it("variant 'creator' (default) → lien vers /creators/<slug>", () => {
     const { container } = render(
-      withQueryClientAndRouter(
-        <PlaylistAccordion playlist={buildPlaylist() as never} />,
-      ),
+      withQueryClientAndRouter(<PlaylistAccordion playlist={buildPlaylist() as never} />),
     );
     const links = container.querySelectorAll('a[href="/creators/squeezie"]');
     expect(links.length).toBeGreaterThan(0);

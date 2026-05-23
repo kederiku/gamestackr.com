@@ -37,9 +37,7 @@ export function FranchisesIndexLetterSection({
   matchesSearch,
   hasSearch,
 }: FranchisesIndexLetterSectionProps) {
-  const visibleCount = hasSearch
-    ? franchises.filter(matchesSearch).length
-    : franchises.length;
+  const visibleCount = hasSearch ? franchises.filter(matchesSearch).length : franchises.length;
   return (
     <div
       id={letterToSectionId(letter)}
@@ -55,24 +53,15 @@ export function FranchisesIndexLetterSection({
         <span className="bg-gradient-to-br from-accent-from to-accent-to bg-clip-text font-display font-semibold text-[34px] text-transparent leading-none -tracking-[0.04em] sm:text-[40px]">
           {letter}
         </span>
-        <span
-          aria-hidden="true"
-          className="size-1.5 shrink-0 rounded-full bg-accent-to"
-        />
-        <span
-          aria-hidden="true"
-          className="h-px flex-1 bg-white/[0.06]"
-        />
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent-to" />
+        <span aria-hidden="true" className="h-px flex-1 bg-white/[0.06]" />
         <span className="shrink-0 font-medium font-mono text-[11px] text-text-dim uppercase tabular-nums tracking-[0.1em]">
           {visibleCount} franchise{visibleCount > 1 ? "s" : ""}
         </span>
       </h3>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {franchises.map((franchise) => (
-          <li
-            key={franchise.id}
-            className={cn(hasSearch && !matchesSearch(franchise) && "hidden")}
-          >
+          <li key={franchise.id} className={cn(hasSearch && !matchesSearch(franchise) && "hidden")}>
             <FranchisesIndexListCard franchise={franchise} />
           </li>
         ))}

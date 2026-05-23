@@ -17,14 +17,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
-import {
-  BookOpen,
-  Database,
-  ExternalLink,
-  Gamepad2,
-  Globe,
-  ShoppingBag,
-} from "lucide-react";
+import { BookOpen, Database, ExternalLink, Gamepad2, Globe, ShoppingBag } from "lucide-react";
 
 type ExternalLinkKind = components["schemas"]["GameExternalLinkKindEnum"];
 

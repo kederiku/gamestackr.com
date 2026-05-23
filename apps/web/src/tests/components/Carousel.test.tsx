@@ -162,9 +162,7 @@ describe("Carousel — arrow buttons trigger scrollBy", () => {
     scrollable.scrollBy = scrollBy as never;
 
     fireEvent.click(screen.getByRole("button", { name: /^suivant$/i }));
-    expect(scrollBy).toHaveBeenCalledWith(
-      expect.objectContaining({ left: expect.any(Number) }),
-    );
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: expect.any(Number) }));
   });
 
   it("click flèche 'Précédent' déclenche scrollBy négative", () => {
@@ -184,11 +182,7 @@ describe("Carousel — arrow buttons trigger scrollBy", () => {
   });
 
   it("loading state affiche les skeletons", () => {
-    render(
-      withQueryClientAndRouter(
-        <Carousel games={[] as never} isLoading />,
-      ),
-    );
+    render(withQueryClientAndRouter(<Carousel games={[] as never} isLoading />));
     // 6 SkeletonCard rendus (indices 0..5).
     expect(document.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(5);
   });

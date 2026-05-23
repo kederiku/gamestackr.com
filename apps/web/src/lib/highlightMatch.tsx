@@ -17,7 +17,10 @@ export function highlightMatch(text: string, query: string): ReactNode {
   if (!q) return text;
 
   const normalize = (s: string) =>
-    s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "");
 
   const haystack = normalize(text);
   const needle = normalize(q);

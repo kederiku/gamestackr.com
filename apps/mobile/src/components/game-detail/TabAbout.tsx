@@ -56,9 +56,8 @@ export function TabAbout({ game }: TabAboutProps) {
 
   // `alternative_names` pas encore typé dans api-types (régénérer via
   // `make gen-types`). Cast vers le type local en attendant.
-  const alternativeNames = (
-    game as unknown as { alternative_names?: AlternativeName[] }
-  ).alternative_names;
+  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
+    .alternative_names;
   const groupedAltNames = groupAlternativeNames(alternativeNames);
   const showAltNamesSection = hasAnyAlternativeName(groupedAltNames);
 
@@ -191,41 +190,41 @@ export function TabAbout({ game }: TabAboutProps) {
               </View>
             </View>
           ) : null}
-{/* --- Historical : section dédiée --- */}
-{groupedAltNames.historical.length > 0 ? (
-  <View className="mb-4">
-    <Text className="mb-1.5 text-text-dim text-xs">Anciennement</Text>
-    <View className="gap-1.5">
-      {groupedAltNames.historical.map((alt) => (
-        <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
-          <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
-          {alt.comment ? (
-            <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+          {/* --- Historical : section dédiée --- */}
+          {groupedAltNames.historical.length > 0 ? (
+            <View className="mb-4">
+              <Text className="mb-1.5 text-text-dim text-xs">Anciennement</Text>
+              <View className="gap-1.5">
+                {groupedAltNames.historical.map((alt) => (
+                  <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+                    <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+                    {alt.comment ? (
+                      <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
           ) : null}
-        </View>
-      ))}
-    </View>
-  </View>
-) : null}
 
-{/* --- Others : autres noms alternatifs --- */}
-{groupedAltNames.others.length > 0 ? (
-  <View>
-    <Text className="mb-1.5 text-text-dim text-xs">Autres variantes</Text>
-    <View className="gap-1.5">
-      {groupedAltNames.others.map((alt) => (
-        <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
-          <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
-          {alt.comment ? (
-            <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+          {/* --- Others : autres noms alternatifs --- */}
+          {groupedAltNames.others.length > 0 ? (
+            <View>
+              <Text className="mb-1.5 text-text-dim text-xs">Autres variantes</Text>
+              <View className="gap-1.5">
+                {groupedAltNames.others.map((alt) => (
+                  <View key={`${alt.kind}-${alt.language}-${alt.name}`}>
+                    <Text className="font-medium text-sm text-text">« {alt.name} »</Text>
+                    {alt.comment ? (
+                      <Text className="text-text-dim text-xs italic">— {alt.comment}</Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
           ) : null}
         </View>
-      ))}
-    </View>
-  </View>
-) : null}
-</View>
-) : null}
+      ) : null}
       {game.children && game.children.length > 0 ? (
         <View className="mt-5">
           <Text className="mb-2 text-sm text-text-muted">DLC & extensions</Text>

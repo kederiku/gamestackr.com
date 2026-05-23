@@ -3,13 +3,13 @@ import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
 import { GameDetailSkeleton } from "@/components/game-detail/GameDetailSkeleton";
 import { GameHero } from "@/components/game-detail/GameHero";
 import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
-import { GameSectionNav, type GameSection } from "@/components/game-detail/GameSectionNav";
+import { type GameSection, GameSectionNav } from "@/components/game-detail/GameSectionNav";
 import { MobileMetaAccordion } from "@/components/game-detail/MobileMetaAccordion";
 import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
@@ -97,9 +97,10 @@ export default function GameDetailRoute() {
 
     let ordered: GameSection[];
     if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
-      ordered = (game.playlists_count ?? 0) > 0
-        ? [games, playlists, versions, details]
-        : [games, versions, details];
+      ordered =
+        (game.playlists_count ?? 0) > 0
+          ? [games, playlists, versions, details]
+          : [games, versions, details];
     } else if (game.category === "DLC" || game.category === "EXPANSION") {
       ordered = [details, playlists, versions];
     } else {
@@ -157,9 +158,7 @@ export default function GameDetailRoute() {
   const firstStudio = game.companies?.find((c) => c.role === "DEVELOPER")?.company.name;
   if (firstStudio) mobileTeaserParts.push(firstStudio);
   const uniquePlatformCount = new Set(
-    (game.releases ?? [])
-      .map((r) => r.platform?.id)
-      .filter((id): id is number => id != null),
+    (game.releases ?? []).map((r) => r.platform?.id).filter((id): id is number => id != null),
   ).size;
   if (uniquePlatformCount > 0) {
     mobileTeaserParts.push(
@@ -226,9 +225,7 @@ export default function GameDetailRoute() {
                 {s.id === "playlists" ? <SectionPlaylists gameId={game.id} /> : null}
                 {s.id === "versions" ? <SectionVersions game={game} /> : null}
                 {s.id === "details" ? <SectionDetails game={game} /> : null}
-                {i < navSections.length - 1 ? (
-                  <hr className="my-10 border-bg-divider/30" />
-                ) : null}
+                {i < navSections.length - 1 ? <hr className="my-10 border-bg-divider/30" /> : null}
               </section>
             ))}
           </div>

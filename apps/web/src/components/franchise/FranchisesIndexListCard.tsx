@@ -20,10 +20,7 @@ interface FranchisesIndexListCardProps {
  */
 export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardProps) {
   const initial = franchise.name.charAt(0).toUpperCase();
-  const yearRange = formatYearRange(
-    franchise.first_release_year,
-    franchise.last_release_year,
-  );
+  const yearRange = formatYearRange(franchise.first_release_year, franchise.last_release_year);
 
   return (
     <Link

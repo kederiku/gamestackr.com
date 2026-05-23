@@ -18,20 +18,19 @@ const buildGame = (releases: unknown[] = []) =>
     releases,
   }) as never;
 
-const buildRelease = (overrides: Record<string, unknown> = {}) =>
-  ({
-    id: Math.random(),
-    edition: null,
-    status: "RELEASED",
-    release_date: "2017-02-24",
-    is_worldwide: true,
-    countries: [],
-    matching_group: null,
-    barcode: null,
-    covers: [],
-    platform: { id: 1, name: "PC", abbreviation: "PC" },
-    ...overrides,
-  });
+const buildRelease = (overrides: Record<string, unknown> = {}) => ({
+  id: Math.random(),
+  edition: null,
+  status: "RELEASED",
+  release_date: "2017-02-24",
+  is_worldwide: true,
+  countries: [],
+  matching_group: null,
+  barcode: null,
+  covers: [],
+  platform: { id: 1, name: "PC", abbreviation: "PC" },
+  ...overrides,
+});
 
 describe("SectionVersions", () => {
   beforeEach(() => localStorage.clear());
@@ -83,9 +82,7 @@ describe("SectionVersions", () => {
 
   it("toggle plateforme open/close avec aria-expanded sync", async () => {
     const user = userEvent.setup();
-    const releases = [
-      buildRelease({ id: 1, platform: { id: 1, name: "PC", abbreviation: "PC" } }),
-    ];
+    const releases = [buildRelease({ id: 1, platform: { id: 1, name: "PC", abbreviation: "PC" } })];
     render(withQueryClientAndRouter(<SectionVersions game={buildGame(releases)} />));
     const btn = screen.getByRole("button", { name: /pc/i });
     // Default open (1 plateforme dans le top 3).

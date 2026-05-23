@@ -35,12 +35,7 @@ export function RecentlyViewedRow({ items }: RecentlyViewedRowProps) {
        *  affiche 3 rows de 2, desktop 1 row de 6. */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
         {items.slice(0, 6).map((game) => (
-          <GameCardGrid
-            key={game.slug}
-            slug={game.slug}
-            name={game.name}
-            assets={game.assets}
-          />
+          <GameCardGrid key={game.slug} slug={game.slug} name={game.name} assets={game.assets} />
         ))}
       </div>
     </section>

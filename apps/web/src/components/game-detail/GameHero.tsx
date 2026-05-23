@@ -4,10 +4,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import {
-  type AlternativeName,
-  getOriginalName,
-} from "@/lib/alternative-names";
+import { type AlternativeName, getOriginalName } from "@/lib/alternative-names";
 import { cn } from "@/lib/cn";
 import { HERO_HEIGHT } from "@/lib/dimensions";
 import { GameImage } from "../GameImage";
@@ -108,9 +105,8 @@ export function GameHero({ game }: GameHeroProps) {
   // `alternative_names` est exposé par GameDetailSerializer mais pas encore
   // typé dans api-types (régénérer via `make gen-types` après le déploiement
   // backend). On caste vers le type local en attendant.
-  const alternativeNames = (
-    game as unknown as { alternative_names?: AlternativeName[] }
-  ).alternative_names;
+  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
+    .alternative_names;
   const originalName = getOriginalName(alternativeNames, game.name);
 
   const parentLabel =

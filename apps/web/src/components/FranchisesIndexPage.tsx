@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { Layers, PackageX, SearchX, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { FranchisesIndexLetterSection } from "@/components/franchise/FranchisesIndexLetterSection";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
@@ -60,10 +60,7 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
     canonicalUrl,
   });
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { name: "Accueil", path: "/" },
-    { name: "Franchises" },
-  ];
+  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Franchises" }];
 
   const {
     sorted,
@@ -84,11 +81,7 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
   // (isLoading/isError) pour respecter les règles des hooks.
   const availableLetters = useMemo(() => {
     if (deferredSearch) {
-      return new Set(
-        grouped
-          .filter((g) => g.franchises.some(matchesSearch))
-          .map((g) => g.letter),
-      );
+      return new Set(grouped.filter((g) => g.franchises.some(matchesSearch)).map((g) => g.letter));
     }
     return new Set(grouped.map((g) => g.letter));
     // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch
@@ -141,10 +134,9 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
   // Stats hero : nb de franchises + total de jeux + amplitude années couvertes
   // (max(last_release_year) - min(first_release_year), affichage gracieux).
   const totalGames = sorted.reduce((a, f) => a + (f.games_count ?? 0), 0);
-  const yearsValid = sorted.flatMap((f) => [
-    f.first_release_year,
-    f.last_release_year,
-  ]).filter((y): y is number => y != null && y > 0);
+  const yearsValid = sorted
+    .flatMap((f) => [f.first_release_year, f.last_release_year])
+    .filter((y): y is number => y != null && y > 0);
   const yearsCovered =
     yearsValid.length > 0 ? Math.max(...yearsValid) - Math.min(...yearsValid) : 0;
 
@@ -162,9 +154,7 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
         </span>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
           <div className="max-w-[680px]">
-            <h1 className="h-display-xl text-text">
-              Franchises
-            </h1>
+            <h1 className="h-display-xl text-text">Franchises</h1>
             <p className="mt-4 text-[15px] text-text-muted leading-relaxed sm:text-base">
               {DESCRIPTION}
             </p>
@@ -175,16 +165,11 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
           {sorted.length > 0 ? (
             <dl className="grid shrink-0 grid-cols-3 gap-x-6 gap-y-1 sm:gap-x-8">
               <HeroStat value={sorted.length} label="Franchises" />
-              {totalGames > 0 ? (
-                <HeroStat value={totalGames} label="Jeux liés" />
-              ) : null}
-              {yearsCovered > 0 ? (
-                <HeroStat value={yearsCovered} label="Années" />
-              ) : null}
+              {totalGames > 0 ? <HeroStat value={totalGames} label="Jeux liés" /> : null}
+              {yearsCovered > 0 ? <HeroStat value={yearsCovered} label="Années" /> : null}
             </dl>
           ) : null}
         </div>
-
       </header>
 
       {/* Sticky bar : search + nav alphabétique. `top-16` sous le Header
@@ -309,9 +294,7 @@ interface HeroStatProps {
 function HeroStat({ value, label }: HeroStatProps) {
   return (
     <div className="flex flex-col gap-1">
-      <dd className="h-display-lg text-text tabular-nums">
-        {value}
-      </dd>
+      <dd className="h-display-lg text-text tabular-nums">{value}</dd>
       <dt className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
         {label}
       </dt>

@@ -4,27 +4,27 @@
 
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
-import { apiFetch, ApiError } from "@/api/client";
+import { ApiError, apiFetch } from "@/api/client";
 import { server } from "../msw/server";
 
 describe("apiFetch — branches", () => {
   afterEach(() => server.resetHandlers());
 
   it("response JSON parse normal", async () => {
-    server.use(
-      http.get("*/v1/test/", () => HttpResponse.json({ ok: true })),
-    );
+    server.use(http.get("*/v1/test/", () => HttpResponse.json({ ok: true })));
     const data = await apiFetch<{ ok: boolean }>("/v1/test/");
     expect(data.ok).toBe(true);
   });
 
   it("response text/plain → parse comme text", async () => {
     server.use(
-      http.get("*/v1/text/", () =>
-        new HttpResponse("plain text body", {
-          status: 200,
-          headers: { "Content-Type": "text/plain" },
-        }),
+      http.get(
+        "*/v1/text/",
+        () =>
+          new HttpResponse("plain text body", {
+            status: 200,
+            headers: { "Content-Type": "text/plain" },
+          }),
       ),
     );
     const data = await apiFetch<string>("/v1/text/");
@@ -32,20 +32,12 @@ describe("apiFetch — branches", () => {
   });
 
   it("response 500 → throw ApiError avec status", async () => {
-    server.use(
-      http.get("*/v1/err/", () =>
-        HttpResponse.json({ detail: "boom" }, { status: 500 }),
-      ),
-    );
+    server.use(http.get("*/v1/err/", () => HttpResponse.json({ detail: "boom" }, { status: 500 })));
     await expect(apiFetch("/v1/err/")).rejects.toBeInstanceOf(ApiError);
   });
 
   it("ApiError.status + body accessibles", async () => {
-    server.use(
-      http.get("*/v1/err/", () =>
-        HttpResponse.json({ detail: "boom" }, { status: 404 }),
-      ),
-    );
+    server.use(http.get("*/v1/err/", () => HttpResponse.json({ detail: "boom" }, { status: 404 })));
     try {
       await apiFetch("/v1/err/");
       expect.fail("should have thrown");
@@ -65,9 +57,7 @@ describe("apiFetch — branches", () => {
         return HttpResponse.json({ detail: "bad" }, { status: 401 });
       }),
     );
-    await expect(
-      apiFetch("/v1/auth/web/login/", { method: "POST" }),
-    ).rejects.toThrow();
+    await expect(apiFetch("/v1/auth/web/login/", { method: "POST" })).rejects.toThrow();
     expect(calls).toBe(1);
   });
 

@@ -33,14 +33,8 @@ export function CreatorHero({ creator }: CreatorHeroProps) {
       {/* Avatar 160-180 — plus présent que l'ancien 120 pour matcher la
        *  prestance du logo studio (200 carré). Ring subtle + shadow pour
        *  le décoller du fond. */}
-      <div
-        className="shrink-0 rounded-full p-1 ring-1 ring-bg-divider/50 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.35)]"
-      >
-        <CreatorAvatar
-          name={creator.name}
-          avatarUrl={creator.avatar_url}
-          size={160}
-        />
+      <div className="shrink-0 rounded-full p-1 ring-1 ring-bg-divider/50 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.35)]">
+        <CreatorAvatar name={creator.name} avatarUrl={creator.avatar_url} size={160} />
       </div>
 
       <div className="flex min-w-0 max-w-3xl flex-1 flex-col items-center sm:items-start">

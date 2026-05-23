@@ -8,25 +8,22 @@ import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { buildFakeStudio } from "../../utils";
 
 describe("StudioStatBanner — branches", () => {
-  const buildDetail = (overrides: Record<string, unknown> = {}) => ({
-    ...buildFakeStudio(),
-    developed_count: 0,
-    published_count: 0,
-    events: [],
-    ...overrides,
-  }) as never;
+  const buildDetail = (overrides: Record<string, unknown> = {}) =>
+    ({
+      ...buildFakeStudio(),
+      developed_count: 0,
+      published_count: 0,
+      events: [],
+      ...overrides,
+    }) as never;
 
   it("tous les counts à 0 → return null", () => {
-    const { container } = render(
-      <StudioStatBanner company={buildDetail({ games_count: 0 })} />,
-    );
+    const { container } = render(<StudioStatBanner company={buildDetail({ games_count: 0 })} />);
     expect(container.firstChild).toBeNull();
   });
 
   it("1 seule stat → 2 dd (sr-only + visible)", () => {
-    const { container } = render(
-      <StudioStatBanner company={buildDetail({ games_count: 5 })} />,
-    );
+    const { container } = render(<StudioStatBanner company={buildDetail({ games_count: 5 })} />);
     expect(container.querySelectorAll("dd").length).toBe(2);
   });
 
@@ -48,11 +45,7 @@ describe("StudioStatBanner — branches", () => {
   });
 
   it("events undefined → events count = 0 (filtré)", () => {
-    render(
-      <StudioStatBanner
-        company={buildDetail({ games_count: 5, events: undefined })}
-      />,
-    );
+    render(<StudioStatBanner company={buildDetail({ games_count: 5, events: undefined })} />);
     expect(screen.queryByText(/events/i)).not.toBeInTheDocument();
   });
 });

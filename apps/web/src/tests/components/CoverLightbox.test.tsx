@@ -90,7 +90,9 @@ describe("CoverLightbox — clavier + focus (P1)", () => {
 
     // Lightbox démontée.
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: /visualisation des jaquettes/i })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("dialog", { name: /visualisation des jaquettes/i }),
+      ).not.toBeInTheDocument(),
     );
     // Focus revenu au trigger.
     await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -158,11 +160,7 @@ describe("CoverLightbox — interactions étendues", () => {
 
   it("pas de prev/next avec un seul cover", () => {
     render(
-      <CoverLightbox
-        covers={[extCovers[0] as LightboxCover]}
-        open={true}
-        onClose={vi.fn()}
-      />,
+      <CoverLightbox covers={[extCovers[0] as LightboxCover]} open={true} onClose={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: /cover précédente/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cover suivante/i })).not.toBeInTheDocument();

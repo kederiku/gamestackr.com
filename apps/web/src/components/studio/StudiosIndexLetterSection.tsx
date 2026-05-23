@@ -57,24 +57,15 @@ export function StudiosIndexLetterSection({
         {/* Marker pattern : dot accent solid + ligne subtile unie. Le
          *  gradient est réservé à la lettre seule pour ne pas diluer la
          *  signature visuelle. */}
-        <span
-          aria-hidden="true"
-          className="size-1.5 shrink-0 rounded-full bg-accent-to"
-        />
-        <span
-          aria-hidden="true"
-          className="h-px flex-1 bg-white/[0.06]"
-        />
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent-to" />
+        <span aria-hidden="true" className="h-px flex-1 bg-white/[0.06]" />
         <span className="shrink-0 font-medium font-mono text-[11px] text-text-dim uppercase tabular-nums tracking-[0.1em]">
           {visibleCount} studio{visibleCount > 1 ? "s" : ""}
         </span>
       </h3>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {studios.map((studio) => (
-          <li
-            key={studio.id}
-            className={cn(hasSearch && !matchesSearch(studio) && "hidden")}
-          >
+          <li key={studio.id} className={cn(hasSearch && !matchesSearch(studio) && "hidden")}>
             <StudiosIndexListCard studio={studio} />
           </li>
         ))}

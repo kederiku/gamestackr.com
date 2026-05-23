@@ -355,9 +355,7 @@ export function HomeHero() {
             <button
               type="button"
               onClick={() => setManuallyPaused((p) => !p)}
-              aria-label={
-                manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"
-              }
+              aria-label={manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"}
               className="ml-1.5 flex size-7 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
               {manuallyPaused ? (
@@ -439,11 +437,7 @@ function HeroMetaLine({
  *  pour minimiser le CLS au moment de la résolution. */
 function HomeHeroSkeleton() {
   return (
-    <section
-      className="relative overflow-hidden"
-      style={{ marginTop: "-64px" }}
-      aria-hidden="true"
-    >
+    <section className="relative overflow-hidden" style={{ marginTop: "-64px" }} aria-hidden="true">
       <Skeleton className="h-[clamp(540px,88vh,820px)] w-full rounded-none" />
       <div className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1680px] flex-col px-4 pb-16 sm:px-6 lg:px-8">
         <Skeleton className="mb-4 h-3 w-40" />

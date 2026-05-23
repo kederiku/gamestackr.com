@@ -14,9 +14,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
     render(
       withQueryClientAndRouter(
         <FranchisesIndexListCard
-          franchise={
-            { ...base, first_release_year: 1985, last_release_year: 1985 } as never
-          }
+          franchise={{ ...base, first_release_year: 1985, last_release_year: 1985 } as never}
         />,
       ),
     );
@@ -27,9 +25,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
     render(
       withQueryClientAndRouter(
         <FranchisesIndexListCard
-          franchise={
-            { ...base, first_release_year: 1985, last_release_year: 2020 } as never
-          }
+          franchise={{ ...base, first_release_year: 1985, last_release_year: 2020 } as never}
         />,
       ),
     );
@@ -40,9 +36,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
     render(
       withQueryClientAndRouter(
         <FranchisesIndexListCard
-          franchise={
-            { ...base, first_release_year: 1985, last_release_year: null } as never
-          }
+          franchise={{ ...base, first_release_year: 1985, last_release_year: null } as never}
         />,
       ),
     );
@@ -53,9 +47,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
     render(
       withQueryClientAndRouter(
         <FranchisesIndexListCard
-          franchise={
-            { ...base, first_release_year: null, last_release_year: 2020 } as never
-          }
+          franchise={{ ...base, first_release_year: null, last_release_year: 2020 } as never}
         />,
       ),
     );
@@ -66,9 +58,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
     const { container } = render(
       withQueryClientAndRouter(
         <FranchisesIndexListCard
-          franchise={
-            { ...base, first_release_year: null, last_release_year: null } as never
-          }
+          franchise={{ ...base, first_release_year: null, last_release_year: null } as never}
         />,
       ),
     );

@@ -48,10 +48,7 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const i = ids.indexOf(active);
-    const next =
-      e.key === "ArrowRight"
-        ? (i + 1) % ids.length
-        : (i - 1 + ids.length) % ids.length;
+    const next = e.key === "ArrowRight" ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
     const target = ids[next];
     if (!target) return;
     select(target);
@@ -87,9 +84,7 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
             onKeyDown={onKey}
             className={cn(
               "relative flex h-full shrink-0 items-center px-3.5 font-medium text-sm transition-colors",
-              isActive(s.id)
-                ? "text-text"
-                : "text-text-muted hover:text-text",
+              isActive(s.id) ? "text-text" : "text-text-muted hover:text-text",
             )}
           >
             <span>{s.label}</span>

@@ -50,11 +50,7 @@ export function RouteError() {
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">
-      <EmptyState
-        icon={AlertTriangle}
-        title={title}
-        description={description}
-      />
+      <EmptyState icon={AlertTriangle} title={title} description={description} />
       <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
         <GradientButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
         <button

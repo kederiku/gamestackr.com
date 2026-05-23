@@ -49,9 +49,7 @@ describe("MetaBadges — variants", () => {
   });
 
   it("ne rend rien si ageRatings vide", () => {
-    const { container } = render(
-      withQueryClientAndRouter(<MetaBadges ageRatings={[]} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<MetaBadges ageRatings={[]} />));
     expect(container.firstChild).toBeNull();
   });
 });

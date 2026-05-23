@@ -34,13 +34,9 @@ describe("BrowseRoute — empty state branches", () => {
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {
       initialEntries: ["/browse?genre=1"],
     });
-    await waitFor(() =>
-      expect(screen.getByText(/aucun jeu ne correspond/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/aucun jeu ne correspond/i)).toBeInTheDocument());
     // Bouton clearAll présent quand des filtres sont actifs.
-    expect(
-      screen.getByRole("button", { name: /effacer tous les filtres/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /effacer tous les filtres/i })).toBeInTheDocument();
   });
 
   it("toggle viewMode grid → liste switche le render des cards", async () => {

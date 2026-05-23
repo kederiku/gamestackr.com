@@ -37,12 +37,7 @@ function StudiosIndexTopCardImpl({ studio }: StudiosIndexTopCardProps) {
 
       <div className="relative flex size-[72px] items-center justify-center overflow-hidden rounded-xl bg-bg-elevated p-2 ring-1 ring-white/[0.06] transition-[box-shadow] group-hover/card:ring-white/15">
         {studio.logo_url ? (
-          <img
-            src={studio.logo_url}
-            alt=""
-            className="size-full object-contain"
-            loading="lazy"
-          />
+          <img src={studio.logo_url} alt="" className="size-full object-contain" loading="lazy" />
         ) : (
           <span className="font-display font-semibold text-[28px] text-text-dim">
             {studio.name.charAt(0).toUpperCase()}
@@ -58,9 +53,7 @@ function StudiosIndexTopCardImpl({ studio }: StudiosIndexTopCardProps) {
          *  truncate global. Skip gracieux si rien à afficher. */}
         {studio.country?.name || studio.founded_year ? (
           <p className="mt-1 truncate font-mono text-[10px] text-text-dim tabular-nums tracking-[0.02em]">
-            {[studio.country?.name, studio.founded_year]
-              .filter(Boolean)
-              .join(" · ")}
+            {[studio.country?.name, studio.founded_year].filter(Boolean).join(" · ")}
           </p>
         ) : null}
       </div>

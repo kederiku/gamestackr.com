@@ -34,9 +34,7 @@ describe("home/store", () => {
       slug: `tag-${i}`,
       games_count: 50,
     }));
-    act(() =>
-      useHomeStore.getState().generate({ tags, genres: [], franchises: [] }),
-    );
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [] }));
     const before = useHomeStore.getState().visibleCount;
     act(() => useHomeStore.getState().loadMore());
     const after = useHomeStore.getState().visibleCount;
@@ -65,29 +63,19 @@ describe("home/store", () => {
 
 describe("useHomeStore — edge cases (P2)", () => {
   it("generate avec toutes sources vides → rowOrder = []", () => {
-    act(() =>
-      useHomeStore.getState().generate({ tags: [], genres: [], franchises: [] }),
-    );
+    act(() => useHomeStore.getState().generate({ tags: [], genres: [], franchises: [] }));
     expect(useHomeStore.getState().rowOrder).toEqual([]);
   });
 
   it("generate idempotent : 2e appel remplace la queue précédente", () => {
-    const tags1 = [
-      { id: 1, name: "Action", slug: "action", games_count: 50 },
-    ];
-    const tags2 = [
-      { id: 99, name: "Indie", slug: "indie", games_count: 50 },
-    ];
-    act(() =>
-      useHomeStore.getState().generate({ tags: tags1, genres: [], franchises: [] }),
-    );
+    const tags1 = [{ id: 1, name: "Action", slug: "action", games_count: 50 }];
+    const tags2 = [{ id: 99, name: "Indie", slug: "indie", games_count: 50 }];
+    act(() => useHomeStore.getState().generate({ tags: tags1, genres: [], franchises: [] }));
     const first = useHomeStore.getState().rowOrder;
     expect(first?.length).toBe(1);
     expect(first?.[0]?.slug).toBe("action");
 
-    act(() =>
-      useHomeStore.getState().generate({ tags: tags2, genres: [], franchises: [] }),
-    );
+    act(() => useHomeStore.getState().generate({ tags: tags2, genres: [], franchises: [] }));
     const second = useHomeStore.getState().rowOrder;
     expect(second?.length).toBe(1);
     expect(second?.[0]?.slug).toBe("indie");

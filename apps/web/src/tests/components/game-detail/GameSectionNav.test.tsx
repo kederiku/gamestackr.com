@@ -15,9 +15,7 @@ describe("GameSectionNav — click select + branches sans count", () => {
       { id: "playlists" as const, label: "Let's Play" },
       { id: "details" as const, label: "Détails" },
     ];
-    renderRoute([
-      { path: "/", element: <GameSectionNav sections={sections as never} /> },
-    ]);
+    renderRoute([{ path: "/", element: <GameSectionNav sections={sections as never} /> }]);
 
     const versionsTab = screen.getByRole("tab", { name: /détails/i });
     await user.click(versionsTab);
@@ -26,9 +24,7 @@ describe("GameSectionNav — click select + branches sans count", () => {
 
   it("section sans count → label sans parenthèse", () => {
     const sections = [{ id: "details" as const, label: "Détails" }];
-    renderRoute([
-      { path: "/", element: <GameSectionNav sections={sections as never} /> },
-    ]);
+    renderRoute([{ path: "/", element: <GameSectionNav sections={sections as never} /> }]);
     const tab = screen.getByRole("tab", { name: /détails/i });
     expect(tab.textContent).not.toMatch(/\(\d+\)/);
   });
@@ -46,11 +42,7 @@ describe("GameSectionNav — keyboard nav (arrow keys)", () => {
   ];
 
   it("rend les tabs avec labels + counts", () => {
-    render(
-      withQueryClientAndRouter(
-        <GameSectionNav sections={sections as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<GameSectionNav sections={sections as never} />));
     expect(screen.getByRole("tab", { name: /let's play/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /versions/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /détails/i })).toBeInTheDocument();
@@ -58,11 +50,7 @@ describe("GameSectionNav — keyboard nav (arrow keys)", () => {
 
   it("ArrowRight depuis tab 0 navigue au tab 1", async () => {
     const user = userEvent.setup();
-    render(
-      withQueryClientAndRouter(
-        <GameSectionNav sections={sections as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<GameSectionNav sections={sections as never} />));
     const firstTab = screen.getByRole("tab", { name: /let's play/i });
     firstTab.focus();
     await user.keyboard("{ArrowRight}");
@@ -74,11 +62,7 @@ describe("GameSectionNav — keyboard nav (arrow keys)", () => {
 
   it("ArrowLeft depuis tab 0 wrap au dernier", async () => {
     const user = userEvent.setup();
-    render(
-      withQueryClientAndRouter(
-        <GameSectionNav sections={sections as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<GameSectionNav sections={sections as never} />));
     const firstTab = screen.getByRole("tab", { name: /let's play/i });
     firstTab.focus();
     await user.keyboard("{ArrowLeft}");
@@ -89,11 +73,7 @@ describe("GameSectionNav — keyboard nav (arrow keys)", () => {
 
   it("ignore les autres touches (Tab classique)", async () => {
     const user = userEvent.setup();
-    render(
-      withQueryClientAndRouter(
-        <GameSectionNav sections={sections as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<GameSectionNav sections={sections as never} />));
     const firstTab = screen.getByRole("tab", { name: /let's play/i });
     firstTab.focus();
     // Tap "a" — ne devrait rien faire de spécial.

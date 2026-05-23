@@ -69,12 +69,16 @@ describe("useRecentlyViewed — cross-tab + TTL (P2)", () => {
       localStorage.setItem(
         "gamestackr.recently-viewed",
         JSON.stringify([
-          { id: 99, name: "Other Tab", slug: "other", assets: [], viewedAt: new Date().toISOString() },
+          {
+            id: 99,
+            name: "Other Tab",
+            slug: "other",
+            assets: [],
+            viewedAt: new Date().toISOString(),
+          },
         ]),
       );
-      window.dispatchEvent(
-        new StorageEvent("storage", { key: "gamestackr.recently-viewed" }),
-      );
+      window.dispatchEvent(new StorageEvent("storage", { key: "gamestackr.recently-viewed" }));
     });
     expect(result.current.items.length).toBe(1);
     expect(result.current.items[0]?.slug).toBe("other");
@@ -84,9 +88,7 @@ describe("useRecentlyViewed — cross-tab + TTL (P2)", () => {
     const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
     localStorage.setItem(
       "gamestackr.recently-viewed",
-      JSON.stringify([
-        { id: 1, name: "Vieux", slug: "vieux", assets: [], viewedAt: oldDate },
-      ]),
+      JSON.stringify([{ id: 1, name: "Vieux", slug: "vieux", assets: [], viewedAt: oldDate }]),
     );
     const { result } = renderHook(() => useRecentlyViewed());
     expect(result.current.items).toEqual([]);

@@ -32,12 +32,7 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
     >
       <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-bg-elevated p-1 ring-1 ring-white/[0.06] transition-[box-shadow] group-hover/row:ring-white/15">
         {studio.logo_url ? (
-          <img
-            src={studio.logo_url}
-            alt=""
-            className="size-full object-contain"
-            loading="lazy"
-          />
+          <img src={studio.logo_url} alt="" className="size-full object-contain" loading="lazy" />
         ) : (
           <span className="font-display font-semibold text-[14px] text-text-dim">
             {studio.name.charAt(0).toUpperCase()}
@@ -69,7 +64,7 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
           ) : null}
           {studio.games_count > 0 ? (
             <>
-              {(studio.country?.flag_url || studio.founded_year) ? (
+              {studio.country?.flag_url || studio.founded_year ? (
                 <span aria-hidden="true" className="text-text-faint">
                   ·
                 </span>

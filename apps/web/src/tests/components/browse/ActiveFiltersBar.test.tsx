@@ -37,9 +37,7 @@ describe("ActiveFiltersBar — removeOne par catégorie", () => {
   it("clic sur pill Genre déclenche removeOne('genre', id)", async () => {
     const user = userEvent.setup();
     const { filters, removeOne } = buildHook({ genreIds: [1] });
-    render(
-      withQueryClientAndRouter(<ActiveFiltersBar filters={filters} />),
-    );
+    render(withQueryClientAndRouter(<ActiveFiltersBar filters={filters} />));
     await waitFor(() => expect(screen.getByText("Genre")).toBeInTheDocument());
     const pill = screen.getByText("Genre").closest("button");
     if (pill) await user.click(pill);

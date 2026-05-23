@@ -19,8 +19,8 @@
  *   (les data viennent de la route via prop `items`).
  */
 
-import { useDeferredValue, useMemo, useState } from "react";
 import type { components } from "@gamestackr/api-types";
+import { useDeferredValue, useMemo, useState } from "react";
 
 type Company = components["schemas"]["Company"];
 

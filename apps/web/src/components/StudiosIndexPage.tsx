@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { Building2, PackageX, SearchX, Trophy } from "lucide-react";
 import { useMemo } from "react";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
@@ -59,10 +59,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
     canonicalUrl,
   });
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { name: "Accueil", path: "/" },
-    { name: "Studios" },
-  ];
+  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Studios" }];
 
   const {
     sorted,
@@ -85,11 +82,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
   // les règles des hooks (count constant entre renders).
   const availableLetters = useMemo(() => {
     if (deferredSearch) {
-      return new Set(
-        grouped
-          .filter((g) => g.studios.some(matchesSearch))
-          .map((g) => g.letter),
-      );
+      return new Set(grouped.filter((g) => g.studios.some(matchesSearch)).map((g) => g.letter));
     }
     return new Set(grouped.map((g) => g.letter));
     // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch
@@ -160,9 +153,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
         </span>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
           <div className="max-w-[680px]">
-            <h1 className="h-display-xl text-text">
-              Studios &amp; éditeurs
-            </h1>
+            <h1 className="h-display-xl text-text">Studios &amp; éditeurs</h1>
             <p className="mt-4 text-[15px] text-text-muted leading-relaxed sm:text-base">
               {DESCRIPTION}
             </p>
@@ -173,16 +164,11 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
           {sorted.length > 0 ? (
             <dl className="grid shrink-0 grid-cols-3 gap-x-6 gap-y-1 sm:gap-x-8">
               <HeroStat value={sorted.length} label="Studios" />
-              {totalGames > 0 ? (
-                <HeroStat value={totalGames} label="Jeux référencés" />
-              ) : null}
-              {uniqueCountries > 0 ? (
-                <HeroStat value={uniqueCountries} label="Pays" />
-              ) : null}
+              {totalGames > 0 ? <HeroStat value={totalGames} label="Jeux référencés" /> : null}
+              {uniqueCountries > 0 ? <HeroStat value={uniqueCountries} label="Pays" /> : null}
             </dl>
           ) : null}
         </div>
-
       </header>
 
       {/* Sticky bar : search + nav alphabétique. Se cale `top-16` sous le
@@ -317,9 +303,7 @@ interface HeroStatProps {
 function HeroStat({ value, label }: HeroStatProps) {
   return (
     <div className="flex flex-col gap-1">
-      <dd className="h-display-lg text-text tabular-nums">
-        {value}
-      </dd>
+      <dd className="h-display-lg text-text tabular-nums">{value}</dd>
       <dt className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
         {label}
       </dt>

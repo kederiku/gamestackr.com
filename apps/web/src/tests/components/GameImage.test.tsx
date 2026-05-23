@@ -9,9 +9,7 @@ import { withQueryClientAndRouter } from "../utils";
 
 describe("GameImage — variantes", () => {
   it("rend PlaceholderImage si pas d'asset", () => {
-    render(
-      withQueryClientAndRouter(<GameImage slug="x" name="Game X" assets={[]} />),
-    );
+    render(withQueryClientAndRouter(<GameImage slug="x" name="Game X" assets={[]} />));
     // PlaceholderImage rend le nom complet quand variant="name" (default).
     expect(screen.getByText("Game X")).toBeInTheDocument();
   });
@@ -44,9 +42,7 @@ describe("GameImage — variantes", () => {
       { type: "LIBRARY", image: "https://cdn/lib.jpg", alt_text: null, variants: {} },
     ];
     const { container } = render(
-      withQueryClientAndRouter(
-        <GameImage slug="x" name="Game" assets={assets as never} />,
-      ),
+      withQueryClientAndRouter(<GameImage slug="x" name="Game" assets={assets as never} />),
     );
     const img = container.querySelector("img");
     expect(img?.getAttribute("loading")).toBe("lazy");
@@ -76,9 +72,7 @@ describe("GameImage — variantes", () => {
   });
 
   it("fallback sur preferredType + fallbackTypes", () => {
-    const assets = [
-      { type: "ICON", image: "https://cdn/icon.jpg", alt_text: null, variants: {} },
-    ];
+    const assets = [{ type: "ICON", image: "https://cdn/icon.jpg", alt_text: null, variants: {} }];
     const { container } = render(
       withQueryClientAndRouter(
         <GameImage
@@ -95,9 +89,7 @@ describe("GameImage — variantes", () => {
   });
 
   it("alt vide → fallback sur le name", () => {
-    const assets = [
-      { type: "LIBRARY", image: "https://cdn/lib.jpg", alt_text: "", variants: {} },
-    ];
+    const assets = [{ type: "LIBRARY", image: "https://cdn/lib.jpg", alt_text: "", variants: {} }];
     const { container } = render(
       withQueryClientAndRouter(
         <GameImage slug="x" name="Hollow Knight" assets={assets as never} />,

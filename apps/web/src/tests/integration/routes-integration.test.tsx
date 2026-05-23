@@ -13,21 +13,21 @@
 import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import AgeRatingHubRoute from "@/routes/age-ratings.$slug";
 import AgeRatingsIndexRoute from "@/routes/age-ratings";
+import AgeRatingHubRoute from "@/routes/age-ratings.$slug";
 import CreatorRoute from "@/routes/creators.$slug";
-import FranchiseHubRoute from "@/routes/franchises.$slug";
 import FranchisesIndexRoute from "@/routes/franchises";
+import FranchiseHubRoute from "@/routes/franchises.$slug";
 import GenreHubRoute from "@/routes/genres.$slug";
 import HomeRoute from "@/routes/home";
 import NotFoundRoute from "@/routes/not-found";
-import PlatformHubRoute from "@/routes/platforms.$slug";
 import PlatformsIndexRoute from "@/routes/platforms";
+import PlatformHubRoute from "@/routes/platforms.$slug";
 import VideoPlayerRoute from "@/routes/playlists.$id.videos.$youtubeId";
 import ProfileRoute from "@/routes/profile";
 import StudioHubRoute from "@/routes/studios.$slug";
-import TagHubRoute from "@/routes/tags.$slug";
 import TagsIndexRoute from "@/routes/tags";
+import TagHubRoute from "@/routes/tags.$slug";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
@@ -72,9 +72,7 @@ describe("Routes index taxonomies", () => {
     // plusieurs headings matchent /franchises/i (h1 "Franchises" + h2
     // "Toutes les franchises"). On cible le h1 pour ne pas confondre.
     await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { level: 1, name: /franchises/i }),
-      ).toBeInTheDocument(),
+      expect(screen.getByRole("heading", { level: 1, name: /franchises/i })).toBeInTheDocument(),
     );
   });
 

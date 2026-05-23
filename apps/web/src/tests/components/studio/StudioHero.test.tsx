@@ -23,9 +23,7 @@ describe("StudioHero — variants complets", () => {
       } as never,
       status: "CLOSED",
     });
-    const { container } = render(
-      withQueryClientAndRouter(<StudioHero company={company} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText(/2010 – 2020/)).toBeInTheDocument();
     expect(screen.getByText(/france/i)).toBeInTheDocument();
     expect(container.querySelector('img[src="https://cdn/flag-fr.png"]')).toBeTruthy();
@@ -44,9 +42,7 @@ describe("StudioHero — variants complets", () => {
       closed_year: null,
       status: null,
     });
-    const { container } = render(
-      withQueryClientAndRouter(<StudioHero company={company} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText(/japan/i)).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
   });
@@ -155,9 +151,7 @@ describe("StudioHero — variants complets", () => {
       name: "Studio",
       logo_url: "https://cdn/logo.png",
     });
-    const { container } = render(
-      withQueryClientAndRouter(<StudioHero company={company} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
     const img = container.querySelector('img[src="https://cdn/logo.png"]') as HTMLImageElement;
     expect(img).toBeTruthy();
     expect(img.getAttribute("loading")).toBe("eager");

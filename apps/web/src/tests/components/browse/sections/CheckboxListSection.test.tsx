@@ -15,12 +15,7 @@ describe("CheckboxListSection — branches + functions", () => {
 
   it("items undefined → returns null", () => {
     const { container } = render(
-      <CheckboxListSection
-        title="Test"
-        items={undefined}
-        selectedIds={[]}
-        onToggle={() => {}}
-      />,
+      <CheckboxListSection title="Test" items={undefined} selectedIds={[]} onToggle={() => {}} />,
     );
     expect(container.firstChild).toBeNull();
   });
@@ -34,12 +29,7 @@ describe("CheckboxListSection — branches + functions", () => {
 
   it("rend 10 items par défaut + bouton 'Afficher plus (15)'", () => {
     render(
-      <CheckboxListSection
-        title="Genres"
-        items={items}
-        selectedIds={[]}
-        onToggle={() => {}}
-      />,
+      <CheckboxListSection title="Genres" items={items} selectedIds={[]} onToggle={() => {}} />,
     );
     expect(screen.getByText(/afficher plus \(15\)/i)).toBeInTheDocument();
   });
@@ -47,12 +37,7 @@ describe("CheckboxListSection — branches + functions", () => {
   it("click 'Afficher plus' → +10 items + remaining=5", async () => {
     const user = userEvent.setup();
     render(
-      <CheckboxListSection
-        title="Genres"
-        items={items}
-        selectedIds={[]}
-        onToggle={() => {}}
-      />,
+      <CheckboxListSection title="Genres" items={items} selectedIds={[]} onToggle={() => {}} />,
     );
     await user.click(screen.getByRole("button", { name: /afficher plus \(15\)/i }));
     expect(screen.getByText(/afficher plus \(5\)/i)).toBeInTheDocument();
@@ -77,12 +62,7 @@ describe("CheckboxListSection — branches + functions", () => {
   it("search sans match → 'Aucun résultat'", async () => {
     const user = userEvent.setup();
     render(
-      <CheckboxListSection
-        title="Genres"
-        items={items}
-        selectedIds={[]}
-        onToggle={() => {}}
-      />,
+      <CheckboxListSection title="Genres" items={items} selectedIds={[]} onToggle={() => {}} />,
     );
     await user.type(screen.getByPlaceholderText(/chercher/i), "zzzzzzzz");
     expect(screen.getByText(/aucun résultat/i)).toBeInTheDocument();

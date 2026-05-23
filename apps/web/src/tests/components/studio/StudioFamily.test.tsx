@@ -51,9 +51,7 @@ describe("StudioFamily — variants branches", () => {
       withQueryClientAndRouter(
         <StudioFamily
           parent={{ id: 2, name: "Top", slug: "top", logo_url: null } as never}
-          children={
-            [{ id: 3, name: "Bottom", slug: "bottom", logo_url: null }] as never
-          }
+          children={[{ id: 3, name: "Bottom", slug: "bottom", logo_url: null }] as never}
         />,
       ),
     );
@@ -68,11 +66,7 @@ describe("StudioFamily — variants branches", () => {
       slug: `sub-${i}`,
       logo_url: null,
     }));
-    render(
-      withQueryClientAndRouter(
-        <StudioFamily parent={null} children={many as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<StudioFamily parent={null} children={many as never} />));
     expect(screen.getByRole("button", { name: /afficher/i })).toBeInTheDocument();
   });
 });
@@ -110,11 +104,7 @@ describe("StudioFamily — branches rendering", () => {
       logo_url: null,
       status: "ACTIVE" as const,
     }));
-    render(
-      withQueryClientAndRouter(
-        <StudioFamily parent={null} children={children as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<StudioFamily parent={null} children={children as never} />));
     expect(screen.getByText(/filiales/i)).toBeInTheDocument();
     expect(screen.getByText("(3)")).toBeInTheDocument();
     expect(screen.getByText("Studio 0")).toBeInTheDocument();
@@ -129,11 +119,7 @@ describe("StudioFamily — branches rendering", () => {
       logo_url: null,
       status: "ACTIVE" as const,
     }));
-    render(
-      withQueryClientAndRouter(
-        <StudioFamily parent={null} children={children as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<StudioFamily parent={null} children={children as never} />));
     // 12 visibles, 3 cachés derrière le bouton.
     const btn = screen.getByRole("button", { name: /afficher les 3 restantes/i });
     expect(btn).toBeInTheDocument();

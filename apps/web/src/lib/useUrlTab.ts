@@ -27,9 +27,7 @@ export function useUrlTab<T extends string>(
   const [searchParams, setSearchParams] = useSearchParams();
 
   const fromUrl = searchParams.get(paramName);
-  const active: T = (tabs as readonly string[]).includes(fromUrl ?? "")
-    ? (fromUrl as T)
-    : fallback;
+  const active: T = (tabs as readonly string[]).includes(fromUrl ?? "") ? (fromUrl as T) : fallback;
 
   const select = useCallback(
     (id: T) => {

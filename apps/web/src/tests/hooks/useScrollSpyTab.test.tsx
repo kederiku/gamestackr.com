@@ -15,18 +15,16 @@ function wrapperRouter({ children }: { children: ReactNode }) {
 
 describe("useScrollSpyTab", () => {
   it("initial active = fallback si URL vide", () => {
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: wrapperRouter },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: wrapperRouter,
+    });
     expect(result.current.active).toBe("details");
   });
 
   it("isActive retourne true/false correctement", () => {
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: wrapperRouter },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: wrapperRouter,
+    });
     expect(result.current.isActive("details")).toBe(true);
     expect(result.current.isActive("playlists")).toBe(false);
   });
@@ -36,10 +34,9 @@ describe("useScrollSpyTab", () => {
     target.id = "section-playlists";
     target.scrollIntoView = vi.fn();
     document.body.appendChild(target);
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: wrapperRouter },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: wrapperRouter,
+    });
     act(() => result.current.select("playlists"));
     expect(result.current.active).toBe("playlists");
     expect(target.scrollIntoView).toHaveBeenCalled();
@@ -47,10 +44,9 @@ describe("useScrollSpyTab", () => {
   });
 
   it("select sur ID sans <section> ne crash pas", () => {
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: wrapperRouter },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: wrapperRouter,
+    });
     expect(() => act(() => result.current.select("playlists"))).not.toThrow();
   });
 
@@ -58,10 +54,9 @@ describe("useScrollSpyTab", () => {
     const router = ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={["/?tab=playlists"]}>{children}</MemoryRouter>
     );
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: router },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: router,
+    });
     expect(result.current.active).toBe("playlists");
   });
 
@@ -69,10 +64,9 @@ describe("useScrollSpyTab", () => {
     const router = ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={["/?tab=unknown"]}>{children}</MemoryRouter>
     );
-    const { result } = renderHook(
-      () => useScrollSpyTab(["details", "playlists"] as const),
-      { wrapper: router },
-    );
+    const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+      wrapper: router,
+    });
     expect(result.current.active).toBe("details");
   });
 

@@ -49,13 +49,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       // Exclus du calcul de coverage : tests eux-mêmes, points d'entrée
       // trivials (main, router), helpers de mock, fichiers de types purs.
-      exclude: [
-        "src/tests/**",
-        "src/main.tsx",
-        "src/router.tsx",
-        "**/*.d.ts",
-        "**/*.types.ts",
-      ],
+      exclude: ["src/tests/**", "src/main.tsx", "src/router.tsx", "**/*.d.ts", "**/*.types.ts"],
       // Seuils unifiés à 85% sur les 4 métriques (lines/statements/branches/
       // functions) après les batches de durcissement (StudioHero variants,
       // BlurhashBackground catch, hooks de filtrage A-Z, autocomplete

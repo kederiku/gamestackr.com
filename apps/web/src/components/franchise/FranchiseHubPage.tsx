@@ -1,7 +1,7 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { PackageX } from "lucide-react";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";

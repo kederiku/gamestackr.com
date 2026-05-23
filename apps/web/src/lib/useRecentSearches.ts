@@ -77,9 +77,7 @@ export function useRecentSearches() {
       // Si déjà présent : on supprime l'ancien pour le remettre en tête
       // (cas typique : on re-recherche le même terme → on veut le voir
       // remonter, pas dupliquer).
-      const filtered = current.filter(
-        (it) => it.query.toLowerCase() !== query.toLowerCase(),
-      );
+      const filtered = current.filter((it) => it.query.toLowerCase() !== query.toLowerCase());
       const next = [entry, ...filtered].slice(0, MAX_ENTRIES);
       writeStorage(next);
       return next;

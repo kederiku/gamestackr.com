@@ -57,9 +57,7 @@ describe("SurpriseMeButton — edge cases (P2)", () => {
     ];
     render(withQueryClientAndRouter(<SurpriseMeButton games={games as never} />));
 
-    await user.click(
-      screen.getByRole("button", { name: /surprends-moi|découvrir un jeu/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /surprends-moi|découvrir un jeu/i }));
 
     expect(navigateMock).toHaveBeenCalledWith("/games/hollow-knight");
     randomSpy.mockRestore();
@@ -72,9 +70,7 @@ describe("SurpriseMeButton — edge cases (P2)", () => {
     const games = [{ id: 1, name: "Sans slug" }];
     render(withQueryClientAndRouter(<SurpriseMeButton games={games as never} />));
 
-    await user.click(
-      screen.getByRole("button", { name: /surprends-moi|découvrir un jeu/i }),
-    );
+    await user.click(screen.getByRole("button", { name: /surprends-moi|découvrir un jeu/i }));
     expect(navigateMock).not.toHaveBeenCalled();
     randomSpy.mockRestore();
   });

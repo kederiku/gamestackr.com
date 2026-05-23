@@ -23,10 +23,9 @@ describe("Browse — deep link URL filters (P0)", () => {
     });
 
     // MSW filtre côté backend sur `search`. Seul Celeste apparaît.
-    await waitFor(
-      () => expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0),
-      { timeout: 2000 },
-    );
+    await waitFor(() => expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0), {
+      timeout: 2000,
+    });
     expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
   });
 
@@ -126,9 +125,7 @@ describe("Browse — viewMode persistance localStorage (P0)", () => {
       });
       // La route monte normalement.
       await waitFor(() =>
-        expect(
-          screen.getByRole("heading", { name: /catalogue/i, level: 1 }),
-        ).toBeInTheDocument(),
+        expect(screen.getByRole("heading", { name: /catalogue/i, level: 1 })).toBeInTheDocument(),
       );
       // Mode par défaut "grid" (fallback safe quand localStorage throw).
       // Note : le ViewModeToggle existe ; on vérifie son rendu sans crash.

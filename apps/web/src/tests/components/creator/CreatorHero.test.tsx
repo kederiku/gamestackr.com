@@ -23,9 +23,7 @@ describe("CreatorHero — identité + CTA", () => {
       total_duration_seconds: 36000,
       unique_games_count: 8,
     };
-    render(
-      withQueryClientAndRouter(<CreatorHero creator={creator as never} />),
-    );
+    render(withQueryClientAndRouter(<CreatorHero creator={creator as never} />));
     expect(screen.getByText(/^Creator$/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Squeezie", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /chaîne youtube/i })).toHaveAttribute(
@@ -46,9 +44,7 @@ describe("CreatorHero — identité + CTA", () => {
       total_duration_seconds: 1000,
       unique_games_count: 3,
     };
-    render(
-      withQueryClientAndRouter(<CreatorHero creator={creator as never} />),
-    );
+    render(withQueryClientAndRouter(<CreatorHero creator={creator as never} />));
     expect(screen.queryByRole("link", { name: /chaîne youtube/i })).not.toBeInTheDocument();
   });
 });

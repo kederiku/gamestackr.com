@@ -26,10 +26,7 @@
  * DEPS : pas de hook externe — pur composant de présentation.
  */
 
-const LETTERS = [
-  "#",
-  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
-];
+const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("")];
 
 interface TaxonomyLetterNavProps {
   /** Lettres pour lesquelles une section existe dans la page. Les autres

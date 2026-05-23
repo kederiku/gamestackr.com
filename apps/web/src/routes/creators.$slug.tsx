@@ -2,12 +2,8 @@ import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import {
-  useCreator,
-  useCreatorGames,
-  usePlaylistsByCreatorInfinite,
-} from "@/api/queries";
-import { Breadcrumbs, type BreadcrumbItem } from "@/components/Breadcrumbs";
+import { useCreator, useCreatorGames, usePlaylistsByCreatorInfinite } from "@/api/queries";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { CreatorHero } from "@/components/creator/CreatorHero";
 import {
   CreatorPlaylistsSection,
@@ -130,10 +126,7 @@ export default function CreatorRoute() {
       ? `${window.location.origin}/creators/${creator.slug}`
       : `/creators/${creator.slug}`;
 
-  const breadcrumbs: BreadcrumbItem[] = [
-    { name: "Accueil", path: "/" },
-    { name: creator.name },
-  ];
+  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
     <div className="pb-12">

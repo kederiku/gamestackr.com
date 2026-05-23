@@ -2,8 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useCompanyDevelopedGames, useCompanyPublishedGames } from "@/api/queries";
-import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameCardList } from "@/components/browse/GameCardList";
+import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { cn } from "@/lib/cn";
 import { StudioGameCardGrid } from "./StudioGameCardGrid";
 

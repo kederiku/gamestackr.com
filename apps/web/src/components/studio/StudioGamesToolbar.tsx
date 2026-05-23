@@ -1,6 +1,6 @@
-import { ArrowDownAZ, Search, Sparkles, X, Hourglass } from "lucide-react";
+import { ArrowDownAZ, Hourglass, Search, Sparkles, X } from "lucide-react";
 import { useId } from "react";
-import { ViewModeToggle, type BrowseViewMode } from "@/components/browse/ViewModeToggle";
+import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { cn } from "@/lib/cn";
 
 /** Options de tri exposées au toolbar — mappent sur les `?ordering=` du
@@ -122,10 +122,7 @@ export function StudioGamesToolbar({
           role="group"
           aria-label="Filtrer par décennie"
         >
-          <DecadeChip
-            active={decadeFilter === null}
-            onClick={() => onDecadeFilterChange(null)}
-          >
+          <DecadeChip active={decadeFilter === null} onClick={() => onDecadeFilterChange(null)}>
             Toutes
           </DecadeChip>
           {availableDecades.map((d) => (
@@ -134,8 +131,7 @@ export function StudioGamesToolbar({
               active={decadeFilter === d.decade}
               onClick={() => onDecadeFilterChange(d.decade)}
             >
-              {d.decade}s{" "}
-              <span className="opacity-60 tabular-nums">({d.count})</span>
+              {d.decade}s <span className="opacity-60 tabular-nums">({d.count})</span>
             </DecadeChip>
           ))}
         </div>

@@ -64,9 +64,7 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
     await user.click(toggle);
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
     // Le content fetch + render → titre du jeu apparaît.
-    await waitFor(() =>
-      expect(screen.getAllByText("Hollow Knight").length).toBeGreaterThan(0),
-    );
+    await waitFor(() => expect(screen.getAllByText("Hollow Knight").length).toBeGreaterThan(0));
   });
 
   it("empty state quand zéro résultat (game search vide)", async () => {

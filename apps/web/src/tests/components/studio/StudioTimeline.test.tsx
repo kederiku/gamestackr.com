@@ -21,11 +21,7 @@ describe("StudioTimeline — branches events", () => {
         logo_history: null,
       },
     ];
-    render(
-      withQueryClientAndRouter(
-        <StudioTimeline events={events as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<StudioTimeline events={events as never} />));
     expect(screen.getByRole("link", { name: /big group/i })).toBeInTheDocument();
   });
 
@@ -42,9 +38,7 @@ describe("StudioTimeline — branches events", () => {
       },
     ];
     const { container } = render(
-      withQueryClientAndRouter(
-        <StudioTimeline events={events as never} />,
-      ),
+      withQueryClientAndRouter(<StudioTimeline events={events as never} />),
     );
     const img = container.querySelector('img[src="https://cdn/logo.png"]');
     expect(img).toBeTruthy();
@@ -62,11 +56,7 @@ describe("StudioTimeline — branches events", () => {
         logo_history: null,
       },
     ];
-    render(
-      withQueryClientAndRouter(
-        <StudioTimeline events={events as never} />,
-      ),
-    );
+    render(withQueryClientAndRouter(<StudioTimeline events={events as never} />));
     // KIND_LABELS["UNKNOWN_KIND"] inexistant → fallback sur event.kind.
     expect(screen.getByText("UNKNOWN_KIND")).toBeInTheDocument();
   });
@@ -82,9 +72,7 @@ describe("StudioTimeline — branches events", () => {
       logo_history: null,
     }));
     const { container } = render(
-      withQueryClientAndRouter(
-        <StudioTimeline events={events as never} />,
-      ),
+      withQueryClientAndRouter(<StudioTimeline events={events as never} />),
     );
     // Un div avec max-h-[600px] est rendu autour de l'ol.
     const scrollable = container.querySelector('[class*="max-h"]');

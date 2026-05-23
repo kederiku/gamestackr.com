@@ -159,9 +159,7 @@ describe("StudiosIndexListCard — variantes", () => {
       founded_year: null,
       games_count: 0,
     };
-    render(
-      withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />),
-    );
+    render(withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />));
     expect(screen.getByText("T")).toBeInTheDocument();
   });
 
@@ -193,9 +191,7 @@ describe("StudiosIndexListCard — variantes", () => {
       founded_year: 1998,
       games_count: 10,
     };
-    render(
-      withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />),
-    );
+    render(withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />));
     expect(screen.getByText("1998")).toBeInTheDocument();
     expect(screen.getByText("10 jeux")).toBeInTheDocument();
   });
@@ -211,9 +207,7 @@ describe("StudiosIndexListCard — variantes", () => {
       founded_year: null,
       games_count: 0,
     };
-    render(
-      withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />),
-    );
+    render(withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />));
     expect(screen.getByText(/fermé/i)).toBeInTheDocument();
   });
 
@@ -228,9 +222,7 @@ describe("StudiosIndexListCard — variantes", () => {
       founded_year: null,
       games_count: 0,
     };
-    render(
-      withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />),
-    );
+    render(withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />));
     expect(screen.queryByText(/actif/i)).not.toBeInTheDocument();
   });
 });

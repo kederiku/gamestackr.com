@@ -58,8 +58,6 @@ describe("VideoPlayerRoute — branches", () => {
       ],
       { initialEntries: ["/playlists/1/videos/wrong-id"] },
     );
-    await waitFor(() =>
-      expect(screen.getByText(/vidéo introuvable/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/vidéo introuvable/i)).toBeInTheDocument());
   });
 });

@@ -37,11 +37,7 @@ export function StudioHero({ company }: StudioHeroProps) {
   const founded = company.founded_year;
   const closed = company.closed_year;
   const dateRange =
-    founded && closed
-      ? `${founded} – ${closed}`
-      : founded
-        ? `Depuis ${founded}`
-        : null;
+    founded && closed ? `${founded} – ${closed}` : founded ? `Depuis ${founded}` : null;
 
   // CTA "Site officiel" si on a un external_link OFFICIAL.
   const officialLink = company.external_links?.find((l) => l.kind === "OFFICIAL");
@@ -53,8 +49,7 @@ export function StudioHero({ company }: StudioHeroProps) {
   // / DEFUNCT, on garde le badge car il porte une info temporelle distincte
   // (le studio n'existe plus indépendamment, info que le parent_relation
   // seul ne donne pas).
-  const showStatusBadge =
-    company.status && !(company.status === "ACQUIRED" && company.parent);
+  const showStatusBadge = company.status && !(company.status === "ACQUIRED" && company.parent);
 
   // Description : tronquée à 3 lignes par défaut. Si le contenu déborde,
   // on expose un bouton "Lire plus" → "Réduire". Mesure via `scrollHeight
@@ -147,7 +142,9 @@ export function StudioHero({ company }: StudioHeroProps) {
             <>
               {company.country || dateRange || (showStatusBadge && company.status) ? <Dot /> : null}
               <span className="inline-flex items-baseline gap-1.5">
-                <span className="text-text-dim">{parentRelationLabel(company.parent_relation)}</span>
+                <span className="text-text-dim">
+                  {parentRelationLabel(company.parent_relation)}
+                </span>
                 <Link
                   to={`/studios/${company.parent.slug}`}
                   className="font-medium text-text decoration-text-dim/40 underline-offset-4 transition-colors hover:text-accent-to hover:decoration-accent-to/60 hover:underline"

@@ -12,8 +12,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import ProfileRoute from "@/routes/profile";
 import LoginRoute from "@/routes/login";
+import ProfileRoute from "@/routes/profile";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
@@ -98,10 +98,9 @@ describe("Logout flow (P0)", () => {
         HttpResponse.json({ detail: "Server error" }, { status: 500 }),
       ),
     );
-    const { queryClient } = renderRoute(
-      [{ path: "/profile", Component: ProfileRoute }],
-      { initialEntries: ["/profile"] },
-    );
+    const { queryClient } = renderRoute([{ path: "/profile", Component: ProfileRoute }], {
+      initialEntries: ["/profile"],
+    });
 
     // User connecté au mount.
     await waitFor(() => {
@@ -124,10 +123,9 @@ describe("Auth gate + ?next= sanitization (P0)", () => {
     // Pas connecté au mount (sinon Navigate to {next} avant submit).
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
-    const { queryClient } = renderRoute(
-      [{ path: "/login", Component: LoginRoute }],
-      { initialEntries: ["/login?next=/profile"] },
-    );
+    const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
+      initialEntries: ["/login?next=/profile"],
+    });
 
     // Le LoginRoute extrait ?next=/profile et stockera cette valeur pour
     // `navigate(next, { replace: true })` après succès du login.

@@ -25,18 +25,12 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2, Search, X } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
-import { useRecentSearches } from "@/lib/useRecentSearches";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
+import { useRecentSearches } from "@/lib/useRecentSearches";
 import { GlobalSearchEmptyState } from "./search/GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./search/GlobalSearchResults";
 import { GlobalSearchNoResults, KbdHint } from "./search/internals";
@@ -151,8 +145,10 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   }, []);
 
   // Data : useQueries x4 + results + flatItems — extrait dans le hook.
-  const { results, flatItems, isFetching, hasAnyResult, firstQueryHasData } =
-    useGlobalSearchData(debouncedQuery, isSearching);
+  const { results, flatItems, isFetching, hasAnyResult, firstQueryHasData } = useGlobalSearchData(
+    debouncedQuery,
+    isSearching,
+  );
 
   // Reset highlight quand les résultats changent.
   useEffect(() => {
@@ -256,9 +252,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
       }
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setHighlightedIdx((i) =>
-          Math.min(i + 1, stateRef.current.flatItems.length - 1),
-        );
+        setHighlightedIdx((i) => Math.min(i + 1, stateRef.current.flatItems.length - 1));
         return;
       }
       if (e.key === "ArrowUp") {
@@ -268,8 +262,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        const { highlightedIdx: idx, flatItems: items, navigateTo: nav, submitGlobalSearch: submit } =
-          stateRef.current;
+        const {
+          highlightedIdx: idx,
+          flatItems: items,
+          navigateTo: nav,
+          submitGlobalSearch: submit,
+        } = stateRef.current;
         if (idx >= 0 && idx < items.length) {
           const target = items[idx];
           if (target) nav(target.kind, target.slug);

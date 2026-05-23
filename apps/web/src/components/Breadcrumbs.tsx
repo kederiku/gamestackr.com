@@ -62,12 +62,7 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
                     className="flex max-w-[220px] items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-text-muted decoration-text-dim/40 underline-offset-4 transition-colors hover:bg-bg-chip hover:text-text"
                   >
                     {isHomeLink ? (
-                      <House
-                        size={14}
-                        strokeWidth={2}
-                        aria-hidden="true"
-                        className="shrink-0"
-                      />
+                      <House size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
                     ) : null}
                     <span className="truncate">{item.name}</span>
                   </Link>

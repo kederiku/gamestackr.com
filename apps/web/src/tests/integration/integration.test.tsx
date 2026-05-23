@@ -61,10 +61,9 @@ describe("Browse search", () => {
 
     // Après le mount, seul Celeste matche le filtre serveur (MSW). Hollow
     // Knight ne doit pas apparaître.
-    await waitFor(
-      () => expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0),
-      { timeout: 2000 },
-    );
+    await waitFor(() => expect(screen.getAllByText("Celeste").length).toBeGreaterThan(0), {
+      timeout: 2000,
+    });
     expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
   });
 });

@@ -60,9 +60,7 @@ describe("PlaylistsSection — sort toggle", () => {
         HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
       ),
     );
-    renderRoute([
-      { path: "/", element: <PlaylistsSection gameId={1} /> },
-    ]);
+    renderRoute([{ path: "/", element: <PlaylistsSection gameId={1} /> }]);
     await waitFor(() => {
       // Pas de bouton sort visible = section vide.
       expect(screen.queryByRole("button", { name: /récents|A → Z/i })).not.toBeInTheDocument();

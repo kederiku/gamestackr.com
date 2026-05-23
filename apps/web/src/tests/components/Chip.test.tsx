@@ -10,9 +10,7 @@ import { withQueryClientAndRouter } from "../utils";
 
 describe("Chip — variants polymorphes", () => {
   it("to présent → render Link", () => {
-    render(
-      withQueryClientAndRouter(<Chip label="RPG" to="/genres/rpg" active />),
-    );
+    render(withQueryClientAndRouter(<Chip label="RPG" to="/genres/rpg" active />));
     const link = screen.getByRole("link", { name: /rpg/i });
     expect(link.getAttribute("href")).toBe("/genres/rpg");
   });

@@ -79,9 +79,7 @@ export function mockApiError(
   status: number,
   body: Record<string, unknown> = { detail: `Error ${status}` },
 ) {
-  server.use(
-    http[method](`*${endpoint}`, () => HttpResponse.json(body, { status })),
-  );
+  server.use(http[method](`*${endpoint}`, () => HttpResponse.json(body, { status })));
 }
 
 /**

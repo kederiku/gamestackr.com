@@ -26,9 +26,7 @@ describe("HomeRoute — branches", () => {
     renderRoute([{ path: "/", Component: HomeRoute }]);
     await waitFor(
       () =>
-        expect(
-          screen.getByText(/catalogue en cours de chargement|aucun jeu/i),
-        ).toBeInTheDocument(),
+        expect(screen.getByText(/catalogue en cours de chargement|aucun jeu/i)).toBeInTheDocument(),
       { timeout: 3000 },
     );
   });

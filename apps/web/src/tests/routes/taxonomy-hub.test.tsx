@@ -76,9 +76,7 @@ describe("Genre hub page", () => {
     });
 
     // Description rendue
-    expect(
-      screen.getByText("Role-playing games où on incarne un personnage."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Role-playing games où on incarne un personnage.")).toBeInTheDocument();
 
     // Compteur affiché
     expect(screen.getByText("2 jeux")).toBeInTheDocument();
@@ -102,9 +100,7 @@ describe("Genre hub page", () => {
   });
 
   it("affiche EmptyState quand le genre n'existe pas (404)", async () => {
-    server.use(
-      http.get("*/v1/genres/inconnu/", () => HttpResponse.json(null, { status: 404 })),
-    );
+    server.use(http.get("*/v1/genres/inconnu/", () => HttpResponse.json(null, { status: 404 })));
 
     renderRoute([{ path: "/genres/:slug", Component: GenreHubRoute }], {
       initialEntries: ["/genres/inconnu"],

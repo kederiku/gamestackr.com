@@ -53,10 +53,7 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     const onGameFilterChange = vi.fn();
     render(
       withQueryClientAndRouter(
-        <CreatorPlaylistsSection
-          {...baseProps}
-          onGameFilterChange={onGameFilterChange}
-        />,
+        <CreatorPlaylistsSection {...baseProps} onGameFilterChange={onGameFilterChange} />,
       ),
     );
     const input = screen.getByPlaceholderText(/filtrer par jeu/i) as HTMLInputElement;
@@ -106,9 +103,7 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     const input = screen.getByPlaceholderText(/filtrer par jeu/i);
     await user.click(input);
     await user.type(input, "zzzzzzzz");
-    await waitFor(() =>
-      expect(screen.getByText(/aucun jeu correspondant/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(/aucun jeu correspondant/i)).toBeInTheDocument());
   });
 
   it("X button clear query", async () => {

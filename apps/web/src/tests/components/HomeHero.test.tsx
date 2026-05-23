@@ -26,9 +26,7 @@ const gamesWithHero = [
     description: "Metroidvania",
     category: "MAIN_GAME",
     first_release_year: 2017,
-    assets: [
-      { id: 1, type: "HERO", image: "https://example.com/hk-hero.jpg", alt_text: null },
-    ],
+    assets: [{ id: 1, type: "HERO", image: "https://example.com/hk-hero.jpg", alt_text: null }],
   },
   {
     id: 2,
@@ -48,9 +46,7 @@ const gamesWithHero = [
     description: "Farming sim",
     category: "MAIN_GAME",
     first_release_year: 2016,
-    assets: [
-      { id: 3, type: "HERO", image: "https://example.com/sdv-hero.jpg", alt_text: null },
-    ],
+    assets: [{ id: 3, type: "HERO", image: "https://example.com/sdv-hero.jpg", alt_text: null }],
   },
 ];
 
@@ -102,9 +98,7 @@ describe("HomeHero — rendu et carousel", () => {
     // Au moins un lien vers la fiche jeu existe (CTA principal).
     const links = screen.getAllByRole("link");
     expect(links.length).toBeGreaterThan(0);
-    expect(
-      links.some((l) => l.getAttribute("href")?.includes("/games/hollow-knight")),
-    ).toBe(true);
+    expect(links.some((l) => l.getAttribute("href")?.includes("/games/hollow-knight"))).toBe(true);
   });
 
   it("bouton 'Mettre en pause' bascule en 'Reprendre' au click", async () => {
@@ -124,9 +118,7 @@ describe("HomeHero — rendu et carousel", () => {
     );
     await user.click(screen.getByRole("button", { name: /mettre en pause le carousel/i }));
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /reprendre le carousel/i }),
-      ).toBeInTheDocument(),
+      expect(screen.getByRole("button", { name: /reprendre le carousel/i })).toBeInTheDocument(),
     );
   });
 

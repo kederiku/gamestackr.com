@@ -97,10 +97,7 @@ export function ReleaseCard({
         <div className="min-w-0 flex-1">
           <div className={cn("flex items-center gap-2", isCompact && "flex-wrap")}>
             <span
-              className={cn(
-                "truncate font-medium text-text",
-                isCompact ? "text-sm" : "text-base",
-              )}
+              className={cn("truncate font-medium text-text", isCompact ? "text-sm" : "text-base")}
             >
               {editionLabel ?? "Édition standard"}
             </span>

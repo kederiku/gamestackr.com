@@ -36,9 +36,7 @@ describe("SectionGames — pluralisation", () => {
 describe("SectionGames — collections", () => {
   it("ne rend rien si included_games vide", () => {
     const { container } = render(
-      withQueryClientAndRouter(
-        <SectionGames game={{ included_games: [] } as never} />,
-      ),
+      withQueryClientAndRouter(<SectionGames game={{ included_games: [] } as never} />),
     );
     expect(container.firstChild).toBeNull();
   });

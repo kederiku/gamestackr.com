@@ -24,9 +24,7 @@ const buildGame = (overrides: Record<string, unknown> = {}): any => ({
 
 describe("GameMetaSidebar", () => {
   it("rend null quand le jeu n'a aucune méta connue", () => {
-    const { container } = render(
-      withQueryClientAndRouter(<GameMetaSidebar game={buildGame()} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<GameMetaSidebar game={buildGame()} />));
     expect(container.firstChild).toBeNull();
   });
 
@@ -121,9 +119,7 @@ describe("GameMetaSidebar", () => {
 
   it("ne rend PAS la section Acronymes quand seules des variantes non-alias existent", () => {
     const game = buildGame({
-      alternative_names: [
-        { name: "Wiedźmin", kind: "LOCALIZED", language: "pl", comment: "" },
-      ],
+      alternative_names: [{ name: "Wiedźmin", kind: "LOCALIZED", language: "pl", comment: "" }],
     });
     render(withQueryClientAndRouter(<GameMetaSidebar game={game} />));
     expect(screen.queryByText("Acronymes")).not.toBeInTheDocument();
@@ -131,9 +127,7 @@ describe("GameMetaSidebar", () => {
 
   it("rend 'Aussi disponible dans' avec liens vers /games/<slug>", () => {
     const game = buildGame({
-      part_of_collections: [
-        { id: 10, slug: "compilation-jrpg", name: "Compilation JRPG" },
-      ],
+      part_of_collections: [{ id: 10, slug: "compilation-jrpg", name: "Compilation JRPG" }],
     });
     render(withQueryClientAndRouter(<GameMetaSidebar game={game} />));
     expect(screen.getByText("Aussi disponible dans")).toBeInTheDocument();

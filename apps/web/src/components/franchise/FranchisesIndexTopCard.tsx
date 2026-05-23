@@ -19,10 +19,7 @@ interface FranchisesIndexTopCardProps {
  */
 export function FranchisesIndexTopCard({ franchise }: FranchisesIndexTopCardProps) {
   const initial = franchise.name.charAt(0).toUpperCase();
-  const yearRange = formatYearRange(
-    franchise.first_release_year,
-    franchise.last_release_year,
-  );
+  const yearRange = formatYearRange(franchise.first_release_year, franchise.last_release_year);
 
   return (
     <Link

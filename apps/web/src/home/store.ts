@@ -77,9 +77,7 @@ interface HomeState {
  *  (cache stale ou mobile sur une vieille version) — dans ce cas on
  *  laisse passer (HomeRow refait le check après fetch).
  */
-function withSlugAndEnoughGames(
-  items: NamedSlugged[],
-): Array<NamedSlugged & { slug: string }> {
+function withSlugAndEnoughGames(items: NamedSlugged[]): Array<NamedSlugged & { slug: string }> {
   return items.filter(
     (it): it is NamedSlugged & { slug: string } =>
       typeof it.slug === "string" &&

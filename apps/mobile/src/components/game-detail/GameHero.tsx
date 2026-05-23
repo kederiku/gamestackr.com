@@ -31,9 +31,8 @@ export function GameHero({ game }: GameHeroProps) {
   // `alternative_names` est exposé par GameDetailSerializer mais pas encore
   // typé dans api-types (régénérer via `make gen-types` après le déploiement
   // backend). On caste vers le type local en attendant.
-  const alternativeNames = (
-    game as unknown as { alternative_names?: AlternativeName[] }
-  ).alternative_names;
+  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
+    .alternative_names;
   const originalName = getOriginalName(alternativeNames, game.name);
 
   const parentLabel =

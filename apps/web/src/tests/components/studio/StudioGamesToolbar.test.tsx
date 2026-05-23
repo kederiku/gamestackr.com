@@ -32,9 +32,7 @@ describe("StudioGamesToolbar — interactions", () => {
     const user = userEvent.setup();
     const onSortChange = vi.fn();
     render(
-      withQueryClientAndRouter(
-        <StudioGamesToolbar {...baseProps} onSortChange={onSortChange} />,
-      ),
+      withQueryClientAndRouter(<StudioGamesToolbar {...baseProps} onSortChange={onSortChange} />),
     );
     await user.click(screen.getByRole("button", { name: /anciens/i }));
     expect(onSortChange).toHaveBeenCalledWith("oldest");

@@ -131,7 +131,13 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(schema.publisher.image).toBe("https://avatar");
 
     // Sans subtitle ni thumbnail ni avatar
-    const v2 = { title: "X", subtitle: null, thumbnail_url: null, duration_seconds: 30, youtube_id: "x" };
+    const v2 = {
+      title: "X",
+      subtitle: null,
+      thumbnail_url: null,
+      duration_seconds: 30,
+      youtube_id: "x",
+    };
     const p2 = { creator: { name: "C", avatar_url: null }, game: { name: "G" } };
     const s2 = buildVideoObjectSchema(v2 as never, p2 as never, "https://x");
     expect(s2.publisher.image).toBeUndefined();

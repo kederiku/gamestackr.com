@@ -106,10 +106,7 @@ describe("SectionDetails", () => {
     // "card éditoriale", le nom du DLC apparaît à la fois dans le placeholder
     // cover (fallback de GameImage quand assets vide) ET dans le `<p>` à
     // droite — donc 2 fois dans le DOM. Le link a un href stable.
-    expect(screen.getByRole("link", { name: /DLC One/ })).toHaveAttribute(
-      "href",
-      "/games/dlc-1",
-    );
+    expect(screen.getByRole("link", { name: /DLC One/ })).toHaveAttribute("href", "/games/dlc-1");
     expect(screen.getByRole("link", { name: /Big Expansion/ })).toHaveAttribute(
       "href",
       "/games/exp-1",
@@ -219,9 +216,7 @@ describe("SectionDetails", () => {
       ],
     });
     render(withQueryClientAndRouter(<SectionDetails game={game} />));
-    expect(
-      screen.getByText("« ゼルダの伝説 ティアーズ オブ ザ キングダム »"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("« ゼルダの伝説 ティアーズ オブ ザ キングダム »")).toBeInTheDocument();
     expect(screen.getByText(/nom original.*ja/i)).toBeInTheDocument();
   });
 });

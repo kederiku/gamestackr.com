@@ -83,9 +83,7 @@ describe("HomeRow — featured + collapse vide", () => {
     renderRoute([{ path: "/", element: <HomeRow row={row} featured /> }]);
     // Pas de titre rendu — FilteredRowContent retourne null.
     await waitFor(() =>
-      expect(
-        screen.queryByRole("heading", { name: /empty franchise/i }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("heading", { name: /empty franchise/i })).not.toBeInTheDocument(),
     );
   });
 });
@@ -169,9 +167,7 @@ describe("HomeRow — featured=false placeholder", () => {
       title: "Indie",
       key: "tag:1",
     };
-    const { container } = renderRoute([
-      { path: "/", element: <HomeRow row={row} /> },
-    ]);
+    const { container } = renderRoute([{ path: "/", element: <HomeRow row={row} /> }]);
     // Le composant rend un placeholder motion.section sans titre (lazy mount).
     expect(screen.queryByRole("heading", { name: /indie/i })).not.toBeInTheDocument();
     expect(container.querySelector(".min-h-\\[280px\\]")).toBeTruthy();
@@ -185,9 +181,7 @@ describe("HomeRow — featured=false placeholder", () => {
       title: "RPG",
       key: "genre:1",
     };
-    const { container } = renderRoute([
-      { path: "/", element: <HomeRow row={row} /> },
-    ]);
+    const { container } = renderRoute([{ path: "/", element: <HomeRow row={row} /> }]);
     expect(container.querySelector(".min-h-\\[280px\\]")).toBeTruthy();
   });
 
@@ -199,9 +193,7 @@ describe("HomeRow — featured=false placeholder", () => {
       title: "Mario",
       key: "franchise:1",
     };
-    const { container } = renderRoute([
-      { path: "/", element: <HomeRow row={row} /> },
-    ]);
+    const { container } = renderRoute([{ path: "/", element: <HomeRow row={row} /> }]);
     expect(container.querySelector(".min-h-\\[280px\\]")).toBeTruthy();
   });
 });

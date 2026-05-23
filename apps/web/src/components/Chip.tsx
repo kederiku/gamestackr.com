@@ -34,7 +34,8 @@ const SIZE_CLASSES: Record<ChipSize, string> = {
   sm: "px-2 py-0.5 text-xs gap-1",
 };
 
-const CHIP_BASE = "inline-flex items-center whitespace-nowrap rounded-pill font-medium transition-colors";
+const CHIP_BASE =
+  "inline-flex items-center whitespace-nowrap rounded-pill font-medium transition-colors";
 
 function chipClass(active: boolean | undefined, size: ChipSize, extra?: string): string {
   return cn(
@@ -88,15 +89,7 @@ export function Chip(props: ChipProps) {
   }
 
   // Mode bouton : on extrait les props non-Base et on les forward au button.
-  const {
-    label: _l,
-    active: _a,
-    trailing: _t,
-    className: _c,
-    to: _to,
-    size: _s,
-    ...rest
-  } = props;
+  const { label: _l, active: _a, trailing: _t, className: _c, to: _to, size: _s, ...rest } = props;
   return (
     <button type="button" className={chipClass(active, size, className)} {...rest}>
       <span>{label}</span>

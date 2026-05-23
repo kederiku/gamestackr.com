@@ -63,9 +63,7 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
   const lightboxImages: LightboxCover[] = useMemo(
     () =>
       items
-        .filter((it): it is LogoCellItem & { imageUrl: string } =>
-          Boolean(it.imageUrl),
-        )
+        .filter((it): it is LogoCellItem & { imageUrl: string } => Boolean(it.imageUrl))
         .map((it) => ({
           url: it.imageUrl,
           // `type` est affiché en haut-gauche du lightbox comme label —
@@ -196,9 +194,7 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
     <motion.li
       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={
-        reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }
-      }
+      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
       className="flex w-[120px] shrink-0 snap-start flex-col items-center gap-2 sm:w-auto"
     >
       {onOpenLightbox ? (
@@ -222,10 +218,7 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
 
 /** Format "1994–2002" ou "Depuis 1994" ou "Avant 2002" ou "—" selon
  *  les valeurs présentes. */
-function formatDateRange(
-  from: number | null | undefined,
-  to: number | null | undefined,
-): string {
+function formatDateRange(from: number | null | undefined, to: number | null | undefined): string {
   if (from && to) return `${from}–${to}`;
   if (from) return `Depuis ${from}`;
   if (to) return `Avant ${to}`;

@@ -148,9 +148,9 @@ describe("groupAlternativeNames", () => {
 
 describe("hasAnyAlternativeName", () => {
   it("retourne false si les 4 buckets sont vides", () => {
-    expect(hasAnyAlternativeName({ aliases: [], localizations: [], historical: [], others: [] })).toBe(
-      false,
-    );
+    expect(
+      hasAnyAlternativeName({ aliases: [], localizations: [], historical: [], others: [] }),
+    ).toBe(false);
   });
 
   it("retourne true dès qu'au moins un bucket contient une entrée", () => {

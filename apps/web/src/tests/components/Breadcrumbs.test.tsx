@@ -9,9 +9,7 @@ import { withQueryClientAndRouter } from "../utils";
 
 describe("Breadcrumbs — branches edges", () => {
   it("items=[] → return null", () => {
-    const { container } = render(
-      withQueryClientAndRouter(<Breadcrumbs items={[]} />),
-    );
+    const { container } = render(withQueryClientAndRouter(<Breadcrumbs items={[]} />));
     expect(container.firstChild).toBeNull();
   });
 
@@ -45,7 +43,12 @@ describe("Breadcrumbs — branches edges", () => {
   it("1er item path '/' rend l'icône House", () => {
     const { container } = render(
       withQueryClientAndRouter(
-        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Next", path: "/x" }]} />,
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Next", path: "/x" },
+          ]}
+        />,
       ),
     );
     expect(container.querySelector("svg.lucide-house")).toBeTruthy();
