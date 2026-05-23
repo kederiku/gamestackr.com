@@ -47,7 +47,7 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
           const isLast = i === items.length - 1;
           const isHomeLink = i === 0 && item.path === "/";
           return (
-            <Fragment key={`${item.name}-${i}`}>
+            <Fragment key={`${item.name}-${item.path ?? "no-path"}`}>
               <li className="flex min-w-0 items-center">
                 {isLast || !item.path ? (
                   <span

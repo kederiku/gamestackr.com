@@ -15,7 +15,17 @@ jest.mock("expo-router", () => ({
 // Mock @/api/queries : fournit usePlaylistsByGame + useCountries minimaux,
 // sans toucher au fetcher. Les tests qui veulent contrôler le retour
 // data/isLoading le redéfinissent via mockReturnValue.
-const mockUsePlaylistsByGame = jest.fn(() => ({ data: { results: [] }, isLoading: false }));
+// Type explicite : `data` peut être `undefined` (loading) ou un objet avec
+// des `results` typés permissivement — `mockReturnValue` doit pouvoir
+// passer n'importe quel shape de playlist.
+interface MockPlaylistsByGameResult {
+  data: { results: unknown[] } | undefined;
+  isLoading: boolean;
+}
+const mockUsePlaylistsByGame = jest.fn<MockPlaylistsByGameResult, []>(() => ({
+  data: { results: [] },
+  isLoading: false,
+}));
 jest.mock("@/api/queries", () => ({
   usePlaylistsByGame: () => mockUsePlaylistsByGame(),
   useCountries: jest.fn(() => ({ data: [] })),

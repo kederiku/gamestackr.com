@@ -5,7 +5,6 @@ import { CoverLightbox, type LightboxCover } from "@/components/CoverLightbox";
 import { cn } from "@/lib/cn";
 
 type CompanyDetail = components["schemas"]["CompanyDetail"];
-type CompanyLogoHistory = components["schemas"]["CompanyLogoHistory"];
 
 interface StudioLogoEvolutionProps {
   company: CompanyDetail;
@@ -73,6 +72,7 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
           type: it.dates,
           alt: it.comment || `Logo ${company.name} (${it.dates})`,
         })),
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `items` est recalculé à chaque render mais sa shape ne change qu'avec `company.logo_history` / `company.logo_url`, déjà couvert
     [items, company.name],
   );
 

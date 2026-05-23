@@ -88,7 +88,6 @@ export function StudioHero({ company }: StudioHeroProps) {
             height={200}
             className="size-[160px] rounded-2xl bg-bg-elevated object-contain p-2 sm:size-[180px] lg:size-[200px]"
             loading="eager"
-            // biome-ignore lint/style/useNamingConvention: HTML attribute name
             fetchPriority="high"
           />
         ) : (

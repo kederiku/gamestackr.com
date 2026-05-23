@@ -21,7 +21,8 @@ describe("BackToTop", () => {
     window.dispatchEvent(new Event("scroll"));
     const btn = await screen.findByRole("button", { name: /retour en haut/i });
     // window.scrollTo n'est pas implémenté dans jsdom, on mock
-    const scrollSpy = (window.scrollTo = (() => {}) as typeof window.scrollTo);
+    window.scrollTo = (() => {}) as typeof window.scrollTo;
+    const scrollSpy = window.scrollTo;
     await user.click(btn);
     expect(scrollSpy).toBeDefined();
   });

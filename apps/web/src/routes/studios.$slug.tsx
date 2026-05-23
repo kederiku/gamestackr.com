@@ -123,6 +123,7 @@ export default function StudioHubRoute() {
 
         {/* Famille de studios (si parent OU children). */}
         <section className="mt-10">
+          {/* biome-ignore lint/correctness/noChildrenProp: `children` est un prop nommé custom de StudioFamily (liste d'enfants studios), pas le slot JSX */}
           <StudioFamily parent={company.parent} children={company.children} />
         </section>
 
@@ -131,6 +132,7 @@ export default function StudioHubRoute() {
          *  ses jeux via slug+role (lazy par décennie ouverte). */}
         {company.developed_count > 0 ? (
           <section className="mt-10">
+            {/* biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML */}
             <StudioGamesSection
               slug={company.slug ?? ""}
               role="DEVELOPER"
@@ -143,6 +145,7 @@ export default function StudioHubRoute() {
         {/* Jeux édités — même UX que développés. */}
         {company.published_count > 0 ? (
           <section className="mt-10">
+            {/* biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML */}
             <StudioGamesSection
               slug={company.slug ?? ""}
               role="PUBLISHER"

@@ -59,13 +59,12 @@ describe("MetaBadges — variants", () => {
 // ---------------------------------------------------------------------------
 
 describe("MetaBadges", () => {
-  // biome-ignore lint/suspicious/noExplicitAny: minimal shape — on construit
-  // l'objet age_rating juste assez pour la rendre.
   const buildAgeRating = (
     organizationCode: string,
     code: string,
     label: string,
     slug = `${organizationCode.toLowerCase()}-${code}`,
+    // biome-ignore lint/suspicious/noExplicitAny: shape minimale pour fixture de test
   ): any => ({
     age_rating: {
       id: 1,

@@ -223,10 +223,13 @@ export function CreatorPlaylistsSection({
  *  subtil que du texte. Anim désactivée si prefers-reduced-motion. */
 function PulsingDots() {
   return (
-    <span className="inline-flex items-center gap-1.5" aria-label="Plus de playlists à charger">
+    <span
+      role="status"
+      className="inline-flex items-center gap-1.5"
+      aria-label="Plus de playlists à charger"
+    >
       {[0, 1, 2].map((i) => (
         <motion.span
-          // biome-ignore lint/suspicious/noArrayIndexKey: 3 static dots
           key={i}
           animate={{ opacity: [0.25, 0.9, 0.25] }}
           transition={{
@@ -282,7 +285,7 @@ function GameFilterAutocomplete({ games, value, onChange }: GameFilterAutocomple
 
   useEffect(() => {
     setHighlightedIdx(-1);
-  }, [suggestions.length]);
+  }, []);
 
   useEffect(() => {
     if (!focused) return;

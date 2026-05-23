@@ -102,9 +102,7 @@ describe("GameHero", () => {
       const collapsed = screen.getByRole("button", { name: "Voir plus" });
       expect(collapsed.getAttribute("aria-expanded")).toBe("false");
     } finally {
-      // biome-ignore lint/performance/noDelete: nettoyage du mock prototype
       delete (HTMLElement.prototype as unknown as { scrollHeight?: number }).scrollHeight;
-      // biome-ignore lint/performance/noDelete: nettoyage du mock prototype
       delete (HTMLElement.prototype as unknown as { clientHeight?: number }).clientHeight;
     }
   });

@@ -39,6 +39,7 @@ interface ViewModeToggleProps {
  */
 export function ViewModeToggle({ mode, onChange }: ViewModeToggleProps) {
   return (
+    // biome-ignore lint/a11y/useSemanticElements: `role="group"` sur <div> est valide ARIA et préserve le styling pill (fieldset apporte un legend / border par défaut indésirables ici)
     <div
       className="flex items-center rounded-pill bg-bg-chip p-0.5"
       role="group"

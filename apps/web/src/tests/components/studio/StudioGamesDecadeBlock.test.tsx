@@ -19,6 +19,7 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
   function Harness({ initialOpen = false }: { initialOpen?: boolean }) {
     const [isOpen, setIsOpen] = useState(initialOpen);
     return (
+      // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé du composant, pas un rôle ARIA HTML
       <StudioGamesDecadeBlock
         slug="team-cherry"
         role="DEVELOPER"

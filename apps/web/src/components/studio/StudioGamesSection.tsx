@@ -99,7 +99,7 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
       setOpenMap((prev) => ({ ...prev, [latest]: true }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availableDecades.length]);
+  }, [availableDecades.length, openMap, availableDecades[0]?.decade]);
 
   // Si search ou decadeFilter actif, force toutes les décennies à s'ouvrir
   // (sinon l'utilisateur ne verrait pas les matches/résultats).

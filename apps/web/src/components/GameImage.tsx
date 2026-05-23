@@ -117,7 +117,6 @@ export function GameImage({
           src={asset.image}
           alt={asset.alt_text || name}
           loading={priority ? "eager" : "lazy"}
-          // biome-ignore lint/style/useNamingConvention: HTML attribute name
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onLoad={() => setLoaded(true)}

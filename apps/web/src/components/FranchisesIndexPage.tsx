@@ -84,8 +84,7 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
       return new Set(grouped.filter((g) => g.franchises.some(matchesSearch)).map((g) => g.letter));
     }
     return new Set(grouped.map((g) => g.letter));
-    // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch
-  }, [grouped, deferredSearch]);
+  }, [grouped, deferredSearch, matchesSearch]);
 
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;

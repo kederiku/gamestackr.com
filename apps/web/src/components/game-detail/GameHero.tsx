@@ -65,7 +65,7 @@ export function GameHero({ game }: GameHeroProps) {
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [game.description, descriptionExpanded]);
+  }, []);
   // Le bouton apparaît quand le texte est clampé OU déplié (pour permettre
   // "Voir moins" même après expansion).
   const showToggle = isClamped || descriptionExpanded;

@@ -223,7 +223,7 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
     if (urlParamsString === lastInternalParamsRef.current) return;
     setSearchInput(searchParams.get("search") ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlParamsString]);
+  }, [urlParamsString, searchParams.get]);
 
   const toggleGenre = useCallback(
     (id: number) => {

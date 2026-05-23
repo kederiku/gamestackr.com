@@ -85,8 +85,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
       return new Set(grouped.filter((g) => g.studios.some(matchesSearch)).map((g) => g.letter));
     }
     return new Set(grouped.map((g) => g.letter));
-    // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch
-  }, [grouped, deferredSearch]);
+  }, [grouped, deferredSearch, matchesSearch]);
 
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;

@@ -56,14 +56,13 @@ export function BlurhashBackground({
   }, [hash, decodeWidth, decodeHeight]);
 
   return (
+    // `aria-hidden` + `role="presentation"` : canvas purement décoratif. Les SR l'ignorent (pas d'annonce "image"). Doublon intentionnel cross-browser.
+    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: canvas sans tabIndex n'est PAS focusable — faux positif
+    // biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: canvas n'est PAS interactif par défaut — faux positif
     <canvas
       ref={canvasRef}
       width={decodeWidth}
       height={decodeHeight}
-      // `aria-hidden` + `role="presentation"` : purement décoratif. Les SR
-      // l'ignorent (pas d'annonce "élément graphique inconnu"). Sans le
-      // role, certains SR plus stricts annonçaient "image". Doublon
-      // intentionnel : ceinture + bretelles cross-browser.
       aria-hidden="true"
       role="presentation"
       className={className}

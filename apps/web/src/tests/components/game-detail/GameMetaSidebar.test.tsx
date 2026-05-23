@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
 import { withQueryClientAndRouter } from "../../utils";
 
-// biome-ignore lint/suspicious/noExplicitAny: helper fixture — on construit la
-// forme minimale lue par la sidebar, le typage strict serait du bruit.
+// biome-ignore lint/suspicious/noExplicitAny: helper fixture pour shape minimale (typage strict serait du bruit)
 const buildGame = (overrides: Record<string, unknown> = {}): any => ({
   id: 1,
   slug: "test-game",

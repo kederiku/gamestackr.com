@@ -58,8 +58,7 @@ describe("PlaceholderImage", () => {
 });
 
 describe("MetaBadges", () => {
-  // biome-ignore lint/suspicious/noExplicitAny: minimal shape — le composant
-  // ne lit que age_rating.label / .image / .organization / .code.
+  // biome-ignore lint/suspicious/noExplicitAny: minimal shape for test fixture (composant lit age_rating.{label,image,organization,code} uniquement)
   const buildAgeRating = (org: string, code: string, label: string): any => ({
     age_rating: { id: 1, organization: org, code, label, image: null },
     descriptors: [],

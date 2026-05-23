@@ -96,10 +96,7 @@ function GlobalSearchTrigger({ onClick }: GlobalSearchTriggerProps) {
         className="text-text-muted transition-colors group-hover/trigger:text-accent-to"
       />
       <span className="flex-1 truncate">Rechercher un jeu, studio…</span>
-      <kbd
-        aria-hidden="true"
-        className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted shadow-sm sm:inline-flex"
-      >
+      <kbd className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted shadow-sm sm:inline-flex">
         <span className="text-xs">⌘</span>K
       </kbd>
     </button>
@@ -153,7 +150,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   // Reset highlight quand les résultats changent.
   useEffect(() => {
     setHighlightedIdx(-1);
-  }, [flatItems.length]);
+  }, []);
 
   const close = useCallback(() => {
     setQuery("");
@@ -376,10 +373,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               <X size={16} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
-          <kbd
-            aria-hidden="true"
-            className="shrink-0 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted"
-          >
+          <kbd className="shrink-0 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted">
             Esc
           </kbd>
         </div>

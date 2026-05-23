@@ -17,9 +17,12 @@ export function OnboardingGate() {
     if (completed) return;
     // Segments vide pendant le 1er tick d'Expo Router : on attend qu'ils
     // arrivent pour éviter de redirect alors qu'on est peut-être déjà
-    // sur /onboarding.
-    if (segments.length === 0) return;
-    const onOnboarding = (segments[0] as string | undefined) === "onboarding";
+    // sur /onboarding. Cast en `string[]` car Expo Router type `segments`
+    // comme tuple non-vide (`1 | 2 | 3 | 4 | 5`), ce qui empêche la
+    // comparaison à 0 même si en pratique le tuple peut être vide au boot.
+    const segs = segments as readonly string[];
+    if (segs.length === 0) return;
+    const onOnboarding = (segs[0] as string | undefined) === "onboarding";
     if (!onOnboarding) {
       router.replace("/onboarding" as Href);
     }

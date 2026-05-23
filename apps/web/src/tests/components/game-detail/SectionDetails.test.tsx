@@ -8,9 +8,7 @@ import { describe, expect, it } from "vitest";
 import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { withQueryClientAndRouter } from "../../utils";
 
-// biome-ignore lint/suspicious/noExplicitAny: helpers de fixture — on construit
-// la forme minimale exigée par chaque composant, le typage strict serait du
-// bruit ici (les composants ne lisent que quelques champs).
+// biome-ignore lint/suspicious/noExplicitAny: shape minimale pour fixtures de tests (typage strict serait du bruit)
 const buildGame = (overrides: Record<string, unknown> = {}): any => ({
   id: 1,
   slug: "test-game",

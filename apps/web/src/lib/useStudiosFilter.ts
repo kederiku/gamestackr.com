@@ -108,7 +108,7 @@ export function useStudiosFilter(
   const matchCount = useMemo(
     () => (deferredSearch ? sorted.filter(matchesSearch).length : sorted.length),
     // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch
-    [sorted, deferredSearch],
+    [sorted, deferredSearch, matchesSearch],
   );
 
   return {

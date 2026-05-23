@@ -18,7 +18,7 @@ interface GameMetaSidebarProps {
 // Tokens typo de la sidebar — centralisés ici pour cohérence avec les
 // autres eyebrows du DS (`.eyebrow` global utilise les mêmes valeurs).
 const LABEL = "font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]";
-const VALUE = "text-[14px] text-text font-medium";
+const _VALUE = "text-[14px] text-text font-medium";
 const VALUE_MUTED = "text-[14px] text-text-muted";
 // Padding plus généreux (py-4) + divider plus subtil (white/[0.04]).
 const ROW = "py-4 first:pt-0 last:pb-0";

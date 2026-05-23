@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";

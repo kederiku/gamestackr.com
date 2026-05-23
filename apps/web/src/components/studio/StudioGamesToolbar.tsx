@@ -13,7 +13,6 @@ export function sortToOrdering(sort: StudioGamesSort): string {
       return "first_release_year";
     case "alpha":
       return "name";
-    case "recent":
     default:
       return "-first_release_year";
   }
@@ -117,6 +116,7 @@ export function StudioGamesToolbar({
       {/* Ligne 2 : chips décennies. Scroll horizontal en cas d'overflow
        *  (studio avec 6+ décennies). */}
       {availableDecades.length > 1 ? (
+        // biome-ignore lint/a11y/useSemanticElements: `role="group"` sur <div> est valide ARIA — fieldset apporterait un styling indésirable
         <div
           className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
           role="group"

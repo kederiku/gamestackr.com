@@ -2,6 +2,7 @@
  * Tests StudioFamily — return null / parent seul / children seuls / both / "Afficher plus".
  */
 
+// biome-ignore-all lint/correctness/noChildrenProp: `children` est un prop custom typé de StudioFamily (liste d'enfants studios), pas le slot JSX
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

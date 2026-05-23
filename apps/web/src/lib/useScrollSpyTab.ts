@@ -109,8 +109,6 @@ export function useScrollSpyTab<T extends string>(
   // Au montage, si l'URL pointe sur une section non-fallback, smooth-scroll
   // vers elle (sinon la page charge en haut alors que l'utilisateur attendait
   // d'arriver sur la section deep-linkée).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionnel —
-  // on ne veut firer ça qu'au mount, pas à chaque changement d'active.
   useEffect(() => {
     if (initialActive !== fallback) {
       const target = document.getElementById(`section-${initialActive}`);
@@ -121,7 +119,7 @@ export function useScrollSpyTab<T extends string>(
       return () => clearTimeout(t);
     }
     return undefined;
-  }, []);
+  }, [initialActive, fallback]);
 
   // Scroll-spy : observe les <section id="section-<id>"> et active la première
   // qui dépasse la ligne top+120px (sous Header + nav sticky).
