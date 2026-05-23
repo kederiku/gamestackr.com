@@ -1,11 +1,10 @@
 import { PackageOpen } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { useFranchises, useGenres, useTags } from "@/api/queries";
+import { useEligibleCreators, useFranchises, useGenres, useTags } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
-import { FeaturedCreators } from "@/components/home/FeaturedCreators";
 import { HomeHero } from "@/components/home/HomeHero";
 import { SkeletonCard } from "@/components/Skeleton";
 import { StructuredData } from "@/components/StructuredData";
@@ -47,18 +46,23 @@ export default function HomeRoute() {
   const { data: tags } = useTags();
   const { data: genres } = useGenres();
   const { data: franchises } = useFranchises();
+  // Creators éligibles (≥ 15 playlists visibles) — alimentent les rangs
+  // creator interleavés dans la queue. Si vide (catalogue jeune ou seed
+  // minimal), aucun rang creator n'est inséré, pas de plantage.
+  const { data: creators } = useEligibleCreators(15);
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
 
-  // Génère la queue dès que les 3 listes sont chargées (on tolère certaines
-  // vides : un fresh seed peut ne pas avoir de franchises).
+  // Génère la queue dès que les 4 listes sont chargées (on tolère certaines
+  // vides : un fresh seed peut ne pas avoir de franchises ni de creators
+  // éligibles).
   useEffect(() => {
-    if (!rowOrder && tags && genres && franchises) {
-      generate({ tags, genres, franchises });
+    if (!rowOrder && tags && genres && franchises && creators) {
+      generate({ tags, genres, franchises, creators });
     }
-  }, [rowOrder, tags, genres, franchises, generate]);
+  }, [rowOrder, tags, genres, franchises, creators, generate]);
 
   // Hook centralisé : callback ref qui s'attache pile au mount/unmount du
   // DOM node, évite la fenêtre de timing du sentinel rendu conditionnellement.
@@ -135,9 +139,6 @@ export default function HomeRoute() {
               aria-label="Chargement de nouvelles rangées"
               className="h-1"
             />
-            {/* Creators à la une — placée en fin de home pour clôturer le
-             *  scroll sur une note "humaine" (vs un mur de carousels jeux). */}
-            <FeaturedCreators />
           </>
         )}
       </div>

@@ -190,3 +190,106 @@ describe("useHomeStore — edge cases (P2)", () => {
     expect(useHomeStore.getState().visibleCount).toBe(8);
   });
 });
+
+describe("useHomeStore — rangs creator interleavés", () => {
+  it("insère un rang creator toutes les 5 rangées jeux", () => {
+    // 20 tags fournis → cappés à MAX_TAG_ROWS=15 par le store. 15 gameRows
+    // + 3 creators interleavés aux indices 5, 11, 17 → 18 rows total.
+    const tags = Array.from({ length: 20 }, (_, i) => ({
+      id: 100 + i,
+      name: `Tag${i}`,
+      slug: `tag-${i}`,
+      games_count: 50,
+    }));
+    const creators = [
+      { name: "Alice", slug: "alice" },
+      { name: "Bob", slug: "bob" },
+      { name: "Carol", slug: "carol" },
+    ];
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [], creators }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    expect(rows.length).toBe(18);
+    expect(rows[5]?.kind).toBe("creator");
+    expect(rows[11]?.kind).toBe("creator");
+    expect(rows[17]?.kind).toBe("creator");
+    // Les autres positions restent des rangs jeux (tag/genre/franchise).
+    for (const idx of [0, 1, 2, 3, 4, 6, 12]) {
+      expect(rows[idx]?.kind).not.toBe("creator");
+    }
+  });
+
+  it("n'insère pas de creator quand la liste est vide", () => {
+    const tags = Array.from({ length: 10 }, (_, i) => ({
+      id: 200 + i,
+      name: `T${i}`,
+      slug: `t-${i}`,
+      games_count: 50,
+    }));
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [], creators: [] }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    expect(rows.length).toBe(10);
+    expect(rows.every((r) => r.kind !== "creator")).toBe(true);
+  });
+
+  it("tolère un appel sans la prop creators (rétro-compat)", () => {
+    const tags = [{ id: 1, name: "X", slug: "x", games_count: 50 }];
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [] }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    expect(rows.length).toBe(1);
+    expect(rows[0]?.kind).not.toBe("creator");
+  });
+
+  it("ignore les creators sans slug", () => {
+    const tags = Array.from({ length: 10 }, (_, i) => ({
+      id: 300 + i,
+      name: `T${i}`,
+      slug: `t-${i}`,
+      games_count: 50,
+    }));
+    const creators = [{ name: "NoSlug" }, { name: "Eve", slug: "eve" }];
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [], creators }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    const creatorRows = rows.filter((r) => r.kind === "creator");
+    expect(creatorRows).toHaveLength(1);
+    expect(creatorRows[0]?.kind === "creator" && creatorRows[0].slug).toBe("eve");
+  });
+
+  it("s'arrête d'insérer quand on n'a plus de creators (gameRows continuent)", () => {
+    const tags = Array.from({ length: 15 }, (_, i) => ({
+      id: 400 + i,
+      name: `T${i}`,
+      slug: `t-${i}`,
+      games_count: 50,
+    }));
+    const creators = [{ name: "Alice", slug: "alice" }];
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [], creators }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    // 15 gameRows + 1 creator inséré en index 5 → 16 rows
+    expect(rows.length).toBe(16);
+    const creatorIdxs = rows.map((r, i) => (r.kind === "creator" ? i : -1)).filter((i) => i >= 0);
+    expect(creatorIdxs).toEqual([5]);
+  });
+
+  it("propage playlists_count en playlistsCount sur le rang creator", () => {
+    // 15 tags → 3 slots creators (positions 5, 11, 17), assez pour placer
+    // les 3 creators et vérifier la propagation de tous leurs counts.
+    const tags = Array.from({ length: 15 }, (_, i) => ({
+      id: 500 + i,
+      name: `T${i}`,
+      slug: `t-${i}`,
+      games_count: 50,
+    }));
+    const creators = [
+      { name: "Alice", slug: "alice", playlists_count: 42 },
+      { name: "Bob", slug: "bob", playlists_count: null },
+      { name: "Carol", slug: "carol" }, // pas de champ
+    ];
+    act(() => useHomeStore.getState().generate({ tags, genres: [], franchises: [], creators }));
+    const rows = useHomeStore.getState().rowOrder ?? [];
+    const creatorBySlug: Record<string, number | null> = {};
+    for (const row of rows) {
+      if (row.kind === "creator") creatorBySlug[row.slug] = row.playlistsCount;
+    }
+    expect(creatorBySlug).toEqual({ alice: 42, bob: null, carol: null });
+  });
+});

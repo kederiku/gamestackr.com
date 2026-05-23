@@ -26,7 +26,17 @@ import { shuffle } from "@/lib/shuffle";
 export type HomeRow =
   | { kind: "tag"; id: number; slug: string; title: string; key: string }
   | { kind: "genre"; id: number; slug: string; title: string; key: string }
-  | { kind: "franchise"; id: number; slug: string; title: string; key: string };
+  | { kind: "franchise"; id: number; slug: string; title: string; key: string }
+  | {
+      kind: "creator";
+      slug: string;
+      title: string;
+      key: string;
+      /** Nombre total de let's plays visibles du creator (annoté côté backend
+       *  via `?min_playlists=...`). Affiché dans le header du rang plutôt que
+       *  `playlists.length` (qui est cappé à `limit=15` du sample random). */
+      playlistsCount: number | null;
+    };
 
 interface NamedSlugged {
   id: number;
@@ -38,6 +48,20 @@ interface NamedSlugged {
    *  depuis le commit qui ajoute l'annotation sur l'action `list`. */
   games_count?: number;
 }
+
+interface CreatorSource {
+  name: string;
+  slug?: string;
+  /** Compteur de let's plays visibles annoté côté backend (cf.
+   *  `CreatorViewSet.get_queryset` action `list` annotation). `null` si
+   *  l'annotation manque côté payload — le rang fallback sur "—". */
+  playlists_count?: number | null;
+}
+
+/** Cadence d'insertion des rangs creator dans le flux éditorial : 1 toutes
+ *  les 5 rangées jeux (positions 5, 11, 17... dans la liste finale après
+ *  insertion). Trade-off lisibilité vs visibilité — ajustable. */
+const CREATOR_ROW_EVERY = 5;
 
 /** Seuil minimum de jeux pour qu'une row "Catégorie" soit générée.
  *  Sous ce seuil le carousel paraît squelettique (2-3 covers + beaucoup
@@ -65,6 +89,10 @@ interface HomeState {
     tags: NamedSlugged[];
     genres: NamedSlugged[];
     franchises: NamedSlugged[];
+    /** Creators éligibles (≥ 15 playlists visibles côté backend). Optionnel :
+     *  si absent ou vide, aucun rang creator n'est inséré dans la queue
+     *  (utile pour les tests qui ne s'intéressent qu'aux rangs jeux). */
+    creators?: CreatorSource[];
   }) => void;
   loadMore: () => void;
   reset: () => void;
@@ -89,7 +117,7 @@ function withSlugAndEnoughGames(items: NamedSlugged[]): Array<NamedSlugged & { s
 export const useHomeStore = create<HomeState>((set, get) => ({
   rowOrder: null,
   visibleCount: INITIAL_VISIBLE,
-  generate: ({ tags, genres, franchises }) => {
+  generate: ({ tags, genres, franchises, creators = [] }) => {
     // Échantillonne et shuffle chaque source séparément, puis mélange le
     // résultat final. Le row "Récents" reste toujours en 1er pour servir
     // d'ancrage éditorial à l'utilisateur.
@@ -137,7 +165,35 @@ export const useHomeStore = create<HomeState>((set, get) => ({
       seenTitles.add(key);
       dedupedRows.push(row);
     }
-    const rows: HomeRow[] = shuffle(dedupedRows);
+    const gameRows: HomeRow[] = shuffle(dedupedRows);
+
+    // Interleave : insère un rang creator toutes les `CREATOR_ROW_EVERY`
+    // positions. Creators shufflés pour casser l'ordre alpha de l'endpoint
+    // backend → variété éditoriale entre sessions. Si on a moins de creators
+    // que de slots → on insère ce qu'on peut, le reste de la queue est
+    // 100% gameRows. Filtre les creators sans slug (sécurité TS).
+    const creatorRows: HomeRow[] = shuffle(
+      creators.filter((c): c is CreatorSource & { slug: string } => Boolean(c.slug)),
+    ).map((c) => ({
+      kind: "creator",
+      slug: c.slug,
+      title: c.name,
+      key: `creator:${c.slug}`,
+      playlistsCount: c.playlists_count ?? null,
+    }));
+    const rows: HomeRow[] = [];
+    let creatorIdx = 0;
+    for (let i = 0; i < gameRows.length; i++) {
+      const gameRow = gameRows[i];
+      if (!gameRow) continue;
+      rows.push(gameRow);
+      const placed = i + 1;
+      if (placed % CREATOR_ROW_EVERY === 0 && creatorIdx < creatorRows.length) {
+        const creatorRow = creatorRows[creatorIdx];
+        if (creatorRow) rows.push(creatorRow);
+        creatorIdx++;
+      }
+    }
     set({ rowOrder: rows, visibleCount: INITIAL_VISIBLE });
   },
   loadMore: () => {

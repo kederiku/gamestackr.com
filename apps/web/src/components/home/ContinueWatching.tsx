@@ -156,7 +156,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
   const percent = Math.round(progressRatio * 100);
 
   // Gradient déterministe du chip creator depuis le slug — un même creator
-  // garde son gradient entre les sections (cohérent avec FeaturedCreators).
+  // garde son gradient entre les sections (cohérent avec CreatorRow).
   const creatorGradient = creatorSlug
     ? colorFromString(creatorSlug)
     : { from: "#a855f7", to: "#ec4899" };
