@@ -59,6 +59,8 @@ export const {
   usePlaylistsByCreatorInfinite,
   useCreatorGames,
   useCreator,
+  useEligibleCreators,
+  useCreatorRowPlaylists,
   usePlaylist,
   useGamesInfinite,
   useCompanyDevelopedGames,
