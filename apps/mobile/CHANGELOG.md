@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.4.0...mobile-v0.5.0) (2026-05-23)
+
+
+### Features
+
+* rich game metadata + Continue à regarder + design system unifié ([#27](https://github.com/kederiku/gamestackr.com/issues/27)) ([f01e212](https://github.com/kederiku/gamestackr.com/commit/f01e21247463970650d2da3e33ea3c5e8473d534))
+
 ## [0.4.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.3.0...mobile-v0.4.0) (2026-05-02)
 
 
