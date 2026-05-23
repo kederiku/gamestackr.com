@@ -11,18 +11,31 @@ interface GameCardProps {
   slug: string;
   name: string;
   assets?: Asset[];
+  /** Largeur de la carte en pts. Sert aussi de `targetWidth` pour l'image
+   *  → on demande la variante adaptée à la taille d'affichage réelle. */
   width?: number;
+  /** Nombre de lignes pour le titre. 1 = carousel (titre court tronqué),
+   *  2 = grille (titre long sur deux lignes). */
+  nameLines?: 1 | 2;
 }
 
-function GameCardComponent({ slug, name, assets, width = 140 }: GameCardProps) {
+function GameCardComponent({ slug, name, assets, width = 140, nameLines = 1 }: GameCardProps) {
   const router = useRouter();
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ouvrir ${name}`}
+      accessibilityHint="Affiche la fiche détaillée du jeu"
       onPress={() => {
         tapLight();
         router.push(`/games/${slug}`);
       }}
+      // Pressable retarde onPressIn de ~130ms par défaut quand le composant
+      // est dans un ScrollView/FlatList pour laisser la priorité au scroll
+      // gesture. On l'annule pour un feedback opacity immédiat (acceptable
+      // car le swipe horizontal du carousel reste capté par la FlatList parent).
+      unstable_pressDelay={0}
       style={{ width }}
       className="active:opacity-70"
     >
@@ -34,7 +47,7 @@ function GameCardComponent({ slug, name, assets, width = 140 }: GameCardProps) {
         targetWidth={width}
       />
       <View className="mt-2">
-        <Text numberOfLines={1} className="font-medium text-sm text-text">
+        <Text numberOfLines={nameLines} className="font-medium text-sm text-text">
           {name}
         </Text>
       </View>

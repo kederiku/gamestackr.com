@@ -1,4 +1,5 @@
 import pytest
+from streaming.models import Playlist, Video
 
 
 @pytest.mark.django_db
@@ -89,3 +90,97 @@ def test_unauthenticated_access_allowed(api_client, witcher_playlist):
     """Permissions = AllowAny — confirmé."""
     response = api_client.get("/v1/playlists/")
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_list_includes_videos_count_and_total_seconds(api_client, witcher_playlist):
+    """Le list expose les agrégats — frontend les utilise pour les totaux affichés."""
+    response = api_client.get("/v1/playlists/")
+    body = response.json()
+    playlist = body["results"][0]
+    assert playlist["videos_count"] == 2
+    # 1234 + 987 = 2221
+    assert playlist["videos_total_seconds"] == 2221
+
+
+@pytest.mark.django_db
+def test_videos_action_returns_paginated_videos(api_client, witcher_playlist):
+    """`/v1/playlists/{id}/videos/` retourne une page paginée des vidéos."""
+    response = api_client.get(f"/v1/playlists/{witcher_playlist.id}/videos/")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 2
+    titles = [v["title"] for v in body["results"]]
+    assert titles == ["Partie 1", "Partie 2"]
+
+
+@pytest.mark.django_db
+def test_videos_action_404_on_unknown_playlist(api_client):
+    response = api_client.get("/v1/playlists/99999/videos/")
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_videos_action_paginates_long_playlist(api_client, creator_alice, game_witcher):
+    """Une playlist de 25 vidéos doit retourner 20/page (PAGE_SIZE default DRF)."""
+    playlist = Playlist.objects.create(
+        name="Long playlist", creator=creator_alice, game=game_witcher
+    )
+    for i in range(25):
+        Video.objects.create(
+            playlist=playlist,
+            youtube_id=f"yt_{i:04d}",
+            duration_seconds=60,
+            title=f"Episode {i}",
+            order=i,
+        )
+    response = api_client.get(f"/v1/playlists/{playlist.id}/videos/")
+    body = response.json()
+    assert body["count"] == 25
+    assert len(body["results"]) == 20  # first page
+    assert body["next"] is not None
+
+
+@pytest.mark.django_db
+def test_playlists_ordering_by_game_name(api_client, creator_alice, game_witcher, game_hades):
+    """`?ordering=game__name` doit trier alpha par nom du jeu (Hades < Witcher)."""
+    Playlist.objects.create(name="W", creator=creator_alice, game=game_witcher)
+    Playlist.objects.create(name="H", creator=creator_alice, game=game_hades)
+
+    response = api_client.get("/v1/playlists/?ordering=game__name")
+    assert response.status_code == 200
+    names = [p["game"]["name"] for p in response.json()["results"]]
+    assert names == ["Hades", "The Witcher 3"]
+
+
+@pytest.mark.django_db
+def test_playlists_ordering_by_total_duration_desc(
+    api_client, creator_alice, game_witcher, game_hades
+):
+    """`?ordering=-total_duration_seconds` doit trier par durée cumulée
+    décroissante (s'appuie sur l'annotation Sum sur le queryset)."""
+    p_short = Playlist.objects.create(name="Short", creator=creator_alice, game=game_hades)
+    p_long = Playlist.objects.create(name="Long", creator=creator_alice, game=game_witcher)
+    Video.objects.create(playlist=p_short, youtube_id="s1", duration_seconds=600, title="S")
+    Video.objects.create(playlist=p_long, youtube_id="l1", duration_seconds=3600, title="L1")
+    Video.objects.create(playlist=p_long, youtube_id="l2", duration_seconds=1800, title="L2")
+
+    response = api_client.get("/v1/playlists/?ordering=-total_duration_seconds")
+    names = [p["name"] for p in response.json()["results"]]
+    assert names == ["Long", "Short"]
+
+
+@pytest.mark.django_db
+def test_playlists_filter_by_creator_and_game(
+    api_client, creator_alice, creator_bob, game_witcher, game_hades
+):
+    """Cumul ?creator=X&game=Y : on ne renvoie que les playlists matchant
+    les deux filtres."""
+    Playlist.objects.create(name="A-Wit", creator=creator_alice, game=game_witcher)
+    Playlist.objects.create(name="A-Had", creator=creator_alice, game=game_hades)
+    Playlist.objects.create(name="B-Wit", creator=creator_bob, game=game_witcher)
+
+    response = api_client.get(f"/v1/playlists/?creator={creator_alice.id}&game={game_witcher.id}")
+    body = response.json()
+    assert body["count"] == 1
+    assert body["results"][0]["name"] == "A-Wit"

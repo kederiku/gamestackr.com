@@ -1,8 +1,8 @@
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
-import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { AlertTriangle, ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMe } from "@/api/queries";
@@ -23,7 +23,7 @@ export default function ProfileScreen() {
   const status = useAuthStore((s) => s.status);
   const logout = useAuthStore((s) => s.logout);
   const toast = useToast();
-  const { data: user, isLoading } = useMe();
+  const { data: user, isLoading, isError, refetch } = useMe();
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = usePreferencesStore((s) => s.setHapticsEnabled);
   const colors = useColors();
@@ -32,6 +32,21 @@ export default function ProfileScreen() {
 
   const handleLogin = () => {
     router.push({ pathname: "/login", params: { next: "/(app)/(tabs)/profile" } });
+  };
+
+  const handleLogout = () => {
+    tapMedium();
+    Alert.alert("Se déconnecter", "Voulez-vous vraiment vous déconnecter ?", [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Se déconnecter",
+        style: "destructive",
+        onPress: () => {
+          void logout();
+          toast.show("Déconnecté", "success");
+        },
+      },
+    ]);
   };
 
   return (
@@ -57,7 +72,23 @@ export default function ProfileScreen() {
                 <Button label="Se connecter" onPress={handleLogin} />
               </View>
             </Animated.View>
-          ) : isLoading ? null : user ? (
+          ) : isLoading ? null : isError && !user ? (
+            <Animated.View
+              entering={FadeIn.duration(300)}
+              className="mt-8 items-center rounded-2xl border border-bg-divider bg-bg-elevated px-6 py-8"
+            >
+              <View className="mb-3 size-14 items-center justify-center rounded-full bg-bg-chip">
+                <AlertTriangle size={28} color={colors.textMuted} strokeWidth={1.8} />
+              </View>
+              <Text className="font-bold text-lg text-text">Impossible de charger le profil</Text>
+              <Text className="mt-1 text-center text-sm text-text-muted">
+                Vérifiez votre connexion et réessayez.
+              </Text>
+              <View className="mt-5 w-full">
+                <Button label="Réessayer" onPress={() => void refetch()} />
+              </View>
+            </Animated.View>
+          ) : user ? (
             <Animated.View entering={FadeIn.duration(400)} className="mt-8 items-center">
               <LinearGradient
                 colors={[...GRADIENT_COLORS]}
@@ -155,11 +186,7 @@ export default function ProfileScreen() {
                 testID="logout-button"
                 accessibilityRole="button"
                 accessibilityLabel="Se déconnecter"
-                onPress={() => {
-                  tapMedium();
-                  void logout();
-                  toast.show("Déconnecté", "success");
-                }}
+                onPress={handleLogout}
                 className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
               >
                 <LogOut size={18} color={colors.text} strokeWidth={2} />

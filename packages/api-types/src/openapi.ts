@@ -4,6 +4,56 @@
  */
 
 export interface paths {
+    "/v1/age-ratings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["age_ratings_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/age-ratings/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["age_ratings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/token/": {
         parameters: {
             query?: never;
@@ -115,6 +165,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/companies/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["companies_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["companies_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{slug}/developed-games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Jeux développés par ce studio (role=DEVELOPER), paginés. */
+        get: operations["companies_developed_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{slug}/games-decades/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Aggregations [{decade, role, count}] pour driver le groupage UI de la fiche studio (sections par décennie repliables). Une seule query GROUP BY — pas de fetch du contenu des jeux. */
+        get: operations["companies_games_decades_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{slug}/published-games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Jeux édités par ce studio (role=PUBLISHER), paginés. */
+        get: operations["companies_published_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/content-descriptors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["content_descriptors_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/content-descriptors/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["content_descriptors_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/countries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lookup par code ISO (PL, DE, ...) — code = clé métier publique. */
+        get: operations["countries_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/countries/{code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lookup par code ISO (PL, DE, ...) — code = clé métier publique. */
+        get: operations["countries_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/creators/": {
         parameters: {
             query?: never;
@@ -147,6 +382,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/creators/{slug}/games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste des jeux uniques couverts par le créateur.
+         *
+         *     Sert d'index local pour l'autocomplete de filtrage de la fiche
+         *     créateur côté front (cf. CreatorPlaylistsSection). Sorti à part de
+         *     la liste paginée des playlists pour ne pas dépendre de la
+         *     pagination — l'autocomplete doit voir tous les jeux dès le mount.
+         *     Trie alpha (collation par défaut MySQL/MariaDB suffit ici).
+         *     Filtré sur is_visible=True pour cohérence avec PlaylistViewSet.
+         */
+        get: operations["creators_games_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/franchises/": {
         parameters: {
             query?: never;
@@ -154,7 +415,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["franchises_list"];
         put?: never;
         post?: never;
@@ -171,7 +440,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["franchises_retrieve"];
         put?: never;
         post?: never;
@@ -231,6 +508,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/year-range/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Pose ETag/Last-Modified/Cache-Control sur list() et retrieve().
+         *
+         *     Sous-classes :
+         *     - `cache_max_age` (sec) : durée du cache "dur" navigateur.
+         *     - `cache_swr` (sec, optionnel) : stale-while-revalidate.
+         *     - `etag_include_query` (bool) : inclut la query string dans l'ETag (utile quand
+         *       les filtres modifient la liste — ex: /v1/games/?genre=12).
+         */
+        get: operations["games_year_range_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/genres/": {
         parameters: {
             query?: never;
@@ -238,7 +540,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["genres_list"];
         put?: never;
         post?: never;
@@ -255,7 +565,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["genres_retrieve"];
         put?: never;
         post?: never;
@@ -282,6 +600,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/watch-sessions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Sessions de visionnage de l'utilisateur courant.
+         *
+         *     Toutes les routes sont scopées à `request.user` — il n'y a pas d'accès
+         *     croisé inter-comptes. Le pattern :
+         *       - `GET /v1/me/watch-sessions/`           → list (filterable ?completed=, ?playlist=)
+         *       - `POST /v1/me/watch-sessions/`          → upsert (update_or_create par video)
+         *       - `DELETE /v1/me/watch-sessions/<id>/`   → supprime la session
+         *       - `POST /v1/me/watch-sessions/bulk/`     → batch upsert (migration localStorage)
+         *
+         *     L'upsert (POST) accepte `{video_id, progress_seconds}` et fait
+         *     `update_or_create` — pas besoin de PATCH séparé. Le client tape le même
+         *     endpoint à chaque flush du player. `completed` est recalculé serveur-side.
+         */
+        get: operations["me_watch_sessions_list"];
+        put?: never;
+        /** @description Upsert d'une session — `update_or_create` par (user, video). */
+        post: operations["me_watch_sessions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Sessions de visionnage de l'utilisateur courant.
+         *
+         *     Toutes les routes sont scopées à `request.user` — il n'y a pas d'accès
+         *     croisé inter-comptes. Le pattern :
+         *       - `GET /v1/me/watch-sessions/`           → list (filterable ?completed=, ?playlist=)
+         *       - `POST /v1/me/watch-sessions/`          → upsert (update_or_create par video)
+         *       - `DELETE /v1/me/watch-sessions/<id>/`   → supprime la session
+         *       - `POST /v1/me/watch-sessions/bulk/`     → batch upsert (migration localStorage)
+         *
+         *     L'upsert (POST) accepte `{video_id, progress_seconds}` et fait
+         *     `update_or_create` — pas besoin de PATCH séparé. Le client tape le même
+         *     endpoint à chaque flush du player. `completed` est recalculé serveur-side.
+         */
+        delete: operations["me_watch_sessions_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/{id}/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reset explicite d'une session : `progress_seconds=0` et `completed=False`. Permet à l'user de relancer une vidéo depuis le début (UI : option « Recommencer du début » du menu kebab d'une card « Continue à regarder »). Diffère d'un POST upsert avec `progress=0` qui PRÉSERVE l'existant — ici l'intention est de purger explicitement. */
+        post: operations["me_watch_sessions_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Upsert en lot — utilisé au login pour migrer l'historique localStorage du visiteur anonyme dans le compte qui vient de se connecter. */
+        post: operations["me_watch_sessions_bulk_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/clear/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Supprime TOUTES les sessions de visionnage de l'utilisateur courant. Idempotent (clear sur un compte vide → 204). Utilisé par le bouton « Effacer tout l'historique » de la page `/profile/history`. Pas de soft-delete : c'est une purge définitive — l'user est censé confirmer côté UI. */
+        delete: operations["me_watch_sessions_clear_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/watch-sessions/continue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sessions « Continue à regarder » de l'user, dédoublonnées par playlist : pour chaque série où l'user a au moins une vidéo non terminée, on retourne UNIQUEMENT celle avec l'épisode le plus élevé (max `video.order`). L'ordre du résultat suit le `updated_at` de la session retenue (les playlists récemment touchées en tête). Cap à 10 playlists — au-delà l'UI doit pousser vers une page d'historique complet. */
+        get: operations["me_watch_sessions_continue_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platforms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["platforms_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platforms/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
+        get: operations["platforms_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/playlists/": {
         parameters: {
             query?: never;
@@ -289,6 +786,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Playlists endpoint.
+         *
+         *     Le payload inclut le tableau `videos` complet (preserve la compat front qui
+         *     affiche tout l'accordion en list). Pour les playlists ultra-longues (>200
+         *     épisodes), le frontend devrait basculer vers l'action paginée `videos` ;
+         *     `videos_count` et `videos_total_seconds` sont exposés pour afficher les
+         *     totaux corrects sans parcourir l'array.
+         */
         get: operations["playlists_list"];
         put?: never;
         post?: never;
@@ -305,7 +811,111 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @description Playlists endpoint.
+         *
+         *     Le payload inclut le tableau `videos` complet (preserve la compat front qui
+         *     affiche tout l'accordion en list). Pour les playlists ultra-longues (>200
+         *     épisodes), le frontend devrait basculer vers l'action paginée `videos` ;
+         *     `videos_count` et `videos_total_seconds` sont exposés pour afficher les
+         *     totaux corrects sans parcourir l'array.
+         */
         get: operations["playlists_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/playlists/{id}/videos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste paginée des vidéos d'une playlist.
+         *
+         *     Permet aux clients de consommer une playlist longue (200+ épisodes)
+         *     sans charger toute la liste d'un coup. Utilise la pagination par défaut
+         *     de DRF (PageNumberPagination, PAGE_SIZE=20).
+         *
+         *     Cascade visibilité : on filtre par `playlist__is_visible=True` pour
+         *     garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
+         *     client pourrait deviner l'id playlist et consulter ses vidéos).
+         */
+        get: operations["playlists_videos_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/region-groups/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste des groupes de distribution (eu, dach, benelux, ...).
+         *
+         *     Lookup par slug. Permet au frontend de construire un sélecteur 'rapide'
+         *     pour le filtre browse ou pour apply-as-preset dans une UI d'admin custom.
+         */
+        get: operations["region_groups_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/region-groups/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Liste des groupes de distribution (eu, dach, benelux, ...).
+         *
+         *     Lookup par slug. Permet au frontend de construire un sélecteur 'rapide'
+         *     pour le filtre browse ou pour apply-as-preset dans une UI d'admin custom.
+         */
+        get: operations["region_groups_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/releases/by-barcode/{barcode}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description GET /v1/releases/by-barcode/{barcode}/ — résolution scan EAN/UPC.
+         *
+         *     Cas d'usage mobile : l'app scanne un code-barre physique et reçoit
+         *     directement la release + le jeu pour navigation immédiate. 404 si inconnu.
+         *
+         *     Cache : 60s (les releases changent rarement après seed/import).
+         */
+        get: operations["releases_by_barcode_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -321,7 +931,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["tags_list"];
         put?: never;
         post?: never;
@@ -338,7 +956,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Genres / franchises / tags : peu de churn, cache long, page size large. */
+        /**
+         * @description Genres / franchises / tags / companies / platforms / ratings / descriptors :
+         *     peu de churn, cache long, page size large.
+         *
+         *     Sous-classes peuvent définir `detail_serializer_class` pour exposer une
+         *     forme enrichie sur l'action retrieve (description + games_count) — sert les
+         *     pages hub `/<taxonomy>/<slug>` côté web. La list reste minimaliste pour
+         *     économiser le payload sur les autocompletes / chips.
+         */
         get: operations["tags_retrieve"];
         put?: never;
         post?: never;
@@ -352,20 +978,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AgeRating: {
+            readonly id: number;
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
+            code: string;
+            label: string;
+            slug?: string;
+            readonly image: string | null;
+        };
+        /**
+         * @description Forme detail pour la page hub `/age-ratings/<slug>` : ajoute description
+         *     + games_count par rapport à la list. Cf. pattern Genre/Franchise/etc.
+         */
+        AgeRatingDetail: {
+            readonly id: number;
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
+            code: string;
+            label: string;
+            slug?: string;
+            description?: string;
+            readonly image: string | null;
+            readonly games_count: number;
+        };
+        /**
+         * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
+         *
+         *     On lit la liste des largeurs disponibles dans le champ `variants_available`
+         *     (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+         *     storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+         *     HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+         *     = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+         *     additionnelle (le champ est sur la table déjà SELECTed).
+         *
+         *     URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
+         *     `image` — un client mobile a besoin de l'origine, et un client web
+         *     cross-origin pareil (api.* vs gamestackr.*).
+         *
+         *     Mutualise le comportement entre AssetSerializer et ReleaseAssetSerializer.
+         */
         Asset: {
             readonly id: number;
-            type: components["schemas"]["TypeEnum"];
+            type: components["schemas"]["AssetTypeEnum"];
             /** Format: uri */
             image: string;
-            /**
-             * @description Variantes structurées par format puis par largeur :
-             *     `{"avif": {"320": url, "640": url, ...}, "webp": {...}}`.
-             *
-             *     On déduit la liste depuis `obj.width` plutôt que via `storage.exists()`
-             *     pour éviter N appels filesystem par asset (N+1 sur les listes paginées) :
-             *     la règle est cohérente avec `image_processing.generate_variants`
-             *     (no-upscale = variante créée ssi width_cible < width_originale).
-             */
             readonly variants: {
                 [key: string]: {
                     [key: string]: string;
@@ -379,6 +1034,200 @@ export interface components {
             alt_text?: string;
             order?: number;
         };
+        /**
+         * @description * `HERO` - Hero
+         *     * `LIBRARY` - Library
+         *     * `ICON` - Icon
+         *     * `SCREENSHOT` - Screenshot
+         *     * `BANNER` - Banner
+         *     * `KEY_ART` - Key art
+         *     * `LOGO` - Logo
+         * @enum {string}
+         */
+        AssetTypeEnum: "HERO" | "LIBRARY" | "ICON" | "SCREENSHOT" | "BANNER" | "KEY_ART" | "LOGO";
+        /** @enum {unknown} */
+        BlankEnum: "";
+        /**
+         * @description * `MAIN_GAME` - Main game
+         *     * `DLC` - DLC
+         *     * `EXPANSION` - Expansion
+         *     * `REMAKE` - Remake
+         *     * `COLLECTION` - Collection
+         * @enum {string}
+         */
+        CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
+        /**
+         * @description Forme liste — minimaliste + signal status + meta pour pages d'index.
+         *
+         *     `games_count`, `country`, `founded_year` exposés en plus pour permettre
+         *     à la page /studios de rendre des cards riches (logo + flag pays + année
+         *     de fondation + nb de jeux) sans devoir refetch chaque studio en N+1.
+         *     Toujours fin niveau payload : ~6 fields scalaires + 1 sous-objet pays
+         *     (4 champs). Annotation `games_count` côté viewset (cf. `_TaxonomyViewSet
+         *     .get_queryset`). Lecture seule — ce serializer ne sert que la list.
+         */
+        Company: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly logo_url: string | null;
+            readonly country: components["schemas"]["CountryMini"] | null;
+            founded_year?: number | null;
+            readonly games_count: number;
+        };
+        /**
+         * @description Forme complète pour la fiche studio : country, dates, statut, parent +
+         *     children, timeline d'events, anciens noms, liens externes, et 3 compteurs
+         *     annotés (total / dev / pub) calculés dans CompanyViewSet.get_queryset.
+         */
+        CompanyDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            description?: string;
+            readonly logo_url: string | null;
+            readonly country: components["schemas"]["CountryMini"] | null;
+            founded_year?: number | null;
+            closed_year?: number | null;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly parent: components["schemas"]["CompanyMini"] | null;
+            parent_relation?: components["schemas"]["ParentRelationEnum"] | components["schemas"]["BlankEnum"];
+            readonly children: components["schemas"]["CompanyMini"][];
+            readonly events: components["schemas"]["CompanyEvent"][];
+            readonly name_history: components["schemas"]["CompanyNameHistory"][];
+            readonly logo_history: components["schemas"]["CompanyLogoHistory"][];
+            readonly external_links: components["schemas"]["CompanyExternalLink"][];
+            readonly games_count: number;
+            readonly developed_count: number;
+            readonly published_count: number;
+        };
+        /**
+         * @description Événement éditorial de la timeline. `related_company` nested en
+         *     CompanyMini quand non-null (cf. ACQUIRED → l'acquéreur).
+         *     `logo_history` nested quand kind=LOGO_CHANGED → rend un thumbnail
+         *     dans la frise verticale côté front.
+         */
+        CompanyEvent: {
+            readonly id: number;
+            year: number;
+            month?: number | null;
+            kind: components["schemas"]["CompanyEventKindEnum"];
+            title: string;
+            description?: string;
+            readonly related_company: components["schemas"]["CompanyMini"] | null;
+            readonly logo_history: components["schemas"]["CompanyLogoHistory"] | null;
+        };
+        /**
+         * @description * `FOUNDED` - Fondation
+         *     * `CLOSED` - Fermeture
+         *     * `ACQUIRED` - Acquisition
+         *     * `MERGED` - Fusion
+         *     * `RENAMED` - Renommage
+         *     * `LOGO_CHANGED` - Logo changé
+         *     * `RESTRUCTURED` - Restructuration
+         *     * `IPO` - Introduction en bourse
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        CompanyEventKindEnum: "FOUNDED" | "CLOSED" | "ACQUIRED" | "MERGED" | "RENAMED" | "LOGO_CHANGED" | "RESTRUCTURED" | "IPO" | "OTHER";
+        CompanyExternalLink: {
+            readonly id: number;
+            kind: components["schemas"]["CompanyExternalLinkKindEnum"];
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description * `WIKIPEDIA` - Wikipédia
+         *     * `MOBYGAMES` - MobyGames
+         *     * `OFFICIAL` - Site officiel
+         *     * `TWITTER` - Twitter / X
+         *     * `BLUESKY` - Bluesky
+         *     * `LINKEDIN` - LinkedIn
+         *     * `YOUTUBE` - YouTube
+         *     * `IGDB` - IGDB
+         *     * `GIANTBOMB` - Giant Bomb
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        CompanyExternalLinkKindEnum: "WIKIPEDIA" | "MOBYGAMES" | "OFFICIAL" | "TWITTER" | "BLUESKY" | "LINKEDIN" | "YOUTUBE" | "IGDB" | "GIANTBOMB" | "OTHER";
+        CompanyGamesDecade: {
+            decade: number;
+            role: string;
+            count: number;
+        };
+        /**
+         * @description Version historique du logo d'un studio. Expose image_url en absolu
+         *     (cf. pattern logo_url / flag_url). Utilisé dans CompanyDetail
+         *     (`logo_history` array) ET dans CompanyEvent (`logo_history` nested)
+         *     pour le rendu visuel dans la timeline.
+         */
+        CompanyLogoHistory: {
+            readonly id: number;
+            readonly image_url: string | null;
+            valid_from_year?: number | null;
+            valid_to_year?: number | null;
+            comment?: string;
+        };
+        /**
+         * @description Forme compacte (sans description / sans events) pour les imbrications :
+         *     parent, children, related_company dans events. Inclut logo_url + status
+         *     pour rendre les cards parent/children riches au front.
+         */
+        CompanyMini: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            status?: components["schemas"]["Status14bEnum"];
+            readonly logo_url: string | null;
+        };
+        CompanyNameHistory: {
+            readonly id: number;
+            name: string;
+            slug: string;
+            valid_from_year?: number | null;
+            valid_to_year?: number | null;
+            comment?: string;
+        };
+        ContentDescriptor: {
+            readonly id: number;
+            readonly organization: components["schemas"]["RatingOrganizationMini"];
+            code: string;
+            label: string;
+            slug?: string;
+            description?: string;
+            readonly image: string | null;
+        };
+        Country: {
+            /** @description ISO 3166-1 alpha-2 (PL, DE...) */
+            code: string;
+            name: string;
+            slug?: string;
+            macro_region: components["schemas"]["MacroRegionEnum"];
+            readonly flag: string | null;
+        };
+        /**
+         * @description Forme compacte de Country pour les imbrications (CompanyDetail).
+         *
+         *     Inclut le flag_url construit en absolu (cohérent avec CountrySerializer
+         *     parent), mais omet `macro_region` qui n'est pas utile dans le hero studio.
+         */
+        CountryMini: {
+            /** @description ISO 3166-1 alpha-2 (PL, DE...) */
+            code: string;
+            name: string;
+            slug?: string;
+            readonly flag_url: string | null;
+        };
+        /**
+         * @description Forme principale d'un creator.
+         *
+         *     Quand le viewset annote les stats (action `retrieve`), les 4 champs
+         *     `playlists_count`, `videos_count`, `total_duration_seconds` et
+         *     `unique_games_count` sont exposés. Sur les autres actions (nested dans
+         *     PlaylistSerializer, list), ils sont `null` — le frontend doit fallback
+         *     proprement (ex: cacher la meta line).
+         */
         Creator: {
             readonly id: number;
             name: string;
@@ -387,32 +1236,290 @@ export interface components {
             channel_url: string;
             /** Format: uri */
             avatar_url?: string;
+            readonly playlists_count: number | null;
+            readonly videos_count: number | null;
+            readonly total_duration_seconds: number | null;
+            readonly unique_games_count: number | null;
         };
+        /**
+         * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
+         *
+         *     `first_release_year` / `last_release_year` annotés côté viewset (Min/Max
+         *     sur `games__first_release_year`) pour permettre à /franchises de rendre
+         *     une frise « 1987 → 2024 » par franchise sans refetch en N+1. Null si
+         *     aucun jeu n'a d'année renseignée.
+         */
         Franchise: {
             readonly id: number;
             name: string;
             slug?: string;
-            description?: string;
+            readonly games_count: number;
+            readonly first_release_year: number | null;
+            readonly last_release_year: number | null;
         };
-        Game: {
+        FranchiseDetail: {
             readonly id: number;
             name: string;
             slug?: string;
             description?: string;
+            readonly games_count: number;
+            readonly first_release_year: number | null;
+            readonly last_release_year: number | null;
+        };
+        /**
+         * @description Forme allégée pour /v1/games/ (browse / cartes).
+         *
+         *     On garde les genres complets (le frontend en a besoin pour les chips) et on
+         *     aplatit les plateformes en abréviations pour économiser le payload.
+         */
+        Game: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            category?: components["schemas"]["CategoryEnum"];
+            status?: components["schemas"]["Status359Enum"];
+            first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
-            readonly franchises: components["schemas"]["Franchise"][];
-            readonly tags: components["schemas"]["Tag"][];
             readonly assets: components["schemas"]["Asset"][];
+            readonly platforms: string[];
+            readonly primary_age_rating: {
+                label: string;
+                /** Format: uri */
+                image: string | null;
+            } | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
-        Genre: {
+        GameAgeRatingNested: {
+            readonly age_rating: components["schemas"]["AgeRating"];
+            readonly descriptors: components["schemas"]["ContentDescriptor"][];
+        };
+        /**
+         * @description Forme compacte pour la liste `alternative_names` du GameDetailSerializer.
+         *
+         *     Utilisée par le frontend pour afficher le sous-titre H1 « aka <original> »
+         *     et la section « À propos » qui liste tous les noms typés (localisés, alias,
+         *     romanisations…).
+         */
+        GameAlternativeName: {
+            name: string;
+            kind: components["schemas"]["GameAlternativeNameKindEnum"];
+            language?: string;
+            /** @description Note libre, ex: « Sortie japonaise originale », « Acronyme communautaire » */
+            comment?: string;
+        };
+        /**
+         * @description * `ORIGINAL` - Nom original
+         *     * `LOCALIZED` - Nom localisé
+         *     * `ROMANIZATION` - Romanisation
+         *     * `ALIAS` - Acronyme / Alias
+         *     * `HISTORICAL` - Ancien titre
+         *     * `OTHER` - Nom alternatif
+         * @enum {string}
+         */
+        GameAlternativeNameKindEnum: "ORIGINAL" | "LOCALIZED" | "ROMANIZATION" | "ALIAS" | "HISTORICAL" | "OTHER";
+        /** @description Imbrication Company+rôle pour la fiche Game (detail). */
+        GameCompanyNested: {
+            role: components["schemas"]["RoleEnum"];
+            readonly company: components["schemas"]["CompanyMini"];
+        };
+        /** @description Forme complète pour /v1/games/{slug}/. */
+        GameDetail: {
             readonly id: number;
             name: string;
             slug?: string;
             description?: string;
+            category?: components["schemas"]["CategoryEnum"];
+            status?: components["schemas"]["Status359Enum"];
+            first_release_year?: number | null;
+            readonly genres: components["schemas"]["Genre"][];
+            readonly franchises: components["schemas"]["Franchise"][];
+            readonly tags: components["schemas"]["Tag"][];
+            readonly assets: components["schemas"]["Asset"][];
+            readonly companies: components["schemas"]["GameCompanyNested"][];
+            readonly releases: components["schemas"]["GameReleaseNested"][];
+            readonly age_ratings: components["schemas"]["GameAgeRatingNested"][];
+            readonly parent_game: components["schemas"]["GameMini"];
+            readonly children: components["schemas"]["GameMini"][];
+            readonly included_games: components["schemas"]["GameMini"][];
+            readonly part_of_collections: components["schemas"]["GameMini"][];
+            readonly alternative_names: components["schemas"]["GameAlternativeName"][];
+            readonly external_links: components["schemas"]["GameExternalLink"][];
+            readonly playlists_count: number;
+            readonly total_playlists_duration_seconds: number | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description Lien externe d'un jeu (Steam, Epic, Wikipedia, IGDB...). Optionnel —
+         *     un jeu peut avoir 0 ou plusieurs liens. Le frontend liste ces liens dans
+         *     la sidebar méta de la fiche jeu avec une icône par `kind`.
+         */
+        GameExternalLink: {
+            readonly id: number;
+            kind: components["schemas"]["GameExternalLinkKindEnum"];
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description * `STEAM` - Steam
+         *     * `EPIC` - Epic Games Store
+         *     * `GOG` - GOG
+         *     * `NINTENDO` - Nintendo eShop
+         *     * `PLAYSTATION` - PlayStation Store
+         *     * `XBOX` - Xbox / Microsoft Store
+         *     * `WIKIPEDIA` - Wikipédia
+         *     * `IGDB` - IGDB
+         *     * `OFFICIAL` - Site officiel
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        GameExternalLinkKindEnum: "STEAM" | "EPIC" | "GOG" | "NINTENDO" | "PLAYSTATION" | "XBOX" | "WIKIPEDIA" | "IGDB" | "OFFICIAL" | "OTHER";
+        /**
+         * @description Forme compacte pour parent_game / children / included_games /
+         *     part_of_collections.
+         *
+         *     Expose `assets` pour permettre aux clients de rendre une `<GameCardGrid>`
+         *     (image + nom) dans les sections "Jeux inclus" / "Aussi disponible dans"
+         *     sans round-trip supplémentaire. On laisse l'AssetSerializer renvoyer
+         *     tous les types (LIBRARY, HERO, LOGO…) : le composant frontend choisit
+         *     selon son contexte (`GameCardGrid` portrait → LIBRARY, hero détail →
+         *     HERO). Le prefetch sur les querysets retrieve évite le N+1.
+         */
+        GameMini: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            category?: components["schemas"]["CategoryEnum"];
+            readonly assets: components["schemas"]["Asset"][];
+        };
+        /**
+         * @description Forme imbriquée d'une GameRelease pour la fiche detail.
+         *
+         *     Le champ `countries` retourne juste les codes ISO (ex: ["DE", "AT", "CH"])
+         *     pour économiser le payload — le frontend résout vers l'objet Country complet
+         *     (drapeau, nom) via `useCountries()` qui cache /v1/countries/.
+         *
+         *     `matching_group` retourne le RegionGroup dont l'ensemble de countries
+         *     correspond exactement à celui de la release (matching O(1) par countries_hash).
+         *     Si présent ET avec un flag, le frontend affiche ce flag groupé au lieu des
+         *     drapeaux pays individuels.
+         */
+        GameReleaseNested: {
+            readonly id: number;
+            readonly platform: components["schemas"]["PlatformMini"];
+            /** @description True = sortie mondiale. Mutuellement exclusif avec `countries`. */
+            is_worldwide?: boolean;
+            readonly countries: string[];
+            readonly matching_group: components["schemas"]["RegionGroupMini"] | null;
+            /** @description Édition spécifique (Deluxe, Collector, ...). Vide = édition standard. */
+            edition?: string;
+            /** Format: date */
+            release_date?: string | null;
+            status?: components["schemas"]["GameReleaseNestedStatusEnum"];
+            /** @description EAN-13 / UPC-A / JAN. Unique globalement quand renseigné. */
+            barcode?: string | null;
+            readonly covers: components["schemas"]["ReleaseAsset"][];
+        };
+        /**
+         * @description * `RELEASED` - Released
+         *     * `EARLY_ACCESS` - Early access
+         *     * `TBA` - To be announced
+         *     * `CANCELLED` - Cancelled
+         * @enum {string}
+         */
+        GameReleaseNestedStatusEnum: "RELEASED" | "EARLY_ACCESS" | "TBA" | "CANCELLED";
+        GameYearRange: {
+            min: number | null;
+            max: number | null;
+        };
+        Genre: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            readonly games_count: number;
+        };
+        GenreDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            description?: string;
+            readonly games_count: number;
+        };
+        /**
+         * @description * `EUROPE` - Europe
+         *     * `NORTH_AMERICA` - Amérique du Nord
+         *     * `SOUTH_AMERICA` - Amérique du Sud
+         *     * `ASIA` - Asie
+         *     * `OCEANIA` - Océanie
+         *     * `AFRICA` - Afrique
+         *     * `MIDDLE_EAST` - Moyen-Orient
+         * @enum {string}
+         */
+        MacroRegionEnum: "EUROPE" | "NORTH_AMERICA" | "SOUTH_AMERICA" | "ASIA" | "OCEANIA" | "AFRICA" | "MIDDLE_EAST";
+        PaginatedAgeRatingList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AgeRating"][];
+        };
+        PaginatedCompanyList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Company"][];
+        };
+        PaginatedContentDescriptorList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ContentDescriptor"][];
+        };
+        PaginatedCountryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Country"][];
         };
         PaginatedCreatorList: {
             /** @example 123 */
@@ -445,14 +1552,16 @@ export interface components {
             results: components["schemas"]["Franchise"][];
         };
         PaginatedGameList: {
+            /** @example 123 */
+            count: number;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?cursor=cD00ODY%3D"
+             * @example http://api.example.org/accounts/?page=4
              */
             next?: string | null;
             /**
              * Format: uri
-             * @example http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+             * @example http://api.example.org/accounts/?page=2
              */
             previous?: string | null;
             results: components["schemas"]["Game"][];
@@ -472,6 +1581,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Genre"][];
         };
+        PaginatedPlatformList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Platform"][];
+        };
         PaginatedPlaylistList: {
             /** @example 123 */
             count: number;
@@ -486,6 +1610,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Playlist"][];
+        };
+        PaginatedRegionGroupList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["RegionGroup"][];
         };
         PaginatedTagList: {
             /** @example 123 */
@@ -502,22 +1641,183 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Tag"][];
         };
+        PaginatedWatchSessionList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["WatchSession"][];
+        };
+        /**
+         * @description * `OWNED_BY` - Propriété de
+         *     * `SUBSIDIARY_OF` - Filiale de
+         *     * `ACQUIRED_BY` - Racheté par
+         *     * `DIVISION_OF` - Division de
+         *     * `PUBLISHED_BY` - Édité par
+         * @enum {string}
+         */
+        ParentRelationEnum: "OWNED_BY" | "SUBSIDIARY_OF" | "ACQUIRED_BY" | "DIVISION_OF" | "PUBLISHED_BY";
+        Platform: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            abbreviation?: string;
+            readonly manufacturer: components["schemas"]["CompanyMini"];
+            release_year?: number | null;
+        };
+        /** @description Detail pour la page hub `/platforms/<slug>` : ajoute le compteur. */
+        PlatformDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            abbreviation?: string;
+            readonly manufacturer: components["schemas"]["CompanyMini"];
+            release_year?: number | null;
+            readonly games_count: number;
+        };
+        PlatformMini: {
+            readonly id: number;
+            name: string;
+            slug?: string;
+            abbreviation?: string;
+        };
+        /**
+         * @description Forme principale d'une playlist.
+         *
+         *     `videos_count` et `videos_total_seconds` exposent les agrégats à partir
+         *     des vidéos déjà prefetchées (zéro query supplémentaire). Le frontend doit
+         *     privilégier ces champs aux calculs depuis l'array `videos` — pour qu'à
+         *     terme on puisse paginer/tronquer `videos` sans casser les totaux affichés.
+         */
         Playlist: {
             readonly id: number;
             name: string;
             readonly creator: components["schemas"]["Creator"];
             readonly game: components["schemas"]["Game"];
             readonly videos: components["schemas"]["Video"][];
+            readonly videos_count: number;
+            readonly videos_total_seconds: number;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description Forme compacte de l'organisme (PEGI, ESRB...) imbriquée dans
+         *     AgeRating / ContentDescriptor. Le frontend lit `r.organization.code`
+         *     pour les badges courts et `.name` pour les tooltips.
+         */
+        RatingOrganizationMini: {
+            readonly id: number;
+            /** @description Identifiant court de l'organisme (PEGI, ESRB, USK, CERO, ACB...) */
+            code: string;
+            name: string;
+            slug?: string;
+        };
+        RegionGroup: {
+            slug: string;
+            name: string;
+            readonly flag: string | null;
+            readonly countries: string[];
+        };
+        /**
+         * @description Forme compacte pour l'imbrication `matching_group` dans GameReleaseNested.
+         *     Pas de countries (le frontend les a déjà via `release.countries`).
+         */
+        RegionGroupMini: {
+            slug: string;
+            name: string;
+            readonly flag: string | null;
+        };
+        /**
+         * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
+         *
+         *     On lit la liste des largeurs disponibles dans le champ `variants_available`
+         *     (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+         *     storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+         *     HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+         *     = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+         *     additionnelle (le champ est sur la table déjà SELECTed).
+         *
+         *     URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
+         *     `image` — un client mobile a besoin de l'origine, et un client web
+         *     cross-origin pareil (api.* vs gamestackr.*).
+         *
+         *     Mutualise le comportement entre AssetSerializer et ReleaseAssetSerializer.
+         */
+        ReleaseAsset: {
+            readonly id: number;
+            type: components["schemas"]["ReleaseAssetTypeEnum"];
+            /** Format: uri */
+            image: string;
+            readonly variants: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Format: int64 */
+            width?: number;
+            /** Format: int64 */
+            height?: number;
+            blurhash?: string;
+            alt_text?: string;
+            order?: number;
+        };
+        /**
+         * @description * `COVER_FRONT` - Cover front
+         *     * `COVER_BACK` - Cover back
+         *     * `COVER_SLIPCASE` - Cover slipcase
+         *     * `COVER_DISC` - Cover disc
+         * @enum {string}
+         */
+        ReleaseAssetTypeEnum: "COVER_FRONT" | "COVER_BACK" | "COVER_SLIPCASE" | "COVER_DISC";
+        /**
+         * @description * `DEVELOPER` - Developer
+         *     * `PUBLISHER` - Publisher
+         *     * `PORTER` - Porter
+         *     * `SUPPORTER` - Supporter
+         * @enum {string}
+         */
+        RoleEnum: "DEVELOPER" | "PUBLISHER" | "PORTER" | "SUPPORTER";
+        /**
+         * @description * `ACTIVE` - Actif
+         *     * `CLOSED` - Fermé
+         *     * `ACQUIRED` - Acquis
+         *     * `MERGED` - Fusionné
+         *     * `DEFUNCT` - Disparu
+         * @enum {string}
+         */
+        Status14bEnum: "ACTIVE" | "CLOSED" | "ACQUIRED" | "MERGED" | "DEFUNCT";
+        /**
+         * @description * `RELEASED` - Released
+         *     * `EARLY_ACCESS` - Early access
+         *     * `BETA` - Beta
+         *     * `ALPHA` - Alpha
+         *     * `CANCELLED` - Cancelled
+         *     * `RUMORED` - Rumored
+         * @enum {string}
+         */
+        Status359Enum: "RELEASED" | "EARLY_ACCESS" | "BETA" | "ALPHA" | "CANCELLED" | "RUMORED";
         Tag: {
             readonly id: number;
             name: string;
             slug?: string;
+            readonly games_count: number;
+        };
+        TagDetail: {
+            readonly id: number;
+            name: string;
+            slug?: string;
             description?: string;
+            readonly games_count: number;
         };
         TokenObtainPair: {
             readonly access: string;
@@ -537,17 +1837,6 @@ export interface components {
         TokenVerifyRequest: {
             token: string;
         };
-        /**
-         * @description * `HERO` - Hero
-         *     * `LIBRARY` - Library
-         *     * `ICON` - Icon
-         *     * `SCREENSHOT` - Screenshot
-         *     * `BANNER` - Banner
-         *     * `KEY_ART` - Key art
-         *     * `LOGO` - Logo
-         * @enum {string}
-         */
-        TypeEnum: "HERO" | "LIBRARY" | "ICON" | "SCREENSHOT" | "BANNER" | "KEY_ART" | "LOGO";
         User: {
             readonly id: number;
             /**
@@ -589,6 +1878,65 @@ export interface components {
             thumbnail_url?: string;
             order?: number;
         };
+        /**
+         * @description Serializer principal — exposition d'une session enrichie.
+         *
+         *     On aplatit ici tout ce dont le client a besoin pour rendre la card
+         *     « Continue à regarder » sans re-fetcher (titre vidéo, thumbnail, créateur,
+         *     jeu, numéro d'épisode). C'est volontairement aligné avec le shape
+         *     `ContinueWatchingEntry` côté front, pour que le hook `useContinueWatching`
+         *     puisse swap localStorage ↔ API en gardant la même surface.
+         *     À l'écriture, on accepte uniquement `video_id` + `progress_seconds` —
+         *     `completed` est dérivé côté serveur (cf. `WatchSession.recompute_completed`).
+         */
+        WatchSession: {
+            readonly id: number;
+            readonly video_pk: number;
+            readonly youtube_id: string;
+            readonly playlist_id: number;
+            readonly video_title: string;
+            readonly video_thumbnail: string;
+            readonly duration_seconds: number;
+            readonly ep_num: number;
+            readonly total_episodes: number;
+            readonly game_slug: string;
+            readonly game_name: string;
+            readonly creator_name: string;
+            readonly creator_slug: string;
+            readonly creator_avatar_url: string;
+            /** Format: double */
+            progress_seconds: number;
+            readonly completed: boolean;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description Item du payload `bulk` — upload localStorage anonyme au login.
+         *
+         *     Pas d'unicité validée ici : c'est `update_or_create` côté view qui dédoublonne
+         *     par (user, video). On accepte juste `video_id` + `progress_seconds`.
+         */
+        WatchSessionBulkItemRequest: {
+            video_id: number;
+            /** Format: double */
+            progress_seconds: number;
+        };
+        /**
+         * @description Serializer principal — exposition d'une session enrichie.
+         *
+         *     On aplatit ici tout ce dont le client a besoin pour rendre la card
+         *     « Continue à regarder » sans re-fetcher (titre vidéo, thumbnail, créateur,
+         *     jeu, numéro d'épisode). C'est volontairement aligné avec le shape
+         *     `ContinueWatchingEntry` côté front, pour que le hook `useContinueWatching`
+         *     puisse swap localStorage ↔ API en gardant la même surface.
+         *     À l'écriture, on accepte uniquement `video_id` + `progress_seconds` —
+         *     `completed` est dérivé côté serveur (cf. `WatchSession.recompute_completed`).
+         */
+        WatchSessionRequest: {
+            video_id: number;
+            /** Format: double */
+            progress_seconds: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -598,6 +1946,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    age_ratings_list: {
+        parameters: {
+            query?: {
+                organization?: string;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAgeRatingList"];
+                };
+            };
+        };
+    };
+    age_ratings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgeRatingDetail"];
+                };
+            };
+        };
+    };
     auth_token_create: {
         parameters: {
             query?: never;
@@ -726,6 +2118,228 @@ export interface operations {
             };
         };
     };
+    companies_list: {
+        parameters: {
+            query?: {
+                has_games?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCompanyList"];
+                };
+            };
+        };
+    };
+    companies_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDetail"];
+                };
+            };
+        };
+    };
+    companies_developed_games_list: {
+        parameters: {
+            query?: {
+                has_games?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGameList"];
+                };
+            };
+        };
+    };
+    companies_games_decades_list: {
+        parameters: {
+            query?: {
+                has_games?: boolean;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyGamesDecade"][];
+                };
+            };
+        };
+    };
+    companies_published_games_list: {
+        parameters: {
+            query?: {
+                has_games?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGameList"];
+                };
+            };
+        };
+    };
+    content_descriptors_list: {
+        parameters: {
+            query?: {
+                organization?: string;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedContentDescriptorList"];
+                };
+            };
+        };
+    };
+    content_descriptors_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDescriptor"];
+                };
+            };
+        };
+    };
+    countries_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `EUROPE` - Europe
+                 *     * `NORTH_AMERICA` - Amérique du Nord
+                 *     * `SOUTH_AMERICA` - Amérique du Sud
+                 *     * `ASIA` - Asie
+                 *     * `OCEANIA` - Océanie
+                 *     * `AFRICA` - Afrique
+                 *     * `MIDDLE_EAST` - Moyen-Orient
+                 */
+                macro_region?: "AFRICA" | "ASIA" | "EUROPE" | "MIDDLE_EAST" | "NORTH_AMERICA" | "OCEANIA" | "SOUTH_AMERICA";
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCountryList"];
+                };
+            };
+        };
+    };
+    countries_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Country"];
+                };
+            };
+        };
+    };
     creators_list: {
         parameters: {
             query?: {
@@ -773,11 +2387,39 @@ export interface operations {
             };
         };
     };
+    creators_games_list: {
+        parameters: {
+            query?: {
+                /** @description Quel champ utiliser pour classer les résultats. */
+                ordering?: string;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"][];
+                };
+            };
+        };
+    };
     franchises_list: {
         parameters: {
             query?: {
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
+                /** @description Un terme de recherche. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -811,7 +2453,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Franchise"];
+                    "application/json": components["schemas"]["FranchiseDetail"];
                 };
             };
         };
@@ -819,15 +2461,42 @@ export interface operations {
     games_list: {
         parameters: {
             query?: {
+                age_rating?: number;
+                /**
+                 * @description * `MAIN_GAME` - Main game
+                 *     * `DLC` - DLC
+                 *     * `EXPANSION` - Expansion
+                 *     * `REMAKE` - Remake
+                 *     * `COLLECTION` - Collection
+                 */
+                category?: "COLLECTION" | "DLC" | "EXPANSION" | "MAIN_GAME" | "REMAKE";
+                company?: number[];
+                country?: string[];
                 /** @description La valeur du curseur de pagination. */
                 cursor?: string;
                 franchise?: number[];
                 genre?: number[];
+                /**
+                 * @description * `EUROPE` - Europe
+                 *     * `NORTH_AMERICA` - Amérique du Nord
+                 *     * `SOUTH_AMERICA` - Amérique du Sud
+                 *     * `ASIA` - Asie
+                 *     * `OCEANIA` - Océanie
+                 *     * `AFRICA` - Afrique
+                 *     * `MIDDLE_EAST` - Moyen-Orient
+                 */
+                macro_region?: "AFRICA" | "ASIA" | "EUROPE" | "MIDDLE_EAST" | "NORTH_AMERICA" | "OCEANIA" | "SOUTH_AMERICA";
                 /** @description Quel champ utiliser pour classer les résultats. */
                 ordering?: string;
+                platform?: number[];
                 /** @description Un terme de recherche. */
                 search?: string;
                 tag?: number[];
+                worldwide?: boolean;
+                /** @description DEPRECATED — use year_min / year_max for ranges. Kept for backward compat. */
+                year?: number;
+                year_max?: number;
+                year_min?: number;
             };
             header?: never;
             path?: never;
@@ -861,7 +2530,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Game"];
+                    "application/json": components["schemas"]["GameDetail"];
+                };
+            };
+        };
+    };
+    games_year_range_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bornes (min/max) de first_release_year du catalogue complet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameYearRange"];
                 };
             };
         };
@@ -904,7 +2593,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Genre"];
+                    "application/json": components["schemas"]["GenreDetail"];
                 };
             };
         };
@@ -924,6 +2613,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_list: {
+        parameters: {
+            query?: {
+                /** @description Filtre les sessions terminées. */
+                completed?: boolean;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Filtre par playlist (via la vidéo liée). */
+                playlist?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
+                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_watch_sessions_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
+                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_bulk_create: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchSessionBulkItemRequest"][];
+                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionBulkItemRequest"][];
+                "multipart/form-data": components["schemas"]["WatchSessionBulkItemRequest"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                };
+            };
+        };
+    };
+    me_watch_sessions_clear_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_watch_sessions_continue_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"][];
+                };
+            };
+        };
+    };
+    platforms_list: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPlatformList"];
+                };
+            };
+        };
+    };
+    platforms_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDetail"];
                 };
             };
         };
@@ -976,6 +2871,91 @@ export interface operations {
             };
         };
     };
+    playlists_videos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un(une) valeur entière unique identifiant ce(cette) playlist. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Playlist"];
+                };
+            };
+        };
+    };
+    region_groups_list: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedRegionGroupList"];
+                };
+            };
+        };
+    };
+    region_groups_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionGroup"];
+                };
+            };
+        };
+    };
+    releases_by_barcode_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     tags_list: {
         parameters: {
             query?: {
@@ -1014,7 +2994,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Tag"];
+                    "application/json": components["schemas"]["TagDetail"];
                 };
             };
         };

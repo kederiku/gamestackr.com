@@ -11,10 +11,26 @@ interface BlurhashBackgroundProps {
 }
 
 /**
- * Décode un blurhash dans un canvas absolu. À placer derrière l'image en
- * position absolute pour servir de placeholder pendant le chargement.
- * Le canvas est étiré via CSS (object-fit: cover) — pas besoin de matcher
- * l'aspect ratio.
+ * Décode un blurhash dans un canvas HTML — placeholder visuel pendant le load.
+ *
+ * WHY : sans blurhash, on aurait un grey rectangle ou un flash blanc pendant
+ *   le téléchargement de l'image. Avec blurhash (string compressé ~30 chars
+ *   stocké côté backend dans `Asset.blurhash`), on affiche une représentation
+ *   floue cohérente du contenu (couleurs dominantes + structure générale) →
+ *   la transition vers l'image finale est imperceptible. Pattern Wolt /
+ *   Instagram / Pinterest. Anti-CLS et anti-flash.
+ * STRUCTURE :
+ *   - `useEffect` décode au mount via lib `blurhash.decode(hash, w, h)`
+ *   - Le décodage produit un Uint8ClampedArray de pixels RGBA qu'on injecte
+ *     dans `canvas.getContext("2d").createImageData(...)` puis `putImageData`
+ *   - Le canvas est dimensionné petit (32×32 par défaut) car son rôle est
+ *     juste de fournir des couleurs floues étirées via CSS object-cover —
+ *     décoder plus grand ralentirait le rendu sans gain visuel
+ *   - `aria-hidden` : c'est purement décoratif, le SR n'a rien à annoncer
+ *   - `try/catch` sur le decode : hash malformé → canvas vide, pas de crash
+ * USAGE : placé en `absolute inset-0` derrière l'image, retiré (display:none
+ *   ou unmount) une fois `loaded === true`. Cf. `GameImage` qui orchestre.
+ * DEPS : `blurhash` (npm, ~3kb), API DOM `<canvas>` 2d context.
  */
 export function BlurhashBackground({
   hash,
@@ -40,11 +56,15 @@ export function BlurhashBackground({
   }, [hash, decodeWidth, decodeHeight]);
 
   return (
+    // `aria-hidden` + `role="presentation"` : canvas purement décoratif. Les SR l'ignorent (pas d'annonce "image"). Doublon intentionnel cross-browser.
+    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: canvas sans tabIndex n'est PAS focusable — faux positif
+    // biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: canvas n'est PAS interactif par défaut — faux positif
     <canvas
       ref={canvasRef}
       width={decodeWidth}
       height={decodeHeight}
-      aria-hidden
+      aria-hidden="true"
+      role="presentation"
       className={className}
     />
   );

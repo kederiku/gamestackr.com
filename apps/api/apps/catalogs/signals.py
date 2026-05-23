@@ -4,16 +4,132 @@ django-cleanup gère la suppression du fichier original lié à `Asset.image`,
 mais ne connaît pas les variantes WebP dérivées (générées séparément dans
 image_processing). On nettoie celles-ci ici pour ne pas laisser d'orphelins
 sur le filesystem au delete.
+
+On gère aussi la mise à jour automatique de `GameRelease.countries_hash` pour
+maintenir la contrainte unique_together(game, platform, edition, countries_hash)
+en réponse aux modifications de la M2M `countries` ou du flag `is_worldwide`.
 """
 
-from django.db.models.signals import post_delete
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 
 from . import image_processing
-from .models import Asset, asset_storage
+from .cache import (
+    invalidate_list_etag_cache,
+    invalidate_region_groups_cache,
+    invalidate_sitemap_cache,
+    invalidate_year_range_cache,
+)
+from .models import Asset, Country, Game, GameRelease, RegionGroup, ReleaseAsset, asset_storage
 
 
 @receiver(post_delete, sender=Asset)
 def delete_asset_variants(sender, instance: Asset, **kwargs) -> None:
     if instance.image and instance.image.name:
         image_processing.delete_variants_for(instance.image.name, asset_storage)
+
+
+@receiver(post_delete, sender=ReleaseAsset)
+def delete_release_asset_variants(sender, instance: ReleaseAsset, **kwargs) -> None:
+    if instance.image and instance.image.name:
+        image_processing.delete_variants_for(instance.image.name, asset_storage)
+
+
+@receiver(pre_save, sender=GameRelease)
+def _gamerelease_pre_save_hash(sender, instance: GameRelease, **kwargs) -> None:
+    """Recalcule countries_hash quand `is_worldwide` change.
+
+    La M2M `countries` est gérée par `_gamerelease_m2m_hash` ci-dessous (les
+    M2M ne sont pas accessibles avant le premier save()). Pour `is_worldwide`,
+    on peut le faire en pre_save.
+    """
+    if instance.is_worldwide:
+        instance.countries_hash = "WW"
+    elif not instance.pk:
+        # Création : pas encore de countries M2M dispo. Le hash sera mis à jour
+        # via _gamerelease_m2m_hash au premier add() de countries.
+        instance.countries_hash = ""
+    else:
+        # Update : recalcule depuis les countries actuelles si is_worldwide=False.
+        # Si is_worldwide vient de passer de True à False, countries peut être vide
+        # → hash vide jusqu'au prochain add().
+        instance.countries_hash = instance.compute_countries_hash()
+
+
+@receiver(m2m_changed, sender=GameRelease.countries.through)
+def _gamerelease_m2m_hash(sender, instance: GameRelease, action: str, **kwargs) -> None:
+    """Met à jour countries_hash après modification de la M2M `countries`."""
+    if action not in ("post_add", "post_remove", "post_clear"):
+        return
+    new_hash = instance.compute_countries_hash()
+    # update direct pour éviter une re-entrée save() qui déclencherait pre_save.
+    GameRelease.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
+    instance.countries_hash = new_hash
+
+
+@receiver(m2m_changed, sender=RegionGroup.countries.through)
+def _region_group_m2m_hash(sender, instance: RegionGroup, action: str, **kwargs) -> None:
+    """Met à jour countries_hash après modification de la M2M `countries` du groupe.
+
+    Permet le matching O(1) `RegionGroup.objects.filter(countries_hash=X).first()`
+    pour résoudre un drapeau de groupe à partir d'un set de countries.
+    """
+    if action not in ("post_add", "post_remove", "post_clear"):
+        return
+    new_hash = instance.compute_countries_hash()
+    RegionGroup.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
+    instance.countries_hash = new_hash
+    invalidate_region_groups_cache()
+
+
+@receiver(post_save, sender=RegionGroup)
+@receiver(post_delete, sender=RegionGroup)
+def _region_group_invalidate_cache(sender, **kwargs) -> None:
+    """Tout changement (création / rename / flag swap / delete) sur un RegionGroup
+    purge le cache global des hashes pour que la résolution `matching_group` voie
+    immédiatement le nouvel état."""
+    invalidate_region_groups_cache()
+
+
+@receiver(post_save, sender=Country)
+@receiver(post_delete, sender=Country)
+def _country_invalidate_region_groups_cache(sender, **kwargs) -> None:
+    """Country.delete cascade détruit silencieusement des liens M2M
+    `RegionGroup.countries`. Sans ce signal, le cache `region_groups:by_hash`
+    reste avec un hash référençant l'ancienne config. Un rename de code
+    Country (admin only) impacte aussi `compute_countries_hash` indirectement.
+    Coût d'invalidation = négligeable (1 SELECT au prochain accès)."""
+    invalidate_region_groups_cache()
+
+
+# ---------------------------------------------------------------------------
+# Invalidation du cache ETag des listes quand une donnée catalogs/streaming
+# bouge. Sinon le wrapper Redis de `_list_last_updated` (TTL 60s) servirait
+# une valeur stale → l'ETag ne change pas immédiatement après un save → les
+# clients reçoivent un 304 erroné.
+#
+# On hook post_save/post_delete sans filtrer par sender, puis on filtre par
+# `app_label` dans le receiver. Plus DRY que d'enregistrer un receiver par
+# modèle (~15 modèles concernés).
+# ---------------------------------------------------------------------------
+_INVALIDATE_LIST_ETAG_APPS = {"catalogs", "streaming"}
+
+
+@receiver(post_save)
+@receiver(post_delete)
+def _invalidate_list_etag_on_catalog_change(sender, **kwargs) -> None:
+    if getattr(sender, "_meta", None) is None:
+        return
+    if sender._meta.app_label in _INVALIDATE_LIST_ETAG_APPS:
+        invalidate_list_etag_cache()
+        # Le sitemap dépend des slugs Game/Creator + ids Tag + leur updated_at,
+        # donc tout changement catalogs/streaming impose une régen.
+        invalidate_sitemap_cache()
+
+
+@receiver(post_save, sender=Game)
+@receiver(post_delete, sender=Game)
+def _invalidate_year_range_on_game_change(sender, **kwargs) -> None:
+    """Tout add/edit/delete de Game peut déplacer min/max first_release_year.
+    On invalide systématiquement — recompute = 1 SELECT MIN/MAX, pas cher."""
+    invalidate_year_range_cache()

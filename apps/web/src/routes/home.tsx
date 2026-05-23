@@ -1,63 +1,146 @@
-import { useEffect, useRef } from "react";
-import { useMe, useTags } from "@/api/queries";
+import { PackageOpen } from "lucide-react";
+import { useEffect } from "react";
+import { Link } from "react-router";
+import { useFranchises, useGenres, useTags } from "@/api/queries";
+import { EmptyState } from "@/components/EmptyState";
 import { HomeRow } from "@/components/HomeRow";
+import { ContinueWatching } from "@/components/home/ContinueWatching";
+import { FeaturedCreators } from "@/components/home/FeaturedCreators";
+import { HomeHero } from "@/components/home/HomeHero";
 import { SkeletonCard } from "@/components/Skeleton";
+import { StructuredData } from "@/components/StructuredData";
 import { useHomeStore } from "@/home/store";
-import { getGreeting } from "@/lib/greeting";
+import { buildWebSiteSchema } from "@/lib/schemas";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
+/**
+ * Page d'accueil — landing du site.
+ *
+ * WHY : première impression "Netflix-like" centrée sur la découverte. Hero
+ *   featured + suite de rows éditoriales (par tag / genre / franchise),
+ *   chargées progressivement au scroll infini. Pas de greeting personnalisé
+ *   (l'app reste consultable sans login).
+ * STRUCTURE :
+ *   - StructuredData (WebSite + SearchAction → searchbox SERP Google)
+ *   - HomeHero (cover featured rotatif)
+ *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
+ *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
+ *   - Squelette pendant la génération initiale
+ *   - EmptyState si la queue est vide (catalogue sans tag/genre utilisable)
+ * DEPS :
+ *   - Queries TanStack : `useTags`, `useGenres`, `useFranchises` (cache long)
+ *   - Store Zustand `useHomeStore` (queue de rows + visibleCount + generate/loadMore)
+ *   - `useInfiniteScroll(loadMore)` (sentinel ref)
+ *   - `useDocumentMeta` (title/description SEO)
+ */
 export default function HomeRoute() {
-  const { data: user } = useMe();
+  useDocumentMeta({
+    title: "Accueil",
+    description:
+      "Découvre les Let's Play de creators YouTube sur des centaines de jeux : RPG, action, indé, classiques...",
+  });
+  // 3 sources pour diversifier les rows : tags + genres + franchises.
+  // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
+  // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
+  // longtemps (catalog stale time), donc 3 requêtes parallèles light.
   const { data: tags } = useTags();
+  const { data: genres } = useGenres();
+  const { data: franchises } = useFranchises();
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
   const loadMore = useHomeStore((s) => s.loadMore);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Génère la queue dès que les tags sont chargés (même tableau vide :
-  // on seede au moins la row "Récents" pour ne pas bloquer sur le skeleton).
+  // Génère la queue dès que les 3 listes sont chargées (on tolère certaines
+  // vides : un fresh seed peut ne pas avoir de franchises).
   useEffect(() => {
-    if (!rowOrder && tags) {
-      const valid = tags.map((t) => ({ id: t.id, name: t.name }));
-      generate(valid);
+    if (!rowOrder && tags && genres && franchises) {
+      generate({ tags, genres, franchises });
     }
-  }, [rowOrder, tags, generate]);
+  }, [rowOrder, tags, genres, franchises, generate]);
 
-  // Intersection Observer pour charger plus de lignes
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const first = entries[0];
-        if (first?.isIntersecting) loadMore();
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loadMore]);
+  // Hook centralisé : callback ref qui s'attache pile au mount/unmount du
+  // DOM node, évite la fenêtre de timing du sentinel rendu conditionnellement.
+  const sentinelRef = useInfiniteScroll(loadMore);
 
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
   return (
-    <div className="mx-auto max-w-7xl pb-8">
-      <header className="px-4 pt-6 pb-6 sm:px-6 lg:px-8">
-        <p className="font-medium text-sm text-text-muted">{getGreeting()},</p>
-        <p className="font-bold text-2xl text-text">{user?.username ?? "joueur"}</p>
-        <h1 className="mt-3 font-bold text-3xl text-text sm:text-4xl">À découvrir</h1>
-      </header>
+    <div className="pb-8">
+      {/* WebSite + SearchAction JSON-LD : permet à Google d'afficher une
+       *  searchbox dans les SERP pour les requêtes "gamestackr <terme>". */}
+      <StructuredData data={buildWebSiteSchema()} />
+      {/* Hero featured fullscreen : full-bleed (sort de tout container)
+       *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
+       *  Pas de padding wrapper ici — le hero internalise son propre
+       *  container interne `max-w-[1680px]` pour le bloc texte. */}
+      <HomeHero />
 
-      {rowOrder === null ? (
-        <HomeSkeleton />
-      ) : (
-        <>
-          {visibleRows.map((row) => (
-            <HomeRow key={row.key} row={row} />
-          ))}
-          <div ref={sentinelRef} className="h-1" />
-        </>
-      )}
+      {/* Continue à regarder — mock pour l'instant (cf. composant). Placé
+       *  juste après le hero pour matcher le pattern Netflix : "qu'as-tu
+       *  laissé en plan ?" est la question prioritaire au retour de l'user. */}
+      <div className="mx-auto mt-12 max-w-[1680px]">
+        <ContinueWatching />
+      </div>
+
+      <div className="mx-auto max-w-[1680px]">
+        {rowOrder === null ? (
+          <HomeSkeleton />
+        ) : rowOrder.length === 0 ? (
+          // Empty state : aucune row à afficher (catalogue sans tag/genre/
+          // franchise utilisable). Cas marginal — fresh seed sans data ou
+          // erreur API silencieuse.
+          <EmptyState
+            icon={PackageOpen}
+            title="Catalogue en cours de chargement"
+            description="Aucune catégorie à afficher pour l'instant. Reviens dans un instant ou explore le catalogue complet."
+            action={
+              <Link
+                to="/browse"
+                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110"
+              >
+                Explorer le catalogue
+              </Link>
+            }
+          />
+        ) : (
+          <>
+            {visibleRows.map((row, idx) => (
+              <div key={row.key}>
+                <HomeRow row={row} featured={idx === 0} />
+                {/* Séparateur visuel tous les 3 rows : casse le "mur de
+                 *  carousels" en marquant des respirations éditoriales.
+                 *  Gradient transparent → accent-to/20 → transparent
+                 *  + dot accent centré (signature visuelle discrète). */}
+                {(idx + 1) % 3 === 0 && idx < visibleRows.length - 1 ? (
+                  <div
+                    aria-hidden="true"
+                    className="my-10 flex items-center justify-center gap-2 px-4 sm:px-6 lg:px-8"
+                  >
+                    <div className="h-px flex-1 bg-gradient-to-r from-transparent to-accent-to/20" />
+                    <div className="size-1.5 rounded-full bg-gradient-to-br from-accent-from to-accent-to" />
+                    <div className="h-px flex-1 bg-gradient-to-l from-transparent to-accent-to/20" />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {/* role="status" + aria-live : annonce aux screen readers quand
+                le sentinel est visible et déclenche le chargement de plus de
+                rows. Hauteur 1px purement technique (pas de contenu visuel). */}
+            <div
+              ref={sentinelRef}
+              role="status"
+              aria-live="polite"
+              aria-label="Chargement de nouvelles rangées"
+              className="h-1"
+            />
+            {/* Creators à la une — placée en fin de home pour clôturer le
+             *  scroll sur une note "humaine" (vs un mur de carousels jeux). */}
+            <FeaturedCreators />
+          </>
+        )}
+      </div>
     </div>
   );
 }

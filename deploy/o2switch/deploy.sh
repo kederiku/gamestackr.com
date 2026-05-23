@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 API_DIR="$REPO_ROOT/apps/api"
 
-TOTAL_STEPS=5
+TOTAL_STEPS=6
 START_EPOCH=$SECONDS
 
 # ----- Couleurs (skippées si pas de TTY) -------------------------------------
@@ -217,6 +217,21 @@ CURRENT_STEP="rsync"
 step 1 "rsync apps/api/ → $SSH_TARGET:$O2SWITCH_PATH/"
 step_start
 
+# Capture le SHA git court avant le rsync. Écrit dans `.release` qui est
+# rsync vers le serveur, lu par core/settings/base.py au boot Sentry pour
+# tagger automatiquement chaque event avec la release qui l'a introduit.
+# Fallback "unknown" si on n'est pas dans un repo git (déploiement depuis
+# une archive par ex.). Le fichier est gitignored (cf. .gitignore racine).
+GIT_SHA=$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo "unknown")
+GIT_DIRTY=""
+if git -C "$REPO_ROOT" diff --quiet HEAD 2>/dev/null; then
+    :
+else
+    GIT_DIRTY="-dirty"
+fi
+echo "${GIT_SHA}${GIT_DIRTY}" > "$API_DIR/.release"
+sub "Release tag : ${BOLD}${GIT_SHA}${GIT_DIRTY}${RESET} (écrit dans .release)"
+
 RSYNC_OPTS=(
     -av --delete --human-readable --stats
     --exclude=.venv/
@@ -310,6 +325,18 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # autorisé en .htaccess sur shared hosting.
 RewriteRule ^static/(.*)\$ staticfiles/\$1 [L]
 RewriteRule ^media/(.*)\$  media/\$1       [L]
+
+# Anti-bot : bloque (403) au niveau Apache les paths admin classiques que les
+# bots scannent en boucle (Django ne reçoit même pas la requête → économie
+# CPU/mémoire Passenger + logs Sentry propres). Le vrai admin tourne sur un
+# path obscur défini par DJANGO_ADMIN_URL côté Django (cf. core/settings/base.py
+# et core/urls.py), JAMAIS référencé ici. \$ doit être échappé pour bash mais
+# pas par Apache à la lecture du .htaccess.
+RewriteRule ^admin/?(\$|/) - [F,L]
+RewriteRule ^wp-admin/?(\$|/) - [F,L]
+RewriteRule ^wp-login\\.php\$ - [F,L]
+RewriteRule ^phpmyadmin/?(\$|/) - [F,L]
+RewriteRule ^xmlrpc\\.php\$ - [F,L]
 
 # Defense in depth : interdit l'accès direct au code source / configs.
 <FilesMatch \"\\.(py|pyc|toml|lock|md|sqlite3?)\$\">
@@ -428,6 +455,63 @@ case "$HTTP_CODE" in
         warn "Logs Passenger : ssh $SSH_TARGET 'tail -50 ~/logs/passenger.log'"
         ;;
 esac
+
+step_end
+
+# =============================================================================
+# Étape 6 — readiness check (DB + cache Redis connectables ?)
+# =============================================================================
+# Hit l'endpoint `/readiness` (cf. core/health.py) qui fait un set+get sur le
+# cache et un SELECT 1 sur la DB. On parse le JSON renvoyé pour afficher un
+# résultat explicite : permet de spotter immédiatement un REDIS_URL mal
+# configuré sans avoir à fouiller les logs Passenger.
+# =============================================================================
+CURRENT_STEP="readiness"
+step 6 "Readiness check (DB + Redis)"
+step_start
+
+READINESS_URL="${O2SWITCH_READINESS_URL:-https://api.gamestackr.com/readiness}"
+sub "URL : $READINESS_URL"
+
+if [[ $DRY_RUN -eq 1 ]]; then
+    info "[dry-run] curl $READINESS_URL"
+else
+    READINESS_BODY=$(curl -fsS -m 10 "$READINESS_URL" 2>/dev/null) \
+        || READINESS_BODY='{"status":"unreachable","checks":{"database":"unreachable","cache":"unreachable"}}'
+
+    printf '%s\n' "$READINESS_BODY" | indent_output
+
+    DB_STATUS=$(printf '%s' "$READINESS_BODY" \
+        | python3 -c "import sys,json
+try:
+    d=json.loads(sys.stdin.read())
+    print(d.get('checks',{}).get('database','?'))
+except Exception:
+    print('parse_error')" 2>/dev/null || echo "parse_error")
+
+    CACHE_STATUS=$(printf '%s' "$READINESS_BODY" \
+        | python3 -c "import sys,json
+try:
+    d=json.loads(sys.stdin.read())
+    print(d.get('checks',{}).get('cache','?'))
+except Exception:
+    print('parse_error')" 2>/dev/null || echo "parse_error")
+
+    if [[ "$DB_STATUS" == "ok" ]]; then
+        ok "DB connectable"
+    else
+        warn "DB problem : $DB_STATUS"
+    fi
+
+    if [[ "$CACHE_STATUS" == "ok" ]]; then
+        ok "Cache Redis connectable"
+    else
+        warn "Cache Redis : $CACHE_STATUS"
+        warn "→ vérifier REDIS_URL dans cPanel → Setup Python App → Environment Variables"
+        warn "  Format socket : unix://:<password>@/home/<user>/.cpanel/redis/redis.sock?db=0"
+        warn "  L'app fonctionne sans cache (fallback DB) mais avec une perf dégradée."
+    fi
+fi
 
 step_end
 

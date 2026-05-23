@@ -4,7 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0a0a0a" />
+
+    <!-- Description fallback : surchargée par route via useDocumentMeta. -->
     <title>Gamestackr</title>
+    <meta
+      name="description"
+      content="Gamestackr — catalogue de jeux et walkthroughs vidéo. Découvre les sorties récentes, explore par genre/franchise, accède aux playlists des creators."
+    />
+
+    <!-- Icons. SVG = format primaire (Chrome, Firefox, Safari iOS 17+).
+         apple-touch-icon = iOS legacy ; mask-icon = Safari pinned tab. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
+
+    <!-- Open Graph defaults. Routes spécifiques surchargent via
+         useDocumentMeta (og:title, og:description, og:image, og:url). -->
+    <meta property="og:site_name" content="Gamestackr" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+
+    <!-- Twitter Card defaults. -->
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Fonts Geist (sans/mono) — typo signature du design system. Preconnect
+         pour parser les DNS Google avant de demander les .woff2. Display swap
+         pour ne pas bloquer le rendu sur le réseau lent (FOUT court > FOIT). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+    />
   </head>
   <body>
     <div id="root"></div>

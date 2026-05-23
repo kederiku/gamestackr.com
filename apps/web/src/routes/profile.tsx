@@ -1,12 +1,42 @@
-import { LogOut, Mail, Shield } from "lucide-react";
-import { useNavigate } from "react-router";
+import { ChevronRight, History, LogOut, Mail, Shield } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
+/**
+ * Page profil utilisateur `/profile` — infos compte + bouton déconnexion.
+ *
+ * WHY : page minimale derrière le gate `ProtectedRoute` (auth requise pour
+ *   y accéder). Volontairement simple pour l'instant — l'app Gamestackr
+ *   n'a pas de profil utilisateur riche (pas d'upload avatar, pas de bio,
+ *   pas de stats publiques). Choix produit : la valeur de l'app est le
+ *   catalogue + Let's Play, le profil est juste un compte technique.
+ *   Logout redirige vers la home `/` (pas vers `/login`) car l'app reste
+ *   100% consultable en anonyme — forcer le user vers /login après logout
+ *   serait redondant et contre-productif (UX hostile).
+ * STRUCTURE :
+ *   - Title h1 "Profil"
+ *   - Loading → spinner centré
+ *   - Avatar (taille lg, 96px)
+ *   - Username en h2
+ *   - Email avec icône Mail (si présent — pas tous les comptes ont email)
+ *   - Badge "Admin" gradient accent si `user.is_staff === true` (signal
+ *     visuel pour Cedric en dev/staging — invisible chez les users normaux)
+ *   - Bouton "Se déconnecter" full-width avec icône LogOut, mutation
+ *     `useLogout()` puis navigate("/") replace
+ * DEPS : `useMe()` + `useLogout()` (mutation TanStack qui invalide le
+ *   cache), `Avatar`, `LoadingSpinner`, `useDocumentMeta`.
+ */
 export default function ProfileRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = useMe();
   const logout = useLogout();
+  useDocumentMeta({
+    title: user ? `${user.username} · Profil` : "Profil",
+    description: "Tes infos de compte Gamestackr.",
+  });
 
   const handleLogout = async () => {
     await logout.mutateAsync();
@@ -20,7 +50,7 @@ export default function ProfileRoute() {
 
       {isLoading ? (
         <div className="mt-12 flex justify-center">
-          <div className="size-8 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
+          <LoadingSpinner size="md" />
         </div>
       ) : user ? (
         <div className="mt-8 flex flex-col items-center">
@@ -43,7 +73,27 @@ export default function ProfileRoute() {
         </div>
       ) : null}
 
-      <div className="mt-12">
+      {/* Section navigation — point d'entrée vers les pages liées au compte
+       *  (historique, etc.). Affiché uniquement quand connecté. */}
+      {user ? (
+        <nav className="mt-10 space-y-2">
+          <Link
+            to="/profile/history"
+            className="group/link flex items-center gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 transition-colors hover:bg-bg-chip"
+          >
+            <History size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
+            <span className="flex-1 font-medium text-text">Mon historique</span>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="text-text-muted transition-transform group-hover/link:translate-x-0.5"
+            />
+          </Link>
+        </nav>
+      ) : null}
+
+      <div className="mt-8">
         <button
           type="button"
           onClick={handleLogout}

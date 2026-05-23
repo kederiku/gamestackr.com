@@ -1,23 +1,37 @@
-export { createApiHooks } from "./hooks";
+export { createApiHooks, type GameYearRange } from "./hooks";
 export type {
+  AgeRating,
+  AgeRatingDetail,
   ApiFetch,
   Asset,
   AuthAdapter,
+  Company,
+  Country,
   Creator,
   Franchise,
   Game,
   Genre,
   InfiniteFilters,
   LoginInput,
+  PaginatedCompanies,
   PaginatedFranchises,
   PaginatedGames,
   PaginatedGenres,
+  PaginatedPlatforms,
   PaginatedPlaylists,
   PaginatedTags,
+  Platform,
   Playlist,
   Tag,
   User,
   Video,
 } from "./types";
 export { useDebounced } from "./useDebounced";
-export { extractRelativePath, hasSlug, requireSlug } from "./utils";
+export {
+  type GameReleaseSummary,
+  type PlatformReleaseGroup,
+  useGameReleaseSummary,
+  useGroupedReleasesByPlatform,
+} from "./useGroupedReleases";
+export { getLoopSnapOffset, type TripleBuffer, useTripleBuffer } from "./useTripleBuffer";
+export { countryFlagEmoji, extractRelativePath, hasSlug, requireSlug, useTabs } from "./utils";

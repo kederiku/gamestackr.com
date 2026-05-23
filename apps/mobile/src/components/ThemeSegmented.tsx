@@ -3,7 +3,7 @@ import { Monitor, Moon, Sun } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { tapLight } from "@/lib/haptics";
 import { type ThemeMode, usePreferencesStore } from "@/lib/preferences";
-import { useEffectiveColorScheme } from "@/lib/useThemeSync";
+import { useColors, useEffectiveColorScheme } from "@/lib/useThemeSync";
 
 interface Option {
   value: ThemeMode;
@@ -22,6 +22,7 @@ export function ThemeSegmented() {
   const setThemeMode = usePreferencesStore((s) => s.setThemeMode);
   const scheme = useEffectiveColorScheme();
   const isDark = scheme === "dark";
+  const colors = useColors();
 
   return (
     <View accessibilityRole="radiogroup" className="flex-row rounded-xl bg-bg-chip p-1">
@@ -44,7 +45,9 @@ export function ThemeSegmented() {
           >
             <Icon
               size={14}
-              color={active ? (isDark ? "#f5f5f5" : "#18181b") : isDark ? "#a3a3a3" : "#52525b"}
+              // Active : couleur primaire (text). Inactive : muted. useColors()
+              // résout le bon variant clair/sombre — plus de hex hardcodés.
+              color={active ? colors.text : colors.textMuted}
               strokeWidth={2}
             />
             <Text className={`font-medium text-sm ${active ? "text-text" : "text-text-muted"}`}>

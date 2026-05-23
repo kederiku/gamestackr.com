@@ -12,7 +12,10 @@ interface TagLike {
   name: string;
 }
 
-const INITIAL_VISIBLE = 8;
+// 3 rows initiales (1 "Récents" + 2 tags) : à 8 on déclenchait 8 requêtes API
+// parallèles au boot, plombant le TTI sur cellulaire. Le scroll déclenche
+// loadMore (+4 à la fois) bien avant que l'utilisateur en ait besoin.
+const INITIAL_VISIBLE = 3;
 const LOAD_MORE_INCREMENT = 4;
 
 interface HomeState {
@@ -59,9 +62,12 @@ export const useHomeStore = create<HomeState>()(
       name: "gamestackr.home",
       // v3 : la row "tag" stocke maintenant l'`id` au lieu du `slug` (filtres API
       // /v1/games/?tag={id}). On invalide l'ancien cache qui aurait des slugs.
-      version: 3,
+      // v4 : INITIAL_VISIBLE est passé de 8 à 3 (perf TTI). On reset le
+      // visibleCount persisté pour que les users existants bénéficient aussi du
+      // gain de requêtes au boot.
+      version: 4,
       migrate: (_persisted, version) => {
-        if (version < 3) {
+        if (version < 4) {
           return { rowOrder: null, visibleCount: INITIAL_VISIBLE };
         }
         return _persisted as Partial<HomeState>;

@@ -16,6 +16,15 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
+# Override CACHES → LocMemCache : pas de Redis externe à fournir au runner CI,
+# tests parfaitement isolés (chaque run repart d'un cache vide).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "tests-cache",
+    }
+}
+
 # Throttling désactivé par défaut en tests (sinon flaky sur les suites qui font
 # beaucoup d'appels). Les tests qui *valident* le throttling le réactivent
 # explicitement via `@override_settings`.

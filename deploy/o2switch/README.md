@@ -95,10 +95,43 @@ DJANGO_DEBUG             False
 DJANGO_SECRET_KEY        <générer 50+ chars : python3 -c "import secrets; print(secrets.token_urlsafe(50))">
 DJANGO_ALLOWED_HOSTS     api.gamestackr.com
 DATABASE_URL             mysql://<USER>_gs:<password>@localhost:3306/<USER>_gamestackr
+REDIS_URL                unix://:<password>@/home/<USER>/.cpanel/redis/redis.sock?db=0
 CORS_ALLOWED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com
 CSRF_TRUSTED_ORIGINS     https://gamestackr.com,https://www.gamestackr.com,https://api.gamestackr.com
 YOUTUBE_API_KEY          <votre clé Google Cloud, ou laisser vide>
+SENTRY_DSN               <DSN Sentry projet Django, ou laisser vide pour désactiver>
+SENTRY_ENVIRONMENT       production
 ```
+
+> **Redis** : utilisé pour le cache Django (DRF throttle storage cross-process,
+> ETag store, sitemap, etc.). o2switch fournit Redis 8 avec **authentification
+> par mot de passe**. Récupérer le password ET vérifier le mode (socket /
+> port) dans cPanel → *Bases de données → Redis*.
+>
+> **o2switch utilise un socket Unix par défaut** (pas un port TCP). Le path est
+> `/home/<USER>/.cpanel/redis/redis.sock` et le password est typiquement au
+> format UUID.
+>
+> Format `REDIS_URL` :
+> - **Socket Unix (défaut o2switch)** : `unix://:<password>@/home/<USER>/.cpanel/redis/redis.sock?db=0`
+> - **Port TCP (rare sur o2switch, sur d'autres hébergeurs)** : `redis://:<password>@localhost:6379/0`
+>
+> Le `:` avant `<password>` est obligatoire (Redis < 6 n'a pas de username,
+> juste un password). Si le password contient des caractères spéciaux
+> (`@`, `:`, `/`, `?`, `#`, `+`, espace…), il faut **URL-encoder** :
+>
+> ```bash
+> python3 -c "import urllib.parse; print(urllib.parse.quote('PASSWORD_BRUT', safe=''))"
+> ```
+>
+> Format UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) → pas d'encoding requis,
+> les hex et `-` sont déjà URL-safe.
+>
+> Tester depuis SSH :
+> ```bash
+> /opt/redis-8/src/redis-cli -s /home/<USER>/.cpanel/redis/redis.sock -a 'TON_PASSWORD' ping
+> # → PONG si OK, NOAUTH si auth échoue
+> ```
 
 ### 6. AutoSSL
 

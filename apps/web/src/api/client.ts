@@ -1,4 +1,21 @@
-/** Client HTTP avec credentials cookies + retry automatique sur 401 via /auth/web/refresh/. */
+/**
+ * Client HTTP générique — credentials cookies + retry transparent sur 401.
+ *
+ * WHY : centralise la mécanique d'auth pour éviter de la répéter dans chaque
+ *   appel. Sur 401, déclenche un POST `/v1/auth/web/refresh/` qui utilise
+ *   le refresh token cookie pour rotater l'access token. Si refresh OK,
+ *   retry la requête originale une fois (`_retried` guard contre les loops).
+ * STRUCTURE :
+ *   - `API_URL` : depuis `VITE_API_URL`. En dev = vide (proxy Vite `/v1` →
+ *     Django). En prod : URL absolue obligatoire au build (échec sinon).
+ *   - `refreshAccessToken()` : déduplique les refresh concurrents via
+ *     `refreshInFlight` (évite N refresh parallèles si N requêtes 401 ensemble).
+ *   - `apiFetch<T>()` : append `credentials: "include"` (envoi cookies cross-
+ *     origin) + JSON Content-Type, throw `ApiError` si non-ok.
+ *   - `ApiError` : class custom avec `status` + `body` pour le UI handling.
+ * EDGE : path qui start avec `/v1/auth/web/` ne triggere PAS le retry refresh
+ *   (sinon loop infinie si refresh lui-même retourne 401).
+ */
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
 
@@ -10,7 +27,11 @@ if (import.meta.env.PROD && !rawApiUrl) {
   );
 }
 
-const API_URL = rawApiUrl ?? "";
+/** Origin de l'API. Vide en dev (proxy Vite), absolu en prod (sous-domaine
+ *  `api.*`). Exporté pour les usages qui ne passent pas par `apiFetch` —
+ *  typiquement `navigator.sendBeacon` au unload où on ne peut pas attendre
+ *  la résolution de promesses. */
+export const API_URL = rawApiUrl ?? "";
 
 export class ApiError extends Error {
   constructor(

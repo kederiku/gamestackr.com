@@ -1,0 +1,58 @@
+{# Template custom pour la page d'une version historique. Étend le template de
+   simple_history (lui-même override par unfold.contrib.simple_history pour le
+   style global), et insère un encart Avant/Après dans `form_top`.
+
+   Variables injectées par HistoryReadabilityMixin.history_form_view :
+   - diff_changes : list[{field, old, new}] (déjà résolu côté Python)
+   - is_creation, is_deletion : bool
+   - history_user_label : "cedric" ou "système"
+   - history_change_reason_value : str (peut être vide) #}
+
+{% extends "simple_history/object_history_form.html" %}
+{% load i18n %}
+
+{% block form_top %}
+    {{ block.super }}
+
+    {% if is_creation %}
+        <div class="px-4 py-3 mb-6 rounded-default text-sm bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+            ✦ <b>Création initiale</b> par <b>{{ history_user_label }}</b>
+            {% if history_change_reason_value %} — « {{ history_change_reason_value }} »{% endif %}
+        </div>
+    {% elif is_deletion %}
+        <div class="px-4 py-3 mb-6 rounded-default text-sm bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
+            🗑 <b>Suppression</b> par <b>{{ history_user_label }}</b>
+            {% if history_change_reason_value %} — « {{ history_change_reason_value }} »{% endif %}
+        </div>
+    {% elif diff_changes %}
+        <div class="mb-6 rounded-default border border-base-200 dark:border-base-800 overflow-hidden">
+            <div class="px-4 py-2 bg-base-50 dark:bg-base-900 border-b border-base-200 dark:border-base-800 text-sm">
+                ✏ <b>{{ diff_changes|length }}</b> champ{{ diff_changes|length|pluralize }} modifié{{ diff_changes|length|pluralize }}
+                par <b>{{ history_user_label }}</b>
+                {% if history_change_reason_value %} — <i>« {{ history_change_reason_value }} »</i>{% endif %}
+            </div>
+            <table class="w-full text-sm">
+                <thead class="bg-base-100 dark:bg-base-800">
+                    <tr>
+                        <th class="text-left px-3 py-2 font-medium">Champ</th>
+                        <th class="text-left px-3 py-2 font-medium text-rose-600 dark:text-rose-400">Avant</th>
+                        <th class="text-left px-3 py-2 font-medium text-emerald-600 dark:text-emerald-400">Après</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-base-200 dark:divide-base-800">
+                    {% for c in diff_changes %}
+                        <tr>
+                            <td class="px-3 py-2 font-mono text-xs align-top whitespace-nowrap">{{ c.field }}</td>
+                            <td class="px-3 py-2 align-top text-rose-700 dark:text-rose-400">{{ c.old|default:"—" }}</td>
+                            <td class="px-3 py-2 align-top text-emerald-700 dark:text-emerald-400">{{ c.new|default:"—" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="px-4 py-3 mb-6 rounded-default text-sm bg-base-50 dark:bg-base-900 text-font-subtle-light dark:text-font-subtle-dark">
+            Sauvegarde sans changement détecté (par <b>{{ history_user_label }}</b>).
+        </div>
+    {% endif %}
+{% endblock %}

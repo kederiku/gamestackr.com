@@ -1,0 +1,61 @@
+# apps/mobile — instructions Claude (Expo SDK 55 + RN 0.83)
+
+Expo Router 6 (file-based), NativeWind, TanStack Query, JWT en `expo-secure-store`. Consomme l'API Django via `@gamestackr/api-client`.
+
+## Commandes (depuis la racine, jamais `cd apps/mobile`)
+
+```bash
+make mobile-start              # expo start (UI Expo : i/a/w, QR Expo Go)
+make mobile-ios / mobile-android
+make mobile-test               # Jest + RNTL
+make mobile-typecheck          # tsc --noEmit
+make mobile-e2e                # Maestro (simu/device requis)
+make gen-types                 # après modif côté API
+
+# EAS (build cloud)
+make mobile-eas-login          # une fois, interactif
+make mobile-preview            # build preview Android (~10 min)
+make mobile-preview-ios        # build preview iOS (Apple Dev requis)
+make mobile-update MSG="..."   # OTA update sur le canal preview
+make mobile-builds             # liste les derniers builds EAS
+```
+
+Test ciblé : `pnpm --filter mobile test path/to/file.test.tsx`.
+
+## Conventions
+
+- **Workflow managed** Expo : `apps/mobile/android/` et `apps/mobile/ios/` sont gitignorés (régénérés par `expo prebuild` à chaque EAS build). **Ne JAMAIS éditer ces dossiers** — utiliser `app.json` + plugins Expo + `expo-build-properties`.
+- **Routing** : Expo Router file-based dans `app/`. `(app)/_layout.tsx` = garde d'auth, `app/_layout.tsx` = providers (QueryClient, hydratation auth).
+- **Data fetching** : hooks de `@gamestackr/api-client`. AuthAdapter mobile branche `expo-secure-store`.
+- **Styling** : NativeWind (Tailwind RN). Tokens dans `tailwind.config.js`. Pas de `StyleSheet.create` sauf cas justifié.
+- **Tests** : Jest + RNTL. Setup dans `jest.setup.ts`. Configuration `jest.config.js`.
+- **Versionning** : `expo-updates` pour OTA. Une bump majeure du SDK Expo nécessite rebuild natif (`make mobile-preview`), une bump JS uniquement = `make mobile-update`.
+
+## Pièges
+
+- **`localhost` ne marche pas sur device physique** — mettre l'IP du Mac dans `apps/mobile/.env` (`EXPO_PUBLIC_API_URL=http://<IP>:8000`). `ipconfig getifaddr en0` pour la trouver.
+- **Émulateur Android** : `http://10.0.2.2:8000`.
+- **Metro ne relit pas `.env` à chaud** : restart d'Expo obligatoire après changement.
+- **`EXPO_PUBLIC_*` est exposé au bundle client** — aucun secret dedans.
+- **Cache Metro pollué** : `pnpm --filter mobile start -- --clear` pour reset.
+- **Pas de modif dans `android/` ou `ios/`** : ces dossiers sont régénérés par `expo prebuild` côté EAS, toute modif locale sera écrasée.
+
+## Stack & structure
+
+```
+app/                       # Expo Router (file-based)
+├── _layout.tsx            # providers : QueryClient, hydratation auth
+├── index.tsx              # redirige login ↔ home
+├── login.tsx
+└── (app)/                 # routes protégées
+    ├── _layout.tsx        # garde d'auth
+    └── ...
+src/                       # composants, hooks, lib
+__tests__/                 # Jest + RNTL
+.maestro/                  # tests E2E Maestro
+```
+
+## OTA & releases
+
+- Canal `preview` : interne, à jour à chaque `make mobile-update`.
+- Canal `production` : App Store / Play Store. Process séparé (eas submit).

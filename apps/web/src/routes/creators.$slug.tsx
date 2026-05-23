@@ -1,23 +1,110 @@
-import { ChevronLeft, ExternalLink, PackageX } from "lucide-react";
-import { useNavigate, useParams } from "react-router";
-import { useCreator, usePlaylistsByCreator } from "@/api/queries";
-import { CreatorAvatar } from "@/components/CreatorAvatar";
+import { motion } from "framer-motion";
+import { PackageX } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router";
+import { useCreator, useCreatorGames, usePlaylistsByCreatorInfinite } from "@/api/queries";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
+import { CreatorHero } from "@/components/creator/CreatorHero";
+import {
+  CreatorPlaylistsSection,
+  type SortKey,
+} from "@/components/creator/CreatorPlaylistsSection";
+import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 import { EmptyState } from "@/components/EmptyState";
-import { PlaylistAccordion } from "@/components/PlaylistAccordion";
 import { Skeleton } from "@/components/Skeleton";
+import { StructuredData } from "@/components/StructuredData";
+import { buildBreadcrumbList, buildPersonSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
+/** Mapping SortKey UI → string `?ordering=` du PlaylistViewSet.
+ *  - "recent"   : tri default backend, on n'envoie rien (le default = -created_at)
+ *  - "alpha"    : par nom du jeu (game__name) — tie-breaker name côté backend
+ *  - "duration" : par durée totale cumulée décroissante
+ */
+function sortToOrdering(sort: SortKey): string | undefined {
+  switch (sort) {
+    case "alpha":
+      return "game__name";
+    case "duration":
+      return "-total_duration_seconds";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Page créateur — fiche d'un YouTuber + ses playlists Let's Play.
+ *
+ * WHY : valorise les creators couverts par l'app — hero (avatar + bio +
+ *   stats) puis liste de leurs playlists avec sort + filtre par jeu. Le
+ *   tri et le filtre paramètrent la requête backend (pas un slice client),
+ *   donc lifted ici pour passer à la query.
+ * STRUCTURE :
+ *   - StructuredData : Person + BreadcrumbList JSON-LD
+ *   - Breadcrumbs
+ *   - CreatorHero (avatar + nom + bio + CTA YouTube)
+ *   - CreatorPlaylistsSection (sort/filtre/scroll infini, mode contrôlé)
+ *   - Empty state si aucune playlist (basé sur stat backend `playlists_count`)
+ * DEPS :
+ *   - `useCreator(slug)` + `useCreatorGames(slug)` (index complet pour autocomplete)
+ *   - `usePlaylistsByCreatorInfinite(creatorId, { ordering, gameId })`
+ */
 export default function CreatorRoute() {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
   const { data: creator, isLoading, isError } = useCreator(slug);
-  const { data: playlistsData, isError: isPlaylistsError } = usePlaylistsByCreator(creator?.id);
+
+  // Sort + filtre lifted ici parce qu'ils paramètrent la requête backend.
+  // L'UI (toggle sort + autocomplete) vit dans CreatorPlaylistsSection en
+  // mode contrôlé.
+  const [sort, setSort] = useState<SortKey>("recent");
+  const [gameFilter, setGameFilter] = useState<number | null>(null);
+
+  const {
+    data: playlistsData,
+    isError: isPlaylistsError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = usePlaylistsByCreatorInfinite(creator?.id, {
+    ordering: sortToOrdering(sort),
+    gameId: gameFilter,
+  });
+
+  // Index complet des jeux couverts par le créateur — endpoint dédié
+  // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
+  // les playlists correspondantes ne sont pas encore chargées.
+  const { data: creatorGames } = useCreatorGames(creator?.slug);
+  const uniqueGames = useMemo(
+    () =>
+      (creatorGames ?? []).map((g) => ({
+        id: g.id,
+        name: g.name,
+        slug: g.slug ?? "",
+      })),
+    [creatorGames],
+  );
 
   useDocumentMeta({
     title: creator?.name,
-    description: creator ? `Walkthroughs et vidéos de ${creator.name}.` : undefined,
+    description: creator ? `Les Let's Play de ${creator.name} sur gamestackr.` : undefined,
     ogImage: creator?.avatar_url,
+    ogType: "article",
   });
+
+  const playlists = useMemo(
+    () => playlistsData?.pages.flatMap((p) => p.results) ?? [],
+    [playlistsData],
+  );
+  // `count` = total servi par DRF pour la query courante (donc tient
+  // compte du filtre `?game=`). Le header "Playlists (N)" affiche ce
+  // total — quand un filtre est actif, c'est le total *filtré* (ce que
+  // le banner reflète déjà).
+  const totalCount = playlistsData?.pages[0]?.count ?? playlists.length;
+
+  // Pour distinguer "créateur sans aucune playlist" (empty global) de
+  // "playlists existantes mais filtre exclut tout", on s'appuie sur la
+  // stat backend `playlists_count` (cf. CreatorSerializer annoté).
+  const hasAnyPlaylist = (creator?.playlists_count ?? 0) > 0;
 
   if (isLoading) {
     return <CreatorSkeleton />;
@@ -25,84 +112,119 @@ export default function CreatorRoute() {
 
   if (isError || !creator) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState
-          icon={PackageX}
-          title="Créateur introuvable"
-          description="Ce créateur n'existe pas ou a été retiré."
-        />
-      </div>
+      <EmptyState
+        icon={PackageX}
+        title="Créateur introuvable"
+        description="Ce créateur n'existe pas ou a été retiré."
+        fullHeight
+      />
     );
   }
 
-  const playlists = playlistsData?.results ?? [];
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/creators/${creator.slug}`
+      : `/creators/${creator.slug}`;
+
+  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="mb-6 flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-text"
-      >
-        <ChevronLeft size={16} strokeWidth={2} />
-        Retour
-      </button>
-
-      <header className="flex flex-col items-center text-center">
-        <CreatorAvatar name={creator.name} avatarUrl={creator.avatar_url} size={96} />
-        <h1 className="mt-4 font-bold text-2xl text-text sm:text-3xl">{creator.name}</h1>
-        {creator.channel_url ? (
-          <a
-            href={creator.channel_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-          >
-            <ExternalLink size={14} strokeWidth={2} />
-            Voir sur YouTube
-          </a>
-        ) : null}
-        <p className="mt-3 text-sm text-text-muted">
-          {playlists.length} playlist{playlists.length > 1 ? "s" : ""}
-        </p>
-      </header>
-
-      <div className="mt-8">
-        {isPlaylistsError ? (
-          <EmptyState
-            icon={PackageX}
-            title="Erreur de chargement"
-            description="Impossible de récupérer les playlists du créateur."
-          />
-        ) : playlists.length === 0 ? (
-          <EmptyState
-            icon={PackageX}
-            title="Aucune playlist"
-            description="Ce créateur n'a pas encore de playlist enregistrée."
-          />
-        ) : (
-          <div className="space-y-3">
-            {playlists.map((playlist) => (
-              <PlaylistAccordion key={playlist.id} playlist={playlist} variant="game" />
-            ))}
-          </div>
+    <div className="pb-12">
+      <StructuredData data={buildPersonSchema(creator, canonicalUrl)} />
+      <StructuredData
+        data={buildBreadcrumbList(
+          breadcrumbs.map((b) => ({
+            name: b.name,
+            path: b.path ?? `/creators/${creator.slug}`,
+          })),
         )}
-      </div>
+      />
+      <Breadcrumbs items={breadcrumbs} />
+
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: "easeOut" }}
+        className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
+      >
+        <CreatorHero creator={creator} />
+
+        {/* Stats inline (Playlists / Vidéos / Durée / Jeux) sous le hero,
+         *  séparées par un border-t. Cohérent avec StudioStatBanner.
+         *  Rendu uniquement si au moins une stat est > 0 (graceful empty). */}
+        <section className="mt-10">
+          <CreatorStatBanner creator={creator} />
+        </section>
+
+        {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
+        <div className="mt-10">
+          {isPlaylistsError ? (
+            <EmptyState
+              icon={PackageX}
+              title="Erreur de chargement"
+              description="Impossible de récupérer les playlists du créateur."
+            />
+          ) : !hasAnyPlaylist ? (
+            <EmptyState
+              icon={PackageX}
+              title="Aucune playlist"
+              description="Ce créateur n'a pas encore de playlist enregistrée."
+              action={
+                <Link
+                  to="/browse"
+                  className="inline-flex h-10 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                >
+                  Explorer le catalogue
+                </Link>
+              }
+            />
+          ) : (
+            <CreatorPlaylistsSection
+              playlists={playlists}
+              uniqueGames={uniqueGames}
+              totalCount={totalCount}
+              sort={sort}
+              onSortChange={setSort}
+              gameFilter={gameFilter}
+              onGameFilterChange={setGameFilter}
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={fetchNextPage}
+            />
+          )}
+        </div>
+      </motion.div>
     </div>
   );
 }
 
 function CreatorSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
-      <Skeleton className="mb-6 h-5 w-20" />
-      <div className="flex flex-col items-center text-center">
-        <Skeleton className="size-24 rounded-full" />
-        <Skeleton className="mt-4 h-7 w-48" />
-        <Skeleton className="mt-3 h-8 w-36 rounded-full" />
-        <Skeleton className="mt-3 h-4 w-24" />
+    <div className="mx-auto max-w-[1680px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+      {/* Hero skeleton : avatar 160 à gauche + bloc texte. Anti-CLS aligné
+       *  sur le hero post-load (eyebrow + h1 gros + CTA pill). */}
+      <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start sm:gap-10">
+        <Skeleton className="size-[160px] shrink-0 rounded-full" />
+        <div className="flex w-full flex-1 flex-col gap-4 sm:items-start">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-14 w-72 sm:h-20" />
+          <Skeleton className="mt-2 h-10 w-48 rounded-pill" />
+        </div>
       </div>
-      <div className="mt-8 space-y-3">
+
+      {/* Stats banner skeleton : 4 stats inline avec border-t. */}
+      <div className="mt-10 flex flex-wrap gap-x-10 gap-y-6 border-white/[0.06] border-t pt-8 sm:gap-x-12">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex flex-col gap-1.5">
+            <Skeleton className="h-7 w-12 sm:h-8 sm:w-14" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+        ))}
+      </div>
+
+      {/* Playlists skeleton */}
+      <div className="mt-10 space-y-3">
+        <Skeleton className="mb-3 h-7 w-32" />
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-[72px] rounded-2xl" />
         ))}

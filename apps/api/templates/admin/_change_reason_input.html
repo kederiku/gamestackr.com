@@ -1,0 +1,22 @@
+{# Input "Raison du changement" injecté en bas du change form via
+   ModelAdmin.change_form_after_template (mécanisme unfold). Lu côté serveur
+   par HistoryReadabilityMixin.save_model() depuis request.POST. #}
+{% load i18n %}
+
+<div class="mt-6 mb-4 p-4 rounded-default border border-base-200 dark:border-base-800 bg-base-50 dark:bg-base-900">
+    <label for="id_change_reason" class="block font-medium text-sm mb-1 text-font-important-light dark:text-font-important-dark">
+        Raison du changement (optionnel)
+    </label>
+    <input
+        type="text"
+        name="change_reason"
+        id="id_change_reason"
+        maxlength="100"
+        autocomplete="off"
+        placeholder="Ex: « correction PEGI », « màj jaquette EU »…"
+        class="w-full px-3 py-2 text-sm rounded-default border border-base-200 dark:border-base-800 bg-white dark:bg-base-900 text-font-default-light dark:text-font-default-dark"
+    >
+    <p class="mt-1 text-xs text-font-subtle-light dark:text-font-subtle-dark">
+        Sera enregistrée dans l'historique de cette modification (visible dans la liste des versions et sur la page d'une version).
+    </p>
+</div>

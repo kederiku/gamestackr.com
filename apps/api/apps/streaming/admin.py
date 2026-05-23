@@ -1,8 +1,14 @@
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count
 from django.http import Http404, HttpResponseRedirect
 from django.urls import path, reverse
+from unfold.admin import ModelAdmin, TabularInline
+from unfold.decorators import display
+
+from core.admin.mixins import ExtraOnCreateOnlyInline, UpdatedAtOrderingMixin
+from core.admin.widgets import thumbnail_from_url, youtube_video_link
 
 from .models import Creator, Playlist, Video
 from .services import import_playlist_videos
@@ -14,32 +20,100 @@ from .youtube import (
 )
 
 
-class VideoInline(admin.TabularInline):
+class VideoInline(ExtraOnCreateOnlyInline, TabularInline):
     model = Video
-    extra = 1
     fields = ("order", "youtube_id", "duration_seconds", "title", "subtitle", "thumbnail_url")
     ordering = ("order",)
+    show_change_link = True
+    tab = True
 
 
 @admin.register(Creator)
-class CreatorAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "channel_url", "updated_at")
+class CreatorAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+    list_display = ("avatar_thumb", "name", "slug", "channel_link", "updated_at")
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
 
+    @display(description="Avatar")
+    def avatar_thumb(self, obj):
+        return thumbnail_from_url(obj.avatar_url, size=40)
+
+    @display(description="Chaîne YouTube")
+    def channel_link(self, obj):
+        # `channel_url` est validé en URLField au save : safe pour un <a href>.
+        from django.utils.html import format_html
+
+        if not obj.channel_url:
+            return "—"
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener noreferrer">Ouvrir ↗</a>',
+            obj.channel_url,
+        )
+
 
 @admin.register(Playlist)
-class PlaylistAdmin(admin.ModelAdmin):
-    list_display = ("name", "creator", "game", "video_count", "updated_at")
-    list_filter = ("creator", "game")
+class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+    list_display = ("name", "creator", "game", "video_count", "show_visibility", "updated_at")
+    list_filter = ("is_visible", "creator", "game")
     search_fields = ("name", "creator__name", "game__name")
+    search_help_text = "Recherche par nom de playlist, créateur ou jeu."
     autocomplete_fields = ("creator", "game")
     inlines = (VideoInline,)
+    list_select_related = ("creator", "game")
+    compressed_fields = True
+    warn_unsaved_form = True
+    actions = ("hide_selected", "show_selected")
     change_form_template = "admin/streaming/playlist/change_form.html"
 
-    @admin.display(description="Vidéos", ordering="videos__count")
+    def get_queryset(self, request):
+        # Annote videos__count en 1 query au lieu d'1 SQL par ligne pour
+        # PlaylistAdmin.video_count(). Critique sur changelist large.
+        # NB : on n'override pas le filtre is_visible — l'admin doit voir
+        # toutes les playlists (sinon impossible de les réactiver).
+        return super().get_queryset(request).annotate(_videos_total=Count("videos"))
+
+    @display(description="Vidéos", ordering="_videos_total")
     def video_count(self, obj):
-        return obj.videos.count()
+        return getattr(obj, "_videos_total", obj.videos.count())
+
+    @display(
+        description="Visible",
+        ordering="is_visible",
+        label={True: "success", False: "danger"},
+    )
+    def show_visibility(self, obj):
+        # Tuple (key, label) : `label=` choisit la couleur, le 2e élément
+        # est le rendu visible. Une playlist non visible est invisible côté
+        # API publique (404 sur le détail, exclue des listings).
+        if obj.is_visible:
+            return True, "Visible"
+        return False, "Désactivée"
+
+    @admin.action(description="Désactiver les playlists sélectionnées")
+    def hide_selected(self, request, queryset):
+        # Bulk update direct (pas de save() loop) → 1 UPDATE SQL atomique.
+        # NB : ne déclenche pas les signaux post_save, donc pas d'entrée
+        # HistoricalPlaylist (pas de simple_history sur ce modèle pour
+        # l'instant). updated_at est néanmoins bumpé automatiquement.
+        from django.utils import timezone
+
+        updated = queryset.update(is_visible=False, updated_at=timezone.now())
+        self.message_user(
+            request,
+            f"{updated} playlist(s) désactivée(s) — invisible(s) côté API publique.",
+            level=messages.SUCCESS,
+        )
+
+    @admin.action(description="Réactiver les playlists sélectionnées")
+    def show_selected(self, request, queryset):
+        from django.utils import timezone
+
+        updated = queryset.update(is_visible=True, updated_at=timezone.now())
+        self.message_user(
+            request,
+            f"{updated} playlist(s) réactivée(s).",
+            level=messages.SUCCESS,
+        )
 
     def get_urls(self):
         urls = super().get_urls()
@@ -108,8 +182,28 @@ class PlaylistAdmin(admin.ModelAdmin):
 
 
 @admin.register(Video)
-class VideoAdmin(admin.ModelAdmin):
-    list_display = ("title", "playlist", "order", "youtube_id", "duration_seconds")
+class VideoAdmin(UpdatedAtOrderingMixin, ModelAdmin):
+    list_display = (
+        "thumb",
+        "title",
+        "playlist",
+        "order",
+        "youtube_link_display",
+        "duration_seconds",
+    )
     list_filter = ("playlist__creator", "playlist__game")
-    search_fields = ("title", "subtitle", "youtube_id", "playlist__name")
+    # `=youtube_id` : 11 chars exactes, indexable. Match instantané.
+    search_fields = ("title", "subtitle", "=youtube_id", "playlist__name")
+    search_help_text = "Recherche par titre, sous-titre, ID YouTube exact, ou nom de playlist."
     autocomplete_fields = ("playlist",)
+    list_select_related = ("playlist", "playlist__creator", "playlist__game")
+    list_editable = ("order",)
+    show_full_result_count = False
+
+    @display(description="Aperçu")
+    def thumb(self, obj):
+        return thumbnail_from_url(obj.thumbnail_url, size=48)
+
+    @display(description="YouTube")
+    def youtube_link_display(self, obj):
+        return youtube_video_link(obj.youtube_id)

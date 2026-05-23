@@ -15,6 +15,92 @@ export const GRADIENT_COLORS = GRADIENT_COLORS_DARK;
 export const GRADIENT_START = { x: 0, y: 0 } as const;
 export const GRADIENT_END = { x: 1, y: 1 } as const;
 
+/** Radius tokens nommés sémantiquement (parité avec les --radius-* CSS web).
+ * Centraliser ces valeurs élimine les magic numbers dans les `borderRadius:
+ * N` inline et permet d'ajuster globalement le design system.
+ *
+ * Pour les classes NativeWind (`rounded-xl` etc.) on garde Tailwind par
+ * défaut — RADIUS s'applique aux styles inline RN qui ne passent pas par
+ * NativeWind (Image, LinearGradient, Pressable cover, etc.). */
+export const RADIUS = {
+  /** Petit grain : drapeaux pays, mini-icônes (1-2px). */
+  micro: 2,
+  /** Thumbnails, age rating logos (4px). */
+  small: 4,
+  /** Boutons, covers vidéo, skeletons (6-8px). */
+  button: 8,
+  /** Cards, surfaces élevées (12px). */
+  card: 12,
+  /** Modals, sheets (16px). */
+  modal: 16,
+  /** Pill / cercle parfait (chips, avatars). */
+  pill: 9999,
+} as const;
+
+/** Durées d'animation centralisées (ms). Évite l'inconsistance entre les
+ * `FadeIn.duration(300)`, `withTiming({ duration: 1200 })`, etc. dispersés.
+ * Échelle inspirée des Material Design motion guidelines :
+ * - fast (180)   : feedback immédiat (toast slide, tap)
+ * - normal (300) : transitions standards (fade entry, expand)
+ * - slow (1200)  : boucles continues (shimmer, pulse) */
+export const ANIMATION_DURATIONS = {
+  fast: 180,
+  normal: 300,
+  slow: 1200,
+} as const;
+
+/** Tokens de shadow theme-aware (équivalent du --shadow-card / --shadow-popover
+ * web T5). Sur mobile, RN expose iOS shadow* + Android elevation séparément.
+ *
+ * Light mode : alpha doux (0.1) — l'image se détache déjà sur le bg blanc.
+ * Dark mode : alpha plus opaque (0.5+) — sur fond #0a0a0a, une ombre alpha
+ * 0.1 est invisible.
+ *
+ * Consommer via `useShadow('card' | 'popover')` dans useThemeSync. */
+type ShadowToken = {
+  shadowColor: string;
+  shadowOpacity: number;
+  shadowRadius: number;
+  shadowOffset: { width: number; height: number };
+  elevation: number;
+};
+
+export const SHADOWS_LIGHT = {
+  card: {
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  popover: {
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+} as const satisfies Record<string, ShadowToken>;
+
+export const SHADOWS_DARK = {
+  card: {
+    shadowColor: "#000",
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  popover: {
+    shadowColor: "#000",
+    shadowOpacity: 0.6,
+    shadowRadius: 25,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+} as const satisfies Record<string, ShadowToken>;
+
+export type ShadowName = keyof typeof SHADOWS_LIGHT;
+
 export const DARK_COLORS = {
   bg: "#0a0a0a",
   bgElevated: "#161616",
@@ -29,6 +115,9 @@ export const DARK_COLORS = {
   text: "#f5f5f5",
   textMuted: "#a3a3a3",
   textDim: "#525252",
+  // Tokens semantic — utilisés par Toast (success / danger).
+  success: "#22c55e", // green-500 : contraste OK sur dark bg.
+  danger: "#ef4444", // red-500.
 } as const;
 
 export const LIGHT_COLORS = {
@@ -45,6 +134,9 @@ export const LIGHT_COLORS = {
   text: "#18181b", // zinc-900
   textMuted: "#52525b", // zinc-600
   textDim: "#a1a1aa", // zinc-400
+  // Variantes plus foncées en light mode pour le contraste sur fond blanc.
+  success: "#16a34a", // green-600
+  danger: "#dc2626", // red-600
 } as const;
 
 /** Palette générique : mêmes clés mais valeurs string (pas hex literal). */

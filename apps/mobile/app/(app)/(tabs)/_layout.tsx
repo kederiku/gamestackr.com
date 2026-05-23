@@ -15,6 +15,18 @@ export default function TabsLayout() {
       }}
       screenOptions={{
         headerShown: false,
+        // lazy: Browse et Profile ne chargent leur tree qu'à la 1ʳᵉ
+        // activation — pas de fetch React Query parallèles au boot.
+        // freezeOnBlur: suspend les renders des écrans hors focus (React
+        // Navigation 7) — réduit CPU pour l'écran actif.
+        lazy: true,
+        freezeOnBlur: true,
+        // Transition glissée entre tabs — pendant de "slide_from_right" du
+        // Stack (app)/_layout : quand on tap une tab à droite de l'actuelle,
+        // la nouvelle slide depuis la droite. Switch instantané par défaut
+        // sinon, ce qui sent le "brut". React Navigation 7 ne supporte que
+        // 'none' | 'fade' | 'shift' pour les bottom-tabs.
+        animation: "shift",
         tabBarStyle: {
           backgroundColor: colors.bgElevated,
           borderTopColor: colors.bgChip,

@@ -25,6 +25,8 @@ export function PlaceholderImage({
 
   return (
     <View
+      accessibilityRole="image"
+      accessibilityLabel={`Jaquette ${name}`}
       className={`overflow-hidden rounded-lg ${ASPECT_CLASSES[aspectRatio]} ${className ?? ""}`}
     >
       <LinearGradient

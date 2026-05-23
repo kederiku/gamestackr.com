@@ -8,6 +8,8 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { ANIMATION_DURATIONS } from "@/lib/theme";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 
 interface SkeletonProps {
@@ -18,19 +20,25 @@ interface SkeletonProps {
 /**
  * Bloc gris avec shimmer (vague qui passe) pour les loading states.
  * Mesure sa largeur au layout pour caler la translation du gradient.
+ *
+ * Si l'utilisateur a activé "Réduire les animations" en accessibility, on
+ * skippe la boucle infinie du shimmer (peut provoquer un malaise vestibulaire).
+ * Le bloc reste visible sans animation.
  */
 export function Skeleton({ className, style }: SkeletonProps) {
   const colors = useColors();
+  const reduceMotion = useReduceMotionEnabled();
   const [width, setWidth] = useState(0);
   const translateX = useSharedValue(-1);
 
   useEffect(() => {
+    if (reduceMotion) return;
     translateX.value = withRepeat(
-      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: ANIMATION_DURATIONS.slow, easing: Easing.inOut(Easing.ease) }),
       -1,
       false,
     );
-  }, [translateX]);
+  }, [translateX, reduceMotion]);
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
@@ -44,7 +52,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
       style={[{ backgroundColor: colors.bgChip, overflow: "hidden" }, style]}
       className={`rounded-lg ${className ?? ""}`}
     >
-      {width > 0 ? (
+      {width > 0 && !reduceMotion ? (
         <Animated.View
           style={[{ position: "absolute", top: 0, bottom: 0, left: 0, width }, shimmerStyle]}
         >

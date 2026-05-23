@@ -1,19 +1,48 @@
-import { requireSlug } from "@gamestackr/api-client";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { Calendar, ChevronLeft, Hash, PackageX } from "lucide-react";
-import { useNavigate, useParams } from "react-router";
+import { motion } from "framer-motion";
+import { PackageX } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useParams } from "react-router";
 import { useGame, useGamesByFranchise } from "@/api/queries";
+import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
-import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
-import { GameImage } from "@/components/GameImage";
-import { PlaylistsSection } from "@/components/PlaylistsSection";
-import { HERO_HEIGHT } from "@/lib/dimensions";
+import { GameDetailSkeleton } from "@/components/game-detail/GameDetailSkeleton";
+import { GameHero } from "@/components/game-detail/GameHero";
+import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
+import { type GameSection, GameSectionNav } from "@/components/game-detail/GameSectionNav";
+import { MobileMetaAccordion } from "@/components/game-detail/MobileMetaAccordion";
+import { SectionDetails } from "@/components/game-detail/SectionDetails";
+import { SectionGames } from "@/components/game-detail/SectionGames";
+import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
+import { SectionVersions } from "@/components/game-detail/SectionVersions";
+import { StructuredData } from "@/components/StructuredData";
+import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
+/**
+ * Page détail d'un jeu — fiche complète : hero, méta, Let's Play, versions, détails.
+ *
+ * WHY : la vraie destination produit de l'app — c'est là qu'on découvre les
+ *   playlists YouTube et qu'on explore la franchise. Toutes les sections
+ *   sont rendues simultanément (plus de tabs cachés) : SEO + Ctrl+F friendly,
+ *   nav par scroll-spy + ancres `#section-<id>`.
+ * STRUCTURE :
+ *   - Structured data : VideoGame + BreadcrumbList JSON-LD
+ *   - Breadcrumbs (insère la franchise principale entre Catalogue et le jeu)
+ *   - GameHero (cover + titre + actions principales)
+ *   - Mobile : MobileMetaAccordion (méta repliable sous le hero)
+ *   - Desktop : grille 2 cols [main + sidebar 300px sticky avec GameMetaSidebar]
+ *   - Main : GameSectionNav (sticky scroll-spy) + sections playlists/versions/
+ *     details/games dans un ordre dépendant de la catégorie du jeu
+ *   - Bloc "Plus de <franchise>" en bas si jeux franchise restants
+ * DEPS :
+ *   - `useGame(slug)` + `useGamesByFranchise(franchiseId)`
+ *   - `useRecentlyViewed.add` (tracking auto sur load)
+ *   - `useDocumentMeta` (title/description/og)
+ */
 export default function GameDetailRoute() {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
   const { data: game, isLoading, isError } = useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
@@ -24,163 +53,208 @@ export default function GameDetailRoute() {
     title: game?.name,
     description: game?.description ?? undefined,
     ogImage: heroAsset?.image,
+    ogType: "article",
   });
 
-  const { scrollY } = useScroll();
-  // Clamp explicite pour éviter scale/translate aberrants en cas d'over-scroll
-  // (top : bounce iOS, bottom : scrollY > HERO_HEIGHT)
-  const heroScale = useTransform(scrollY, [-HERO_HEIGHT, 0], [1.5, 1], { clamp: true });
-  const heroY = useTransform(scrollY, [0, HERO_HEIGHT], [0, HERO_HEIGHT * 0.4], {
-    clamp: true,
-  });
+  // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
+  // dès que les données sont chargées. Lecture côté Browse pour afficher
+  // la row en haut. Dédoublonné par slug + capé à 10 entries + TTL 7 jours.
+  const { add: addRecentlyViewed } = useRecentlyViewed();
+  useEffect(() => {
+    if (game) addRecentlyViewed(game);
+  }, [game, addRecentlyViewed]);
+
+  // Sections rendues simultanément dans le DOM (plus de "tabs" cachés).
+  // L'ordre dépend de la catégorie :
+  // - COLLECTION : "Jeux inclus" en 1er (focus produit)
+  // - DLC / EXPANSION : "Détails" en 1er (l'utilisateur a déjà vu le parent
+  //   via le label du hero, il cherche ce qu'ajoute cette extension)
+  // - MAIN_GAME / REMAKE : "Playlists" en 1er (valeur unique de l'app)
+  //
+  // Les sections Playlists / Versions sont filtrées si vides.
+  const sections = useMemo<readonly GameSection[]>(() => {
+    if (!game) return [];
+
+    const playlists: GameSection = {
+      // id reste "playlists" : c'est l'id technique (URL `?tab=playlists`,
+      // ancre `#section-playlists`, scroll-spy). Le label seul change pour
+      // refléter le wording produit : ces playlists sont des Let's Play.
+      id: "playlists",
+      label: "Let's Play",
+      count: game.playlists_count ?? 0,
+    };
+    const versions: GameSection = {
+      id: "versions",
+      label: "Versions",
+      count: game.releases?.length ?? 0,
+    };
+    const details: GameSection = { id: "details", label: "Détails" };
+    const games: GameSection = {
+      id: "games",
+      label: "Jeux inclus",
+      count: game.included_games?.length ?? 0,
+    };
+
+    let ordered: GameSection[];
+    if (game.category === "COLLECTION" && (game.included_games?.length ?? 0) > 0) {
+      ordered =
+        (game.playlists_count ?? 0) > 0
+          ? [games, playlists, versions, details]
+          : [games, versions, details];
+    } else if (game.category === "DLC" || game.category === "EXPANSION") {
+      ordered = [details, playlists, versions];
+    } else {
+      ordered = [playlists, versions, details];
+    }
+    return ordered.filter((s) => {
+      if (s.id === "playlists" || s.id === "versions") {
+        return (s.count ?? 0) > 0;
+      }
+      return true;
+    });
+  }, [game]);
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="size-10 animate-spin rounded-full border-2 border-accent-to border-t-transparent" />
-      </div>
-    );
+    return <GameDetailSkeleton />;
   }
 
   if (isError || !game) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <EmptyState
-          icon={PackageX}
-          title="Jeu introuvable"
-          description="Ce jeu n'existe pas ou a été retiré du catalogue."
-        />
-      </div>
+      <EmptyState
+        icon={PackageX}
+        title="Jeu introuvable"
+        description="Ce jeu n'existe pas ou a été retiré du catalogue."
+        fullHeight
+      />
     );
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/games/${game.slug}`
+      : `/games/${game.slug}`;
+
+  // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
+  // quand elle existe : maille mieux le SEO (les bots suivent le chemin
+  // taxonomy → fiche) et donne du contexte à l'utilisateur.
+  const breadcrumbs: BreadcrumbItem[] = [
+    { name: "Accueil", path: "/" },
+    { name: "Catalogue", path: "/browse" },
+    ...(primaryFranchise
+      ? [{ name: primaryFranchise.name, path: `/franchises/${primaryFranchise.slug}` }]
+      : []),
+    { name: game.name },
+  ];
+
+  // navSections : au moins "Détails" présente toujours, donc narrow ici.
+  const navSections = sections as readonly [GameSection, ...GameSection[]];
+
+  // Teaser mobile : 3 méta clés affichées sous le label "Détails du jeu" de
+  // l'accordion fermé pour signaler ce qu'il y a derrière sans avoir à
+  // déplier. Année · 1er studio · N plateformes (déduites des releases).
+  const mobileTeaserParts: string[] = [];
+  if (game.first_release_year) mobileTeaserParts.push(String(game.first_release_year));
+  const firstStudio = game.companies?.find((c) => c.role === "DEVELOPER")?.company.name;
+  if (firstStudio) mobileTeaserParts.push(firstStudio);
+  const uniquePlatformCount = new Set(
+    (game.releases ?? []).map((r) => r.platform?.id).filter((id): id is number => id != null),
+  ).size;
+  if (uniquePlatformCount > 0) {
+    mobileTeaserParts.push(
+      `${uniquePlatformCount} plateforme${uniquePlatformCount > 1 ? "s" : ""}`,
+    );
+  }
+  const mobileTeaser = mobileTeaserParts.join(" · ");
 
   return (
     <div className="pb-12">
-      {/* Hero with parallax */}
-      <div className="relative mx-auto max-w-7xl">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="absolute top-4 left-4 z-10 flex size-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-opacity hover:opacity-80"
-          aria-label="Retour"
-        >
-          <ChevronLeft size={22} strokeWidth={2.5} />
-        </button>
-        <div className="relative overflow-hidden" style={{ height: HERO_HEIGHT }}>
-          <motion.div style={{ scale: heroScale, y: heroY }} className="size-full">
-            <GameImage
-              slug={requireSlug(game)}
-              name={game.name}
-              assets={game.assets}
-              preferredType="HERO"
-              aspectRatio="landscape"
-              className="size-full rounded-none"
-            />
-          </motion.div>
-          {/* Vignette : gradient vertical (bottom) + gradient radial subtil sur les côtés */}
-          <div className="absolute right-0 bottom-0 left-0 h-1/2 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(ellipse at center, transparent 50%, rgba(10,10,10,0.5) 100%)",
-            }}
-          />
-        </div>
+      <StructuredData data={buildVideoGameSchema(game, canonicalUrl)} />
+      <StructuredData
+        data={buildBreadcrumbList(
+          breadcrumbs.map((b) => ({
+            name: b.name,
+            path: b.path ?? `/games/${game.slug}`,
+          })),
+        )}
+      />
+      <Breadcrumbs items={breadcrumbs} />
+      <GameHero game={game} />
+
+      {/* Mobile : accordion meta placé entre le hero et la nav. Sur desktop,
+       * la même donnée vit dans <aside className="hidden lg:block"> ci-dessous
+       * (la sidebar méta sticky). On rend les deux blocs en parallèle plutôt
+       * qu'en conditional render — plus simple à raisonner. */}
+      <div className="mx-auto mt-6 max-w-[1680px] lg:hidden">
+        <MobileMetaAccordion teaser={mobileTeaser || undefined}>
+          <GameMetaSidebar game={game} />
+        </MobileMetaAccordion>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
-        className="mx-auto -mt-20 max-w-4xl px-4 sm:px-6 lg:px-8"
-      >
-        <h1
-          className="font-bold text-3xl text-text sm:text-4xl"
-          style={{ textShadow: "0 2px 8px rgba(0,0,0,0.6)" }}
-        >
-          {game.name}
-        </h1>
+      {/* Grille 2 colonnes desktop (≥1024px) : main 1fr + sidebar 300px.
+       * À 1024px : ~628px main content (lisible). À 1280px+ : ~884px (bien).
+       * Mobile : single column (la sidebar desktop est masquée, l'accordion
+       * mobile ci-dessus prend le relais). */}
+      <div className="mx-auto mt-2 max-w-[1680px] px-4 sm:px-6 lg:mt-7 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8 lg:px-8">
+        <main className="min-w-0">
+          <GameSectionNav sections={navSections} />
 
-        {game.description ? (
-          <p className="mt-4 text-base text-text-muted leading-7">{game.description}</p>
-        ) : null}
-
-        <PlaylistsSection gameId={game.id} />
-
-        {game.genres && game.genres.length > 0 ? (
-          <section className="mt-7">
-            <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
-              Genres
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {game.genres.map((g) => (
-                <Chip key={g.id} label={g.name} onClick={() => navigate(`/browse?genre=${g.id}`)} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {game.franchises && game.franchises.length > 0 ? (
-          <section className="mt-5">
-            <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
-              Franchise
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {game.franchises.map((f) => (
-                <Chip
-                  key={f.id}
-                  label={f.name}
-                  onClick={() => navigate(`/browse?franchise=${f.id}`)}
-                />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {game.tags && game.tags.length > 0 ? (
-          <section className="mt-5">
-            <h2 className="mb-2 font-semibold text-text-muted text-xs uppercase tracking-wider">
-              Tags
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {game.tags.map((t) => (
-                <Chip key={t.id} label={t.name} onClick={() => navigate(`/browse?tag=${t.id}`)} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        <div className="mt-7 flex gap-4 rounded-xl bg-bg-elevated p-4">
-          <div className="flex items-center gap-1.5 text-text-dim text-xs">
-            <Hash size={12} strokeWidth={2} />
-            <span>{game.id}</span>
+          <div className="mt-4">
+            {navSections.map((s, i) => (
+              <section
+                key={s.id}
+                id={`section-${s.id}`}
+                aria-labelledby={`section-${s.id}-title`}
+                // scroll-margin-top doublonne avec scroll-padding-top sur <html>
+                // mais assure que l'ancre tombe juste sous la nav même si
+                // Safari calcule mal le padding.
+                className="scroll-mt-[120px]"
+              >
+                <h2
+                  id={`section-${s.id}-title`}
+                  className="mb-4 font-display font-semibold text-[22px] text-text -tracking-[0.02em] sm:text-[24px]"
+                >
+                  {s.label}
+                  {s.count !== undefined ? (
+                    <span className="ml-2 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
+                      ({s.count})
+                    </span>
+                  ) : null}
+                </h2>
+                {s.id === "games" ? <SectionGames game={game} /> : null}
+                {s.id === "playlists" ? <SectionPlaylists gameId={game.id} /> : null}
+                {s.id === "versions" ? <SectionVersions game={game} /> : null}
+                {s.id === "details" ? <SectionDetails game={game} /> : null}
+                {i < navSections.length - 1 ? <hr className="my-10 border-bg-divider/30" /> : null}
+              </section>
+            ))}
           </div>
-          {game.created_at ? (
-            <div className="flex items-center gap-1.5 text-text-dim text-xs">
-              <Calendar size={12} strokeWidth={2} />
-              <span>
-                {new Date(game.created_at).toLocaleDateString("fr-FR", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-          ) : null}
-        </div>
-      </motion.div>
+        </main>
+
+        {/* Sidebar desktop : sticky sous Header (z-50, h-14) + nav (z-40, ~h-12)
+         * + un peu d'air = top ~84px. `self-start` (sur l'aside, hérité par
+         * Tailwind grid) est crucial pour que `position: sticky` fonctionne
+         * dans une grid cell. */}
+        <aside
+          aria-label="Métadonnées du jeu"
+          className="hidden lg:block lg:self-start lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto no-scrollbar"
+        >
+          <GameMetaSidebar game={game} />
+        </aside>
+      </div>
 
       {otherFranchiseGames.length > 0 && primaryFranchise ? (
         <motion.section
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="mt-10"
+          // Section parente : titre h2 en style cohérent avec les autres
+          // sections de la page (text-2xl semibold tracking-tight), pas un
+          // eyebrow discret. C'est une section principale (carousel de
+          // découverte croisée), elle mérite la même typographie.
+          className="mx-auto mt-12 max-w-[1680px]"
         >
-          <h2 className="mb-3 px-4 font-bold text-lg text-text sm:px-6 lg:px-8">
+          <h2 className="mb-4 px-4 font-display font-semibold text-[22px] text-text -tracking-[0.02em] sm:px-6 sm:text-[24px] lg:px-8">
             Plus de {primaryFranchise.name}
           </h2>
           <Carousel games={otherFranchiseGames} />

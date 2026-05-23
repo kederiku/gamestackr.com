@@ -9,16 +9,164 @@ court-circuite avec 304 (body vide) AVANT de sérialiser, via
 from __future__ import annotations
 
 import hashlib
-from typing import ClassVar
+import logging
+from typing import Any, ClassVar
 
+from django.core.cache import cache
 from django.db.models import Max
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date, quote_etag
 
+logger = logging.getLogger(__name__)
+
+
+def _safe_cache_get(key: str) -> Any:
+    """`cache.get()` qui ne propage pas une panne du backend (Redis down,
+    timeout, etc.). Le cache est best-effort : on retourne None comme si
+    c'était un miss et le caller fallback sur la DB.
+
+    Sans ce wrapper, une coupure Redis ferait planter toutes les requêtes
+    qui passent par le cache (signals invalidation au post_save → pas de
+    save() possible, app entière HS)."""
+    try:
+        return cache.get(key)
+    except Exception as exc:
+        logger.warning("cache.get(%s) failed: %s", key, exc)
+        return None
+
+
+def _safe_cache_set(key: str, value: Any, *, timeout: int | None = None) -> None:
+    """`cache.set()` qui ne propage pas une panne du backend.
+    Cf. `_safe_cache_get` pour la rationale."""
+    try:
+        cache.set(key, value, timeout=timeout)
+    except Exception as exc:
+        logger.warning("cache.set(%s) failed: %s", key, exc)
+
+
+def _safe_cache_delete(key: str) -> None:
+    try:
+        cache.delete(key)
+    except Exception as exc:
+        logger.warning("cache.delete(%s) failed: %s", key, exc)
+
+
+# Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :
+# Django `cache.get()` retourne None dans les deux cas. On encode None via
+# une chaîne dédiée et on convertit au retour.
+_LIST_LAST_UPDATED_TTL = 60  # secondes
+_NONE_SENTINEL = "__none__"
+
+# Préfixe commun aux clés de cache "ETag list" — exposé pour que les signals
+# d'invalidation puissent purger tout le bucket d'un coup.
+ETAG_LIST_KEY_PREFIX = "etag:list:"
+
+# Cache de la map {countries_hash: RegionGroup.pk} pour résoudre en O(1) le
+# `matching_group` d'une release sans charger toute la table à chaque
+# sérialisation. Invalidé par signal sur post_save / m2m_changed de RegionGroup.
+REGION_GROUPS_CACHE_KEY = "region_groups:by_hash"
+_REGION_GROUPS_TTL = 3600  # 1h — la table est quasi statique (admin-driven)
+
+# Cache des bornes (min/max) `first_release_year` exposées par le slider de
+# browse. Aggregate plein-table à chaque hit sinon — évitable, peu de churn.
+GAME_YEAR_RANGE_CACHE_KEY = "game:year_range"
+GAME_YEAR_RANGE_TTL = 3600  # 1h — invalidé par signal post_save Game
+
+# Cache du XML sitemap rendu. Régénération = 3 cursors plein-table (Game,
+# Creator, Tag). Le browser/CDN cache 1h en sortie ; côté backend on cache 24h
+# avec invalidation par signal sur tout changement catalogs/streaming.
+SITEMAP_CACHE_KEY = "sitemap:xml"
+SITEMAP_TTL = 86400  # 24h
+
+
+def invalidate_list_etag_cache() -> None:
+    """Purge toutes les entrées `etag:list:*` du cache.
+
+    Appelé par les signals post_save/delete des modèles catalogs/streaming
+    pour que l'ETag d'une liste change immédiatement quand une donnée bouge
+    (sinon le client reçoit un 304 stale jusqu'à expiration de la TTL).
+
+    Utilise `delete_pattern` (spécifique django-redis). Avec LocMemCache
+    (tests) on tombe back sur `cache.clear()` qui purge tout le cache —
+    acceptable en tests, et la suppression scoped n'est de toute façon pas
+    critique en mode local.
+
+    Best-effort : si Redis tombe, on log et on continue. Sans ça, un Redis
+    HS ferait planter tous les `save()` de modèles catalogs/streaming
+    (ce signal tourne dans le path `post_save`).
+    """
+    try:
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
+        else:  # pragma: no cover — fallback test/LocMem
+            cache.clear()
+    except Exception as exc:
+        logger.warning("invalidate_list_etag_cache failed: %s", exc)
+
+
+def invalidate_region_groups_cache() -> None:
+    _safe_cache_delete(REGION_GROUPS_CACHE_KEY)
+
+
+def invalidate_year_range_cache() -> None:
+    _safe_cache_delete(GAME_YEAR_RANGE_CACHE_KEY)
+
+
+def invalidate_sitemap_cache() -> None:
+    _safe_cache_delete(SITEMAP_CACHE_KEY)
+
+
+def get_region_groups_by_hash() -> dict[str, int]:
+    """Map {countries_hash → RegionGroup.pk}, cachée en Redis.
+
+    Retourne juste les pk (pas les instances) pour rester sérializable dans le
+    cache et garder la mémoire bornée même si la table grossit.
+
+    Si Redis est down, `_safe_cache_get` retourne None → fallback DB direct,
+    `_safe_cache_set` no-op → l'app continue de fonctionner (juste plus lente).
+    """
+    cached = _safe_cache_get(REGION_GROUPS_CACHE_KEY)
+    if cached is not None:
+        return cached
+
+    # Import local pour éviter le cycle catalogs.cache → catalogs.models → ...
+    from .models import RegionGroup
+
+    by_hash: dict[str, int] = {}
+    # On préfère les groupes avec un drapeau dédié pour le tie-break (-flag),
+    # puis tri alpha. setdefault → premier gagnant en cas de doublon de hash.
+    for pk, hash_ in (
+        RegionGroup.objects.exclude(countries_hash="")
+        .order_by("-flag", "name")
+        .values_list("pk", "countries_hash")
+    ):
+        by_hash.setdefault(hash_, pk)
+
+    _safe_cache_set(REGION_GROUPS_CACHE_KEY, by_hash, timeout=_REGION_GROUPS_TTL)
+    return by_hash
+
+
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé
 # uniquement sur `MAX(updated_at)` et renverraient 304 sur des payloads obsolètes).
-_CACHE_VERSION = 2
+# Historique :
+#   v3 → ajout companies / releases / age_ratings / category / status /
+#        first_release_year / parent_game dans GameSerializer.
+#   v4 → ajout Platform.release_year dans PlatformSerializer.
+#   v5 → drop `description` des serializers Genre/Franchise/Tag/Company.
+#   v6 → ajout `*DetailSerializer` (description + games_count) sur retrieve
+#        des taxonomies pour les pages hub `/genres/<slug>` etc.
+#   v7 → ajout AgeRatingDetailSerializer (description + games_count) pour la
+#        page hub `/age-ratings/<slug>`.
+#   v8 → AgeRating.organization & ContentDescriptor.organization passent de
+#        CharField (string) à FK vers RatingOrganization (objet nested).
+#   v9 → ajout `description` sur ContentDescriptor (exposé en list/nested).
+#  v10 → catégorie COLLECTION + champs `included_games` / `part_of_collections`
+#        / `playlists_count` sur GameDetail ; GameMini enrichi avec `assets`.
+#  v11 → GameMini.assets ne filtre plus sur HERO : les cards portrait
+#        (GameCardGrid) lisent LIBRARY, le hero détail lit HERO. Renvoyer
+#        tous les types laisse le frontend choisir selon le contexte.
+_CACHE_VERSION = 11
 
 
 def _etag_from_parts(*parts: object) -> str:
@@ -52,7 +200,36 @@ class ETagMixin:
         return ", ".join(parts)
 
     def _list_last_updated(self, queryset):
-        # Aggregate cheap : 1 SELECT MAX(updated_at) sur la table filtrée
+        """Cache wrapper autour de `_compute_list_last_updated()`.
+
+        Stocke le résultat dans Redis pendant `_LIST_LAST_UPDATED_TTL` (60s)
+        keyed sur la classe ViewSet + query string. Lis-cache → 1 query DB
+        par minute par variante de filtres au lieu d'1 par request.
+
+        Sous-classes : override `_compute_list_last_updated` (pas cette
+        méthode) pour ajouter la logique métier d'agrégation cross-tables.
+        """
+        request = getattr(self, "request", None)
+        if request is None:
+            # Appel hors contexte HTTP (test direct du mixin) → pas de cache.
+            return self._compute_list_last_updated(queryset)
+
+        query = request.META.get("QUERY_STRING", "")
+        cache_key = f"{ETAG_LIST_KEY_PREFIX}{self.__class__.__name__}:{query}"
+        cached = _safe_cache_get(cache_key)
+        if cached is not None:
+            return None if cached == _NONE_SENTINEL else cached
+
+        result = self._compute_list_last_updated(queryset)
+        _safe_cache_set(
+            cache_key,
+            result if result is not None else _NONE_SENTINEL,
+            timeout=_LIST_LAST_UPDATED_TTL,
+        )
+        return result
+
+    def _compute_list_last_updated(self, queryset):
+        # Aggregate cheap : 1 SELECT MAX(updated_at) sur la table filtrée.
         return queryset.aggregate(m=Max("updated_at"))["m"]
 
     def list(self, request, *args, **kwargs):
@@ -76,12 +253,33 @@ class ETagMixin:
         response["Cache-Control"] = self._cache_control_header()
         return response
 
+    def _instance_last_updated(self, instance):
+        """Hook : permet aux sous-classes d'agréger l'updated_at de relations.
+
+        Retourne le datetime à utiliser pour Last-Modified / ETag. Par défaut,
+        c'est `instance.updated_at`. Une sous-classe (ex: GameViewSet) peut
+        prendre le max avec ses relations pour invalider le cache quand
+        une jointure change sans toucher l'instance principale.
+        """
+        return instance.updated_at
+
+    def get_object(self):
+        # Mémoïsation par-request : `retrieve()` ci-dessous appelle get_object()
+        # une fois (calcul ETag) puis super().retrieve() en appelle une 2e fois
+        # pour la sérialisation. Sans cache, les prefetches re-tournent (×2 le
+        # nombre de queries). On stocke sur self qui est instancié par request.
+        cached = getattr(self, "_cached_object", None)
+        if cached is not None:
+            return cached
+        cached = super().get_object()
+        self._cached_object = cached
+        return cached
+
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        etag = _etag_from_parts(
-            self.__class__.__name__, _CACHE_VERSION, instance.pk, instance.updated_at
-        )
-        last_modified_epoch = int(instance.updated_at.timestamp())
+        last_updated = self._instance_last_updated(instance) or instance.updated_at
+        etag = _etag_from_parts(self.__class__.__name__, _CACHE_VERSION, instance.pk, last_updated)
+        last_modified_epoch = int(last_updated.timestamp())
 
         not_modified = get_conditional_response(
             request, etag=etag, last_modified=last_modified_epoch
@@ -92,6 +290,6 @@ class ETagMixin:
 
         response = super().retrieve(request, *args, **kwargs)
         response["ETag"] = etag
-        response["Last-Modified"] = http_date(instance.updated_at.timestamp())
+        response["Last-Modified"] = http_date(last_updated.timestamp())
         response["Cache-Control"] = self._cache_control_header()
         return response
