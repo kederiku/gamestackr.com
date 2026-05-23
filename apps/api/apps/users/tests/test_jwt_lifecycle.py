@@ -31,9 +31,7 @@ def api_client():
 
 @pytest.fixture
 def user(db):
-    return User.objects.create_user(
-        username="bob", email="bob@example.com", password="testpass123"
-    )
+    return User.objects.create_user(username="bob", email="bob@example.com", password="testpass123")
 
 
 def _login_web(client: APIClient) -> str:
@@ -95,9 +93,7 @@ def test_web_logout_blacklists_refresh_token(api_client, user):
     api_client.cookies.clear()
     api_client.cookies[REFRESH_COOKIE_NAME] = refresh_value
     response_replay = api_client.post("/v1/auth/web/refresh/")
-    assert response_replay.status_code == 401, (
-        "Refresh blacklisté au logout doit être rejeté"
-    )
+    assert response_replay.status_code == 401, "Refresh blacklisté au logout doit être rejeté"
 
 
 # ---------- Refresh expiry ----------

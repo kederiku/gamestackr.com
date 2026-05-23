@@ -10,8 +10,8 @@ on capture une borne max et on alerte si elle est dépassée.
 
 import pytest
 from catalogs.models import Company, GameRelease
-from django.test.utils import CaptureQueriesContext
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 
 @pytest.fixture
@@ -54,9 +54,7 @@ def test_detail_query_count_bounded(api_client, witcher_with_multi_country_relea
 
 
 @pytest.mark.django_db
-def test_list_query_count_bounded(
-    api_client, witcher_with_multi_country_releases, game_hades
-):
+def test_list_query_count_bounded(api_client, witcher_with_multi_country_releases, game_hades):
     """`/v1/games/` : la liste ne doit pas exploser quand on a plusieurs jeux
     avec releases multi-pays. Le serializer list n'expose pas countries
     nested (juste `platforms`), donc bornage strict."""
@@ -118,12 +116,8 @@ def test_company_detail_query_count_bounded(
 
     # Jeux liés dans les deux rôles pour exercer les annotations
     # developed_count / published_count.
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER")
 
     with CaptureQueriesContext(connection) as ctx:
         response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")

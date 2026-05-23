@@ -2,7 +2,18 @@ import re
 from datetime import datetime
 
 from django.db import models
-from django.db.models import Count, IntegerField, Max, Min, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+from django.db.models import (
+    Count,
+    IntegerField,
+    Max,
+    Min,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+)
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils.http import http_date
@@ -18,9 +29,9 @@ from rest_framework.views import APIView
 from streaming.models import Playlist
 
 from .cache import (
-    ETagMixin,
     GAME_YEAR_RANGE_CACHE_KEY,
     GAME_YEAR_RANGE_TTL,
+    ETagMixin,
     _safe_cache_get,
     _safe_cache_set,
 )
@@ -161,8 +172,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
             # (notamment `playlists_count` distinct=True) — JOIN multiples
             # gonflent les compteurs et faussent les sommes.
             playlist_total_duration_subquery = (
-                Playlist.objects
-                .filter(game_id=OuterRef("pk"), is_visible=True)
+                Playlist.objects.filter(game_id=OuterRef("pk"), is_visible=True)
                 .values("game_id")
                 .annotate(total=Sum("videos__duration_seconds"))
                 .values("total")
@@ -429,15 +439,13 @@ class CompanyViewSet(_TaxonomyViewSet):
         302 vers le slug canonique courant."""
         try:
             return super().get_object()
-        except Http404:
+        except Http404 as err:
             slug = self.kwargs.get(self.lookup_field)
             archived = (
-                CompanyNameHistory.objects.filter(slug=slug)
-                .select_related("company")
-                .first()
+                CompanyNameHistory.objects.filter(slug=slug).select_related("company").first()
             )
             if archived is not None:
-                raise _RedirectToCanonicalSlug(archived.company.slug)
+                raise _RedirectToCanonicalSlug(archived.company.slug) from err
             raise
 
     def dispatch(self, request, *args, **kwargs):
@@ -499,9 +507,7 @@ class CompanyViewSet(_TaxonomyViewSet):
           collision avec le SearchFilter du viewset qui filtre sur Company)
         Default ordering : `-first_release_year, name` (newest first)."""
         company = self.get_object()
-        qs = Game.objects.filter(
-            companies__company=company, companies__role=role
-        ).distinct()
+        qs = Game.objects.filter(companies__company=company, companies__role=role).distinct()
 
         decade_raw = request.query_params.get("decade")
         if decade_raw and decade_raw.isdigit():
@@ -578,10 +584,7 @@ class CompanyViewSet(_TaxonomyViewSet):
         )
         # Cast Python pour exposer un int propre (sans `.0` flottant) au front.
         return Response(
-            [
-                {"decade": int(r["decade"]), "role": r["role"], "count": r["count"]}
-                for r in rows
-            ]
+            [{"decade": int(r["decade"]), "role": r["role"], "count": r["count"]} for r in rows]
         )
 
 

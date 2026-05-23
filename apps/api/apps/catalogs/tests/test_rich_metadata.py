@@ -256,9 +256,7 @@ class TestGameCollections:
         # Validation que la M2M permet la cardinalité plusieurs-à-plusieurs.
         me1 = Game.objects.create(name="Mass Effect")
         trilogy = Game.objects.create(name="Mass Effect Trilogy", category="COLLECTION")
-        legendary = Game.objects.create(
-            name="Mass Effect Legendary Edition", category="COLLECTION"
-        )
+        legendary = Game.objects.create(name="Mass Effect Legendary Edition", category="COLLECTION")
         trilogy.included_games.add(me1)
         legendary.included_games.add(me1)
         parents = set(me1.part_of_collections.values_list("name", flat=True))
@@ -337,10 +335,16 @@ class TestGameCollectionEndpoints:
         # is_visible=True (ne pas compter du contenu masqué dans la durée).
         creator = Creator.objects.create(name="C", channel_url="https://yt/c")
         visible = Playlist.objects.create(
-            name="V", creator=creator, game=game_elden_ring, is_visible=True,
+            name="V",
+            creator=creator,
+            game=game_elden_ring,
+            is_visible=True,
         )
         hidden = Playlist.objects.create(
-            name="H", creator=creator, game=game_elden_ring, is_visible=False,
+            name="H",
+            creator=creator,
+            game=game_elden_ring,
+            is_visible=False,
         )
         Video.objects.create(playlist=visible, youtube_id="v1", title="V1", duration_seconds=900)
         Video.objects.create(playlist=hidden, youtube_id="h1", title="H1", duration_seconds=999)

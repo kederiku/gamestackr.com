@@ -59,7 +59,10 @@ select = [
     "RUF",  # ruff-specific
 ]
 ignore = [
-    "E501",  # ligne trop longue (géré par le formatter)
+    "E501",   # ligne trop longue (géré par le formatter)
+    "RUF001", # caractères Unicode ambigus dans une chaîne (faux positifs sur accents fr)
+    "RUF002", # idem dans une docstring (commentaires fr utilisent légitimement « », …)
+    "RUF003", # idem dans un commentaire (×, …, « », etc. — fr-FR)
 ]
 
 [tool.ruff.lint.per-file-ignores]

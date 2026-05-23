@@ -790,7 +790,8 @@ class GameDetailSerializer(serializers.ModelSerializer):
     # du hero sans avoir à fetch les playlists complètes. None si pas de
     # playlists visibles attachées.
     total_playlists_duration_seconds = serializers.IntegerField(
-        read_only=True, allow_null=True,
+        read_only=True,
+        allow_null=True,
     )
 
     class Meta:

@@ -69,9 +69,7 @@ def _company_logo_upload_to(instance: "Company", filename: str) -> str:
     return f"companies/logos/{instance.slug}.{ext}"
 
 
-def _company_logo_history_upload_to(
-    instance: "CompanyLogoHistory", filename: str
-) -> str:
+def _company_logo_history_upload_to(instance: "CompanyLogoHistory", filename: str) -> str:
     """Path versionné pour les logos historiques :
     companies/logos/history/<slug>-<from_year|id>.<ext>.
 
@@ -286,13 +284,15 @@ class Company(_SluggedModel):
         while current is not None and depth < 10:
             if current.pk in seen:
                 raise ValidationError(
-                    {"parent": "Hiérarchie cyclique détectée — un studio ne peut pas être son propre ancêtre."}
+                    {
+                        "parent": "Hiérarchie cyclique détectée — un studio ne peut pas être son propre ancêtre."
+                    }
                 )
             seen.add(current.pk)
             current = current.parent
             depth += 1
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs):  # noqa: DJ012 — save placé après clean() pour cohérence avec l'ordre d'exécution (save appelle clean)
         # On veut SEULEMENT clean() (détection de cycle parent) et les
         # validators de champs — pas validate_constraints() qui évalue les
         # Q en Python et peine sur les expressions F (faux positifs sur

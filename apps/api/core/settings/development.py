@@ -31,7 +31,7 @@ REST_FRAMEWORK = {
 # installée (CI / installs minimales) — `silk` est dans dependency-groups.dev
 # de pyproject.toml.
 try:
-    import silk  # noqa: F401
+    import silk
 
     INSTALLED_APPS = (*INSTALLED_APPS, "silk")
     MIDDLEWARE = ("silk.middleware.SilkyMiddleware", *MIDDLEWARE)

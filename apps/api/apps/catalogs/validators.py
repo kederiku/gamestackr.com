@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -40,10 +41,7 @@ def validate_image_or_svg(value) -> None:
             value.seek(0)
         except (OSError, ValueError) as exc:
             raise ValidationError(_("Fichier SVG illisible.")) from exc
-        if isinstance(head, bytes):
-            head_text = head.decode("utf-8", errors="ignore")
-        else:
-            head_text = head
+        head_text = head.decode("utf-8", errors="ignore") if isinstance(head, bytes) else head
         if "<svg" not in head_text.lower():
             raise ValidationError(_("Le fichier SVG ne contient pas de tag <svg>."))
         return
@@ -58,7 +56,5 @@ def validate_image_or_svg(value) -> None:
             _("Le fichier doit être une image (PNG, JPEG, WebP) ou un SVG.")
         ) from exc
     finally:
-        try:
+        with contextlib.suppress(OSError, ValueError):
             value.seek(0)
-        except (OSError, ValueError):
-            pass

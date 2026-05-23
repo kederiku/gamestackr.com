@@ -42,7 +42,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "persona-5-royal": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1687950/"},
     ],
-
     # ---- Action / Adventure ----
     "elden-ring": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1245620/"},
@@ -72,7 +71,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "half-life-alyx": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/546560/"},
     ],
-
     # ---- Strategy / Sim ----
     "civilization-vi": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/289070/"},
@@ -93,7 +91,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "total-war-warhammer-iii": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1142710/"},
     ],
-
     # ---- Indé / Roguelike ----
     "hades": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1145360/"},
@@ -122,7 +119,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "cult-of-the-lamb": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1313140/"},
     ],
-
     # ---- Sandbox / Survival ----
     "minecraft": [
         {"kind": "OFFICIAL", "url": "https://www.minecraft.net/"},
@@ -136,7 +132,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "kerbal-space-program": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/220200/"},
     ],
-
     # ---- Sports / Racing ----
     "forza-horizon-5": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1551360/"},
@@ -144,7 +139,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "forza-horizon-4": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1293830/"},
     ],
-
     # ---- Horror ----
     "resident-evil-village": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1196590/"},
@@ -161,7 +155,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "phasmophobia": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/739630/"},
     ],
-
     # ---- Fighting / Versus ----
     "tekken-8": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1778820/"},
@@ -172,7 +165,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "mortal-kombat-1": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1971870/"},
     ],
-
     # ---- MMO / Live ----
     "final-fantasy-xiv": [
         {"kind": "OFFICIAL", "url": "https://eu.finalfantasyxiv.com/"},
@@ -190,7 +182,6 @@ EXTERNAL_LINKS_OVERRIDES: dict[str, list[dict[str, str]]] = {
     "valorant": [
         {"kind": "OFFICIAL", "url": "https://playvalorant.com/"},
     ],
-
     # ---- Spider-Man / Sony ----
     "marvels-spider-man": [
         {"kind": "STEAM", "url": "https://store.steampowered.com/app/1817070/"},

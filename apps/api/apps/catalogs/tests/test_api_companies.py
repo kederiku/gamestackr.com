@@ -26,9 +26,7 @@ def test_has_games_filter_excludes_companies_without_games(
     """`?has_games=true` ne retourne que les studios ayant ≥1 jeu rattaché.
     company_fromsoftware est attaché à game_elden_ring via GameCompany ;
     company_bandai n'a aucun jeu → exclu."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
 
     response = api_client.get("/v1/companies/?has_games=true")
     assert response.status_code == 200
@@ -38,17 +36,11 @@ def test_has_games_filter_excludes_companies_without_games(
 
 
 @pytest.mark.django_db
-def test_has_games_dedupes_when_multiple_roles(
-    api_client, company_fromsoftware, game_elden_ring
-):
+def test_has_games_dedupes_when_multiple_roles(api_client, company_fromsoftware, game_elden_ring):
     """Un studio dev+publisher du même jeu ne doit pas être listé 2x.
     (Le filterset utilise `Count("games__game", distinct=True)`)."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER")
     response = api_client.get("/v1/companies/?has_games=true")
     slugs = [c["slug"] for c in response.json()["results"]]
     assert slugs.count(company_fromsoftware.slug) == 1
@@ -71,12 +63,8 @@ def test_detail_includes_description_and_games_count(
 ):
     """Le retrieve sert `CompanyDetailSerializer` avec games_count annoté
     (jeux distincts, pas comptage des rôles)."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER")
     company_fromsoftware.description = "Studio japonais."
     company_fromsoftware.save()
 
@@ -180,12 +168,8 @@ def test_detail_developed_and_published_count_distinct(
 ):
     """developed_count et published_count comptent les jeux distincts
     par rôle. Un même jeu dev+pub par le studio compte 1× dans chaque."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="PUBLISHER")
 
     response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/")
     body = response.json()
@@ -211,9 +195,7 @@ def test_old_slug_redirects_to_canonical_302(api_client, company_fromsoftware):
 
 @pytest.mark.django_db
 def test_old_slug_redirect_preserves_query_string(api_client, company_fromsoftware):
-    CompanyNameHistory.objects.create(
-        company=company_fromsoftware, name="X", slug="old-slug-x"
-    )
+    CompanyNameHistory.objects.create(company=company_fromsoftware, name="X", slug="old-slug-x")
     response = api_client.get("/v1/companies/old-slug-x/?foo=bar", follow=False)
     assert response.status_code == 302
     assert "?foo=bar" in response["Location"]
@@ -223,9 +205,7 @@ def test_old_slug_redirect_preserves_query_string(api_client, company_fromsoftwa
 def test_old_slug_redirect_on_action_developed_games(api_client, company_fromsoftware):
     """Le redirect 302 s'applique aussi aux URLs imbriquées d'actions DRF.
     Garantit que le slug est remplacé sans casser le suffixe `/developed-games/`."""
-    CompanyNameHistory.objects.create(
-        company=company_fromsoftware, name="X", slug="old-slug-y"
-    )
+    CompanyNameHistory.objects.create(company=company_fromsoftware, name="X", slug="old-slug-y")
     response = api_client.get("/v1/companies/old-slug-y/developed-games/", follow=False)
     assert response.status_code == 302
     assert response["Location"].endswith(f"/{company_fromsoftware.slug}/developed-games/")
@@ -242,12 +222,8 @@ def test_developed_games_action_filters_role(
     api_client, company_fromsoftware, game_elden_ring, game_hades
 ):
     """developed-games ne retourne que les jeux où la company est DEVELOPER."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="PUBLISHER")
 
     response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/developed-games/")
     assert response.status_code == 200
@@ -260,12 +236,8 @@ def test_developed_games_action_filters_role(
 def test_published_games_action_filters_role(
     api_client, company_fromsoftware, game_elden_ring, game_hades
 ):
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="PUBLISHER")
 
     response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/published-games/")
     assert response.status_code == 200
@@ -349,7 +321,9 @@ def test_company_logo_upload_accepts_png_and_svg(company_fromsoftware):
     assert company_fromsoftware.logo.name == f"companies/logos/{company_fromsoftware.slug}.png"
 
     # SVG : contenu vectoriel valide (sniff <svg>).
-    svg_bytes = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+    svg_bytes = (
+        b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+    )
     svg_file = SimpleUploadedFile("logo.svg", svg_bytes, content_type="image/svg+xml")
     company_fromsoftware.logo = svg_file
     company_fromsoftware.save()
@@ -360,9 +334,7 @@ def test_company_logo_upload_accepts_png_and_svg(company_fromsoftware):
 def test_old_slug_redirect_does_not_partial_match(api_client, company_fromsoftware):
     """Le redirect 302 utilise une regex ancrée — un slug qui contient
     un slug archivé en préfixe ne doit PAS déclencher la redirection."""
-    CompanyNameHistory.objects.create(
-        company=company_fromsoftware, name="X", slug="from"
-    )
+    CompanyNameHistory.objects.create(company=company_fromsoftware, name="X", slug="from")
     # `/from/` doit rediriger (slug entier match)…
     r1 = api_client.get("/v1/companies/from/", follow=False)
     assert r1.status_code == 302
@@ -389,13 +361,9 @@ def test_company_name_history_slug_global_uniqueness(company_fromsoftware, compa
     (sinon le redirect 302 serait ambigu)."""
     from django.db.utils import IntegrityError
 
-    CompanyNameHistory.objects.create(
-        company=company_fromsoftware, name="X", slug="ambiguous-slug"
-    )
+    CompanyNameHistory.objects.create(company=company_fromsoftware, name="X", slug="ambiguous-slug")
     with pytest.raises(IntegrityError):
-        CompanyNameHistory.objects.create(
-            company=company_bandai, name="Y", slug="ambiguous-slug"
-        )
+        CompanyNameHistory.objects.create(company=company_bandai, name="Y", slug="ambiguous-slug")
 
 
 def _png_uploaded_file(name: str = "logo.png"):
@@ -484,12 +452,8 @@ def test_developed_games_ordering_param_whitelist(
 ):
     """`?ordering=name` → tri alpha asc. `?ordering=invalid` → fallback
     sur le default `-first_release_year` (sécurité whitelist)."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="DEVELOPER")
 
     response = api_client.get(
         f"/v1/companies/{company_fromsoftware.slug}/developed-games/?ordering=name"
@@ -513,12 +477,8 @@ def test_developed_games_decade_filter(
     game_elden_ring.save()
     game_hades.first_release_year = 2018
     game_hades.save()
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="DEVELOPER")
 
     response = api_client.get(
         f"/v1/companies/{company_fromsoftware.slug}/developed-games/?decade=2010"
@@ -541,16 +501,10 @@ def test_developed_games_search_param_icontains(
     """`?q=elden` filtre par icontains sur Game.name. Note : `?q=` plutôt
     que `?search=` pour éviter la collision avec SearchFilter du viewset
     qui filtre sur Company.name au niveau de get_object() (→ 404)."""
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="DEVELOPER")
 
-    response = api_client.get(
-        f"/v1/companies/{company_fromsoftware.slug}/developed-games/?q=elden"
-    )
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/developed-games/?q=elden")
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {game_elden_ring.slug}
 
@@ -565,19 +519,11 @@ def test_games_decades_action_groups_by_decade_and_role(
     game_elden_ring.save()
     game_hades.first_release_year = 2018
     game_hades.save()
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="DEVELOPER"
-    )
-    GameCompany.objects.create(
-        game=game_hades, company=company_fromsoftware, role="PUBLISHER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="DEVELOPER")
+    GameCompany.objects.create(game=game_hades, company=company_fromsoftware, role="PUBLISHER")
 
-    response = api_client.get(
-        f"/v1/companies/{company_fromsoftware.slug}/games-decades/"
-    )
+    response = api_client.get(f"/v1/companies/{company_fromsoftware.slug}/games-decades/")
     assert response.status_code == 200
     body = response.json()
     # Une row par (decade, role) avec count.

@@ -113,7 +113,11 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "description": "Éditeur historique japonais — Sonic, Yakuza, Persona (via Atlus), Football Manager (via SI Games).",
         "events": [
             {"year": 1960, "kind": "FOUNDED", "title": "Fondation à Tokyo"},
-            {"year": 2001, "kind": "RESTRUCTURED", "title": "Sortie du hardware (Dreamcast), devient éditeur pur"},
+            {
+                "year": 2001,
+                "kind": "RESTRUCTURED",
+                "title": "Sortie du hardware (Dreamcast), devient éditeur pur",
+            },
         ],
         "external_links": [
             {"kind": "WIKIPEDIA", "url": "https://en.wikipedia.org/wiki/Sega"},
@@ -140,8 +144,7 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "parent_slug": "sony-interactive-entertainment",
         "parent_relation": "SUBSIDIARY_OF",
         "description": (
-            "Studio américain culte — Crash Bandicoot, Jak & Daxter, "
-            "Uncharted, The Last of Us."
+            "Studio américain culte — Crash Bandicoot, Jak & Daxter, Uncharted, The Last of Us."
         ),
         "events": [
             {"year": 1984, "kind": "FOUNDED", "title": "Fondation — JAM Software"},
@@ -231,7 +234,11 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "status": "ACTIVE",
         "description": "Studio et plateforme de distribution (Steam) — Half-Life, Portal, Team Fortress, Dota 2, Counter-Strike.",
         "events": [
-            {"year": 1996, "kind": "FOUNDED", "title": "Fondation par Gabe Newell et Mike Harrington"},
+            {
+                "year": 1996,
+                "kind": "FOUNDED",
+                "title": "Fondation par Gabe Newell et Mike Harrington",
+            },
             {"year": 1998, "kind": "OTHER", "title": "Sortie de Half-Life"},
             {"year": 2003, "kind": "OTHER", "title": "Lancement de Steam"},
         ],
@@ -249,7 +256,11 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "parent_relation": "SUBSIDIARY_OF",
         "description": "Studio américain — The Elder Scrolls (Skyrim, Oblivion), Fallout 3/4/76, Starfield.",
         "events": [
-            {"year": 2001, "kind": "FOUNDED", "title": "Création comme studio interne de Bethesda Softworks"},
+            {
+                "year": 2001,
+                "kind": "FOUNDED",
+                "title": "Création comme studio interne de Bethesda Softworks",
+            },
             {
                 "year": 2021,
                 "kind": "ACQUIRED",
@@ -268,7 +279,11 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "status": "ACTIVE",
         "description": "Studio indé américain — Bastion, Transistor, Pyre, Hades, Hades II.",
         "events": [
-            {"year": 2009, "kind": "FOUNDED", "title": "Fondation par d'anciens de Command & Conquer 3"},
+            {
+                "year": 2009,
+                "kind": "FOUNDED",
+                "title": "Fondation par d'anciens de Command & Conquer 3",
+            },
             {"year": 2011, "kind": "OTHER", "title": "Sortie de Bastion"},
             {"year": 2020, "kind": "OTHER", "title": "Sortie de Hades"},
         ],
@@ -287,7 +302,11 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "parent_relation": "DIVISION_OF",
         "description": "Studio polonais — The Witcher trilogy, Cyberpunk 2077.",
         "events": [
-            {"year": 2002, "kind": "FOUNDED", "title": "Création comme studio interne de CD Projekt"},
+            {
+                "year": 2002,
+                "kind": "FOUNDED",
+                "title": "Création comme studio interne de CD Projekt",
+            },
             {"year": 2007, "kind": "OTHER", "title": "Sortie de The Witcher"},
             {"year": 2015, "kind": "OTHER", "title": "Sortie de The Witcher 3 — Wild Hunt"},
             {"year": 2020, "kind": "OTHER", "title": "Sortie de Cyberpunk 2077"},
@@ -322,7 +341,10 @@ STUDIOS_FLAGSHIP_DATA: list[dict] = [
         "status": "ACTIVE",
         "description": "Filiale de Sony dédiée au jeu vidéo — PlayStation Studios, PSN, hardware PlayStation.",
         "external_links": [
-            {"kind": "WIKIPEDIA", "url": "https://en.wikipedia.org/wiki/Sony_Interactive_Entertainment"},
+            {
+                "kind": "WIKIPEDIA",
+                "url": "https://en.wikipedia.org/wiki/Sony_Interactive_Entertainment",
+            },
         ],
     },
     {

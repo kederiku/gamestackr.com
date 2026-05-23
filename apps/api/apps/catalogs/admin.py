@@ -40,8 +40,8 @@ from .models import (
     Game,
     GameAgeRating,
     GameAlternativeName,
-    GameExternalLink,
     GameCompany,
+    GameExternalLink,
     GameRelease,
     Genre,
     Platform,
@@ -408,7 +408,7 @@ class CompanyAdminForm(forms.ModelForm):
 
     class Meta:
         model = Company
-        fields = "__all__"
+        fields = "__all__"  # noqa: DJ007 — formulaire admin volontairement large (help_texts enrichis dispatchés sur tous les fields actuels et futurs)
         help_texts = {
             "name": "Nom officiel du studio. Le slug se génère automatiquement à partir de ce nom (modifiable ensuite).",
             "slug": "Identifiant URL (ex: /studios/<slug>/). Si renommé, ajouter l'ancien slug dans 'Anciens noms' pour préserver les liens externes.",
@@ -496,11 +496,7 @@ class CompanyAdmin(
     def get_queryset(self, request):
         # Annotation events_count utilisée par la colonne list_display.
         # Pas distinct=True : un Company → N events, pas de produit cartésien.
-        return (
-            super()
-            .get_queryset(request)
-            .annotate(_events_count=Count("events"))
-        )
+        return super().get_queryset(request).annotate(_events_count=Count("events"))
 
     def save_model(self, request, obj, form, change):
         """Soft warnings sur les modifications "destructives" silencieuses :

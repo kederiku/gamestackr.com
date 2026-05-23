@@ -2334,7 +2334,6 @@ GAMES: list[dict] = [
         "pegi": "16",
         "esrb": "T",
     },
-
     # =========================================================================
     # === DLC & EXTENSIONS ===
     # Vraies données pour les jeux principaux ci-dessus. Format identique aux
@@ -2343,7 +2342,6 @@ GAMES: list[dict] = [
     #   "parent_slug": slug du jeu parent (Django slugify du `name`)
     # Le seeder résout les parent_slug en passe 2 — l'ordre n'importe pas.
     # =========================================================================
-
     # --- The Witcher 3: Wild Hunt ---
     {
         "name": "The Witcher 3: Hearts of Stone",
@@ -2375,7 +2373,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "the-witcher-3-wild-hunt",
     },
-
     # --- Cyberpunk 2077 ---
     {
         "name": "Cyberpunk 2077: Phantom Liberty",
@@ -2392,7 +2389,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "cyberpunk-2077",
     },
-
     # --- The Elder Scrolls V: Skyrim ---
     {
         "name": "Skyrim: Dawnguard",
@@ -2436,7 +2432,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "the-elder-scrolls-v-skyrim",
     },
-
     # --- Fallout 4 ---
     {
         "name": "Fallout 4: Far Harbor",
@@ -2480,7 +2475,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "fallout-4",
     },
-
     # --- Mass Effect 2 ---
     {
         "name": "Mass Effect 2: Lair of the Shadow Broker",
@@ -2524,7 +2518,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "mass-effect-2",
     },
-
     # --- Mass Effect 3 ---
     {
         "name": "Mass Effect 3: Leviathan",
@@ -2568,7 +2561,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "mass-effect-3",
     },
-
     # --- Dragon Age: Inquisition ---
     {
         "name": "Dragon Age: Inquisition - Jaws of Hakkon",
@@ -2612,7 +2604,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "dragon-age-inquisition",
     },
-
     # --- Dragon Age: Origins ---
     {
         "name": "Dragon Age: Origins - Awakening",
@@ -2642,7 +2633,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "dragon-age-origins",
     },
-
     # --- Dragon Age II ---
     {
         "name": "Dragon Age II: Legacy",
@@ -2672,7 +2662,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "dragon-age-ii",
     },
-
     # --- Diablo IV ---
     {
         "name": "Diablo IV: Vessel of Hatred",
@@ -2688,7 +2677,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "diablo-iv",
     },
-
     # --- Diablo III ---
     {
         "name": "Diablo III: Reaper of Souls",
@@ -2718,7 +2706,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "diablo-iii",
     },
-
     # --- Elden Ring ---
     {
         "name": "Elden Ring: Shadow of the Erdtree",
@@ -2734,7 +2721,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "elden-ring",
     },
-
     # --- Dark Souls III ---
     {
         "name": "Dark Souls III: Ashes of Ariandel",
@@ -2764,7 +2750,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "dark-souls-iii",
     },
-
     # --- Bloodborne ---
     {
         "name": "Bloodborne: The Old Hunters",
@@ -2780,7 +2765,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "bloodborne",
     },
-
     # --- Nioh 2 ---
     {
         "name": "Nioh 2: The Tengu's Disciple",
@@ -2824,7 +2808,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "nioh-2",
     },
-
     # --- Marvel's Spider-Man ---
     {
         "name": "Marvel's Spider-Man: The Heist",
@@ -2868,7 +2851,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "marvels-spider-man",
     },
-
     # --- Horizon Forbidden West ---
     {
         "name": "Horizon Forbidden West: Burning Shores",
@@ -2884,7 +2866,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "horizon-forbidden-west",
     },
-
     # --- Horizon Zero Dawn ---
     {
         "name": "Horizon Zero Dawn: The Frozen Wilds",
@@ -2900,7 +2881,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "horizon-zero-dawn",
     },
-
     # --- DOOM Eternal ---
     {
         "name": "DOOM Eternal: The Ancient Gods - Part One",
@@ -2930,7 +2910,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "doom-eternal",
     },
-
     # --- Half-Life 2 ---
     {
         "name": "Half-Life 2: Episode One",
@@ -2960,7 +2939,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "half-life-2",
     },
-
     # --- God of War Ragnarök ---
     {
         "name": "God of War Ragnarök: Valhalla",
@@ -2976,7 +2954,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "god-of-war-ragnarok",
     },
-
     # --- BioShock Infinite ---
     {
         "name": "BioShock Infinite: Burial at Sea - Episode 1",
@@ -3006,7 +2983,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "bioshock-infinite",
     },
-
     # --- Civilization VI ---
     {
         "name": "Civilization VI: Rise and Fall",
@@ -3050,7 +3026,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "civilization-vi",
     },
-
     # --- Civilization V ---
     {
         "name": "Civilization V: Gods & Kings",
@@ -3080,7 +3055,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "civilization-v",
     },
-
     # --- XCOM 2 ---
     {
         "name": "XCOM 2: War of the Chosen",
@@ -3096,7 +3070,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "xcom-2",
     },
-
     # --- XCOM: Enemy Unknown ---
     {
         "name": "XCOM: Enemy Within",
@@ -3112,7 +3085,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "xcom-enemy-unknown",
     },
-
     # --- Stellaris ---
     {
         "name": "Stellaris: Utopia",
@@ -3184,7 +3156,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "stellaris",
     },
-
     # --- Crusader Kings III ---
     {
         "name": "Crusader Kings III: Royal Court",
@@ -3242,7 +3213,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "crusader-kings-iii",
     },
-
     # --- Total War: Warhammer III ---
     {
         "name": "Total War: Warhammer III - Champions of Chaos",
@@ -3286,7 +3256,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "total-war-warhammer-iii",
     },
-
     # --- StarCraft II ---
     {
         "name": "StarCraft II: Heart of the Swarm",
@@ -3330,7 +3299,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "starcraft-ii",
     },
-
     # --- Total War: Three Kingdoms ---
     {
         "name": "Total War: Three Kingdoms - Mandate of Heaven",
@@ -3374,7 +3342,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "total-war-three-kingdoms",
     },
-
     # --- Fire Emblem: Three Houses ---
     {
         "name": "Fire Emblem: Three Houses - Cindered Shadows",
@@ -3390,7 +3357,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "fire-emblem-three-houses",
     },
-
     # --- Fire Emblem Engage ---
     {
         "name": "Fire Emblem Engage: Fell Xenologue",
@@ -3406,7 +3372,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "fire-emblem-engage",
     },
-
     # --- Forza Horizon 5 ---
     {
         "name": "Forza Horizon 5: Hot Wheels",
@@ -3436,7 +3401,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "forza-horizon-5",
     },
-
     # --- Forza Horizon 4 ---
     {
         "name": "Forza Horizon 4: Fortune Island",
@@ -3466,7 +3430,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "forza-horizon-4",
     },
-
     # --- Mario Kart 8 Deluxe ---
     {
         "name": "Mario Kart 8 Deluxe: Booster Course Pass",
@@ -3482,7 +3445,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "mario-kart-8-deluxe",
     },
-
     # --- Dead Cells ---
     {
         "name": "Dead Cells: Rise of the Giant",
@@ -3554,7 +3516,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "dead-cells",
     },
-
     # --- Risk of Rain 2 ---
     {
         "name": "Risk of Rain 2: Survivors of the Void",
@@ -3584,7 +3545,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "risk-of-rain-2",
     },
-
     # --- The Sims 4 ---
     {
         "name": "The Sims 4: Get to Work",
@@ -3656,7 +3616,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "the-sims-4",
     },
-
     # --- The Sims 3 ---
     {
         "name": "The Sims 3: World Adventures",
@@ -3728,7 +3687,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "the-sims-3",
     },
-
     # --- Animal Crossing: New Horizons ---
     {
         "name": "Animal Crossing: New Horizons - Happy Home Paradise",
@@ -3744,7 +3702,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "animal-crossing-new-horizons",
     },
-
     # --- Tekken 8 ---
     {
         "name": "Tekken 8: Eddy Gordo",
@@ -3788,7 +3745,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "tekken-8",
     },
-
     # --- Tekken 7 ---
     {
         "name": "Tekken 7: Eliza",
@@ -3832,7 +3788,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "tekken-7",
     },
-
     # --- Street Fighter 6 ---
     {
         "name": "Street Fighter 6: Rashid",
@@ -3876,7 +3831,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "street-fighter-6",
     },
-
     # --- Mortal Kombat 1 ---
     {
         "name": "Mortal Kombat 1: Khaos Reigns",
@@ -3892,7 +3846,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "mortal-kombat-1",
     },
-
     # --- Mortal Kombat 11 ---
     {
         "name": "Mortal Kombat 11: Aftermath",
@@ -3908,7 +3861,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "mortal-kombat-11",
     },
-
     # --- Super Smash Bros. Ultimate ---
     {
         "name": "Super Smash Bros. Ultimate: Fighters Pass Vol. 1",
@@ -3938,7 +3890,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "super-smash-bros-ultimate",
     },
-
     # --- Final Fantasy XIV ---
     {
         "name": "Final Fantasy XIV: Heavensward",
@@ -4010,7 +3961,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "final-fantasy-xiv",
     },
-
     # --- Final Fantasy XV ---
     {
         "name": "Final Fantasy XV: Episode Gladiolus",
@@ -4068,7 +4018,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "final-fantasy-xv",
     },
-
     # --- Monster Hunter: World ---
     {
         "name": "Monster Hunter World: Iceborne",
@@ -4084,7 +4033,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "monster-hunter-world",
     },
-
     # --- Persona 3 Reload ---
     {
         "name": "Persona 3 Reload: Episode Aigis - The Answer",
@@ -4100,7 +4048,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "persona-3-reload",
     },
-
     # --- Final Fantasy VII Remake ---
     {
         "name": "Final Fantasy VII Remake: Episode INTERmission",
@@ -4116,7 +4063,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "final-fantasy-vii-remake",
     },
-
     # --- Resident Evil Village ---
     {
         "name": "Resident Evil Village: Winters' Expansion",
@@ -4132,7 +4078,6 @@ GAMES: list[dict] = [
         "category": "EXPANSION",
         "parent_slug": "resident-evil-village",
     },
-
     # --- Resident Evil 4 (Remake) ---
     {
         "name": "Resident Evil 4: Separate Ways",
@@ -4148,7 +4093,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "resident-evil-4-remake",
     },
-
     # --- Resident Evil 2 (Remake) ---
     {
         "name": "Resident Evil 2: The Ghost Survivors",
@@ -4164,7 +4108,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "resident-evil-2-remake",
     },
-
     # --- Resident Evil 7: Biohazard ---
     {
         "name": "Resident Evil 7: Banned Footage Vol. 1",
@@ -4208,7 +4151,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "resident-evil-7-biohazard",
     },
-
     # --- Alien: Isolation ---
     {
         "name": "Alien: Isolation - Crew Expendable",
@@ -4252,7 +4194,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "alien-isolation",
     },
-
     # --- Pokémon Scarlet ---
     {
         "name": "Pokémon Scarlet: The Teal Mask",
@@ -4282,7 +4223,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "pokemon-scarlet",
     },
-
     # --- Pokémon Sword ---
     {
         "name": "Pokémon Sword: The Isle of Armor",
@@ -4312,7 +4252,6 @@ GAMES: list[dict] = [
         "category": "DLC",
         "parent_slug": "pokemon-sword",
     },
-
     # --- The Legend of Zelda: Breath of the Wild ---
     {
         "name": "Breath of the Wild: The Master Trials",

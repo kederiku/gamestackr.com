@@ -457,7 +457,7 @@ class Command(BaseCommand):
 
         # 2. Sélection des 80% de jeux qui auront des playlists, déterministe.
         all_games = sorted(games_by_slug.values(), key=lambda g: g.slug)
-        n_with_playlists = int(round(len(all_games) * _STREAMING_GAMES_RATIO))
+        n_with_playlists = round(len(all_games) * _STREAMING_GAMES_RATIO)
         global_rng = random.Random(_STREAMING_GLOBAL_SEED)
         games_with_playlists = global_rng.sample(all_games, n_with_playlists)
 
@@ -567,9 +567,7 @@ class Command(BaseCommand):
         # parent, timeline d'events, liens externes. S'applique uniquement sur
         # les ~20 entrées listées dans STUDIOS_FLAGSHIP_DATA — les autres
         # gardent leurs valeurs par défaut (status=ACTIVE, autres null).
-        countries_by_code: dict[str, Country] = {
-            c.code: c for c in Country.objects.all()
-        }
+        countries_by_code: dict[str, Country] = {c.code: c for c in Country.objects.all()}
         flagships_enriched = 0
         events_created = 0
         links_created = 0

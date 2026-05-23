@@ -58,9 +58,7 @@ def test_detail_exposes_stats(api_client, creator_alice, game_witcher, game_hade
 
 
 @pytest.mark.django_db
-def test_detail_stats_exclude_invisible_playlists(
-    api_client, creator_alice, game_witcher
-):
+def test_detail_stats_exclude_invisible_playlists(api_client, creator_alice, game_witcher):
     """Les playlists is_visible=False sont exclues des stats — cohérence
     avec PlaylistViewSet qui les masque."""
     from streaming.models import Playlist, Video
@@ -121,12 +119,8 @@ def test_games_action_excludes_invisible_playlists(
     invisibles aussi (cohérence avec PlaylistViewSet)."""
     from streaming.models import Playlist
 
-    Playlist.objects.create(
-        name="V", creator=creator_alice, game=game_witcher, is_visible=True
-    )
-    Playlist.objects.create(
-        name="H", creator=creator_alice, game=game_hades, is_visible=False
-    )
+    Playlist.objects.create(name="V", creator=creator_alice, game=game_witcher, is_visible=True)
+    Playlist.objects.create(name="H", creator=creator_alice, game=game_hades, is_visible=False)
 
     response = api_client.get("/v1/creators/alice-plays/games/")
     slugs = {g["slug"] for g in response.json()}

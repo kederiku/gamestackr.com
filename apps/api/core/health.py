@@ -47,4 +47,6 @@ def readiness(request: HttpRequest) -> JsonResponse:
         healthy = False
 
     status = 200 if healthy else 503
-    return JsonResponse({"status": "ready" if healthy else "degraded", "checks": checks}, status=status)
+    return JsonResponse(
+        {"status": "ready" if healthy else "degraded", "checks": checks}, status=status
+    )

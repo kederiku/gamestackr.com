@@ -30,7 +30,7 @@ def _safe_cache_get(key: str) -> Any:
     save() possible, app entière HS)."""
     try:
         return cache.get(key)
-    except Exception as exc:  # noqa: BLE001 — best-effort, log + miss
+    except Exception as exc:
         logger.warning("cache.get(%s) failed: %s", key, exc)
         return None
 
@@ -40,15 +40,16 @@ def _safe_cache_set(key: str, value: Any, *, timeout: int | None = None) -> None
     Cf. `_safe_cache_get` pour la rationale."""
     try:
         cache.set(key, value, timeout=timeout)
-    except Exception as exc:  # noqa: BLE001 — best-effort, log + skip
+    except Exception as exc:
         logger.warning("cache.set(%s) failed: %s", key, exc)
 
 
 def _safe_cache_delete(key: str) -> None:
     try:
         cache.delete(key)
-    except Exception as exc:  # noqa: BLE001 — best-effort, log + skip
+    except Exception as exc:
         logger.warning("cache.delete(%s) failed: %s", key, exc)
+
 
 # Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :
 # Django `cache.get()` retourne None dans les deux cas. On encode None via
@@ -99,7 +100,7 @@ def invalidate_list_etag_cache() -> None:
             cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
         else:  # pragma: no cover — fallback test/LocMem
             cache.clear()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("invalidate_list_etag_cache failed: %s", exc)
 
 
@@ -143,6 +144,7 @@ def get_region_groups_by_hash() -> dict[str, int]:
 
     _safe_cache_set(REGION_GROUPS_CACHE_KEY, by_hash, timeout=_REGION_GROUPS_TTL)
     return by_hash
+
 
 # Bump quand le format des URLs/payloads change pour forcer un cache-bust côté
 # clients existants (sinon les `If-None-Match` matcheraient l'ancien ETag basé

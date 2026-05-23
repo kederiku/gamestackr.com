@@ -38,9 +38,7 @@ def _force_search_throttle():
 
 @pytest.mark.django_db
 def test_search_endpoint_throttles_when_query_has_search(api_client, _force_search_throttle):
-    statuses = [
-        api_client.get("/v1/games/?search=witcher").status_code for _ in range(4)
-    ]
+    statuses = [api_client.get("/v1/games/?search=witcher").status_code for _ in range(4)]
     assert statuses[:3] == [200, 200, 200]
     assert statuses[3] == 429
 

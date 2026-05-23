@@ -41,9 +41,7 @@ class CreatorViewSet(
             return Creator.objects.all()
 
         playlists_filter = Q(creator_id=OuterRef("pk"), is_visible=True)
-        videos_filter = Q(
-            playlist__creator_id=OuterRef("pk"), playlist__is_visible=True
-        )
+        videos_filter = Q(playlist__creator_id=OuterRef("pk"), playlist__is_visible=True)
 
         playlists_count_sq = (
             Playlist.objects.filter(playlists_filter)

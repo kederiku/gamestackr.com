@@ -6,6 +6,8 @@ Vérifie :
 - Invalidation par signal (post_save Game, post_save Tag).
 """
 
+import contextlib
+
 import pytest
 from catalogs.cache import (
     GAME_YEAR_RANGE_CACHE_KEY,
@@ -25,10 +27,8 @@ def _clear_app_caches():
     # panne Redis (cf. test_save_doesnt_break_when_cache_backend_is_down).
     # Le teardown ne doit pas exploser à cause du patch encore actif.
     def _safe_delete(key):
-        try:
+        with contextlib.suppress(Exception):
             cache.delete(key)
-        except Exception:
-            pass
 
     _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
     _safe_delete(SITEMAP_CACHE_KEY)
@@ -74,7 +74,7 @@ def test_sitemap_second_hit_uses_cache(api_client, game_witcher_3):
     with CaptureQueriesContext(connection) as ctx1:
         r1 = api_client.get("/sitemap.xml")
     assert r1.status_code == 200
-    assert r1.content.startswith(b'<?xml')
+    assert r1.content.startswith(b"<?xml")
     queries_first = len(ctx1.captured_queries)
     assert queries_first >= 3  # au moins Game + Creator + Tag
 

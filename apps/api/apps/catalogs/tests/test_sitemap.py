@@ -62,9 +62,7 @@ def test_sitemap_includes_taxonomy_hub_urls(
 
     # Setup : on associe le studio + la plateforme à game_elden_ring pour
     # que les pages hub soient eligible au sitemap.
-    GameCompany.objects.create(
-        game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER"
-    )
+    GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
     fr_country, _ = Country.objects.get_or_create(
         code="FR", defaults={"name": "France", "macro_region": "EUROPE"}
     )

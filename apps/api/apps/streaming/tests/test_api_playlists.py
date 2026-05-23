@@ -180,9 +180,7 @@ def test_playlists_filter_by_creator_and_game(
     Playlist.objects.create(name="A-Had", creator=creator_alice, game=game_hades)
     Playlist.objects.create(name="B-Wit", creator=creator_bob, game=game_witcher)
 
-    response = api_client.get(
-        f"/v1/playlists/?creator={creator_alice.id}&game={game_witcher.id}"
-    )
+    response = api_client.get(f"/v1/playlists/?creator={creator_alice.id}&game={game_witcher.id}")
     body = response.json()
     assert body["count"] == 1
     assert body["results"][0]["name"] == "A-Wit"

@@ -101,7 +101,8 @@ class Command(BaseCommand):
         available: dict[str, list[int]] = {}
         for fmt in ASSET_VARIANT_FORMATS:
             widths = [
-                w for w in ASSET_VARIANT_WIDTHS
+                w
+                for w in ASSET_VARIANT_WIDTHS
                 if asset_storage.exists(variant_path(asset.image.name, w, fmt))
             ]
             if widths:

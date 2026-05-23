@@ -74,13 +74,10 @@ class Command(BaseCommand):
         # On évite SELECT FOR UPDATE : le lock Redis garantit un seul tick à la
         # fois côté cron. Order by created_at = FIFO — on traite les plus
         # anciens en premier (équité).
-        qs = (
-            model.objects.filter(
-                variants_status=AssetVariantStatus.PENDING,
-                variants_attempts__lt=MAX_ATTEMPTS,
-            )
-            .order_by("created_at")[:batch_size]
-        )
+        qs = model.objects.filter(
+            variants_status=AssetVariantStatus.PENDING,
+            variants_attempts__lt=MAX_ATTEMPTS,
+        ).order_by("created_at")[:batch_size]
         processed = 0
         for asset in qs:
             if time.monotonic() > deadline:
@@ -103,9 +100,7 @@ class Command(BaseCommand):
                     variants_status=new_status,
                 )
                 self.stderr.write(
-                    self.style.ERROR(
-                        f"  ✗ {model.__name__} {asset.pk} (attempt {attempts}): {exc}"
-                    )
+                    self.style.ERROR(f"  ✗ {model.__name__} {asset.pk} (attempt {attempts}): {exc}")
                 )
         return processed
 

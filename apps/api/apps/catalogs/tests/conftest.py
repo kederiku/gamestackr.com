@@ -181,16 +181,12 @@ def organization_esrb(db) -> RatingOrganization:
 
 @pytest.fixture
 def age_rating_pegi_18(db, organization_pegi) -> AgeRating:
-    return AgeRating.objects.create(
-        organization=organization_pegi, code="18", label="PEGI 18"
-    )
+    return AgeRating.objects.create(organization=organization_pegi, code="18", label="PEGI 18")
 
 
 @pytest.fixture
 def age_rating_esrb_m(db, organization_esrb) -> AgeRating:
-    return AgeRating.objects.create(
-        organization=organization_esrb, code="M", label="Mature 17+"
-    )
+    return AgeRating.objects.create(organization=organization_esrb, code="M", label="Mature 17+")
 
 
 @pytest.fixture
