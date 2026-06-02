@@ -154,7 +154,15 @@ class CreatorViewSet(
             )
             .distinct()
             .order_by("name")
-            .prefetch_related("assets")
+            # GameListSerializer lit genres / assets / releases.platform /
+            # age_ratings → prefetch complet sinon N+1 par jeu (l'autocomplete
+            # peut renvoyer des dizaines de jeux).
+            .prefetch_related(
+                "genres",
+                "assets",
+                "releases__platform",
+                "age_ratings__age_rating__organization",
+            )
         )
         serializer = GameListSerializer(games_qs, many=True, context={"request": request})
         return Response(serializer.data)

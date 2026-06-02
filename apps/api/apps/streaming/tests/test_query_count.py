@@ -57,6 +57,29 @@ def test_playlists_list_query_count_bounded(api_client, creator_with_playlists):
 
 
 @pytest.mark.django_db
+def test_creator_games_query_count_bounded(api_client, creator_alice, genre_rpg):
+    """`/v1/creators/<slug>/games/` sérialise N jeux via GameListSerializer.
+    Le prefetch doit rester constant quel que soit le nombre de jeux (sinon
+    N+1 sur genres/releases/age_ratings par jeu)."""
+    from catalogs.models import Game
+
+    for i in range(6):
+        game = Game.objects.create(name=f"Game {i}", description="x")
+        game.genres.add(genre_rpg)
+        Playlist.objects.create(name=f"PL {i}", creator=creator_alice, game=game)
+
+    with CaptureQueriesContext(connection) as ctx:
+        response = api_client.get(f"/v1/creators/{creator_alice.slug}/games/")
+    assert response.status_code == 200
+    assert len(response.json()) == 6
+    assert len(ctx.captured_queries) <= 10, (
+        f"Trop de queries pour creator games : {len(ctx.captured_queries)}. "
+        "Probable N+1 sur le prefetch des relations GameListSerializer.\n"
+        + "\n".join(q["sql"][:120] for q in ctx.captured_queries)
+    )
+
+
+@pytest.mark.django_db
 def test_row_playlists_query_count_bounded(api_client, creator_with_playlists):
     """`/v1/creators/<slug>/row-playlists/` : `get_first_video_youtube_id` lit
     `ordered_videos` (prefetché). Sans ce prefetch → 1 query par playlist."""
