@@ -1,6 +1,5 @@
-from catalogs.models import Game
 from catalogs.serializers import GameListSerializer
-from django.db.models import Count, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
@@ -12,13 +11,14 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .filters import PlaylistFilter
-from .models import Creator, Playlist, Video
+from .models import Creator, Playlist
 from .serializers import (
     CreatorSerializer,
     PlaylistRowSerializer,
     PlaylistSerializer,
     VideoSerializer,
 )
+from .services import CreatorService, PlaylistService
 
 # Rangs creator de la home : nombre de playlists tirées aléatoirement par
 # `row_playlists`. Défaut volontairement bas (une rangée), plafonné pour borner
@@ -58,73 +58,21 @@ class CreatorViewSet(
     ordering = ("name",)
 
     def get_queryset(self) -> QuerySet[Creator]:
-        # Sur retrieve uniquement : annote 4 stats agrégées (playlists,
-        # vidéos, durée totale, jeux uniques couverts). Toutes via subqueries
-        # pour éviter le produit cartésien — un Count direct sur
-        # `playlists__videos` combiné avec un Count direct sur `playlists`
-        # gonflerait les compteurs (chaque playlist x chaque video).
-        # Les playlists invisibles (is_visible=False) sont filtrées partout
-        # pour cohérence avec PlaylistViewSet.
+        # La logique d'annotation (stats agrégées, filtres) vit dans
+        # CreatorService — la view ne fait que lire les query_params et router
+        # vers le bon queryset selon l'action.
         if self.action == "list":
-            # On annote `playlists_count` (visible only) pour permettre le
-            # filtre `?min_playlists=<n>` consommé par les rangs creator de
-            # la home. Subquery pour éviter le produit cartésien si plus tard
-            # on annote d'autres stats sur la list.
-            playlists_count_sq = (
-                Playlist.objects.filter(creator_id=OuterRef("pk"), is_visible=True)
-                .values("creator_id")
-                .annotate(c=Count("id"))
-                .values("c")
-            )
-            qs = Creator.objects.annotate(
-                playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
-            )
-            min_playlists = self.request.query_params.get("min_playlists")
-            if min_playlists is not None:
+            raw = self.request.query_params.get("min_playlists")
+            threshold: int | None = None
+            if raw is not None:
                 try:
-                    threshold = int(min_playlists)
+                    threshold = int(raw)
                 except ValueError:
                     threshold = 0
-                qs = qs.filter(playlists_count__gte=threshold)
-            return qs
-
-        if self.action != "retrieve":
-            return Creator.objects.all()
-
-        playlists_filter = Q(creator_id=OuterRef("pk"), is_visible=True)
-        videos_filter = Q(playlist__creator_id=OuterRef("pk"), playlist__is_visible=True)
-
-        playlists_count_sq = (
-            Playlist.objects.filter(playlists_filter)
-            .values("creator_id")
-            .annotate(c=Count("id"))
-            .values("c")
-        )
-        videos_count_sq = (
-            Video.objects.filter(videos_filter)
-            .values("playlist__creator_id")
-            .annotate(c=Count("id"))
-            .values("c")
-        )
-        total_duration_sq = (
-            Video.objects.filter(videos_filter)
-            .values("playlist__creator_id")
-            .annotate(t=Sum("duration_seconds"))
-            .values("t")
-        )
-        unique_games_count_sq = (
-            Playlist.objects.filter(playlists_filter)
-            .values("creator_id")
-            .annotate(c=Count("game", distinct=True))
-            .values("c")
-        )
-
-        return Creator.objects.annotate(
-            playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
-            videos_count=Subquery(videos_count_sq, output_field=IntegerField()),
-            total_duration_seconds=Subquery(total_duration_sq, output_field=IntegerField()),
-            unique_games_count=Subquery(unique_games_count_sq, output_field=IntegerField()),
-        )
+            return CreatorService.list_queryset(threshold)
+        if self.action == "retrieve":
+            return CreatorService.retrieve_queryset()
+        return Creator.objects.all()
 
     @extend_schema(
         # Action plate (non paginée) — on déclare explicitement
@@ -147,23 +95,7 @@ class CreatorViewSet(
         Filtré sur is_visible=True pour cohérence avec PlaylistViewSet.
         """
         creator = get_object_or_404(Creator.objects.only("id"), slug=slug)
-        games_qs = (
-            Game.objects.filter(
-                playlists__creator_id=creator.id,
-                playlists__is_visible=True,
-            )
-            .distinct()
-            .order_by("name")
-            # GameListSerializer lit genres / assets / releases.platform /
-            # age_ratings → prefetch complet sinon N+1 par jeu (l'autocomplete
-            # peut renvoyer des dizaines de jeux).
-            .prefetch_related(
-                "genres",
-                "assets",
-                "releases__platform",
-                "age_ratings__age_rating__organization",
-            )
-        )
+        games_qs = CreatorService.games_for(creator.id)
         serializer = GameListSerializer(games_qs, many=True, context={"request": request})
         return Response(serializer.data)
 
@@ -202,25 +134,7 @@ class CreatorViewSet(
             limit = ROW_PLAYLISTS_DEFAULT_LIMIT
         limit = max(1, min(limit, ROW_PLAYLISTS_MAX_LIMIT))
 
-        ordered_videos_qs = Video.objects.order_by("order", "id")
-        playlists_qs = (
-            Playlist.objects.filter(creator_id=creator.id, is_visible=True)
-            .annotate(_video_count=Count("videos"))
-            .filter(_video_count__gt=0)
-            .select_related("game")
-            .prefetch_related(
-                # `game` est rendu par GameListSerializer (cf. PlaylistRowSerializer)
-                # → prefetch des mêmes relations que la list playlists pour éviter
-                # un N+1 par playlist sur ce hot path (rangs creator de la home).
-                "game__genres",
-                "game__assets",
-                "game__releases__platform",
-                "game__age_ratings__age_rating__organization",
-                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
-            )
-            .order_by("?")[:limit]
-        )
-
+        playlists_qs = CreatorService.random_row_playlists(creator.id, limit)
         serializer = PlaylistRowSerializer(playlists_qs, many=True, context={"request": request})
         return Response(serializer.data)
 
@@ -239,32 +153,11 @@ class PlaylistViewSet(
     totaux corrects sans parcourir l'array.
     """
 
-    # Les playlists désactivées (`is_visible=False`) sont filtrées dès le
-    # queryset de base : invisibles dans la list ET 404 sur le détail (cf.
-    # decision : préserver les bookmarks n'est pas voulu, on cache complètement).
-    # L'admin Django n'utilise pas ce queryset → reste tout visible.
-    queryset = (
-        Playlist.objects.filter(is_visible=True)
-        .select_related("creator", "game")
-        .prefetch_related(
-            "videos",
-            # `game` est sérialisé par GameListSerializer → mêmes relations que
-            # la list /v1/games/ : genres, assets, releases.platform (pour
-            # `platforms`) et age_ratings (pour `primary_age_rating`). Sans
-            # releases/age_ratings : N+1 par playlist. `franchises` n'est PAS
-            # exposé par GameListSerializer → inutile de le prefetch.
-            "game__genres",
-            "game__assets",
-            "game__releases__platform",
-            "game__age_ratings__age_rating__organization",
-        )
-        # Annotation utilisée *uniquement* pour le `?ordering=total_duration_seconds` —
-        # le serializer expose `videos_total_seconds` via prefetch (zéro query).
-        # La double comptabilité est volontaire : annot pour SQL ORDER BY, prefetch
-        # pour la sérialisation. La jointure SUM ne pollue pas le prefetch (query
-        # séparée).
-        .annotate(total_duration_seconds=Sum("videos__duration_seconds"))
-    )
+    # Le queryset de base (filtre is_visible + prefetch + annotation pour
+    # l'ordering) vit dans PlaylistService.visible_queryset(). `queryset` reste
+    # défini (forme minimale) pour l'introspection routeur/schéma, mais
+    # get_queryset() fournit le queryset réel.
+    queryset = Playlist.objects.all()
     serializer_class = PlaylistSerializer
     permission_classes = (AllowAny,)
     filter_backends = (DjangoFilterBackend, OrderingFilter)
@@ -276,6 +169,9 @@ class PlaylistViewSet(
     # - `total_duration_seconds` : par durée totale cumulée
     ordering_fields = ("name", "created_at", "game__name", "total_duration_seconds")
     ordering = ("-created_at",)
+
+    def get_queryset(self) -> QuerySet[Playlist]:
+        return PlaylistService.visible_queryset()
 
     @action(detail=True, methods=["get"], url_path="videos")
     def videos(self, request, pk: int | None = None) -> Response:
