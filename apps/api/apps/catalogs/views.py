@@ -1,18 +1,11 @@
 import re
 from datetime import datetime
 
-from django.db import models
 from django.db.models import (
     Count,
-    IntegerField,
     Max,
     Min,
-    OuterRef,
-    Prefetch,
-    Q,
     QuerySet,
-    Subquery,
-    Sum,
 )
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -39,8 +32,6 @@ from .filters import AgeRatingFilter, CompanyFilter, ContentDescriptorFilter, Ga
 from .models import (
     AgeRating,
     Company,
-    CompanyEvent,
-    CompanyNameHistory,
     ContentDescriptor,
     Country,
     Franchise,
@@ -74,6 +65,7 @@ from .serializers import (
     TagDetailSerializer,
     TagSerializer,
 )
+from .services import CompanyService, GameService
 
 
 class _ReadOnlySlugViewSet(
@@ -169,90 +161,11 @@ class GameViewSet(_ReadOnlySlugViewSet):
         return GameListSerializer
 
     def get_queryset(self) -> QuerySet[Game]:
-        # On adapte le prefetch au cas d'usage : la liste n'a pas besoin de
-        # franchises/tags/companies/age_ratings (pas exposés par GameListSerializer).
+        # La construction du queryset (prefetch adapté + annotations playlists)
+        # vit dans GameService. La view route juste selon l'action.
         if self.action == "retrieve":
-            # Subquery : total des durations videos pour les playlists visibles
-            # du jeu (group by game). Passe par un sous-requête plutôt qu'un
-            # annotate avec JOIN direct sur `playlists__videos__duration_seconds`
-            # pour éviter le produit cartésien avec les autres annotates
-            # (notamment `playlists_count` distinct=True) — JOIN multiples
-            # gonflent les compteurs et faussent les sommes.
-            playlist_total_duration_subquery = (
-                Playlist.objects.filter(game_id=OuterRef("pk"), is_visible=True)
-                .values("game_id")
-                .annotate(total=Sum("videos__duration_seconds"))
-                .values("total")
-            )
-            return (
-                Game.objects.select_related("parent_game")
-                .prefetch_related(
-                    "genres",
-                    "franchises",
-                    "tags",
-                    "assets",
-                    # `children` / `included_games` / `part_of_collections`
-                    # passent par GameMiniSerializer qui lit `assets` (filtré
-                    # HERO). On prefetch les assets de ces relations sinon
-                    # chaque card relancerait une query.
-                    "children__assets",
-                    "parent_game__assets",
-                    "included_games__assets",
-                    "part_of_collections__assets",
-                    "companies__company",
-                    "releases__platform__manufacturer",
-                    "releases__countries",
-                    "releases__covers",
-                    "age_ratings__age_rating",
-                    "age_ratings__descriptors",
-                    # Liste des noms alternatifs (original, traductions, alias…)
-                    # pour le sous-titre H1 et la section « À propos ».
-                    "alternative_names",
-                    # Liens externes (Steam/Epic/Wikipedia/IGDB...) optionnels
-                    # rendus dans la sidebar méta de la fiche jeu.
-                    "external_links",
-                )
-                # Compte les playlists VISIBLES uniquement (cohérence avec le
-                # filtrage côté PlaylistViewSet qui masque les is_visible=False).
-                # Sinon le badge UI « 5 playlists » serait incohérent avec ce
-                # qui s'affiche réellement dans le tab Playlists.
-                .annotate(
-                    playlists_count=Count(
-                        "playlists", filter=Q(playlists__is_visible=True), distinct=True
-                    ),
-                    # Total cumulé des durations videos des playlists visibles.
-                    # `None` si aucune playlist visible (le front fallback à ne
-                    # rien afficher dans la meta line du hero).
-                    total_playlists_duration_seconds=Subquery(
-                        playlist_total_duration_subquery,
-                        output_field=IntegerField(),
-                    ),
-                )
-            )
-        # Liste : on cache les non-MAIN_GAME orphelins (= DLC/expansion/remake
-        # sans aucune playlist VISIBLE). Sur les listes home et browse, ces
-        # "items secondaires" sans contenu créateur visible ne sont pas
-        # pertinents pour la découverte. Les COLLECTION sont des produits
-        # commerciaux notables qu'on garde visibles même sans playlist propre.
-        # La fiche détail (action retrieve) reste accessible directement par
-        # slug pour les autres catégories.
-        return (
-            Game.objects.filter(
-                Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
-                | Q(playlists__is_visible=True)
-            )
-            .prefetch_related(
-                "genres",
-                "assets",
-                "releases__platform",
-                # `primary_age_rating` (SerializerMethodField) lit le 1er
-                # AgeRating attaché. Sans ce prefetch, chaque card déclencherait
-                # 2 queries (age_ratings + age_rating + organization) → N+1
-                # massif sur les listes (20+ cards / page).
-                "age_ratings__age_rating__organization",
-            )
-            .distinct()
-        )
+            return GameService.detail_queryset()
+        return GameService.list_queryset()
 
     def filter_queryset(self, queryset: QuerySet[Game]) -> QuerySet[Game]:
         # `.distinct()` indispensable dès qu'on combine plusieurs filtres M2M
@@ -283,9 +196,7 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # Invalidation explicite via signal post_save Game si une frontière bouge.
         bounds = _safe_cache_get(GAME_YEAR_RANGE_CACHE_KEY)
         if bounds is None:
-            bounds = Game.objects.aggregate(
-                min=Min("first_release_year"), max=Max("first_release_year")
-            )
+            bounds = GameService.year_range_bounds()
             _safe_cache_set(GAME_YEAR_RANGE_CACHE_KEY, bounds, timeout=GAME_YEAR_RANGE_TTL)
         response = Response({"min": bounds["min"], "max": bounds["max"]})
         response["Cache-Control"] = "public, max-age=3600"
@@ -398,52 +309,15 @@ class CompanyViewSet(_TaxonomyViewSet):
     search_fields = ("name",)
 
     def get_queryset(self):
-        # Liste : on enrichit légèrement (games_count + country) pour servir
-        # la page d'index /studios (cards riches avec logo + flag + count)
-        # sans casser la perf de l'autocomplete (le select_related country
-        # ajoute juste 1 JOIN, et l'annotation games_count est en sous-query).
-        qs = Company.objects.all()
+        # Querysets enrichis (list = cards index /studios, retrieve = fiche
+        # complète) construits par CompanyService. Les autres actions
+        # (developed_games, games_decades…) résolvent via get_object() sur la
+        # base non annotée.
         if self.action == "list":
-            # `.order_by("name")` explicite : l'annotation Count → GROUP BY fait
-            # perdre le default ordering Meta du point de vue de la pagination DRF
-            # (cf. _TaxonomyViewSet.get_queryset). Ordre déterministe garanti.
-            qs = (
-                qs.select_related("country")
-                .annotate(games_count=Count("games__game", distinct=True))
-                .order_by("name")
-            )
+            return CompanyService.list_queryset()
         if self.action == "retrieve":
-            # 1 jointure unique (`games` via GameCompany) → annotation directe
-            # Count(filter=) suffit (pas de Subquery). distinct=True règle les
-            # doublons (un studio dev+pub du même jeu compte 1× dans games_count).
-            qs = (
-                qs.select_related("country", "parent")
-                .prefetch_related(
-                    "children",
-                    # Events : on prefetch leurs FK related_company + logo_history
-                    # via select_related sur le queryset prefetch — sinon N+1
-                    # sur le rendu nested CompanyMini / CompanyLogoHistory.
-                    Prefetch(
-                        "events",
-                        queryset=CompanyEvent.objects.select_related(
-                            "related_company", "logo_history"
-                        ),
-                    ),
-                    "name_history",
-                    "logo_history",
-                    "external_links",
-                )
-                .annotate(
-                    games_count=Count("games__game", distinct=True),
-                    developed_count=Count(
-                        "games", filter=Q(games__role="DEVELOPER"), distinct=True
-                    ),
-                    published_count=Count(
-                        "games", filter=Q(games__role="PUBLISHER"), distinct=True
-                    ),
-                )
-            )
-        return qs
+            return CompanyService.detail_queryset()
+        return Company.objects.all()
 
     def get_object(self):
         """Override : si le slug est introuvable directement mais matche un
@@ -453,11 +327,9 @@ class CompanyViewSet(_TaxonomyViewSet):
             return super().get_object()
         except Http404 as err:
             slug = self.kwargs.get(self.lookup_field)
-            archived = (
-                CompanyNameHistory.objects.filter(slug=slug).select_related("company").first()
-            )
-            if archived is not None:
-                raise _RedirectToCanonicalSlug(archived.company.slug) from err
+            canonical = CompanyService.resolve_archived_slug(slug)
+            if canonical is not None:
+                raise _RedirectToCanonicalSlug(canonical.slug) from err
             raise
 
     def dispatch(self, request, *args, **kwargs):
@@ -500,14 +372,6 @@ class CompanyViewSet(_TaxonomyViewSet):
     def published_games(self, request, slug: str | None = None) -> Response:
         return self._role_games(request, GameCompany.Role.PUBLISHER)
 
-    # Ordering whitelist : on n'expose pas le pleines puissance du
-    # `?ordering=` de DRF — on liste juste les options utilisées par la
-    # toolbar studio. Évite qu'un client trie sur un champ random qui
-    # casserait la cursor pagination.
-    _ROLE_GAMES_ORDERING_WHITELIST = frozenset(
-        ("-first_release_year", "first_release_year", "name", "-name")
-    )
-
     def _role_games(self, request, role: str) -> Response:
         """Liste paginée des jeux d'un studio filtrés par rôle (DEV / PUB).
 
@@ -519,29 +383,18 @@ class CompanyViewSet(_TaxonomyViewSet):
           collision avec le SearchFilter du viewset qui filtre sur Company)
         Default ordering : `-first_release_year, name` (newest first)."""
         company = self.get_object()
-        qs = Game.objects.filter(companies__company=company, companies__role=role).distinct()
-
-        decade_raw = request.query_params.get("decade")
-        if decade_raw and decade_raw.isdigit():
-            d = int(decade_raw)
-            qs = qs.filter(first_release_year__gte=d, first_release_year__lt=d + 10)
-
         # `?q=` plutôt que `?search=` : le viewset a SearchFilter dans
         # filter_backends qui intercepterait `?search=` au niveau de
         # get_object() (filtre les Company par name avant la résolution
         # du slug → 404 si pas de match). On évite la collision.
-        search = request.query_params.get("q", "").strip()
-        if search:
-            qs = qs.filter(name__icontains=search)
-
-        ordering = request.query_params.get("ordering")
-        if ordering not in self._ROLE_GAMES_ORDERING_WHITELIST:
-            ordering = "-first_release_year"
-        # Tie-breaker `name` (puis `id`) pour stabilité de la cursor pagination
-        # quand le champ ordering principal n'est pas unique (year peut être
-        # null ou partagé entre N jeux).
-        qs = qs.order_by(ordering, "name").prefetch_related(
-            "assets", "genres", "releases__platform"
+        decade_raw = request.query_params.get("decade")
+        decade = int(decade_raw) if decade_raw and decade_raw.isdigit() else None
+        qs = GameService.role_games_queryset(
+            company,
+            role,
+            decade=decade,
+            search=request.query_params.get("q", "").strip(),
+            ordering=request.query_params.get("ordering"),
         )
 
         page = self.paginate_queryset(qs)
@@ -579,21 +432,8 @@ class CompanyViewSet(_TaxonomyViewSet):
         (decade null) — affichés côté UI en section dédiée "Année
         inconnue" si nécessaire (fetch sans filtre `?decade=`).
         """
-        from django.db.models.functions import Floor
-
         company = self.get_object()
-        # `(year // 10) * 10` → décennie. Sans `Floor`, MariaDB peut faire
-        # une division float ; on cast en IntegerField pour stabilité.
-        rows = (
-            GameCompany.objects.filter(company=company)
-            .exclude(game__first_release_year__isnull=True)
-            .annotate(
-                decade=Floor(models.F("game__first_release_year") / 10) * 10,
-            )
-            .values("decade", "role")
-            .annotate(count=Count("game", distinct=True))
-            .order_by("-decade", "role")
-        )
+        rows = GameService.games_decades_rows(company)
         # Cast Python pour exposer un int propre (sans `.0` flottant) au front.
         return Response(
             [{"decade": int(r["decade"]), "role": r["role"], "count": r["count"]} for r in rows]
