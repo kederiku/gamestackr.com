@@ -311,7 +311,10 @@ class GameDetailSerializer(serializers.ModelSerializer):
     companies = GameCompanyNestedSerializer(many=True, read_only=True)
     releases = GameReleaseNestedSerializer(many=True, read_only=True)
     age_ratings = GameAgeRatingNestedSerializer(many=True, read_only=True)
-    parent_game = GameMiniSerializer(read_only=True)
+    # allow_null : Game.parent_game est null=True (la plupart des jeux ne sont
+    # ni DLC ni remake). Le schéma doit le déclarer nullable pour coller à la
+    # réponse réelle (parent_game: null).
+    parent_game = GameMiniSerializer(read_only=True, allow_null=True)
     children = GameMiniSerializer(many=True, read_only=True)
     included_games = GameMiniSerializer(many=True, read_only=True)
     part_of_collections = GameMiniSerializer(many=True, read_only=True)

@@ -102,7 +102,10 @@ class TagDetailSerializer(serializers.ModelSerializer):
 
 
 class PlatformSerializer(serializers.ModelSerializer):
-    manufacturer = CompanyMiniSerializer(read_only=True)
+    # allow_null : Platform.manufacturer est un FK SET_NULL (null=True). L'API
+    # renvoie null pour une plateforme sans constructeur — le schéma doit donc
+    # le déclarer nullable, sinon le type TS généré ment au consommateur.
+    manufacturer = CompanyMiniSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Platform
@@ -112,7 +115,10 @@ class PlatformSerializer(serializers.ModelSerializer):
 class PlatformDetailSerializer(serializers.ModelSerializer):
     """Detail pour la page hub `/platforms/<slug>` : ajoute le compteur."""
 
-    manufacturer = CompanyMiniSerializer(read_only=True)
+    # allow_null : Platform.manufacturer est un FK SET_NULL (null=True). L'API
+    # renvoie null pour une plateforme sans constructeur — le schéma doit donc
+    # le déclarer nullable, sinon le type TS généré ment au consommateur.
+    manufacturer = CompanyMiniSerializer(read_only=True, allow_null=True)
     games_count = serializers.IntegerField(read_only=True)
 
     class Meta:

@@ -205,7 +205,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies. */
+        /**
+         * @description POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies.
+         *
+         *     AllowAny + pas d'authentification : l'objectif est d'EFFACER la session, pas
+         *     de prouver l'identité. Avec IsAuthenticated, un access expiré (15 min)
+         *     renvoyait 401 sur le logout → le refresh n'était jamais blacklisté ni les
+         *     cookies effacés (refresh encore exploitable 7 j, problème sur poste
+         *     partagé). On identifie la session via le seul cookie refresh.
+         */
         post: operations["auth_web_logout_create"];
         delete?: never;
         options?: never;
@@ -1062,7 +1070,7 @@ export interface paths {
          *     garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
          *     client pourrait deviner l'id playlist et consulter ses vidéos).
          */
-        get: operations["playlists_videos_retrieve"];
+        get: operations["playlists_videos_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1567,7 +1575,7 @@ export interface components {
             readonly companies: components["schemas"]["GameCompanyNested"][];
             readonly releases: components["schemas"]["GameReleaseNested"][];
             readonly age_ratings: components["schemas"]["GameAgeRatingNested"][];
-            readonly parent_game: components["schemas"]["GameMini"];
+            readonly parent_game: components["schemas"]["GameMini"] | null;
             readonly children: components["schemas"]["GameMini"][];
             readonly included_games: components["schemas"]["GameMini"][];
             readonly part_of_collections: components["schemas"]["GameMini"][];
@@ -1694,6 +1702,10 @@ export interface components {
             id: string;
             heading: string;
             readonly body: string;
+        };
+        LoginInputRequest: {
+            username: string;
+            password: string;
         };
         /**
          * @description * `EUROPE` - Europe
@@ -1886,6 +1898,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Tag"][];
         };
+        PaginatedVideoList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Video"][];
+        };
         PaginatedWatchSessionList: {
             /** @example 123 */
             count: number;
@@ -1935,7 +1962,7 @@ export interface components {
             name: string;
             slug?: string;
             abbreviation?: string;
-            readonly manufacturer: components["schemas"]["CompanyMini"];
+            readonly manufacturer: components["schemas"]["CompanyMini"] | null;
             release_year?: number | null;
         };
         /** @description Detail pour la page hub `/platforms/<slug>` : ajoute le compteur. */
@@ -1944,7 +1971,7 @@ export interface components {
             name: string;
             slug?: string;
             abbreviation?: string;
-            readonly manufacturer: components["schemas"]["CompanyMini"];
+            readonly manufacturer: components["schemas"]["CompanyMini"] | null;
             release_year?: number | null;
             readonly games_count: number;
         };
@@ -2319,6 +2346,9 @@ export interface components {
             /** Format: double */
             progress_seconds: number;
         };
+        WebLoginResponse: {
+            user: components["schemas"]["User"];
+        };
         /** @description Schéma de réponse de l'export (documentation OpenAPI / gen-types). */
         _UserDataExportResponse: {
             export_version: string;
@@ -2535,10 +2565,24 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LoginInputRequest"];
+                "multipart/form-data": components["schemas"]["LoginInputRequest"];
+            };
+        };
         responses: {
-            /** @description No response body */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLoginResponse"];
+                };
+            };
+            /** @description Identifiants invalides. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3245,6 +3289,8 @@ export interface operations {
                 completed?: boolean;
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
+                /** @description Nombre de résultats à retourner par page. */
+                page_size?: number;
                 /** @description Filtre par playlist (via la vidéo liée). */
                 playlist?: number;
             };
@@ -3341,6 +3387,8 @@ export interface operations {
             query?: {
                 /** @description Un numéro de page de l'ensemble des résultats. */
                 page?: number;
+                /** @description Nombre de résultats à retourner par page. */
+                page_size?: number;
             };
             header?: never;
             path?: never;
@@ -3492,9 +3540,16 @@ export interface operations {
             };
         };
     };
-    playlists_videos_retrieve: {
+    playlists_videos_list: {
         parameters: {
-            query?: never;
+            query?: {
+                creator?: number;
+                game?: number;
+                /** @description Quel champ utiliser pour classer les résultats. */
+                ordering?: string;
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+            };
             header?: never;
             path: {
                 /** @description Un(une) valeur entière unique identifiant ce(cette) playlist. */
@@ -3509,7 +3564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Playlist"];
+                    "application/json": components["schemas"]["PaginatedVideoList"];
                 };
             };
         };

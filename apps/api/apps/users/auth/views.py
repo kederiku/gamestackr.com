@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core import signing
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -161,6 +161,13 @@ class WebLoginView(APIView):
             throttles.append(LoginUsernameRateThrottle())
         return throttles
 
+    @extend_schema(
+        request=LoginInputSerializer,
+        responses={
+            200: inline_serializer(name="WebLoginResponse", fields={"user": UserSerializer()}),
+            401: OpenApiResponse(description="Identifiants invalides."),
+        },
+    )
     def post(self, request):
         serializer = LoginInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
