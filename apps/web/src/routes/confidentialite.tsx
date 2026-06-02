@@ -1,12 +1,5 @@
-import { LegalDocument } from "@/components/LegalDocument";
-import { privacyDoc } from "@/content/legal/privacy";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { LegalPage } from "@/components/LegalPage";
 
 export default function ConfidentialitePage() {
-  useDocumentMeta({
-    title: privacyDoc.title,
-    description: privacyDoc.description,
-    ogType: "article",
-  });
-  return <LegalDocument doc={privacyDoc} />;
+  return <LegalPage docKey="privacy" fallbackTitle="Politique de confidentialité" />;
 }

@@ -1,12 +1,5 @@
-import { LegalDocument } from "@/components/LegalDocument";
-import { cookiesDoc } from "@/content/legal/cookies";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { LegalPage } from "@/components/LegalPage";
 
 export default function CookiesPage() {
-  useDocumentMeta({
-    title: cookiesDoc.title,
-    description: cookiesDoc.description,
-    ogType: "article",
-  });
-  return <LegalDocument doc={cookiesDoc} />;
+  return <LegalPage docKey="cookies" fallbackTitle="Politique relative aux cookies" />;
 }

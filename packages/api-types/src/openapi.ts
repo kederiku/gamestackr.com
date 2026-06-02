@@ -676,6 +676,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/legal/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Documents légaux publics (RGPD/LCEN), éditables via l'admin.
+         *
+         *     - `GET /v1/legal/`        → liste des documents.
+         *     - `GET /v1/legal/{key}/`  → un document (key ∈ privacy|terms|legal_notice|cookies).
+         *
+         *     Les variables `{{ … }}` sont substituées côté serveur. Le rendu d'un
+         *     document est caché (Redis, 1h) et invalidé immédiatement à toute édition
+         *     admin (cf. signals).
+         */
+        get: operations["legal_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/legal/{key}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Documents légaux publics (RGPD/LCEN), éditables via l'admin.
+         *
+         *     - `GET /v1/legal/`        → liste des documents.
+         *     - `GET /v1/legal/{key}/`  → un document (key ∈ privacy|terms|legal_notice|cookies).
+         *
+         *     Les variables `{{ … }}` sont substituées côté serveur. Le rendu d'un
+         *     document est caché (Redis, 1h) et invalidé immédiatement à toute édition
+         *     admin (cf. signals).
+         */
+        get: operations["legal_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/": {
         parameters: {
             query?: never;
@@ -1623,6 +1675,25 @@ export interface components {
             slug?: string;
             description?: string;
             readonly games_count: number;
+        };
+        /**
+         * @description Document — forme alignée sur le type TS `LegalDoc` consommé par le web
+         *     (`<LegalDocument>`), pour ne rien changer au rendu côté front.
+         */
+        LegalDocument: {
+            slug: string;
+            title: string;
+            description: string;
+            readonly updatedAt: string;
+            version: string;
+            readonly intro: string;
+            sections: components["schemas"]["LegalSection"][];
+        };
+        /** @description Section — la forme correspond au type TS `LegalSection` ({id, heading, body}). */
+        LegalSection: {
+            id: string;
+            heading: string;
+            readonly body: string;
         };
         /**
          * @description * `EUROPE` - Europe
@@ -3017,6 +3088,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenreDetail"];
+                };
+            };
+        };
+    };
+    legal_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"][];
+                };
+            };
+        };
+    };
+    legal_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"];
                 };
             };
         };

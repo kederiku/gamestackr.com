@@ -94,6 +94,7 @@ LOCAL_APPS: list[str] = [
     "catalogs",
     "streaming",
     "watch_history",
+    "legal",
 ]
 
 # Doit être listé en DERNIER d'INSTALLED_APPS (cf. doc django-cleanup).
@@ -557,6 +558,31 @@ UNFOLD = {
                         "title": "Groupes",
                         "icon": "groups",
                         "link": reverse_lazy("admin:auth_group_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Légal & RGPD",
+                "separator": True,
+                "items": [
+                    {
+                        "title": "Documents légaux",
+                        "icon": "gavel",
+                        "link": reverse_lazy("admin:legal_legaldocument_changelist"),
+                        # Admin réservé aux superusers → on masque le lien sinon
+                        # (le clic aboutirait à un 403). Cf. LegalDocumentAdmin.
+                        "permission": lambda request: request.user.is_superuser,
+                    },
+                    {
+                        "title": "Variables légales",
+                        "icon": "data_object",
+                        "link": reverse_lazy("admin:legal_legalvariable_changelist"),
+                        "permission": lambda request: request.user.is_superuser,
+                    },
+                    {
+                        "title": "Consentements",
+                        "icon": "fact_check",
+                        "link": reverse_lazy("admin:users_termsacceptance_changelist"),
                     },
                 ],
             },

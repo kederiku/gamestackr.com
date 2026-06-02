@@ -44,6 +44,7 @@ export const {
   useExportData,
   useDeleteAccount,
   useAcceptTerms,
+  useLegalDocument,
   useRecentGames,
   useGamesByGenre,
   useGamesByFranchise,

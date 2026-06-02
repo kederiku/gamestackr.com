@@ -1,7 +1,8 @@
 """Tests de l'enregistrement du consentement — `POST /v1/me/terms-acceptance/` (art. 7)."""
 
-from users.consent import CURRENT_LEGAL_VERSIONS, DOCUMENT_PRIVACY, DOCUMENT_TERMS
+from users.consent import DOCUMENT_PRIVACY, DOCUMENT_TERMS
 from users.models import TermsAcceptance
+from users.services import get_current_consent_versions
 
 
 def test_post_terms_acceptance_unauthenticated_returns_401(api_client):
@@ -18,8 +19,8 @@ def test_post_terms_acceptance_records_row(api_client, user_alice):
     )
     assert response.status_code == 201
     acceptance = TermsAcceptance.objects.get(user=user_alice, document_type=DOCUMENT_PRIVACY)
-    # Version par défaut = version courante du document.
-    assert acceptance.version == CURRENT_LEGAL_VERSIONS[DOCUMENT_PRIVACY]
+    # Version par défaut = version courante du document (lue en base).
+    assert acceptance.version == get_current_consent_versions()[DOCUMENT_PRIVACY]
 
 
 def test_post_terms_acceptance_is_idempotent(api_client, user_alice):
@@ -49,3 +50,20 @@ def test_terms_acceptance_cascade_deleted_with_user(api_client, user_alice):
     api_client.post("/v1/me/terms-acceptance/", {"document_type": DOCUMENT_TERMS}, format="json")
     api_client.delete("/v1/me/", {"password": "pw"}, format="json")
     assert not TermsAcceptance.objects.filter(user_id=user_alice.pk).exists()
+
+
+def test_consent_version_follows_db_document_version(api_client, user_alice):
+    """Un bump de version sur le document légal (admin) change la version
+    enregistrée à la prochaine acceptation (versioning DB-driven)."""
+    from legal.models import LegalDocument
+
+    doc = LegalDocument.objects.get(key="privacy")
+    doc.version = "2099-01-01"
+    doc.save()
+
+    assert get_current_consent_versions()[DOCUMENT_PRIVACY] == "2099-01-01"
+
+    api_client.force_authenticate(user=user_alice)
+    api_client.post("/v1/me/terms-acceptance/", {"document_type": DOCUMENT_PRIVACY}, format="json")
+    acceptance = TermsAcceptance.objects.get(user=user_alice, document_type=DOCUMENT_PRIVACY)
+    assert acceptance.version == "2099-01-01"

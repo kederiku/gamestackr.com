@@ -170,6 +170,29 @@ export const handlers = [
   http.post("*/v1/me/terms-acceptance/", () =>
     HttpResponse.json({ document_type: "terms", version: "2026-06-02" }, { status: 201 }),
   ),
+
+  // Documents légaux (éditables en admin, servis par l'API).
+  http.get("*/v1/legal/:key/", ({ params }) => {
+    const titles: Record<string, string> = {
+      privacy: "Politique de confidentialité",
+      terms: "Conditions générales d'utilisation",
+      legal_notice: "Mentions légales",
+      cookies: "Politique relative aux cookies",
+    };
+    const key = String(params.key);
+    return HttpResponse.json({
+      slug: `/${key}`,
+      title: titles[key] ?? "Document légal",
+      description: "Description du document légal.",
+      updatedAt: "2026-06-02",
+      version: "2026-06-02",
+      intro: "Introduction du document.",
+      sections: [
+        { id: "responsable", heading: "Responsable du traitement", body: "Corps de la section." },
+        { id: "droits", heading: "Vos droits", body: "Détail des droits." },
+      ],
+    });
+  }),
   http.patch("*/v1/me/", async ({ request }) => {
     const patch = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ ...baseUser, ...patch });

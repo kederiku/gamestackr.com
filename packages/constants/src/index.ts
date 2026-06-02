@@ -19,14 +19,6 @@ export const LEGAL_URLS = {
   cookies: `${LEGAL_BASE_URL}${LEGAL_PATHS.cookies}`,
 } as const;
 
-/** Versions courantes des documents soumis à acceptation (RGPD art. 7).
- * DOIT rester synchronisé avec `apps/api/apps/users/consent.py`. On incrémente
- * (date ISO) à chaque mise à jour substantielle pour redemander l'acceptation. */
-export const LEGAL_VERSIONS = {
-  terms: "2026-06-02",
-  privacy: "2026-06-02",
-} as const;
-
 /**
  * Durées de fraîcheur React Query partagées.
  * - `user` : court (30s) car les permissions/auth peuvent changer.

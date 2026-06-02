@@ -1,8 +1,8 @@
+import type { LegalDoc } from "@gamestackr/api-client";
 import type { ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
-import type { LegalDoc } from "@/content/legal/types";
 import { cn } from "@/lib/cn";
 
 const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
@@ -60,8 +60,8 @@ interface LegalDocumentProps {
 
 /**
  * Rendu d'un document légal : titre, date de mise à jour, sommaire ancré, puis
- * les sections (heading `<h2 id>` + corps Markdown). Le contenu vient d'un
- * module typé `LegalDoc` (cf. src/content/legal/). Pure présentation.
+ * les sections (heading `<h2 id>` + corps Markdown). Le contenu (type `LegalDoc`)
+ * provient de l'API (`useLegalDocument`, éditable en admin). Pure présentation.
  */
 export function LegalDocument({ doc, className }: LegalDocumentProps) {
   return (

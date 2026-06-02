@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .consent import CURRENT_LEGAL_VERSIONS
 from .models import TermsAcceptance
 
 User = get_user_model()
@@ -163,5 +162,14 @@ class TermsAcceptanceInputSerializer(serializers.Serializer):
     version = serializers.CharField(required=False, max_length=20)
 
     def validate(self, attrs: dict) -> dict:
-        attrs.setdefault("version", CURRENT_LEGAL_VERSIONS.get(attrs["document_type"], ""))
+        if not attrs.get("version"):
+            from .services import get_current_consent_versions
+
+            attrs["version"] = get_current_consent_versions().get(attrs["document_type"], "")
+        # Jamais de preuve d'acceptation sans version traçable (doc légal absent
+        # de la base → erreur explicite plutôt qu'une ligne avec version="").
+        if not attrs.get("version"):
+            raise serializers.ValidationError(
+                {"version": "Aucune version courante pour ce document."}
+            )
         return attrs

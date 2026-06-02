@@ -1,12 +1,5 @@
-import { LegalDocument } from "@/components/LegalDocument";
-import { termsDoc } from "@/content/legal/terms";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { LegalPage } from "@/components/LegalPage";
 
 export default function CguPage() {
-  useDocumentMeta({
-    title: termsDoc.title,
-    description: termsDoc.description,
-    ogType: "article",
-  });
-  return <LegalDocument doc={termsDoc} />;
+  return <LegalPage docKey="terms" fallbackTitle="Conditions générales d'utilisation" />;
 }

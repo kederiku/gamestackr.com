@@ -63,7 +63,7 @@ __tests__/                 # Jest + RNTL
 ## Privacy & RGPD
 
 - **URLs légales** : importer depuis `@gamestackr/constants` (`LEGAL_URLS` / `LEGAL_PATHS`). Ne jamais hardcoder les chemins des pages légales dans les composants.
-- **Versions CGU** : `LEGAL_VERSIONS` dans `@gamestackr/constants` doit rester synchronisé avec `apps/api/apps/users/consent.py`. Toute bump nécessite une mise à jour des deux et un OTA si seul le texte change, un rebuild natif si le flow d'acceptation change.
+- **Textes & versions** : les documents légaux sont éditables dans l'admin Django (`legal.LegalDocument`) et servis par l'API (`GET /v1/legal/{key}/`) — plus de texte ni de versions en dur. La `version` (qui pilote la re-demande de consentement) se bump dans l'admin ; le mobile n'a rien à synchroniser (il ouvre les pages web).
 - **Manifest iOS** : `app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` doit rester cohérent avec les déclarations App Store Connect. Voir [`docs/legal/store-data-safety-checklist.md`](../../docs/legal/store-data-safety-checklist.md).
 - **Google Play** : l'URL de suppression de compte déclarée dans la console est `https://gamestackr.com/confidentialite#droits`. Vérifier qu'elle reste accessible avant toute soumission.
 - **Contrat hooks** : si `useDeleteAccount` ou `useExportData` sont modifiés, mettre à jour `apiHooksContract.test.ts`.

@@ -1,13 +1,15 @@
 /**
- * Tests des pages légales (RGPD / LCEN) — rendu + meta indexable.
+ * Tests des pages légales (RGPD / LCEN) — contenu servi par l'API, rendu async.
  */
 
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import CguPage from "@/routes/cgu";
 import ConfidentialitePage from "@/routes/confidentialite";
 import CookiesPage from "@/routes/cookies";
 import MentionsLegalesPage from "@/routes/mentions-legales";
+import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
 const PAGES = [
@@ -23,16 +25,32 @@ const PAGES = [
 
 describe("Pages légales", () => {
   for (const { Component, title, path } of PAGES) {
-    it(`${path} rend son titre et un sommaire`, () => {
+    it(`${path} charge depuis l'API et rend titre + sommaire`, async () => {
       renderRoute([{ path, Component }], { initialEntries: [path] });
-      expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
-      // Sommaire ancré présent.
+      // Contenu chargé via l'API (async).
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
       expect(screen.getByRole("navigation", { name: /sommaire/i })).toBeInTheDocument();
     });
-
-    it(`${path} n'injecte pas de meta noindex`, () => {
-      renderRoute([{ path, Component }], { initialEntries: [path] });
-      expect(document.querySelector('meta[name="robots"][content*="noindex"]')).toBeNull();
-    });
   }
+
+  it("affiche un état d'erreur récupérable si l'API échoue", async () => {
+    server.use(
+      http.get("*/v1/legal/:key/", () => HttpResponse.json({ detail: "boom" }, { status: 500 })),
+    );
+    renderRoute([{ path: "/confidentialite", Component: ConfidentialitePage }], {
+      initialEntries: ["/confidentialite"],
+    });
+    expect(await screen.findByText(/document indisponible/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /réessayer/i })).toBeInTheDocument();
+  });
+
+  it("n'injecte pas de meta noindex sur les pages légales", async () => {
+    renderRoute([{ path: "/confidentialite", Component: ConfidentialitePage }], {
+      initialEntries: ["/confidentialite"],
+    });
+    await screen.findByRole("heading", { level: 1 });
+    await waitFor(() =>
+      expect(document.querySelector('meta[name="robots"][content*="noindex"]')).toBeNull(),
+    );
+  });
 });

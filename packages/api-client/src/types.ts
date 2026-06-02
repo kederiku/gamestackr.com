@@ -142,6 +142,12 @@ export interface AcceptTermsInput {
 /** Réponse de l'export RGPD (`GET /v1/me/export/`). */
 export type DataExport = components["schemas"]["_UserDataExportResponse"];
 
+/** Document légal rendu (`GET /v1/legal/{key}/`) — variables déjà substituées. */
+export type LegalDoc = components["schemas"]["LegalDocument"];
+export type LegalSection = components["schemas"]["LegalSection"];
+/** Clés des 4 documents légaux fixes. */
+export type LegalDocKey = "privacy" | "terms" | "legal_notice" | "cookies";
+
 export interface AuthAdapter {
   /** Récupère l'utilisateur courant (ou rejette si non authentifié). */
   fetchCurrentUser: () => Promise<User>;
