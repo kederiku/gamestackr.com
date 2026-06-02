@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
@@ -7,7 +8,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from .models import WatchSession
+from .pagination import WatchSessionPagination
 from .serializers import WatchSessionBulkItemSerializer, WatchSessionSerializer
+
+_TRUE_VALUES = frozenset({"true", "1", "yes"})
+_FALSE_VALUES = frozenset({"false", "0", "no"})
 
 
 class WatchSessionViewSet(
@@ -32,9 +37,15 @@ class WatchSessionViewSet(
 
     serializer_class = WatchSessionSerializer
     permission_classes = (IsAuthenticated,)
+    pagination_class = WatchSessionPagination
 
-    def get_queryset(self) -> QuerySet[WatchSession]:
-        qs = (
+    def _base_queryset(self) -> QuerySet[WatchSession]:
+        """Queryset scopé user + toutes les jointures de sérialisation.
+
+        Réutilisé par `get_queryset` (list), `create` et `bulk` pour servir une
+        réponse sans N+1 (`total_episodes` lit `playlist.videos.all()`).
+        """
+        return (
             WatchSession.objects.filter(user=self.request.user)
             .select_related(
                 "video",
@@ -42,18 +53,28 @@ class WatchSessionViewSet(
                 "video__playlist__game",
                 "video__playlist__creator",
             )
-            # Pour `total_episodes` calculé via `len(playlist.videos.all())` —
-            # le prefetch évite N+1 sur la list endpoint.
             .prefetch_related("video__playlist__videos")
-            .order_by("-updated_at")
         )
+
+    def get_queryset(self) -> QuerySet[WatchSession]:
+        qs = self._base_queryset().order_by("-updated_at")
         # Filtres simples (pas besoin de django-filter pour 2 champs).
         completed = self.request.query_params.get("completed")
         if completed is not None:
-            qs = qs.filter(completed=(completed.lower() in ("true", "1", "yes")))
+            # On n'applique le filtre que pour une valeur booléenne reconnue —
+            # une valeur inconnue (ex: "garbage") ne doit pas silencieusement
+            # se résoudre en `completed=False`.
+            normalized = completed.lower()
+            if normalized in _TRUE_VALUES:
+                qs = qs.filter(completed=True)
+            elif normalized in _FALSE_VALUES:
+                qs = qs.filter(completed=False)
         playlist = self.request.query_params.get("playlist")
         if playlist is not None:
-            qs = qs.filter(video__playlist_id=playlist)
+            # `?playlist=abc` ferait planter l'ORM (int('abc') → ValueError →
+            # 500). On ne filtre que sur un entier valide ; un param non
+            # numérique ne renvoie aucune session plutôt que de crasher.
+            qs = qs.filter(video__playlist_id=int(playlist)) if playlist.isdigit() else qs.none()
         return qs
 
     @extend_schema(
@@ -102,6 +123,10 @@ class WatchSessionViewSet(
         session.recompute_completed()
         if session.completed != was_completed:
             session.save(update_fields=("completed",))
+        # Re-fetch avec les jointures : `update_or_create` ne précharge pas les
+        # relations, la sérialisation déclencherait sinon ~4 requêtes par flush
+        # (endpoint appelé en boucle par le player).
+        session = self._base_queryset().get(pk=session.pk)
         response_serializer = self.get_serializer(session)
         return Response(
             response_serializer.data,
@@ -202,28 +227,37 @@ class WatchSessionViewSet(
     def bulk(self, request: Request) -> Response:
         serializer = WatchSessionBulkItemSerializer(data=request.data, many=True)
         serializer.is_valid(raise_exception=True)
-        sessions: list[WatchSession] = []
-        for item in serializer.validated_data:
-            video = item["video_id"]  # `PrimaryKeyRelatedField` → instance Video
-            progress_seconds = int(item["progress_seconds"])
-            # Idem `create` : préserve la progress existante si le payload
-            # bulk envoie 0 pour une vidéo qu'on a déjà tracké côté serveur.
-            if progress_seconds == 0:
-                existing = (
-                    WatchSession.objects.filter(user=request.user, video=video)
-                    .only("progress_seconds")
-                    .first()
+        session_ids: list[int] = []
+        # Transaction : la migration localStorage→compte est tout-ou-rien. Sans
+        # atomic, une erreur DB à mi-boucle (deadlock, connexion perdue)
+        # laisserait un historique partiellement importé (état incohérent).
+        with transaction.atomic():
+            for item in serializer.validated_data:
+                video = item["video_id"]  # `PrimaryKeyRelatedField` → instance Video
+                progress_seconds = int(item["progress_seconds"])
+                # Idem `create` : préserve la progress existante si le payload
+                # bulk envoie 0 pour une vidéo qu'on a déjà tracké côté serveur.
+                if progress_seconds == 0:
+                    existing = (
+                        WatchSession.objects.filter(user=request.user, video=video)
+                        .only("progress_seconds")
+                        .first()
+                    )
+                    if existing and existing.progress_seconds > 0:
+                        progress_seconds = existing.progress_seconds
+                session, _ = WatchSession.objects.update_or_create(
+                    user=request.user,
+                    video=video,
+                    defaults={"progress_seconds": progress_seconds},
                 )
-                if existing and existing.progress_seconds > 0:
-                    progress_seconds = existing.progress_seconds
-            session, _ = WatchSession.objects.update_or_create(
-                user=request.user,
-                video=video,
-                defaults={"progress_seconds": progress_seconds},
-            )
-            was_completed = session.completed
-            session.recompute_completed()
-            if session.completed != was_completed:
-                session.save(update_fields=("completed",))
-            sessions.append(session)
-        return Response(WatchSessionSerializer(sessions, many=True).data)
+                was_completed = session.completed
+                session.recompute_completed()
+                if session.completed != was_completed:
+                    session.save(update_fields=("completed",))
+                session_ids.append(session.id)
+        # Re-fetch avec jointures pour sérialiser sans N+1 (chaque session lit
+        # game/creator/playlist + `total_episodes` via les vidéos préfetchées).
+        sessions = self._base_queryset().filter(id__in=session_ids).order_by("-updated_at")
+        return Response(
+            WatchSessionSerializer(sessions, many=True, context={"request": request}).data
+        )

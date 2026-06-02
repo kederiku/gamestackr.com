@@ -18,7 +18,11 @@ class WatchSessionSerializer(serializers.ModelSerializer):
 
     video_id = serializers.PrimaryKeyRelatedField(
         source="video",
-        queryset=Video.objects.all(),
+        # Restreint aux vidéos de playlists visibles : sans ce filtre, un user
+        # connaissant l'id d'une vidéo d'une playlist masquée (is_visible=False)
+        # pouvait créer une session dessus et en lire game/creator/playlist —
+        # cohérent avec le filtrage de tous les endpoints streaming.
+        queryset=Video.objects.filter(playlist__is_visible=True),
         write_only=True,
     )
     # Le YouTube IFrame Player API renvoie `getCurrentTime()` en flottant
@@ -125,7 +129,11 @@ class WatchSessionBulkItemSerializer(serializers.Serializer):
     par (user, video). On accepte juste `video_id` + `progress_seconds`.
     """
 
-    video_id = serializers.PrimaryKeyRelatedField(queryset=Video.objects.all())
+    # Restreint aux vidéos de playlists visibles (cf. WatchSessionSerializer) :
+    # pas d'écriture de session sur une vidéo de playlist masquée.
+    video_id = serializers.PrimaryKeyRelatedField(
+        queryset=Video.objects.filter(playlist__is_visible=True)
+    )
     # Idem `WatchSessionSerializer.progress_seconds` : accepte un float et le
     # coerce en int dans la view (le model est `PositiveIntegerField`).
     progress_seconds = serializers.FloatField(min_value=0)
