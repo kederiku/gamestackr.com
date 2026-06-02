@@ -1,47 +1,26 @@
-import { useDebounced } from "@gamestackr/api-client";
+import {
+  appliedToInfiniteFilters,
+  type BrowseFilterState,
+  computeHasActiveFilters,
+  DEFAULT_ORDERING,
+  type Ordering,
+  parseFilterInt as parseInt32,
+  parseOrdering,
+  type RemovableKind,
+  removeFromBrowseState as removeFromState,
+  toggleId,
+  useDebounced,
+} from "@gamestackr/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { notify } from "@/lib/toast";
 
-/** Options de tri exposées par le SortMenu (parité backend ordering_fields). */
-export type Ordering =
-  | "-created_at"
-  | "name"
-  | "-name"
-  | "-first_release_year"
-  | "first_release_year";
-
-const DEFAULT_ORDERING: Ordering = "-created_at";
-
-const VALID_ORDERINGS: ReadonlySet<Ordering> = new Set([
-  "-created_at",
-  "name",
-  "-name",
-  "-first_release_year",
-  "first_release_year",
-]);
-
-/** Snapshot complet des filtres structurés appliqués (= source de vérité,
- *  dérivée de l'URL). Pas de buffer pending — chaque mutation s'applique
- *  immédiatement et déclenche le re-fetch de la grille.
- *
- *  Note : `search` n'est pas inclus ici — c'est un input de typing transient
- *  géré séparément en local state (non persisté dans l'URL pour éviter les
- *  navigations react-router lors de chaque keystroke). */
-export interface FilterState {
-  ordering: Ordering;
-  genreIds: number[];
-  tagIds: number[];
-  platformIds: number[];
-  studioIds: number[];
-  franchiseId: number | undefined;
-  yearMin: number | undefined;
-  yearMax: number | undefined;
-}
-
-/** Discriminant utilisé par `removeOne` depuis l'ActiveFiltersBar pour pointer
- *  un seul élément dans une liste multi-select. */
-export type RemovableKind = "genre" | "tag" | "platform" | "studio" | "franchise" | "year";
+// Logique pure (types + helpers) mutualisée avec le mobile dans
+// `@gamestackr/api-client` (cf. browseFilters.ts). Ré-exporté ici pour les
+// composants browse qui importent ces types depuis le hook.
+export type { Ordering, RemovableKind };
+/** Snapshot des filtres structurés appliqués (alias du type partagé). */
+export type FilterState = BrowseFilterState;
 
 interface UseBrowseFiltersReturn {
   applied: FilterState;
@@ -80,12 +59,6 @@ interface UseBrowseFiltersReturn {
 // Helpers de parsing URL
 // --------------------------------------------------------------------------
 
-function parseInt32(raw: string | null | undefined): number | undefined {
-  if (raw == null || raw === "") return undefined;
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 /** Lit `?genre=1,2,3` ou `?genre=1&genre=2` (deux formes acceptées en entrée).
  *  En sortie, on émet uniquement la forme compacte `1,2,3`. */
 function parseIdList(searchParams: URLSearchParams, key: string): number[] {
@@ -98,11 +71,6 @@ function parseIdList(searchParams: URLSearchParams, key: string): number[] {
     }
   }
   return ids;
-}
-
-function parseOrdering(raw: string | null): Ordering {
-  if (raw && VALID_ORDERINGS.has(raw as Ordering)) return raw as Ordering;
-  return DEFAULT_ORDERING;
 }
 
 function readApplied(searchParams: URLSearchParams): FilterState {
@@ -129,38 +97,6 @@ function writeApplied(state: FilterState): URLSearchParams {
   if (state.yearMin !== undefined) out.set("year_min", String(state.yearMin));
   if (state.yearMax !== undefined) out.set("year_max", String(state.yearMax));
   return out;
-}
-
-function toggleId(list: number[], id: number): number[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-}
-
-/** Retire un élément d'un FilterState (factorisation removeOne / cleanups). */
-function removeFromState(
-  state: FilterState,
-  kind: RemovableKind,
-  id: number | undefined,
-): FilterState {
-  switch (kind) {
-    case "genre":
-      return id !== undefined
-        ? { ...state, genreIds: state.genreIds.filter((x) => x !== id) }
-        : state;
-    case "tag":
-      return id !== undefined ? { ...state, tagIds: state.tagIds.filter((x) => x !== id) } : state;
-    case "platform":
-      return id !== undefined
-        ? { ...state, platformIds: state.platformIds.filter((x) => x !== id) }
-        : state;
-    case "studio":
-      return id !== undefined
-        ? { ...state, studioIds: state.studioIds.filter((x) => x !== id) }
-        : state;
-    case "franchise":
-      return { ...state, franchiseId: undefined };
-    case "year":
-      return { ...state, yearMin: undefined, yearMax: undefined };
-  }
 }
 
 // --------------------------------------------------------------------------
@@ -282,29 +218,13 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
 
   // filters → useGamesInfinite (mémoïsé pour éviter les re-fetch redondants).
   const filters = useMemo(
-    () => ({
-      search: debouncedSearch || undefined,
-      ordering: applied.ordering,
-      genres: applied.genreIds.length > 0 ? applied.genreIds : undefined,
-      tags: applied.tagIds.length > 0 ? applied.tagIds : undefined,
-      platforms: applied.platformIds.length > 0 ? applied.platformIds : undefined,
-      companies: applied.studioIds.length > 0 ? applied.studioIds : undefined,
-      franchise: applied.franchiseId,
-      year_min: applied.yearMin,
-      year_max: applied.yearMax,
-    }),
+    () => appliedToInfiniteFilters(applied, debouncedSearch),
     [applied, debouncedSearch],
   );
 
-  const hasActiveFilters =
-    searchInput.length > 0 ||
-    applied.genreIds.length > 0 ||
-    applied.tagIds.length > 0 ||
-    applied.platformIds.length > 0 ||
-    applied.studioIds.length > 0 ||
-    applied.franchiseId !== undefined ||
-    applied.yearMin !== undefined ||
-    applied.yearMax !== undefined;
+  // hasActiveFilters s'appuie sur `searchInput` (immédiat) et non le debounced
+  // pour que la barre de filtres réagisse sans latence à la frappe.
+  const hasActiveFilters = computeHasActiveFilters(applied, searchInput);
 
   return {
     applied,
