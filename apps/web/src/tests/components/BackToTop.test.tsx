@@ -4,7 +4,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BackToTop } from "@/components/BackToTop";
 
 describe("BackToTop", () => {
@@ -25,5 +25,28 @@ describe("BackToTop", () => {
     const scrollSpy = window.scrollTo;
     await user.click(btn);
     expect(scrollSpy).toBeDefined();
+  });
+
+  it("respecte prefers-reduced-motion (apparaît et reste cliquable)", async () => {
+    // Override le stub matchMedia du setup pour activer prefers-reduced-motion.
+    vi.mocked(window.matchMedia).mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes("prefers-reduced-motion"),
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+    render(<BackToTop />);
+    Object.defineProperty(window, "scrollY", { value: 1000, writable: true });
+    window.dispatchEvent(new Event("scroll"));
+    // Sous reduced-motion le bouton apparaît toujours (animation neutralisée,
+    // pas supprimée) — garde-fou de non-régression du chemin useReducedMotion.
+    expect(await screen.findByRole("button", { name: /retour en haut/i })).toBeInTheDocument();
   });
 });

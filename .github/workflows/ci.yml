@@ -160,3 +160,88 @@ jobs:
       - name: Run pytest
         working-directory: apps/api
         run: uv run pytest
+
+  api-types-drift:
+    name: api-types drift (regen + diff)
+    runs-on: ubuntu-latest
+    # Garantit que packages/api-types/src/openapi.ts est à jour vis-à-vis du
+    # schéma OpenAPI réel : régénère depuis un backend démarré et échoue si un
+    # diff apparaît (= un serializer/viewset modifié sans relancer
+    # `make gen-types`). Évite la dérive types front ↔ contrat API.
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: core
+          MARIADB_USER: core
+          MARIADB_PASSWORD: core
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: core.settings.test
+      DJANGO_SECRET_KEY: ci-test-only-not-secret
+      DATABASE_URL: "mysql://core:core@127.0.0.1:3306/core"
+      API_URL: "http://127.0.0.1:8000/v1/schema/"
+      # core.settings.test force DEBUG=False ; runserver exige donc des
+      # ALLOWED_HOSTS explicites (pytest n'en a pas besoin, il utilise le
+      # test client). On les fournit pour ce job qui démarre un vrai serveur.
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+        # enable-cache: false ici — ce job ne tourne qu'une fois par push et la
+        # purge du cache uv en post-job peut hang/échouer lors d'un incident du
+        # service de cache GitHub (vécu : 5 min puis exit 2). Pas de cache =
+        # pas d'étape post fragile.
+        with:
+          enable-cache: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python deps
+        working-directory: apps/api
+        run: uv sync --frozen
+
+      - name: Apply MariaDB grants for core
+        run: mysql -h 127.0.0.1 -P 3306 -u root -proot < infra/mariadb-init.sql
+
+      - name: Migrate
+        working-directory: apps/api
+        run: uv run python manage.py migrate --noinput
+
+      - name: Regenerate api-types and fail on drift
+        run: |
+          # Démarre Django en arrière-plan puis attend que /v1/schema/ réponde.
+          # --noreload : pas d'autoreloader (process de fond propre en CI).
+          (cd apps/api && uv run python manage.py runserver 0.0.0.0:8000 --noreload &)
+          for _ in $(seq 1 30); do
+            curl -fsS "$API_URL" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS "$API_URL" >/dev/null || { echo "::error::Le endpoint /v1/schema/ n'a pas démarré"; exit 1; }
+          pnpm gen:api-types
+          git diff --exit-code packages/api-types/src/openapi.ts \
+            || { echo "::error::api-types périmé — relance 'make api-up && make gen-types' et committe packages/api-types/src/openapi.ts"; exit 1; }

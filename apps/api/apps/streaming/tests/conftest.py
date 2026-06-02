@@ -1,12 +1,8 @@
 import pytest
 from catalogs.models import Game, Genre
-from rest_framework.test import APIClient
 from streaming.models import Creator, Playlist, Video
 
-
-@pytest.fixture
-def api_client() -> APIClient:
-    return APIClient()
+# `api_client` : voir le conftest racine apps/api/conftest.py.
 
 
 @pytest.fixture

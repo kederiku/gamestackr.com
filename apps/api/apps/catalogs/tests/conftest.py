@@ -16,7 +16,8 @@ from catalogs.models import (
 )
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
-from rest_framework.test import APIClient
+
+# `api_client` : voir le conftest racine apps/api/conftest.py.
 
 
 def _make_image_file(
@@ -27,11 +28,6 @@ def _make_image_file(
     buf = io.BytesIO()
     Image.new("RGB", size, color=color).save(buf, format="PNG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
-
-
-@pytest.fixture
-def api_client() -> APIClient:
-    return APIClient()
 
 
 @pytest.fixture

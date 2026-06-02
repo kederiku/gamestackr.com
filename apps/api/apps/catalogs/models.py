@@ -9,14 +9,11 @@ from PIL import Image as PILImage
 from simple_history.models import HistoricalRecords
 
 from . import image_processing
+from .constants import ASSET_BUCKET_WIDTH  # ré-exporté : cf. tests/imports historiques
 from .storage import OverwriteStorage
 from .validators import validate_image_or_svg
 
 asset_storage = OverwriteStorage()
-
-# Largeur du bucket pour le sharding par ID. 1000 = 1 dossier bucket par tranche
-# de 1000 jeux. Avec 1M jeux : 1000 buckets x 1000 jeux = lisible et scalable.
-ASSET_BUCKET_WIDTH = 1000
 
 
 def _bucket_label(game_id: int) -> str:

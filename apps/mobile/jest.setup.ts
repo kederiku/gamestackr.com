@@ -53,7 +53,11 @@ jest.mock("react-native-reanimated", () => {
     FadeOut: { duration: () => ({}) },
     FadeInDown: { duration: () => ({}) },
     FadeOutDown: { duration: () => ({}) },
-    Easing: { linear: () => undefined, inOut: () => () => undefined },
+    Easing: {
+      linear: () => undefined,
+      inOut: () => () => undefined,
+      bezier: () => () => undefined,
+    },
     Extrapolation: { CLAMP: "clamp" },
     interpolate: () => 0,
   };

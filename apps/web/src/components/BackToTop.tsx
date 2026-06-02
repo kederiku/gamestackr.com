@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BACK_TO_TOP_THRESHOLD } from "@/lib/dimensions";
@@ -20,12 +20,15 @@ import { ICON_SIZE } from "@/lib/icons";
  *   - `behavior: "smooth"` natif (pas de framer-motion ici — `window.scrollTo`
  *     gère mieux l'arrêt si l'utilisateur scrolle pendant l'animation)
  *   - z-40 : sous Header (z-50) mais au-dessus du content normal
- * EDGE : pas de respect de `prefers-reduced-motion` (l'apparition est légère
- *   ~180ms, et le smooth scroll natif respecte déjà la préférence OS).
+ * EDGE : respecte `prefers-reduced-motion` via `useReducedMotion` — sous
+ *   réglage réduit, on coupe le slide (translate) et la durée de transition,
+ *   on garde juste l'apparition/disparition instantanée (comme HomeHero /
+ *   GlobalSearch). Le smooth scroll natif respecte déjà la préférence OS.
  * DEPS : `BACK_TO_TOP_THRESHOLD` (lib/dimensions), framer-motion.
  */
 export function BackToTop() {
   const [visible, setVisible] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > BACK_TO_TOP_THRESHOLD);
@@ -39,10 +42,10 @@ export function BackToTop() {
       {visible ? (
         <motion.button
           type="button"
-          initial={{ opacity: 0, y: 16 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
-          transition={{ duration: 0.18 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18 }}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Retour en haut"
           className="fixed right-5 bottom-5 z-40 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to text-white shadow-lg shadow-black/40 transition-opacity hover:opacity-90"

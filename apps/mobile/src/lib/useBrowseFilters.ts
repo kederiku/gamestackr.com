@@ -1,35 +1,25 @@
-import { useDebounced } from "@gamestackr/api-client";
+import {
+  appliedToInfiniteFilters,
+  type BrowseFilterState,
+  computeHasActiveFilters,
+  emptyBrowseFilterState as emptyState,
+  type Ordering,
+  parseFilterInt as parseInt32,
+  type RemovableKind,
+  removeFromBrowseState as removeFromState,
+  toggleId,
+  useDebounced,
+} from "@gamestackr/api-client";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 
-/** Options de tri exposées par le SortMenu (parité backend ordering_fields). */
-export type Ordering =
-  | "-created_at"
-  | "name"
-  | "-name"
-  | "-first_release_year"
-  | "first_release_year";
-
-const DEFAULT_ORDERING: Ordering = "-created_at";
-
-/** Snapshot complet des filtres structurés appliqués. Sur mobile, l'état est
- *  en React state (pas dans l'URL — l'URL n'est utilisée qu'à l'hydratation
- *  initiale via deep-link depuis un chip cliqué sur la fiche détail).
- *
- *  `search` est géré séparément en local state (typing transient). */
-export interface FilterState {
-  ordering: Ordering;
-  genreIds: number[];
-  tagIds: number[];
-  platformIds: number[];
-  studioIds: number[];
-  franchiseId: number | undefined;
-  yearMin: number | undefined;
-  yearMax: number | undefined;
-}
-
-export type RemovableKind = "genre" | "tag" | "platform" | "studio" | "franchise" | "year";
+// Logique pure (types + helpers) mutualisée avec le web dans
+// `@gamestackr/api-client` (cf. browseFilters.ts). Ré-exporté pour les
+// composants browse qui importent ces types depuis le hook.
+export type { Ordering, RemovableKind };
+/** Snapshot des filtres structurés appliqués (alias du type partagé). */
+export type FilterState = BrowseFilterState;
 
 interface UseBrowseFiltersOptions {
   /** Appelé quand un nouveau genre/franchise/tag est hydraté depuis les query
@@ -63,56 +53,6 @@ interface UseBrowseFiltersReturn {
   setYearRange: (range: { min?: number; max?: number }) => void;
   removeOne: (kind: RemovableKind, id?: number) => void;
   clearAll: () => void;
-}
-
-function parseInt32(raw: string | undefined): number | undefined {
-  if (!raw) return undefined;
-  const n = Number.parseInt(raw, 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
-function emptyState(): FilterState {
-  return {
-    ordering: DEFAULT_ORDERING,
-    genreIds: [],
-    tagIds: [],
-    platformIds: [],
-    studioIds: [],
-    franchiseId: undefined,
-    yearMin: undefined,
-    yearMax: undefined,
-  };
-}
-
-function toggleId(list: number[], id: number): number[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-}
-
-function removeFromState(
-  state: FilterState,
-  kind: RemovableKind,
-  id: number | undefined,
-): FilterState {
-  switch (kind) {
-    case "genre":
-      return id !== undefined
-        ? { ...state, genreIds: state.genreIds.filter((x) => x !== id) }
-        : state;
-    case "tag":
-      return id !== undefined ? { ...state, tagIds: state.tagIds.filter((x) => x !== id) } : state;
-    case "platform":
-      return id !== undefined
-        ? { ...state, platformIds: state.platformIds.filter((x) => x !== id) }
-        : state;
-    case "studio":
-      return id !== undefined
-        ? { ...state, studioIds: state.studioIds.filter((x) => x !== id) }
-        : state;
-    case "franchise":
-      return { ...state, franchiseId: undefined };
-    case "year":
-      return { ...state, yearMin: undefined, yearMax: undefined };
-  }
 }
 
 /** Centralise la logique de filtrage de la route /browse mobile (parité avec
@@ -231,29 +171,11 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
   }, [toast]);
 
   const filters = useMemo(
-    () => ({
-      search: debouncedSearch || undefined,
-      ordering: applied.ordering,
-      genres: applied.genreIds.length > 0 ? applied.genreIds : undefined,
-      tags: applied.tagIds.length > 0 ? applied.tagIds : undefined,
-      platforms: applied.platformIds.length > 0 ? applied.platformIds : undefined,
-      companies: applied.studioIds.length > 0 ? applied.studioIds : undefined,
-      franchise: applied.franchiseId,
-      year_min: applied.yearMin,
-      year_max: applied.yearMax,
-    }),
+    () => appliedToInfiniteFilters(applied, debouncedSearch),
     [applied, debouncedSearch],
   );
 
-  const hasActiveFilters =
-    search.length > 0 ||
-    applied.genreIds.length > 0 ||
-    applied.tagIds.length > 0 ||
-    applied.platformIds.length > 0 ||
-    applied.studioIds.length > 0 ||
-    applied.franchiseId !== undefined ||
-    applied.yearMin !== undefined ||
-    applied.yearMax !== undefined;
+  const hasActiveFilters = computeHasActiveFilters(applied, search);
 
   return {
     applied,

@@ -22,27 +22,18 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import Storage
 from PIL import Image
 
+from .constants import (
+    ASSET_VARIANT_FORMATS,  # ré-exporté : consommé par serializers.py + management commands
+    ASSET_VARIANT_WIDTHS,
+    AVIF_QUALITY,
+    AVIF_SPEED,
+    BLURHASH_DOWNSCALE,
+    BLURHASH_X_COMPONENTS,
+    BLURHASH_Y_COMPONENTS,
+    WEBP_METHOD,
+    WEBP_QUALITY,
+)
 from .storage import OverwriteStorage
-
-# Largeurs cibles en pixels. Hauteur recalculée pour préserver le ratio.
-# 320 : carousel mobile / vignettes ; 640 : mobile retina + web small ; 1280 : hero web.
-ASSET_VARIANT_WIDTHS = (320, 640, 1280)
-
-# Formats produits, par ordre de préférence (le plus efficace en premier).
-# Le navigateur web pioche dans cet ordre via <picture><source>.
-ASSET_VARIANT_FORMATS = ("avif", "webp")
-
-WEBP_QUALITY = 80
-WEBP_METHOD = 6  # 0 = rapide / 6 = lent + meilleure compression. OK en sync admin.
-
-# AVIF qualité 50 ≈ WebP 80 visuellement, ~30% plus léger.
-# speed 6 = bon compromis (0 = très lent, 10 = rapide). Sync admin = OK.
-AVIF_QUALITY = 50
-AVIF_SPEED = 6
-
-BLURHASH_X_COMPONENTS = 4
-BLURHASH_Y_COMPONENTS = 3
-BLURHASH_DOWNSCALE = 32  # blurhash est lent en O(width*height) → downscale d'abord
 
 
 def variant_path(original_name: str, width: int, fmt: str = "webp") -> str:

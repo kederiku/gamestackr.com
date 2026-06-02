@@ -16,8 +16,18 @@ from django.core.cache import cache
 from django.db.models import Max
 from django.utils.cache import get_conditional_response
 from django.utils.http import http_date, quote_etag
+from redis.exceptions import RedisError
 
 logger = logging.getLogger(__name__)
+
+# Exceptions levées quand le backend de cache (Redis) est injoignable. On les
+# capture précisément au lieu d'un `except Exception` fourre-tout qui masquerait
+# des bugs (KeyError, TypeError…) :
+#   - RedisError : base de toutes les erreurs client django-redis / redis-py
+#     (dont ConnectionError, TimeoutError côté redis) ;
+#   - OSError    : erreurs socket bas niveau, et surclasse des builtins
+#     ConnectionError / TimeoutError (ce que lèvent les tests "backend down").
+_CACHE_BACKEND_ERRORS = (RedisError, OSError)
 
 
 def _safe_cache_get(key: str) -> Any:
@@ -30,7 +40,7 @@ def _safe_cache_get(key: str) -> Any:
     save() possible, app entière HS)."""
     try:
         return cache.get(key)
-    except Exception as exc:
+    except _CACHE_BACKEND_ERRORS as exc:
         logger.warning("cache.get(%s) failed: %s", key, exc)
         return None
 
@@ -40,14 +50,14 @@ def _safe_cache_set(key: str, value: Any, *, timeout: int | None = None) -> None
     Cf. `_safe_cache_get` pour la rationale."""
     try:
         cache.set(key, value, timeout=timeout)
-    except Exception as exc:
+    except _CACHE_BACKEND_ERRORS as exc:
         logger.warning("cache.set(%s) failed: %s", key, exc)
 
 
 def _safe_cache_delete(key: str) -> None:
     try:
         cache.delete(key)
-    except Exception as exc:
+    except _CACHE_BACKEND_ERRORS as exc:
         logger.warning("cache.delete(%s) failed: %s", key, exc)
 
 
@@ -100,7 +110,7 @@ def invalidate_list_etag_cache() -> None:
             cache.delete_pattern(f"{ETAG_LIST_KEY_PREFIX}*")
         else:  # pragma: no cover — fallback test/LocMem
             cache.clear()
-    except Exception as exc:
+    except _CACHE_BACKEND_ERRORS as exc:
         logger.warning("invalidate_list_etag_cache failed: %s", exc)
 
 

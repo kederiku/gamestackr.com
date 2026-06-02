@@ -8,15 +8,39 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from catalogs.models import Game
 from django.conf import settings
 from django.db import transaction
+from django.db.models import (
+    Count,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+)
 
-from .models import Playlist, Video
+from .models import Creator, Playlist, Video
 from .youtube import MissingAPIKeyError, fetch_playlist_videos
 
 # `Video.order` est PositiveSmallIntegerField (max 32767). Une playlist YouTube
 # en pratique ne dépasse jamais 5000 vidéos, mais on cap par sécurité.
 _MAX_ORDER = 32767
+
+# Relations du Game lues par GameListSerializer (genres, assets, releases.platform,
+# age_ratings). Source de vérité unique : la list playlists, row_playlists et
+# l'action games du creator rendent toutes le game via GameListSerializer et
+# doivent prefetch exactement ces relations (sinon N+1).
+_GAME_LIST_RELATIONS = (
+    "genres",
+    "assets",
+    "releases__platform",
+    "age_ratings__age_rating__organization",
+)
+# Même set, mais préfixé pour un prefetch depuis une Playlist (game = FK).
+_GAME_LIST_PREFETCH_FROM_PLAYLIST = tuple(f"game__{rel}" for rel in _GAME_LIST_RELATIONS)
 
 
 @dataclass(frozen=True)
@@ -75,3 +99,120 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
         skipped_unavailable=result["skipped_unavailable"],
         total_fetched=len(result["videos"]),
     )
+
+
+class CreatorService:
+    """Construit les querysets Creator hors du ViewSet (annotations stats,
+    jeux couverts, échantillon de playlists). Les méthodes prennent des
+    arguments explicites (pas de `self`/`request`) → testables sans HTTP."""
+
+    @staticmethod
+    def list_queryset(min_playlists: int | None = None) -> QuerySet[Creator]:
+        """List creators + annotation `playlists_count` (visibles), filtrable
+        par `min_playlists` (rangs creator de la home)."""
+        playlists_count_sq = (
+            Playlist.objects.filter(creator_id=OuterRef("pk"), is_visible=True)
+            .values("creator_id")
+            .annotate(c=Count("id"))
+            .values("c")
+        )
+        qs = Creator.objects.annotate(
+            playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
+        )
+        if min_playlists is not None:
+            qs = qs.filter(playlists_count__gte=min_playlists)
+        return qs
+
+    @staticmethod
+    def retrieve_queryset() -> QuerySet[Creator]:
+        """Detail creator + 4 stats agrégées (playlists, vidéos, durée totale,
+        jeux uniques) via subqueries pour éviter le produit cartésien. Toutes
+        filtrées sur `is_visible=True` pour cohérence avec PlaylistViewSet."""
+        playlists_filter = Q(creator_id=OuterRef("pk"), is_visible=True)
+        videos_filter = Q(playlist__creator_id=OuterRef("pk"), playlist__is_visible=True)
+
+        playlists_count_sq = (
+            Playlist.objects.filter(playlists_filter)
+            .values("creator_id")
+            .annotate(c=Count("id"))
+            .values("c")
+        )
+        videos_count_sq = (
+            Video.objects.filter(videos_filter)
+            .values("playlist__creator_id")
+            .annotate(c=Count("id"))
+            .values("c")
+        )
+        total_duration_sq = (
+            Video.objects.filter(videos_filter)
+            .values("playlist__creator_id")
+            .annotate(t=Sum("duration_seconds"))
+            .values("t")
+        )
+        unique_games_count_sq = (
+            Playlist.objects.filter(playlists_filter)
+            .values("creator_id")
+            .annotate(c=Count("game", distinct=True))
+            .values("c")
+        )
+
+        return Creator.objects.annotate(
+            playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
+            videos_count=Subquery(videos_count_sq, output_field=IntegerField()),
+            total_duration_seconds=Subquery(total_duration_sq, output_field=IntegerField()),
+            unique_games_count=Subquery(unique_games_count_sq, output_field=IntegerField()),
+        )
+
+    @staticmethod
+    def games_for(creator_id: int) -> QuerySet[Game]:
+        """Jeux uniques couverts par un creator (playlists visibles), triés
+        alpha. Rendu par GameListSerializer → prefetch complet (cf.
+        `_GAME_LIST_RELATIONS`) pour éviter le N+1 par jeu."""
+        return (
+            Game.objects.filter(
+                playlists__creator_id=creator_id,
+                playlists__is_visible=True,
+            )
+            .distinct()
+            .order_by("name")
+            .prefetch_related(*_GAME_LIST_RELATIONS)
+        )
+
+    @staticmethod
+    def random_row_playlists(creator_id: int, limit: int) -> QuerySet[Playlist]:
+        """Échantillon aléatoire (ORDER BY RAND()) de playlists visibles avec
+        ≥1 vidéo. La 1ʳᵉ vidéo est prefetchée (`ordered_videos`) et le game est
+        rendu par GameListSerializer → prefetch complet."""
+        ordered_videos_qs = Video.objects.order_by("order", "id")
+        return (
+            Playlist.objects.filter(creator_id=creator_id, is_visible=True)
+            .annotate(_video_count=Count("videos"))
+            .filter(_video_count__gt=0)
+            .select_related("game")
+            .prefetch_related(
+                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
+            )
+            .order_by("?")[:limit]
+        )
+
+
+class PlaylistService:
+    """Querysets Playlist hors du ViewSet."""
+
+    @staticmethod
+    def visible_queryset() -> QuerySet[Playlist]:
+        """Playlists visibles uniquement (invisibles → absentes de la list ET
+        404 sur le détail). `game` rendu par GameListSerializer → prefetch
+        complet. `total_duration_seconds` annoté pour `?ordering=`."""
+        return (
+            Playlist.objects.filter(is_visible=True)
+            .select_related("creator", "game")
+            .prefetch_related(
+                "videos",
+                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+            )
+            # Annotation utilisée *uniquement* pour `?ordering=total_duration_seconds` ;
+            # le serializer expose `videos_total_seconds` via prefetch (zéro query).
+            .annotate(total_duration_seconds=Sum("videos__duration_seconds"))
+        )

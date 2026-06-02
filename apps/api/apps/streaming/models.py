@@ -29,9 +29,14 @@ class Playlist(TimeStampedModel):
 
     class Meta:
         ordering = ("-created_at",)
+        # Index composites : tous les list endpoints scopés filtrent
+        # systématiquement `is_visible=True` en plus de `creator`/`game`
+        # (cf. CreatorViewSet stats, PlaylistFilter, row_playlists). Les
+        # composites couvrent aussi les lookups `creator`/`game` seuls via le
+        # préfixe gauche → les index simples précédents étaient redondants.
         indexes = (
-            models.Index(fields=["creator"]),
-            models.Index(fields=["game"]),
+            models.Index(fields=["creator", "is_visible"]),
+            models.Index(fields=["game", "is_visible"]),
         )
 
     def __str__(self) -> str:

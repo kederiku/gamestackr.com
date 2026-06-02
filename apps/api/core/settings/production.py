@@ -2,6 +2,7 @@
 
 from .base import *
 from .base import env
+from .validators import validate_production_settings
 
 DEBUG = False
 
@@ -16,3 +17,11 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Garde-fou fail-fast : refuse de démarrer si un réglage critique est dangereux.
+# `ALLOWED_HOSTS` / `SECRET_KEY` viennent de `from .base import *`.
+validate_production_settings(
+    allowed_hosts=ALLOWED_HOSTS,
+    debug=DEBUG,
+    secret_key=SECRET_KEY,
+)

@@ -30,6 +30,33 @@ def test_detail_by_id(api_client, witcher_playlist):
 
 
 @pytest.mark.django_db
+def test_list_caps_videos_but_detail_returns_all(api_client, creator_alice, game_witcher):
+    """La list borne `videos` à PLAYLIST_LIST_VIDEOS_CAP (payload), mais
+    `videos_count` reste le total exact et le détail renvoie tout."""
+    from streaming.serializers import PLAYLIST_LIST_VIDEOS_CAP
+
+    playlist = Playlist.objects.create(name="Long run", creator=creator_alice, game=game_witcher)
+    total = PLAYLIST_LIST_VIDEOS_CAP + 5
+    Video.objects.bulk_create(
+        Video(
+            playlist=playlist,
+            youtube_id=f"vid{i:08d}",
+            duration_seconds=100,
+            title=f"Ep {i}",
+            order=i,
+        )
+        for i in range(total)
+    )
+
+    list_pl = api_client.get("/v1/playlists/").json()["results"][0]
+    assert len(list_pl["videos"]) == PLAYLIST_LIST_VIDEOS_CAP
+    assert list_pl["videos_count"] == total  # compteur non borné
+
+    detail = api_client.get(f"/v1/playlists/{playlist.id}/").json()
+    assert len(detail["videos"]) == total
+
+
+@pytest.mark.django_db
 def test_filter_by_creator_id(api_client, witcher_playlist, creator_bob, game_hades):
     # Add a 2nd playlist by bob
     bob_playlist = creator_bob.playlists.create(name="Hades Run", game=game_hades)

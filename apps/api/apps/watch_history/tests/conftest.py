@@ -1,25 +1,8 @@
 import pytest
 from catalogs.models import Game
-from django.contrib.auth import get_user_model
-from rest_framework.test import APIClient
 from streaming.models import Creator, Playlist, Video
 
-User = get_user_model()
-
-
-@pytest.fixture
-def api_client() -> APIClient:
-    return APIClient()
-
-
-@pytest.fixture
-def user_alice(db) -> "User":
-    return User.objects.create_user(username="alice", email="alice@example.com", password="pw")
-
-
-@pytest.fixture
-def user_bob(db) -> "User":
-    return User.objects.create_user(username="bob", email="bob@example.com", password="pw")
+# `api_client`, `user_alice`, `user_bob` : voir le conftest racine apps/api/conftest.py.
 
 
 @pytest.fixture

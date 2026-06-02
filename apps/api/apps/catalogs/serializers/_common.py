@@ -1,0 +1,70 @@
+"""Helpers partagés des serializers catalogs : URL absolue, mixin variants,
+et `CountryMiniSerializer` (placé ici car référencé à la fois par `company`
+et `taxonomy` — éviter un cycle d'import entre ces deux modules)."""
+
+from drf_spectacular.utils import extend_schema_serializer
+from rest_framework import serializers
+
+from ..image_processing import ASSET_VARIANT_FORMATS, variant_path
+from ..models import Country, asset_storage
+
+
+def _absolute(request, url: str | None) -> str | None:
+    if not url:
+        return None
+    return request.build_absolute_uri(url) if request else url
+
+
+@extend_schema_serializer(component_name="CountryMini")
+class CountryMiniSerializer(serializers.ModelSerializer):
+    """Forme compacte de Country pour les imbrications (CompanyDetail).
+
+    Inclut le flag_url construit en absolu (cohérent avec CountrySerializer
+    parent), mais omet `macro_region` qui n'est pas utile dans le hero studio."""
+
+    flag_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Country
+        fields = ("code", "name", "slug", "flag_url")
+
+    def get_flag_url(self, obj: Country) -> str | None:
+        request = self.context.get("request")
+        return _absolute(request, obj.flag.url) if obj.flag else None
+
+
+class _ImageAssetVariantsMixin:
+    """Logique partagée : `variants` resolver depuis `obj.variants_available`.
+
+    On lit la liste des largeurs disponibles dans le champ `variants_available`
+    (JSONField populated par `_regenerate_derivatives`) au lieu de stat le
+    storage à chaque render. Sur S3 / object storage, chaque `exists()` = HEAD
+    HTTP (~10-50ms) et une page de 20 jeux × 3 assets × 2 formats × 3 widths
+    = 360 HEAD calls = 3-18s par page. Lire un JSONField = 0 query DB
+    additionnelle (le champ est sur la table déjà SELECTed).
+
+    URLs préfixées via `request.build_absolute_uri` pour cohérence avec le champ
+    `image` — un client mobile a besoin de l'origine, et un client web
+    cross-origin pareil (api.* vs gamestackr.*).
+
+    Mutualise le comportement entre AssetSerializer et ReleaseAssetSerializer.
+    """
+
+    def get_variants(self, obj) -> dict[str, dict[str, str]]:
+        if not obj.image or not obj.width:
+            return {fmt: {} for fmt in ASSET_VARIANT_FORMATS}
+
+        request = self.context.get("request")
+
+        def absolute(path: str) -> str:
+            url = asset_storage.url(path)
+            return request.build_absolute_uri(url) if request else url
+
+        available = obj.variants_available or {}
+        return {
+            fmt: {
+                str(w): absolute(variant_path(obj.image.name, w, fmt))
+                for w in available.get(fmt, [])
+            }
+            for fmt in ASSET_VARIANT_FORMATS
+        }
