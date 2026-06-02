@@ -9,7 +9,7 @@ from django.core import signing
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -194,9 +194,17 @@ class WebLoginView(APIView):
 
 
 class WebLogoutView(APIView):
-    """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies."""
+    """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies.
 
-    permission_classes = (IsAuthenticated,)
+    AllowAny + pas d'authentification : l'objectif est d'EFFACER la session, pas
+    de prouver l'identité. Avec IsAuthenticated, un access expiré (15 min)
+    renvoyait 401 sur le logout → le refresh n'était jamais blacklisté ni les
+    cookies effacés (refresh encore exploitable 7 j, problème sur poste
+    partagé). On identifie la session via le seul cookie refresh.
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
     throttle_scope = "auth"
 
     def post(self, request):
@@ -254,6 +262,12 @@ class WebRefreshView(APIView):
             refresh.set_jti()
             refresh.set_exp()
             refresh.set_iat()
+            # outstand() : enregistre le refresh rotaté dans OutstandingToken
+            # (comme le fait TokenRefreshSerializer officiel). Sans ça, les
+            # refresh rotatés sont absents de la liste et MeView.delete (qui
+            # blackliste en itérant sur OutstandingToken) ne peut pas les
+            # révoquer → tokens orphelins exploitables après suppression.
+            refresh.outstand()
             response.set_cookie(
                 REFRESH_COOKIE_NAME,
                 str(refresh),
