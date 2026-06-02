@@ -27,15 +27,10 @@
     <!-- Twitter Card defaults. -->
     <meta name="twitter:card" content="summary_large_image" />
 
-    <!-- Fonts Geist (sans/mono) — typo signature du design system. Preconnect
-         pour parser les DNS Google avant de demander les .woff2. Display swap
-         pour ne pas bloquer le rendu sur le réseau lent (FOUT court > FOIT). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
-    />
+    <!-- Fonts Geist (sans/mono) auto-hébergées via @fontsource-variable,
+         importées dans src/main.tsx (servies en same-origin par Vite). Plus
+         aucune requête vers Google Fonts → conformité RGPD (pas d'IP visiteur
+         transmise à Google). `font-display: swap` géré par fontsource. -->
   </head>
   <body>
     <div id="root"></div>

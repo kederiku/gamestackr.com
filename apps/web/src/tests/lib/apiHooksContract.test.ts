@@ -14,6 +14,11 @@ const EXPECTED_HOOKS = [
   "useMe",
   "useLogin",
   "useLogout",
+  "useRegister",
+  "useUpdateProfile",
+  "useExportData",
+  "useDeleteAccount",
+  "useAcceptTerms",
   "useRecentGames",
   "useGamesByGenre",
   "useGamesByFranchise",
@@ -62,7 +67,7 @@ const EXPECTED_HOOKS = [
 ].sort();
 
 describe("createApiHooks — contrat de surface", () => {
-  it("expose exactement les 48 hooks attendus", () => {
+  it("expose exactement les 53 hooks attendus", () => {
     const hooks = createApiHooks({
       // Stubs minimaux : la factory définit les hooks sans les invoquer.
       fetcher: (async () => ({})) as never,

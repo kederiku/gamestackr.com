@@ -25,6 +25,8 @@ def validate_production_settings(
     allowed_hosts: Sequence[str],
     debug: bool,
     secret_key: str,
+    session_cookie_httponly: bool = True,
+    csrf_cookie_httponly: bool = True,
 ) -> None:
     """Lève `ImproperlyConfigured` si un réglage critique est dangereux en prod.
 
@@ -32,11 +34,19 @@ def validate_production_settings(
         allowed_hosts: liste `ALLOWED_HOSTS` résolue.
         debug: valeur de `DEBUG`.
         secret_key: valeur de `SECRET_KEY`.
+        session_cookie_httponly: valeur de `SESSION_COOKIE_HTTPONLY`.
+        csrf_cookie_httponly: valeur de `CSRF_COOKIE_HTTPONLY`.
     """
     errors: list[str] = []
 
     if debug:
         errors.append("DEBUG doit être False en production.")
+
+    if not session_cookie_httponly:
+        errors.append("SESSION_COOKIE_HTTPONLY doit être True en production.")
+
+    if not csrf_cookie_httponly:
+        errors.append("CSRF_COOKIE_HTTPONLY doit être True en production.")
 
     if not allowed_hosts:
         errors.append("ALLOWED_HOSTS (DJANGO_ALLOWED_HOSTS) ne doit pas être vide en production.")

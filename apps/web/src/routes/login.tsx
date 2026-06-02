@@ -1,7 +1,8 @@
+import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
-import { useLogin, useMe } from "@/api/queries";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { useAcceptTerms, useLogin, useMe } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
@@ -40,6 +41,7 @@ export default function LoginRoute() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const login = useLogin();
+  const acceptTerms = useAcceptTerms();
 
   if (user) {
     return <Navigate to={next} replace />;
@@ -51,6 +53,11 @@ export default function LoginRoute() {
       { username, password },
       {
         onSuccess: () => {
+          // Repli RGPD pour les comptes pré-existants (créés avant l'écran
+          // d'inscription) : on enregistre l'acceptation des versions courantes
+          // (idempotent côté serveur). Fire-and-forget, ne bloque pas l'UX.
+          acceptTerms.mutate({ document_type: "terms" });
+          acceptTerms.mutate({ document_type: "privacy" });
           notify.success("Connecté");
           navigate(next, { replace: true });
         },
@@ -108,6 +115,31 @@ export default function LoginRoute() {
             disabled={!username || !password || login.isPending}
           />
         </div>
+
+        <p className="mt-6 text-center text-sm text-text-muted">
+          Pas de compte ?{" "}
+          <Link to="/register" className="text-accent-to underline-offset-2 hover:underline">
+            S'inscrire
+          </Link>
+        </p>
+
+        <p className="mt-4 text-center text-text-dim text-xs leading-relaxed">
+          En vous connectant, vous acceptez nos{" "}
+          <Link
+            to={LEGAL_PATHS.terms}
+            className="underline-offset-2 hover:text-text-muted hover:underline"
+          >
+            CGU
+          </Link>{" "}
+          et notre{" "}
+          <Link
+            to={LEGAL_PATHS.privacy}
+            className="underline-offset-2 hover:text-text-muted hover:underline"
+          >
+            politique de confidentialité
+          </Link>
+          .
+        </p>
       </form>
     </div>
   );

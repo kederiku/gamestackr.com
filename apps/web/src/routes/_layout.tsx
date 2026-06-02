@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { BackToTop } from "@/components/BackToTop";
+import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
@@ -51,6 +52,7 @@ export default function AppLayout() {
       </main>
       <Footer />
       <BackToTop />
+      <CookieBanner />
       <Toaster
         position="bottom-right"
         theme="dark"

@@ -15,6 +15,7 @@ export {
 } from "./browseFilters";
 export { createApiHooks, type GameYearRange } from "./hooks";
 export type {
+  AcceptTermsInput,
   AgeRating,
   AgeRatingDetail,
   ApiFetch,
@@ -23,6 +24,8 @@ export type {
   Company,
   Country,
   Creator,
+  DataExport,
+  DeleteAccountInput,
   Franchise,
   Game,
   Genre,
@@ -38,7 +41,9 @@ export type {
   Platform,
   Playlist,
   PlaylistRow,
+  RegisterInput,
   Tag,
+  UpdateProfileInput,
   User,
   Video,
 } from "./types";

@@ -61,6 +61,17 @@ def _build_sitemap_xml() -> str:
     ):
         entries.append(_url_entry(f"{base}{path}", None, "weekly", "0.7"))
 
+    # Pages légales (RGPD/LCEN) — indexables, contenu quasi statique.
+    # NB : doit rester synchronisé avec `LEGAL_PATHS` (packages/constants, côté
+    # front) + le router web. Hardcodé ici car Python n'importe pas le package TS.
+    for path in (
+        "/confidentialite",
+        "/mentions-legales",
+        "/cgu",
+        "/cookies",
+    ):
+        entries.append(_url_entry(f"{base}{path}", None, "yearly", "0.3"))
+
     # Fiches jeu (~175 entries dans le dataset actuel ; pas de pagination
     # nécessaire avant ~50k URLs).
     for game in Game.objects.only("slug", "updated_at").iterator():

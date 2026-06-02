@@ -1,9 +1,12 @@
-"""Endpoints d'authentification dédiés au client web (cookies httpOnly)."""
+"""Endpoints d'authentification : inscription publique + flux web (cookies httpOnly)."""
 
 import contextlib
 
+import structlog
 from django.conf import settings
 from django.contrib.auth import authenticate
+from django.db import transaction
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -11,10 +14,39 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
-from users.serializers import UserSerializer
+from users.serializers import RegisterSerializer, UserSerializer
+from users.services import record_initial_consent
+from users.utils import get_client_ip
 
 from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from .throttling import LoginUsernameRateThrottle
+
+logger = structlog.get_logger(__name__)
+
+
+class RegisterView(APIView):
+    """`POST /v1/auth/register/` — inscription publique (web + mobile).
+
+    Crée un utilisateur standard (jamais staff/superuser, cf. RegisterSerializer
+    + create_user) et enregistre le consentement actif (CGU + confidentialité)
+    dans la même transaction. Ne pose ni cookie ni token : le client enchaîne
+    le login existant (auto-login) avec les mêmes identifiants, ce qui réutilise
+    toute la logique de transport (cookies web / Bearer mobile).
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_scope = "register"
+
+    @extend_schema(request=RegisterSerializer, responses={201: UserSerializer})
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user = serializer.save()
+            record_initial_consent(user, ip=get_client_ip(request))
+        logger.info("account_registered", user_id=user.id)
+        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
 def _cookie_kwargs(max_age: int) -> dict:

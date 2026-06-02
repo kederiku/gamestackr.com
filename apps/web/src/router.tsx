@@ -16,6 +16,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
   },
   {
+    path: "/register",
+    lazy: lazyDefault(() => import("@/routes/register")),
+    errorElement: <RouteError />,
+  },
+  {
     Component: AppLayout,
     // ErrorBoundary attaché au layout : si une route enfant throw au render
     // ou si un chunk lazy échoue à charger, AppLayout reste monté (Header
@@ -57,6 +62,11 @@ export const router = createBrowserRouter([
         path: "playlists/:id/videos/:youtubeId",
         lazy: lazyDefault(() => import("@/routes/playlists.$id.videos.$youtubeId")),
       },
+      // Pages légales (RGPD / LCEN) — publiques + indexables.
+      { path: "confidentialite", lazy: lazyDefault(() => import("@/routes/confidentialite")) },
+      { path: "mentions-legales", lazy: lazyDefault(() => import("@/routes/mentions-legales")) },
+      { path: "cgu", lazy: lazyDefault(() => import("@/routes/cgu")) },
+      { path: "cookies", lazy: lazyDefault(() => import("@/routes/cookies")) },
       // Routes auth-only : redirigent vers /login?next=… via ProtectedRoute
       {
         Component: ProtectedRoute,
@@ -65,6 +75,10 @@ export const router = createBrowserRouter([
           {
             path: "profile/history",
             lazy: lazyDefault(() => import("@/routes/profile.history")),
+          },
+          {
+            path: "profile/settings",
+            lazy: lazyDefault(() => import("@/routes/profile.settings")),
           },
         ],
       },

@@ -9,6 +9,7 @@
  *   jamais aux tokens côté JS → pas vulnérable à XSS.
  */
 
+import type { DeleteAccountInput, RegisterInput } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { apiFetch } from "./client";
 
@@ -27,9 +28,27 @@ export async function loginRequest(input: LoginInput): Promise<{ user: User }> {
   });
 }
 
+/** POST `/v1/auth/register/` — crée un compte (sans établir la session ;
+ *  `useRegister` enchaîne ensuite `loginRequest` pour poser les cookies). */
+export async function registerRequest(input: RegisterInput): Promise<User> {
+  return apiFetch<User>("/v1/auth/register/", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 /** POST `/v1/auth/web/logout/` — invalide les cookies auth côté backend. */
 export async function logoutRequest(): Promise<void> {
   await apiFetch("/v1/auth/web/logout/", { method: "POST" });
+}
+
+/** DELETE `/v1/me/` — efface le compte (RGPD art. 17). La réponse efface les
+ *  cookies httpOnly côté serveur → aucune purge locale supplémentaire côté web. */
+export async function deleteAccountRequest(input: DeleteAccountInput): Promise<void> {
+  await apiFetch("/v1/me/", {
+    method: "DELETE",
+    body: JSON.stringify(input),
+  });
 }
 
 /** GET `/v1/me/` — utilisateur courant. 401 si non connecté (déclenche

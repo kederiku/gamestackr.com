@@ -13,6 +13,8 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.2.9",
+    "@fontsource-variable/geist-mono": "^5.2.8",
     "@gamestackr/api-client": "workspace:*",
     "@gamestackr/api-types": "workspace:*",
     "@gamestackr/constants": "workspace:*",
@@ -24,7 +26,9 @@
     "lucide-react": "^0.473.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
     "react-router": "^7.1.0",
+    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^2.6.0",
     "zustand": "^5.0.0"

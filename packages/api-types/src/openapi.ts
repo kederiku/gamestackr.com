@@ -54,6 +54,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/register/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /v1/auth/register/` — inscription publique (web + mobile).
+         *
+         *     Crée un utilisateur standard (jamais staff/superuser, cf. RegisterSerializer
+         *     + create_user) et enregistre le consentement actif (CGU + confidentialité)
+         *     dans la même transaction. Ne pose ni cookie ni token : le client enchaîne
+         *     le login existant (auto-login) avec les mêmes identifiants, ce qui réutilise
+         *     toute la logique de transport (cookies web / Bearer mobile).
+         */
+        post: operations["auth_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/token/": {
         parameters: {
             query?: never;
@@ -618,10 +643,80 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Retourne l'utilisateur authentifié courant. */
+        /**
+         * @description Compte de l'utilisateur courant : consultation, rectification, effacement.
+         *
+         *     - `GET`    → profil (RGPD art. 15, vue résumée).
+         *     - `PATCH`  → rectification (RGPD art. 16) — nom/prénom/e-mail.
+         *     - `DELETE` → effacement du compte (RGPD art. 17) après confirmation par
+         *       mot de passe. Aussi requis par Apple/Google pour la publication des apps.
+         */
         get: operations["me_retrieve"];
         put?: never;
         post?: never;
+        /**
+         * @description Compte de l'utilisateur courant : consultation, rectification, effacement.
+         *
+         *     - `GET`    → profil (RGPD art. 15, vue résumée).
+         *     - `PATCH`  → rectification (RGPD art. 16) — nom/prénom/e-mail.
+         *     - `DELETE` → effacement du compte (RGPD art. 17) après confirmation par
+         *       mot de passe. Aussi requis par Apple/Google pour la publication des apps.
+         */
+        delete: operations["me_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Compte de l'utilisateur courant : consultation, rectification, effacement.
+         *
+         *     - `GET`    → profil (RGPD art. 15, vue résumée).
+         *     - `PATCH`  → rectification (RGPD art. 16) — nom/prénom/e-mail.
+         *     - `DELETE` → effacement du compte (RGPD art. 17) après confirmation par
+         *       mot de passe. Aussi requis par Apple/Google pour la publication des apps.
+         */
+        patch: operations["me_partial_update"];
+        trace?: never;
+    };
+    "/v1/me/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /v1/me/export/` — export RGPD complet (art. 15 accès + art. 20 portabilité).
+         *
+         *     Renvoie un JSON téléchargeable (Content-Disposition: attachment) couvrant
+         *     le profil + l'historique de visionnage + les preuves de consentement.
+         *     Synchrone : le volume par utilisateur est faible (quelques dizaines de
+         *     sessions au plus) — pas besoin d'asynchrone.
+         */
+        get: operations["me_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/terms-acceptance/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /v1/me/terms-acceptance/` — enregistre l'acceptation d'un document (art. 7).
+         *
+         *     Idempotent : get_or_create sur (user, document_type, version). Capture l'IP
+         *     comme preuve. Utilisé au login pour rattraper une nouvelle version de CGU /
+         *     politique de confidentialité.
+         */
+        post: operations["me_terms_acceptance_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1270,6 +1365,12 @@ export interface components {
             readonly unique_games_count: number | null;
         };
         /**
+         * @description * `terms` - Conditions générales d'utilisation
+         *     * `privacy` - Politique de confidentialité
+         * @enum {string}
+         */
+        DocumentTypeEnum: "terms" | "privacy";
+        /**
          * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
          *
          *     `first_release_year` / `last_release_year` annotés côté viewset (Min/Max
@@ -1693,6 +1794,26 @@ export interface components {
          * @enum {string}
          */
         ParentRelationEnum: "OWNED_BY" | "SUBSIDIARY_OF" | "ACQUIRED_BY" | "DIVISION_OF" | "PUBLISHED_BY";
+        /**
+         * @description Rectification du profil (`PATCH /v1/me/`, RGPD art. 16).
+         *
+         *     `username` reste non modifiable (identifiant de connexion). `email` est
+         *     éditable mais SANS re-vérification : il n'existe aujourd'hui aucun flux de
+         *     validation d'e-mail ni de reset par e-mail, donc le risque de prise de
+         *     contrôle via e-mail non vérifié est nul en l'état. À ré-encadrer (double
+         *     opt-in) le jour où un reset par e-mail est ajouté.
+         */
+        PatchedUserUpdateRequest: {
+            /** Prénom */
+            first_name?: string;
+            /** Nom */
+            last_name?: string;
+            /**
+             * Adresse électronique
+             * Format: email
+             */
+            email?: string;
+        };
         Platform: {
             readonly id: number;
             name: string;
@@ -1780,6 +1901,25 @@ export interface components {
             readonly flag: string | null;
         };
         /**
+         * @description Inscription publique (`POST /v1/auth/register/`).
+         *
+         *     Whitelist stricte : seuls `username`, `email`, `password`, `accept_terms`
+         *     sont acceptés. Ni `is_staff`, ni `is_superuser`, ni `is_active` ne peuvent
+         *     être pilotés par le client → le compte créé est toujours un utilisateur
+         *     standard (cf. `create_user`).
+         */
+        RegisterRequest: {
+            /**
+             * Nom d’utilisateur
+             * @description Requis. 150 caractères maximum. Uniquement des lettres, nombres et les caractères « @ », « . », « + », « - » et « _ ».
+             */
+            username: string;
+            /** Format: email */
+            email: string;
+            password: string;
+            accept_terms: boolean;
+        };
+        /**
          * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
          *
          *     On lit la liste des largeurs disponibles dans le champ `variants_available`
@@ -1861,6 +2001,23 @@ export interface components {
             description?: string;
             readonly games_count: number;
         };
+        /** @description Lecture d'une acceptation (réutilisé dans l'export). */
+        TermsAcceptance: {
+            readonly document_type: components["schemas"]["DocumentTypeEnum"];
+            readonly version: string;
+            /** Format: date-time */
+            readonly accepted_at: string;
+        };
+        /**
+         * @description Entrée de `POST /v1/me/terms-acceptance/`.
+         *
+         *     Par défaut, `version` est la version courante du document — le client peut
+         *     se contenter d'envoyer `document_type`.
+         */
+        TermsAcceptanceInputRequest: {
+            document_type: components["schemas"]["DocumentTypeEnum"];
+            version?: string;
+        };
         TokenObtainPair: {
             readonly access: string;
             readonly refresh: string;
@@ -1879,6 +2036,7 @@ export interface components {
         TokenVerifyRequest: {
             token: string;
         };
+        /** @description Serializer de lecture standard (`GET /v1/me/`, réponses d'auth). */
         User: {
             readonly id: number;
             /**
@@ -1900,6 +2058,46 @@ export interface components {
              * Format: date-time
              */
             readonly date_joined: string;
+            /**
+             * Statut équipe
+             * @description Précise si l’utilisateur peut se connecter à ce site d'administration.
+             */
+            readonly is_staff: boolean;
+        };
+        /**
+         * @description Export RGPD du profil (art. 15/20) — exhaustif, sans le hash du mot de passe.
+         *
+         *     Inclut `last_login` (que `UserSerializer` omet) : l'export doit refléter
+         *     toutes les données personnelles détenues. Le hash du mot de passe est
+         *     volontairement exclu — ce n'est pas une donnée que la personne a besoin de
+         *     récupérer, et l'exposer serait un risque de sécurité.
+         */
+        UserExport: {
+            readonly id: number;
+            /**
+             * Nom d’utilisateur
+             * @description Requis. 150 caractères maximum. Uniquement des lettres, nombres et les caractères « @ », « . », « + », « - » et « _ ».
+             */
+            readonly username: string;
+            /**
+             * Adresse électronique
+             * Format: email
+             */
+            readonly email: string;
+            /** Prénom */
+            readonly first_name: string;
+            /** Nom */
+            readonly last_name: string;
+            /**
+             * Date d’inscription
+             * Format: date-time
+             */
+            readonly date_joined: string;
+            /**
+             * Dernière connexion
+             * Format: date-time
+             */
+            readonly last_login: string | null;
             /**
              * Statut équipe
              * @description Précise si l’utilisateur peut se connecter à ce site d'administration.
@@ -1964,6 +2162,28 @@ export interface components {
             progress_seconds: number;
         };
         /**
+         * @description Serializer d'export RGPD (art. 15/20) — donnée brute possédée par l'user.
+         *
+         *     Volontairement distinct de `WatchSessionSerializer` : on n'a pas besoin du
+         *     rendu enrichi « Continue à regarder » (ep_num/total_episodes dépendent d'un
+         *     `prefetch_related` lourd). Ici on expose les champs bruts + quelques jointures
+         *     lisibles (`select_related` suffit, zéro N+1), pour un export complet et
+         *     portable sans coût de requête.
+         */
+        WatchSessionExport: {
+            readonly video_pk: number;
+            readonly youtube_id: string;
+            readonly video_title: string;
+            readonly game_name: string;
+            readonly creator_name: string;
+            readonly progress_seconds: number;
+            readonly completed: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
          * @description Serializer principal — exposition d'une session enrichie.
          *
          *     On aplatit ici tout ce dont le client a besoin pour rendre la card
@@ -1978,6 +2198,15 @@ export interface components {
             video_id: number;
             /** Format: double */
             progress_seconds: number;
+        };
+        /** @description Schéma de réponse de l'export (documentation OpenAPI / gen-types). */
+        _UserDataExportResponse: {
+            export_version: string;
+            /** Format: date-time */
+            generated_at: string;
+            profile: components["schemas"]["UserExport"];
+            watch_sessions: components["schemas"]["WatchSessionExport"][];
+            terms_acceptances: components["schemas"]["TermsAcceptance"][];
         };
     };
     responses: never;
@@ -2028,6 +2257,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgeRatingDetail"];
+                };
+            };
+        };
+    };
+    auth_register_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegisterRequest"];
+                "multipart/form-data": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
                 };
             };
         };
@@ -2685,6 +2939,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    me_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedUserUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUserUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUserUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
+    me_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_UserDataExportResponse"];
+                };
+            };
+        };
+    };
+    me_terms_acceptance_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsAcceptanceInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TermsAcceptanceInputRequest"];
+                "multipart/form-data": components["schemas"]["TermsAcceptanceInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermsAcceptance"];
                 };
             };
         };

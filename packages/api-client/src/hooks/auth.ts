@@ -1,9 +1,9 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LoginInput } from "../types";
+import type { LoginInput, RegisterInput } from "../types";
 import type { ApiHooksDeps } from "./deps";
 
-/** Hooks d'authentification (me / login / logout). */
+/** Hooks d'authentification (me / login / logout / register). */
 export function createAuthHooks({ auth }: ApiHooksDeps) {
   function useMe() {
     const enabled = auth.useIsAuthEnabled?.() ?? true;
@@ -41,5 +41,21 @@ export function createAuthHooks({ auth }: ApiHooksDeps) {
     });
   }
 
-  return { useMe, useLogin, useLogout };
+  function useRegister() {
+    const qc = useQueryClient();
+    return useMutation({
+      // Inscription publique → auto-login enchaîné : on crée le compte puis on
+      // ouvre la session via le `login` existant (réutilise cookies web / Bearer
+      // mobile sans dupliquer la logique de transport).
+      mutationFn: async (input: RegisterInput) => {
+        await auth.register(input);
+        return auth.login({ username: input.username, password: input.password });
+      },
+      onSuccess: ({ user }) => {
+        qc.setQueryData(["me"], user);
+      },
+    });
+  }
+
+  return { useMe, useLogin, useLogout, useRegister };
 }

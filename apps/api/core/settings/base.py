@@ -359,6 +359,13 @@ REST_FRAMEWORK = {
         # indexable, coût DB ~10x une list standard. Borne inférieure aux
         # taux user/anon pour limiter l'abuse (scraping, brute force).
         "search": "30/min",
+        # Création de compte publique : borne basse anti-spam / création
+        # massive de comptes (RGPD : minimisation + sécurité).
+        "register": "5/min",
+        # Droits RGPD sensibles/coûteux : suppression de compte et export de
+        # données. Volontairement très bas — ce sont des actions ponctuelles.
+        "account_deletion": "3/min",
+        "data_export": "3/min",
     },
 }
 

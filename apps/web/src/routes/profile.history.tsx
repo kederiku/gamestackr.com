@@ -1,6 +1,5 @@
 import type { components } from "@gamestackr/api-types";
 import {
-  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   MoreVertical,
@@ -18,6 +17,7 @@ import {
   useResetWatchSession,
   useWatchSessionsHistory,
 } from "@/api/queries";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -116,8 +116,17 @@ export default function ProfileHistoryRoute() {
       </header>
 
       {clearOpen ? (
-        <ClearAllConfirmDialog
-          total={total}
+        <ConfirmDialog
+          destructive
+          title="Effacer tout l'historique ?"
+          description={
+            <>
+              {total} session{total > 1 ? "s" : ""} de visionnage seron
+              {total > 1 ? "t" : "a"} définitivement supprimée{total > 1 ? "s" : ""}. Cette action
+              est <strong className="text-text">irréversible</strong>.
+            </>
+          }
+          confirmLabel="Effacer tout"
           isPending={clearMutation.isPending}
           onCancel={() => setClearOpen(false)}
           onConfirm={() =>
@@ -390,100 +399,6 @@ function HistoryRow({ session }: HistoryRowProps) {
         ) : null}
       </div>
     </li>
-  );
-}
-
-interface ClearAllConfirmDialogProps {
-  total: number;
-  isPending: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
-
-/** Modale de confirmation pour le bouton « Effacer tout l'historique ».
- *  Pattern minimal sans lib externe : overlay full-screen + dialog centré,
- *  ESC ferme, focus initial sur le bouton « Annuler » (action la moins
- *  destructive — pattern recommandé). */
-function ClearAllConfirmDialog({
-  total,
-  isPending,
-  onCancel,
-  onConfirm,
-}: ClearAllConfirmDialogProps) {
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
-
-  // Auto-focus le bouton « Annuler » à l'ouverture (action safe par défaut).
-  useEffect(() => {
-    cancelRef.current?.focus();
-  }, []);
-
-  // ESC ferme.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="clear-all-title"
-      aria-describedby="clear-all-desc"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      {/* Backdrop — click pour annuler. */}
-      <button
-        type="button"
-        aria-label="Fermer la confirmation"
-        onClick={onCancel}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
-      />
-      {/* Dialog */}
-      <div className="relative w-full max-w-md rounded-card border border-red-500/30 bg-bg-elevated p-6 shadow-2xl">
-        <div className="mb-4 flex items-start gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-full bg-red-500/15 text-red-300">
-            <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
-          </div>
-          <div>
-            <h2 id="clear-all-title" className="font-display font-semibold text-[18px] text-text">
-              Effacer tout l'historique ?
-            </h2>
-            <p id="clear-all-desc" className="mt-1 text-sm text-text-muted">
-              {total} session{total > 1 ? "s" : ""} de visionnage seron
-              {total > 1 ? "t" : "a"} définitivement supprimée{total > 1 ? "s" : ""}. Cette action
-              est <strong className="text-text">irréversible</strong>.
-            </p>
-          </div>
-        </div>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            ref={cancelRef}
-            onClick={onCancel}
-            disabled={isPending}
-            className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isPending}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button bg-red-500 px-4 font-medium text-sm text-white transition-colors hover:bg-red-600 disabled:opacity-50"
-          >
-            {isPending ? (
-              <LoadingSpinner size="sm" />
-            ) : (
-              <Trash size={14} strokeWidth={2} aria-hidden="true" />
-            )}
-            <span>Effacer tout</span>
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 

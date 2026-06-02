@@ -154,6 +154,30 @@ export const handlers = [
   }),
   http.post("*/v1/auth/web/logout/", () => HttpResponse.json({})),
   http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({})),
+  http.post("*/v1/auth/register/", async ({ request }) => {
+    const body = (await request.json()) as { username: string; email: string };
+    return HttpResponse.json(
+      { ...baseUser, username: body.username, email: body.email, is_staff: false },
+      { status: 201 },
+    );
+  }),
+  http.post("*/v1/me/terms-acceptance/", () =>
+    HttpResponse.json({ document_type: "terms", version: "2026-06-02" }, { status: 201 }),
+  ),
+  http.patch("*/v1/me/", async ({ request }) => {
+    const patch = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...baseUser, ...patch });
+  }),
+  http.delete("*/v1/me/", () => new HttpResponse(null, { status: 204 })),
+  http.get("*/v1/me/export/", () =>
+    HttpResponse.json({
+      export_version: "1",
+      generated_at: "2026-06-02T00:00:00Z",
+      profile: baseUser,
+      watch_sessions: [],
+      terms_acceptances: [],
+    }),
+  ),
 
   // Games
   http.get("*/v1/games/year-range/", () => HttpResponse.json({ min: 1985, max: 2026 })),

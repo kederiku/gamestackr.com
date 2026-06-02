@@ -59,3 +59,11 @@ __tests__/                 # Jest + RNTL
 
 - Canal `preview` : interne, à jour à chaque `make mobile-update`.
 - Canal `production` : App Store / Play Store. Process séparé (eas submit).
+
+## Privacy & RGPD
+
+- **URLs légales** : importer depuis `@gamestackr/constants` (`LEGAL_URLS` / `LEGAL_PATHS`). Ne jamais hardcoder les chemins des pages légales dans les composants.
+- **Versions CGU** : `LEGAL_VERSIONS` dans `@gamestackr/constants` doit rester synchronisé avec `apps/api/apps/users/consent.py`. Toute bump nécessite une mise à jour des deux et un OTA si seul le texte change, un rebuild natif si le flow d'acceptation change.
+- **Manifest iOS** : `app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` doit rester cohérent avec les déclarations App Store Connect. Voir [`docs/legal/store-data-safety-checklist.md`](../../docs/legal/store-data-safety-checklist.md).
+- **Google Play** : l'URL de suppression de compte déclarée dans la console est `https://gamestackr.com/confidentialite#droits`. Vérifier qu'elle reste accessible avant toute soumission.
+- **Contrat hooks** : si `useDeleteAccount` ou `useExportData` sont modifiés, mettre à jour `apiHooksContract.test.ts`.

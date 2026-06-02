@@ -1,3 +1,4 @@
+import { createAccountHooks } from "./account";
 import { createAuthHooks } from "./auth";
 import { createCatalogHooks, type GameYearRange } from "./catalogs";
 import { createCompanyHooks } from "./companies";
@@ -24,6 +25,7 @@ type CreateApiHooksOptions = ApiHooksDeps;
 export function createApiHooks(deps: CreateApiHooksOptions) {
   return {
     ...createAuthHooks(deps),
+    ...createAccountHooks(deps),
     ...createCatalogHooks(deps),
     ...createTaxonomyHooks(deps),
     ...createCompanyHooks(deps),

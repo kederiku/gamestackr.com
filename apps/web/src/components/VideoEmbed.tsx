@@ -57,8 +57,12 @@ export function VideoEmbed({
 
   // `enablejsapi=1` est indispensable pour que YT.Player puisse parler à
   // l'iframe via postMessage. `origin` doit matcher pour passer la sandbox.
+  // Domaine `youtube-nocookie.com` (mode confidentialité renforcée RGPD) : pas
+  // de cookie déposé tant que la vidéo n'est pas lue. Le script `iframe_api`
+  // (cf. useYouTubePlayer) reste sur www.youtube.com — pas de variante nocookie,
+  // et ce n'est pas une surface de tracking (juste le loader JS du Player API).
   const origin = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
-  const src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1&origin=${origin}`;
+  const src = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1&origin=${origin}`;
 
   return (
     <div className={cn("aspect-video w-full overflow-hidden rounded-xl bg-black", className)}>

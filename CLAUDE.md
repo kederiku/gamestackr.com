@@ -154,3 +154,10 @@ packages/
 ```
 
 Sous-CLAUDE.md disponibles dans chaque workspace pour les détails (`apps/api/CLAUDE.md`, etc.).
+
+## Privacy & RGPD
+
+- **URLs légales** : toujours importer depuis `@gamestackr/constants` (`LEGAL_URLS` côté absolu, `LEGAL_PATHS` côté routes relatives). Ne jamais hardcoder `/confidentialite`, `/cgu`, etc.
+- **Versions de documents** : `LEGAL_VERSIONS` dans `@gamestackr/constants` (côté front) et `apps/api/apps/users/consent.py` (côté back) doivent rester synchronisées. Toute bump de version CGU/confidentialité nécessite une mise à jour des deux.
+- **Manifest iOS** : `app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` doit rester cohérent avec les déclarations faites dans App Store Connect. Vérifier [`docs/legal/store-data-safety-checklist.md`](docs/legal/store-data-safety-checklist.md) avant toute soumission.
+- **Contrat API hooks** : si un hook lié aux droits utilisateur est ajouté ou modifié (`useDeleteAccount`, `useExportData`…), mettre à jour `apiHooksContract.test.ts` en conséquence.
