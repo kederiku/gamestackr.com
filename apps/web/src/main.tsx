@@ -1,3 +1,8 @@
+// Polices auto-hébergées (RGPD : plus aucune requête vers Google Fonts, donc
+// aucune IP visiteur transmise à Google). Variable fonts → 1 woff2 par famille,
+// servi en same-origin par Vite. `font-display: swap` est inclus par défaut.
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./styles/globals.css";
 // Site 100% dark mode : `<html data-theme="dark">` est fixe dans
 // index.html, plus de toggle ni de localStorage à initialiser.

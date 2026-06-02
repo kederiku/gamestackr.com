@@ -173,6 +173,19 @@ export default function VideoPlayerRoute() {
             beaconVideoId={currentVideo.id}
           />
 
+          {/* Transparence RGPD : la lecture charge du contenu hébergé par
+           *  YouTube (Google). Mode nocookie côté embed (cf. VideoEmbed). */}
+          <p className="mt-2 text-[11px] text-text-faint">
+            La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
+            <Link
+              to="/confidentialite#youtube"
+              className="underline-offset-2 transition-colors hover:text-text-dim hover:underline"
+            >
+              En savoir plus
+            </Link>
+            .
+          </p>
+
           {/* Info bloc sous le player — refonte design : eyebrow épisode/
            *  durée/jeu en ligne, titre display, description, actions row. */}
           <div className="mt-5">

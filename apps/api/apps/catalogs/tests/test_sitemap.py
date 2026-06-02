@@ -25,6 +25,14 @@ def test_sitemap_lists_static_routes(api_client):
 
 
 @pytest.mark.django_db
+def test_sitemap_includes_legal_pages(api_client):
+    response = api_client.get("/sitemap.xml")
+    body = response.content.decode("utf-8")
+    for path in ("/confidentialite", "/mentions-legales", "/cgu", "/cookies"):
+        assert f"<loc>https://gamestackr.com{path}</loc>" in body
+
+
+@pytest.mark.django_db
 def test_sitemap_includes_game_urls(api_client, game_witcher_3, game_hades):
     response = api_client.get("/sitemap.xml")
     body = response.content.decode("utf-8")

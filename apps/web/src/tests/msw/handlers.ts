@@ -154,6 +154,59 @@ export const handlers = [
   }),
   http.post("*/v1/auth/web/logout/", () => HttpResponse.json({})),
   http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({})),
+  http.post("*/v1/auth/register/", async ({ request }) => {
+    const body = (await request.json()) as { username: string; email: string };
+    return HttpResponse.json(
+      { ...baseUser, username: body.username, email: body.email, is_staff: false },
+      { status: 201 },
+    );
+  }),
+  http.post("*/v1/auth/verify-email/", () =>
+    HttpResponse.json({ detail: "Adresse e-mail vérifiée." }),
+  ),
+  http.post("*/v1/auth/resend-verification/", () =>
+    HttpResponse.json({ detail: "E-mail renvoyé si le compte existe." }),
+  ),
+  http.post("*/v1/me/terms-acceptance/", () =>
+    HttpResponse.json({ document_type: "terms", version: "2026-06-02" }, { status: 201 }),
+  ),
+
+  // Documents légaux (éditables en admin, servis par l'API).
+  http.get("*/v1/legal/:key/", ({ params }) => {
+    const titles: Record<string, string> = {
+      privacy: "Politique de confidentialité",
+      terms: "Conditions générales d'utilisation",
+      legal_notice: "Mentions légales",
+      cookies: "Politique relative aux cookies",
+    };
+    const key = String(params.key);
+    return HttpResponse.json({
+      slug: `/${key}`,
+      title: titles[key] ?? "Document légal",
+      description: "Description du document légal.",
+      updatedAt: "2026-06-02",
+      version: "2026-06-02",
+      intro: "Introduction du document.",
+      sections: [
+        { id: "responsable", heading: "Responsable du traitement", body: "Corps de la section." },
+        { id: "droits", heading: "Vos droits", body: "Détail des droits." },
+      ],
+    });
+  }),
+  http.patch("*/v1/me/", async ({ request }) => {
+    const patch = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...baseUser, ...patch });
+  }),
+  http.delete("*/v1/me/", () => new HttpResponse(null, { status: 204 })),
+  http.get("*/v1/me/export/", () =>
+    HttpResponse.json({
+      export_version: "1",
+      generated_at: "2026-06-02T00:00:00Z",
+      profile: baseUser,
+      watch_sessions: [],
+      terms_acceptances: [],
+    }),
+  ),
 
   // Games
   http.get("*/v1/games/year-range/", () => HttpResponse.json({ min: 1985, max: 2026 })),

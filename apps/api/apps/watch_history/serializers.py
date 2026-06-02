@@ -86,6 +86,38 @@ class WatchSessionSerializer(serializers.ModelSerializer):
         return len(obj.video.playlist.videos.all())
 
 
+class WatchSessionExportSerializer(serializers.ModelSerializer):
+    """Serializer d'export RGPD (art. 15/20) — donnée brute possédée par l'user.
+
+    Volontairement distinct de `WatchSessionSerializer` : on n'a pas besoin du
+    rendu enrichi « Continue à regarder » (ep_num/total_episodes dépendent d'un
+    `prefetch_related` lourd). Ici on expose les champs bruts + quelques jointures
+    lisibles (`select_related` suffit, zéro N+1), pour un export complet et
+    portable sans coût de requête.
+    """
+
+    video_pk = serializers.IntegerField(source="video.id", read_only=True)
+    youtube_id = serializers.CharField(source="video.youtube_id", read_only=True)
+    video_title = serializers.CharField(source="video.title", read_only=True)
+    game_name = serializers.CharField(source="video.playlist.game.name", read_only=True)
+    creator_name = serializers.CharField(source="video.playlist.creator.name", read_only=True)
+
+    class Meta:
+        model = WatchSession
+        fields = (
+            "video_pk",
+            "youtube_id",
+            "video_title",
+            "game_name",
+            "creator_name",
+            "progress_seconds",
+            "completed",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
 class WatchSessionBulkItemSerializer(serializers.Serializer):
     """Item du payload `bulk` — upload localStorage anonyme au login.
 

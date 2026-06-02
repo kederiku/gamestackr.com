@@ -57,14 +57,16 @@
      significatif rendu uniquement en faint). */
   --color-text-faint: #4d4d52;
 
-  /* Polices — Geist + Geist Mono (chargés depuis Google Fonts dans
-     index.html). `font-display` aliasé sur Geist (même police, juste un
-     nom sémantique pour les gros titres). */
+  /* Polices — Geist + Geist Mono auto-hébergées via @fontsource-variable
+     (importées dans main.tsx). Les packages variable enregistrent les familles
+     "Geist Variable" / "Geist Mono Variable". `font-display` aliasé sur Geist
+     (même police, juste un nom sémantique pour les gros titres). */
   --font-sans:
-    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
-  --font-display: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+    sans-serif;
+  --font-display: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono:
-    "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    "Geist Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Easings — `ease-out` pour la majorité des transitions UI, `ease-spring`
      pour les apparitions (play overlay, scale-in) qui doivent "rebondir"

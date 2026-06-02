@@ -1,0 +1,11 @@
+Bonjour {{ username }},
+
+Bienvenue sur Gamestackr ! Confirme ton adresse e-mail pour activer ton compte :
+
+{{ verification_url }}
+
+Ce lien expire dans 3 jours.
+
+Si tu n'es pas à l'origine de cette inscription, ignore simplement cet e-mail.
+
+— L'équipe Gamestackr

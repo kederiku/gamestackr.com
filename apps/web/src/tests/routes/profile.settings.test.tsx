@@ -1,0 +1,95 @@
+/**
+ * Tests des droits RGPD côté UI — export, rectification, suppression de compte.
+ */
+
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ProfileSettingsRoute from "@/routes/profile.settings";
+import { server } from "../msw/server";
+import { renderRoute } from "../utils";
+
+function renderSettings() {
+  return renderRoute(
+    [
+      { path: "/profile/settings", Component: ProfileSettingsRoute },
+      { path: "/", element: <div>Accueil</div> },
+    ],
+    { initialEntries: ["/profile/settings"] },
+  );
+}
+
+describe("ProfileSettingsRoute — droits RGPD", () => {
+  it("supprime le compte après confirmation par mot de passe puis redirige", async () => {
+    const user = userEvent.setup();
+    let deleteCalled = false;
+    server.use(
+      http.delete("*/v1/me/", () => {
+        deleteCalled = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderSettings();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /supprimer mon compte/i })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: /supprimer mon compte/i }));
+    // La modale de confirmation s'ouvre.
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    // Le bouton de confirmation est désactivé tant que le mot de passe est vide.
+    expect(screen.getByRole("button", { name: /supprimer définitivement/i })).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/mot de passe/i), "pw");
+    await user.click(screen.getByRole("button", { name: /supprimer définitivement/i }));
+
+    // L'API DELETE est appelée (le teardown cache + navigation post-succès sont
+    // garantis par le hook/react-router mais flaky à asserter en jsdom —
+    // cf. note bug rr7+AbortSignal dans auth-flows.test.tsx).
+    await waitFor(() => expect(deleteCalled).toBe(true), { timeout: 3000 });
+  });
+
+  describe("export", () => {
+    beforeEach(() => {
+      // jsdom n'implémente pas createObjectURL → mock + spy sur le download.
+      // biome-ignore lint/suspicious/noExplicitAny: mock test
+      (URL as any).createObjectURL = vi.fn(() => "blob:mock");
+      // biome-ignore lint/suspicious/noExplicitAny: mock test
+      (URL as any).revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("déclenche le téléchargement du JSON d'export", async () => {
+      const user = userEvent.setup();
+      renderSettings();
+      const btn = await screen.findByRole("button", { name: /télécharger mes données/i });
+      await user.click(btn);
+      await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+      expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+    });
+  });
+
+  it("envoie un PATCH lors de l'enregistrement du profil (rectification)", async () => {
+    const user = userEvent.setup();
+    let patched: Record<string, unknown> | null = null;
+    server.use(
+      http.patch("*/v1/me/", async ({ request }) => {
+        patched = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 1, username: "admin", ...patched });
+      }),
+    );
+
+    renderSettings();
+    const emailInput = await screen.findByLabelText(/adresse e-mail/i);
+    await user.clear(emailInput);
+    await user.type(emailInput, "updated@example.com");
+    await user.click(screen.getByRole("button", { name: /enregistrer/i }));
+
+    await waitFor(() => expect(patched).not.toBeNull(), { timeout: 3000 });
+    expect(patched).toMatchObject({ email: "updated@example.com" });
+  });
+});

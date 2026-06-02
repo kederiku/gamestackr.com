@@ -16,19 +16,35 @@
  */
 
 import { type AuthAdapter, createApiHooks } from "@gamestackr/api-client";
-import { fetchCurrentUser, loginRequest, logoutRequest } from "./auth";
+import {
+  deleteAccountRequest,
+  fetchCurrentUser,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+} from "./auth";
 import { apiFetch } from "./client";
 
 const auth: AuthAdapter = {
   fetchCurrentUser,
   login: loginRequest,
+  register: registerRequest,
   logout: logoutRequest,
+  deleteAccount: deleteAccountRequest,
 };
 
 export const {
   useMe,
   useLogin,
   useLogout,
+  useRegister,
+  useVerifyEmail,
+  useResendVerification,
+  useUpdateProfile,
+  useExportData,
+  useDeleteAccount,
+  useAcceptTerms,
+  useLegalDocument,
   useRecentGames,
   useGamesByGenre,
   useGamesByFranchise,

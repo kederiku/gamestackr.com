@@ -1,22 +1,42 @@
+import { LEGAL_URLS } from "@gamestackr/constants";
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { AlertTriangle, ChevronRight, LogOut, Mail, Shield, UserRound } from "lucide-react-native";
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import {
+  AlertTriangle,
+  ChevronRight,
+  LogOut,
+  Mail,
+  Shield,
+  Trash2,
+  UserRound,
+} from "lucide-react-native";
+import { useState } from "react";
+import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useMe } from "@/api/queries";
+import { useDeleteAccount, useMe } from "@/api/queries";
 import { useAuthStore } from "@/auth/store";
 import { Button } from "@/components/Button";
 import { ThemeSegmented } from "@/components/ThemeSegmented";
 import { useToast } from "@/components/Toast";
-import { tapMedium } from "@/lib/haptics";
+import { notifyError, notifySuccess, tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
 import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "—";
-const PRIVACY_URL = "https://gamestackr.com/privacy";
+
+// Liens légaux — URLs centralisées dans @gamestackr/constants (source unique
+// web ↔ mobile). Ouverts dans le navigateur in-app (expo-web-browser) : les
+// pages web sont la source canonique, zéro duplication de contenu dans le bundle.
+const LEGAL_LINKS: { label: string; url: string }[] = [
+  { label: "Politique de confidentialité", url: LEGAL_URLS.privacy },
+  { label: "Conditions générales d'utilisation", url: LEGAL_URLS.terms },
+  { label: "Mentions légales", url: LEGAL_URLS.legalNotice },
+  { label: "Cookies", url: LEGAL_URLS.cookies },
+];
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -27,11 +47,21 @@ export default function ProfileScreen() {
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = usePreferencesStore((s) => s.setHapticsEnabled);
   const colors = useColors();
+  const deleteAccount = useDeleteAccount();
+  // Suppression de compte : confirmation inline (Alert ne peut pas saisir un
+  // mot de passe sur Android) → on affiche un champ mot de passe + confirmation.
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
 
   const isAnonymous = status === "unauthenticated";
 
   const handleLogin = () => {
     router.push({ pathname: "/login", params: { next: "/(app)/(tabs)/profile" } });
+  };
+
+  const openLegal = (url: string) => {
+    tapMedium();
+    void WebBrowser.openBrowserAsync(url);
   };
 
   const handleLogout = () => {
@@ -47,6 +77,26 @@ export default function ProfileScreen() {
         },
       },
     ]);
+  };
+
+  const handleConfirmDelete = () => {
+    if (deletePassword.length === 0) return; // défense en profondeur (bouton déjà disabled)
+    deleteAccount.mutate(
+      { password: deletePassword },
+      {
+        onSuccess: () => {
+          notifySuccess();
+          toast.show("Compte supprimé", "success");
+          // auth.logout() (dans le hook) a déjà mis status=unauthenticated ;
+          // on force la navigation pour une transition déterministe.
+          router.replace("/login");
+        },
+        onError: () => {
+          notifyError();
+          toast.show("Échec de la suppression", "error");
+        },
+      },
+    );
   };
 
   return (
@@ -165,17 +215,20 @@ export default function ProfileScreen() {
                 <Text className="font-medium text-base text-text">Version</Text>
                 <Text className="text-sm text-text-muted">{APP_VERSION}</Text>
               </View>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="Politique de confidentialité"
-                onPress={() => void Linking.openURL(PRIVACY_URL)}
-                className="flex-row items-center justify-between px-4 py-3.5 active:bg-bg-chip"
-              >
-                <Text className="font-medium text-base text-text">
-                  Politique de confidentialité
-                </Text>
-                <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-              </Pressable>
+              {LEGAL_LINKS.map((link, i) => (
+                <Pressable
+                  key={link.url}
+                  accessibilityRole="link"
+                  accessibilityLabel={link.label}
+                  onPress={() => openLegal(link.url)}
+                  className={`flex-row items-center justify-between px-4 py-3.5 active:bg-bg-chip ${
+                    i > 0 ? "border-bg-divider border-t" : ""
+                  }`}
+                >
+                  <Text className="font-medium text-base text-text">{link.label}</Text>
+                  <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+                </Pressable>
+              ))}
             </View>
           </View>
 
@@ -192,6 +245,70 @@ export default function ProfileScreen() {
                 <LogOut size={18} color={colors.text} strokeWidth={2} />
                 <Text className="font-semibold text-base text-text">Se déconnecter</Text>
               </Pressable>
+            </View>
+          ) : null}
+
+          {/* Danger zone — suppression de compte (RGPD art. 17 + exigence
+           *  App Store / Play Store). Confirmation par mot de passe inline. */}
+          {!isAnonymous && user ? (
+            <View className="mt-8">
+              <Text className="mb-3 font-semibold text-danger text-sm uppercase tracking-wider">
+                Zone de danger
+              </Text>
+              {deleteConfirming ? (
+                <View className="rounded-2xl border border-danger/40 bg-danger/5 p-4">
+                  <Text className="text-sm text-text-muted">
+                    Cette action supprime définitivement ton compte et toutes les données associées
+                    (historique, consentements). Saisis ton mot de passe pour confirmer.
+                  </Text>
+                  <TextInput
+                    testID="delete-password"
+                    value={deletePassword}
+                    onChangeText={setDeletePassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    placeholder="Mot de passe"
+                    placeholderTextColor={colors.textDim}
+                    className="mt-3 h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+                  />
+                  <View className="mt-3 flex-row gap-2">
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setDeleteConfirming(false);
+                        setDeletePassword("");
+                      }}
+                      className="flex-1 items-center justify-center rounded-xl border border-bg-chip bg-bg-elevated py-3 active:opacity-70"
+                    >
+                      <Text className="font-semibold text-base text-text">Annuler</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="delete-account-confirm"
+                      accessibilityRole="button"
+                      accessibilityLabel="Supprimer définitivement"
+                      disabled={deletePassword.length === 0 || deleteAccount.isPending}
+                      onPress={handleConfirmDelete}
+                      className="flex-1 items-center justify-center rounded-xl bg-danger py-3 active:opacity-80 disabled:opacity-50"
+                    >
+                      <Text className="font-semibold text-base text-white">Supprimer</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  testID="delete-account-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Supprimer mon compte"
+                  onPress={() => {
+                    tapMedium();
+                    setDeleteConfirming(true);
+                  }}
+                  className="flex-row items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/5 py-3 active:opacity-70"
+                >
+                  <Trash2 size={18} color={colors.danger} strokeWidth={2} />
+                  <Text className="font-semibold text-base text-danger">Supprimer mon compte</Text>
+                </Pressable>
+              )}
             </View>
           ) : null}
         </View>

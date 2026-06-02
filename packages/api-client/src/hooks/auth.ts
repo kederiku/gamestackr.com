@@ -1,10 +1,17 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LoginInput } from "../types";
+import type {
+  LoginInput,
+  RegisterInput,
+  ResendVerificationInput,
+  VerifyEmailInput,
+} from "../types";
 import type { ApiHooksDeps } from "./deps";
 
-/** Hooks d'authentification (me / login / logout). */
-export function createAuthHooks({ auth }: ApiHooksDeps) {
+const JSON_HEADERS = { "Content-Type": "application/json" } as const;
+
+/** Hooks d'authentification (me / login / logout / register / vérification e-mail). */
+export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
   function useMe() {
     const enabled = auth.useIsAuthEnabled?.() ?? true;
     return useQuery({
@@ -41,5 +48,36 @@ export function createAuthHooks({ auth }: ApiHooksDeps) {
     });
   }
 
-  return { useMe, useLogin, useLogout };
+  function useRegister() {
+    // PAS d'auto-login : le compte est créé inactif, l'utilisateur doit vérifier
+    // son e-mail (double opt-in) avant de pouvoir se connecter. L'UI affiche un
+    // écran « vérifie tes e-mails » au succès.
+    return useMutation({
+      mutationFn: (input: RegisterInput) => auth.register(input),
+    });
+  }
+
+  function useVerifyEmail() {
+    return useMutation({
+      mutationFn: (input: VerifyEmailInput) =>
+        fetcher("/v1/auth/verify-email/", {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify(input),
+        }),
+    });
+  }
+
+  function useResendVerification() {
+    return useMutation({
+      mutationFn: (input: ResendVerificationInput) =>
+        fetcher("/v1/auth/resend-verification/", {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify(input),
+        }),
+    });
+  }
+
+  return { useMe, useLogin, useLogout, useRegister, useVerifyEmail, useResendVerification };
 }

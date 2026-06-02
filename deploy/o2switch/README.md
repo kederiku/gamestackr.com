@@ -233,6 +233,18 @@ make deploy-web ARGS=--skip-build
 (Pré-requis : `DJANGO_SETTINGS_MODULE` doit être disponible — cPanel
 injecte les env vars Setup Python App pour les crons sur la même app.)
 
+### Nettoyage RGPD (minimisation des données)
+
+```cron
+# Sessions admin Django expirées (quotidien).
+30 3 * * *  /home/<USER>/virtualenv/sites/api.gamestackr.com/3.11/bin/python /home/<USER>/sites/api.gamestackr.com/manage.py clearsessions
+# Comptes jamais vérifiés (double opt-in non confirmé) > 7 jours (quotidien).
+45 3 * * *  /home/<USER>/virtualenv/sites/api.gamestackr.com/3.11/bin/python /home/<USER>/sites/api.gamestackr.com/manage.py purge_unverified_accounts
+```
+
+(`purge_unverified_accounts` supprime uniquement les comptes `is_active=False`
+plus vieux que `--days` jours — cf. `docs/legal/retention-policy.md`.)
+
 ---
 
 ## Phase 6 — Checklist finale

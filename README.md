@@ -60,3 +60,38 @@ L'auth supporte deux mécanismes côté API :
 - [`apps/mobile/README.md`](apps/mobile/README.md) — mobile Expo
 - [`apps/web/README.md`](apps/web/README.md) — web Vite
 - [`packages/api-types/README.md`](packages/api-types/README.md) — codegen
+
+## Privacy & RGPD
+
+Les textes légaux sont des modules TypeScript dans `apps/web/src/content/legal/` rendus sur :
+
+| Route | Fichier source |
+|---|---|
+| `/confidentialite` | `privacy.ts` |
+| `/mentions-legales` | `legalNotice.ts` |
+| `/cgu` | `terms.ts` |
+| `/cookies` | `cookies.ts` |
+
+**Endpoints droits utilisateur (API)**
+
+| Endpoint | Effet |
+|---|---|
+| `POST /v1/auth/register/` | Inscription (compte **inactif** jusqu'à vérification e-mail) + acceptation CGU/confidentialité |
+| `POST /v1/auth/verify-email/` | Active le compte via le token reçu par e-mail (double opt-in) |
+| `POST /v1/auth/resend-verification/` | Renvoie l'e-mail de vérification (anti-énumération) |
+| `PATCH /v1/me/` | Rectification du profil |
+| `DELETE /v1/me/` | Suppression du compte et de toutes les données (cascade) |
+| `GET /v1/me/export/` | Export JSON des données (portabilité) |
+| `POST /v1/me/terms-acceptance/` | Enregistrement d'une acceptation de version de CGU |
+
+**Sous-traitants**
+
+| Sous-traitant | Rôle | UE |
+|---|---|---|
+| o2switch | Hébergement web + MariaDB + Redis | Oui (France) |
+| Sentry | Monitoring d'erreurs (`send_default_pii=False`) | Oui (région EU) |
+| YouTube / Google | Lecture vidéos intégrées (mode nocookie) | Non (USA — DPF + CCT) |
+
+Données stockées en France/UE. Aucun tracker ni cookie publicitaire.
+
+Documents internes de conformité : [`docs/legal/`](docs/legal/).

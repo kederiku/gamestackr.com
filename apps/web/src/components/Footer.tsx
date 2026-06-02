@@ -1,3 +1,4 @@
+import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2 } from "lucide-react";
 import { Link } from "react-router";
 import { ICON_SIZE } from "@/lib/icons";
@@ -19,15 +20,13 @@ const TAXONOMY_INDEX_LINKS = [
   { to: "/age-ratings", label: "Classifications" },
 ] as const;
 
-// "À propos" — colonne brand qui complète la navigation, anchors statiques
-// pour l'instant (pas de routes dédiées encore). On garde des URLs internes
-// `#about-*` à la place de `#` pour éviter le warn React "missing `href`"
-// et permettre un éventuel scroll-to plus tard.
-const ABOUT_LINKS = [
-  { to: "#about-team", label: "L'équipe" },
-  { to: "#about-creators", label: "Creators partenaires" },
-  { to: "#about-content-policy", label: "Politique de contenu" },
-  { to: "#about-contact", label: "Contact" },
+// "Légal" — pages RGPD / LCEN. URLs centralisées dans @gamestackr/constants
+// (LEGAL_PATHS) pour rester synchro avec le router et le mobile.
+const LEGAL_LINKS = [
+  { to: LEGAL_PATHS.privacy, label: "Confidentialité" },
+  { to: LEGAL_PATHS.legalNotice, label: "Mentions légales" },
+  { to: LEGAL_PATHS.terms, label: "CGU" },
+  { to: LEGAL_PATHS.cookies, label: "Cookies" },
 ] as const;
 
 /**
@@ -118,11 +117,11 @@ export function Footer() {
             </ul>
           </nav>
 
-          {/* À propos — colonne brand (équipe, politique, contact) */}
-          <nav aria-label="À propos de GameStackr">
-            <FooterColTitle>À propos</FooterColTitle>
+          {/* Légal — pages RGPD / LCEN (routes réelles, indexables). */}
+          <nav aria-label="Pages légales">
+            <FooterColTitle>Légal</FooterColTitle>
             <ul className="space-y-1">
-              {ABOUT_LINKS.map((link) => (
+              {LEGAL_LINKS.map((link) => (
                 <li key={link.to}>
                   <FooterLink to={link.to}>{link.label}</FooterLink>
                 </li>
@@ -161,20 +160,6 @@ function FooterColTitle({ children }: { children: React.ReactNode }) {
  *  élargir le hit-target et matcher le `padding: 6px 0` du design (le
  *  rythme vertical entre liens devient ~32px = font 14 × 1.5 + 8px). */
 function FooterLink({ to, children }: { to: string; children: React.ReactNode }) {
-  // Les anchors "#about-*" sont des hash internes pour l'instant (pas de
-  // routes dédiées). On évite `<Link>` (qui forcerait un re-render et un
-  // scroll-to-top inutile) et on utilise un `<a>` natif — qui laisse le
-  // navigateur gérer le scroll-to si la cible existe, no-op sinon.
-  if (to.startsWith("#")) {
-    return (
-      <a
-        href={to}
-        className="block py-1.5 text-sm text-text-muted transition-colors hover:text-text"
-      >
-        {children}
-      </a>
-    );
-  }
   return (
     <Link
       to={to}

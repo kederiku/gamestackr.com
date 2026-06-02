@@ -1,4 +1,4 @@
-import { ChevronRight, History, LogOut, Mail, Shield } from "lucide-react";
+import { ChevronRight, History, LogOut, Mail, Settings, Shield } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
@@ -83,6 +83,19 @@ export default function ProfileRoute() {
           >
             <History size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
             <span className="flex-1 font-medium text-text">Mon historique</span>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="text-text-muted transition-transform group-hover/link:translate-x-0.5"
+            />
+          </Link>
+          <Link
+            to="/profile/settings"
+            className="group/link flex items-center gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 transition-colors hover:bg-bg-chip"
+          >
+            <Settings size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
+            <span className="flex-1 font-medium text-text">Paramètres du compte</span>
             <ChevronRight
               size={16}
               strokeWidth={2}

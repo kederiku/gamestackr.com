@@ -24,17 +24,40 @@ const auth: AuthAdapter = {
     return { user };
   },
 
+  register: async ({ username, email, password, accept_terms }) => {
+    // Crée le compte sans session ; useRegister enchaîne `login` derrière.
+    return apiFetch<User>("/v1/auth/register/", {
+      method: "POST",
+      body: JSON.stringify({ username, email, password, accept_terms }),
+      auth: false,
+    });
+  },
+
   logout: async () => {
+    await useAuthStore.getState().logout();
+  },
+
+  deleteAccount: async ({ password }) => {
+    // DELETE authentifié (Bearer) — le serveur révoque les tokens ; on purge
+    // ensuite le SecureStore + l'état d'auth localement.
+    await apiFetch("/v1/me/", { method: "DELETE", body: JSON.stringify({ password }) });
     await useAuthStore.getState().logout();
   },
 
   useIsAuthEnabled: () => useAuthStore((s) => s.status === "authenticated"),
 };
 
+// NB : useUpdateProfile et useExportData existent dans la factory mais ne sont
+// PAS exposés ici — la page de paramètres RGPD (rectification/export) est
+// web-only en v1 (cf. apps/web/src/routes/profile.settings.tsx).
 export const {
   useMe,
   useLogin,
   useLogout,
+  useRegister,
+  useResendVerification,
+  useDeleteAccount,
+  useAcceptTerms,
   useRecentGames,
   useGamesByGenre,
   useGamesByFranchise,

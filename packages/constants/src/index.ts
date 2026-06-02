@@ -1,3 +1,24 @@
+/** Domaine canonique du site (pour construire les URLs absolues côté mobile). */
+export const LEGAL_BASE_URL = "https://gamestackr.com";
+
+/** Chemins relatifs des pages légales — consommés par le router web. */
+export const LEGAL_PATHS = {
+  privacy: "/confidentialite",
+  terms: "/cgu",
+  legalNotice: "/mentions-legales",
+  cookies: "/cookies",
+} as const;
+
+/** URLs absolues des pages légales — consommées par le mobile
+ * (`expo-web-browser` exige une URL complète). Source unique de vérité
+ * partagée web ↔ mobile : ne jamais hardcoder une URL légale ailleurs. */
+export const LEGAL_URLS = {
+  privacy: `${LEGAL_BASE_URL}${LEGAL_PATHS.privacy}`,
+  terms: `${LEGAL_BASE_URL}${LEGAL_PATHS.terms}`,
+  legalNotice: `${LEGAL_BASE_URL}${LEGAL_PATHS.legalNotice}`,
+  cookies: `${LEGAL_BASE_URL}${LEGAL_PATHS.cookies}`,
+} as const;
+
 /**
  * Durées de fraîcheur React Query partagées.
  * - `user` : court (30s) car les permissions/auth peuvent changer.

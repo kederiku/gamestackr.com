@@ -11,6 +11,8 @@ from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.decorators import display
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
+from .models import TermsAcceptance
+
 User = get_user_model()  # = django.contrib.auth.User (AUTH_USER_MODEL non override)
 
 # Désinscrit les admins par défaut pour les remplacer par notre version stylée.
@@ -78,3 +80,29 @@ class UserAdmin(DjangoUserAdmin, UnfoldModelAdmin):
 class GroupAdmin(DjangoGroupAdmin, UnfoldModelAdmin):
     """Réutilise toute la mécanique GroupAdmin de Django (M2M permissions) +
     style unfold. Aucun ajout fonctionnel — juste l'apparence cohérente."""
+
+
+@admin.register(TermsAcceptance)
+class TermsAcceptanceAdmin(UnfoldModelAdmin):
+    """Consultation des preuves de consentement (RGPD art. 7) — lecture seule.
+
+    Sert à prouver qu'un utilisateur a accepté une version donnée d'un document
+    légal, et quand. On interdit la création/modification manuelle : ces lignes
+    ne doivent être écrites que par le flux applicatif (inscription / login)."""
+
+    list_display = ("user", "document_type", "version", "accepted_at", "ip_address")
+    list_filter = ("document_type", "version", "accepted_at")
+    search_fields = ("user__username", "user__email")
+    ordering = ("-accepted_at",)
+    readonly_fields = ("user", "document_type", "version", "accepted_at", "ip_address")
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
+        # On ne supprime pas une preuve de consentement à la main : elle ne
+        # disparaît qu'avec le compte (CASCADE). Préserve l'intégrité du registre.
+        return False

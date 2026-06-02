@@ -144,6 +144,17 @@ export default function LoginScreen() {
               onPress={handleSubmit}
             />
           </View>
+
+          <Pressable
+            testID="login-to-register"
+            accessibilityRole="link"
+            onPress={() => router.push("/register" as Href)}
+            className="mt-6"
+          >
+            <Text className="text-center text-sm text-text-muted">
+              Pas de compte ? <Text className="text-accent">S'inscrire</Text>
+            </Text>
+          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

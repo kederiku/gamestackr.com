@@ -100,13 +100,73 @@ export interface LoginInput {
   password: string;
 }
 
+/** Entrée de l'inscription publique (`POST /v1/auth/register/`). */
+export interface RegisterInput {
+  username: string;
+  email: string;
+  password: string;
+  /** Acceptation active des CGU + politique de confidentialité (RGPD art. 7). */
+  accept_terms: boolean;
+}
+
+/** Confirmation par mot de passe avant l'effacement du compte (art. 17). */
+export interface DeleteAccountInput {
+  password: string;
+}
+
+/** Sous-ensemble modifiable du profil (rectification, art. 16). Le `User`
+ *  généré est `readonly` → on hand-type le corps du PATCH. */
+export interface UpdateProfileInput {
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+}
+
+/** Entrée de la vérification d'e-mail (`POST /v1/auth/verify-email/`). */
+export interface VerifyEmailInput {
+  token: string;
+}
+
+/** Entrée du renvoi d'e-mail de vérification (`POST /v1/auth/resend-verification/`). */
+export interface ResendVerificationInput {
+  email: string;
+}
+
+/** Entrée de l'enregistrement de consentement (`POST /v1/me/terms-acceptance/`). */
+export interface AcceptTermsInput {
+  document_type: "terms" | "privacy";
+  /** Optionnel : défaut = version courante côté serveur. */
+  version?: string;
+}
+
+/** Réponse de l'export RGPD (`GET /v1/me/export/`). */
+export type DataExport = components["schemas"]["_UserDataExportResponse"];
+
+/** Document légal rendu (`GET /v1/legal/{key}/`) — variables déjà substituées. */
+export type LegalDoc = components["schemas"]["LegalDocument"];
+export type LegalSection = components["schemas"]["LegalSection"];
+/** Clés des 4 documents légaux fixes. */
+export type LegalDocKey = "privacy" | "terms" | "legal_notice" | "cookies";
+
 export interface AuthAdapter {
   /** Récupère l'utilisateur courant (ou rejette si non authentifié). */
   fetchCurrentUser: () => Promise<User>;
   /** Connecte l'utilisateur et retourne `{ user }` une fois la session établie. */
   login: (input: LoginInput) => Promise<{ user: User }>;
+  /**
+   * Crée un compte (inscription publique) et retourne l'utilisateur créé.
+   * N'établit PAS la session : `useRegister` enchaîne `login` derrière, ce qui
+   * réutilise la stratégie de transport de chaque plateforme (cookies / Bearer).
+   */
+  register: (input: RegisterInput) => Promise<User>;
   /** Déconnecte l'utilisateur (clear cookies / tokens). */
   logout: () => Promise<void>;
+  /**
+   * Supprime le compte courant (RGPD art. 17) PUIS purge la session locale.
+   * La purge est spécifique à la plateforme : mobile efface le SecureStore ;
+   * web n'a rien à faire (la réponse du DELETE efface déjà les cookies httpOnly).
+   */
+  deleteAccount: (input: DeleteAccountInput) => Promise<void>;
   /**
    * Hook optionnel qui retourne `false` quand `useMe` doit être désactivé
    * (mobile : tant que `status !== "authenticated"`). Web n'en a pas besoin :

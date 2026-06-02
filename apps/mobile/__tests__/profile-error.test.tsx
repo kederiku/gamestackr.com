@@ -10,11 +10,14 @@ const mockUseMe = jest.fn();
 
 jest.mock("@/api/queries", () => ({
   useMe: () => mockUseMe(),
+  useDeleteAccount: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
+
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
