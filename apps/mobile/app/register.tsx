@@ -1,5 +1,5 @@
 import { LEGAL_URLS } from "@gamestackr/constants";
-import { type Href, useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Check, Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
@@ -22,7 +22,6 @@ import { useColors } from "@/lib/useThemeSync";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { next } = useLocalSearchParams<{ next?: string }>();
   const toast = useToast();
   const colors = useColors();
   const emailRef = useRef<TextInput>(null);
@@ -48,9 +47,11 @@ export default function RegisterScreen() {
       { username, email, password, accept_terms: accepted },
       {
         onSuccess: () => {
+          // Double opt-in : compte inactif tant que l'e-mail n'est pas vérifié.
+          // Pas d'auto-login → on renvoie vers le login avec un message.
           notifySuccess();
-          toast.show("Compte créé", "success");
-          router.replace((next ?? "/(app)/(tabs)") as Href);
+          toast.show("Compte créé — vérifie tes e-mails pour l'activer", "success");
+          router.replace("/login");
         },
         onError: () => {
           notifyError();

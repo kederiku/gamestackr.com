@@ -10,17 +10,17 @@ export const legalNoticeDoc: LegalDoc = {
     {
       id: "editeur",
       heading: "Éditeur du site",
-      body: `- **Dénomination** : \`[À COMPLÉTER: raison sociale ou nom/prénom]\`
-- **Forme juridique** : \`[À COMPLÉTER: forme juridique + capital si société]\`
-- **SIRET / RCS** : \`[À COMPLÉTER: numéro SIRET ou RCS]\`
-- **Adresse** : \`[À COMPLÉTER: adresse postale]\`
-- **E-mail** : \`[À COMPLÉTER: e-mail de contact]\`
-- **Téléphone** : \`[À COMPLÉTER: numéro de téléphone (obligatoire pour les personnes morales)]\``,
+      body: `Gamestackr est un projet **personnel**, édité par un **particulier à titre non professionnel**, sans but lucratif (aucune activité commerciale, ni publicité, ni vente). Il n'y a donc ni raison sociale, ni SIRET, ni capital social.
+
+- **Nom ou pseudonyme** : \`[À COMPLÉTER: nom/prénom ou pseudonyme]\`
+- **Contact** : \`[À COMPLÉTER: e-mail de contact]\`
+
+Conformément à l'article 6-III-2 de la LCEN, en tant qu'éditeur **non professionnel personne physique**, les coordonnées complètes (nom, adresse) peuvent ne pas être rendues publiques pour préserver la vie privée : elles ont été communiquées à l'hébergeur, qui pourra les transmettre sur réquisition de l'autorité judiciaire.`,
     },
     {
       id: "publication",
       heading: "Directeur de la publication",
-      body: `\`[À COMPLÉTER: nom du directeur de la publication]\``,
+      body: `Le directeur de la publication est l'éditeur du site lui-même (le particulier mentionné ci-dessus) : \`[À COMPLÉTER: nom/prénom ou pseudonyme]\`.`,
     },
     {
       id: "hebergeur",

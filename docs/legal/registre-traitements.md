@@ -1,6 +1,6 @@
 # Registre des traitements
 
-RGPD art. 30 — Responsable du traitement : `[À COMPLÉTER: raison sociale ou nom/prénom]`
+RGPD art. 30 — Responsable du traitement : particulier (personne physique, projet personnel à but non lucratif) — `[À COMPLÉTER: nom/prénom ou pseudonyme]`
 Dernière mise à jour : 2026-06-02
 
 ---
@@ -19,4 +19,4 @@ Dernière mise à jour : 2026-06-02
 
 - Ce registre doit être mis à jour à chaque ajout de traitement, de sous-traitant ou de modification de durée de conservation.
 - Les durées marquées `[À COMPLÉTER]` doivent être décidées et documentées avant toute mise en ligne en production.
-- Le DPO (ou le référent RGPD) est responsable de la mise à jour de ce registre.
+- Aucun DPO désigné (non obligatoire : pas de traitement à grande échelle ni de données sensibles). L'éditeur (le particulier) est le référent RGPD et tient ce registre à jour.

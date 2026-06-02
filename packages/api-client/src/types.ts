@@ -122,6 +122,16 @@ export interface UpdateProfileInput {
   last_name?: string;
 }
 
+/** Entrée de la vérification d'e-mail (`POST /v1/auth/verify-email/`). */
+export interface VerifyEmailInput {
+  token: string;
+}
+
+/** Entrée du renvoi d'e-mail de vérification (`POST /v1/auth/resend-verification/`). */
+export interface ResendVerificationInput {
+  email: string;
+}
+
 /** Entrée de l'enregistrement de consentement (`POST /v1/me/terms-acceptance/`). */
 export interface AcceptTermsInput {
   document_type: "terms" | "privacy";

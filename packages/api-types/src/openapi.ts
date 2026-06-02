@@ -67,12 +67,35 @@ export interface paths {
          * @description `POST /v1/auth/register/` — inscription publique (web + mobile).
          *
          *     Crée un utilisateur standard (jamais staff/superuser, cf. RegisterSerializer
-         *     + create_user) et enregistre le consentement actif (CGU + confidentialité)
-         *     dans la même transaction. Ne pose ni cookie ni token : le client enchaîne
-         *     le login existant (auto-login) avec les mêmes identifiants, ce qui réutilise
-         *     toute la logique de transport (cookies web / Bearer mobile).
+         *     + create_user), INACTIF (`is_active=False`), et enregistre le consentement
+         *     actif (CGU + confidentialité) dans la même transaction. Envoie ensuite un
+         *     e-mail de vérification : le compte n'est activable qu'en confirmant l'adresse
+         *     (double opt-in). Ne pose donc ni cookie ni token — pas d'auto-login tant que
+         *     l'e-mail n'est pas vérifié.
          */
         post: operations["auth_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/resend-verification/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /v1/auth/resend-verification/` — renvoie l'e-mail de vérification.
+         *
+         *     Réponse toujours 200 (anti-énumération) : on ne révèle pas si l'e-mail
+         *     correspond à un compte. Throttlé.
+         */
+        post: operations["auth_resend_verification_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -133,6 +156,23 @@ export interface paths {
          *     information about a token's fitness for a particular use.
          */
         post: operations["auth_token_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /v1/auth/verify-email/` — active le compte via le token signé. */
+        post: operations["auth_verify_email_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1370,6 +1410,11 @@ export interface components {
          * @enum {string}
          */
         DocumentTypeEnum: "terms" | "privacy";
+        /** @description Entrée de `POST /v1/auth/resend-verification/`. */
+        EmailInputRequest: {
+            /** Format: email */
+            email: string;
+        };
         /**
          * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
          *
@@ -2104,6 +2149,10 @@ export interface components {
              */
             readonly is_staff: boolean;
         };
+        /** @description Entrée de `POST /v1/auth/verify-email/` — token signé reçu par e-mail. */
+        VerifyEmailRequest: {
+            token: string;
+        };
         Video: {
             readonly id: number;
             youtube_id: string;
@@ -2286,6 +2335,30 @@ export interface operations {
             };
         };
     };
+    auth_resend_verification_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EmailInputRequest"];
+                "multipart/form-data": components["schemas"]["EmailInputRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     auth_token_create: {
         parameters: {
             query?: never;
@@ -2348,6 +2421,30 @@ export interface operations {
                 "application/json": components["schemas"]["TokenVerifyRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["TokenVerifyRequest"];
                 "multipart/form-data": components["schemas"]["TokenVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_verify_email_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VerifyEmailRequest"];
+                "multipart/form-data": components["schemas"]["VerifyEmailRequest"];
             };
         };
         responses: {

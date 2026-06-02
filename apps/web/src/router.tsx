@@ -21,6 +21,11 @@ export const router = createBrowserRouter([
     errorElement: <RouteError />,
   },
   {
+    path: "/verifier-email",
+    lazy: lazyDefault(() => import("@/routes/verifier-email")),
+    errorElement: <RouteError />,
+  },
+  {
     Component: AppLayout,
     // ErrorBoundary attaché au layout : si une route enfant throw au render
     // ou si un chunk lazy échoue à charger, AppLayout reste monté (Header

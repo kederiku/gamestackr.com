@@ -161,6 +161,12 @@ export const handlers = [
       { status: 201 },
     );
   }),
+  http.post("*/v1/auth/verify-email/", () =>
+    HttpResponse.json({ detail: "Adresse e-mail vérifiée." }),
+  ),
+  http.post("*/v1/auth/resend-verification/", () =>
+    HttpResponse.json({ detail: "E-mail renvoyé si le compte existe." }),
+  ),
   http.post("*/v1/me/terms-acceptance/", () =>
     HttpResponse.json({ document_type: "terms", version: "2026-06-02" }, { status: 201 }),
   ),

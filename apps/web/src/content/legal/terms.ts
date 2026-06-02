@@ -12,7 +12,9 @@ export const termsDoc: LegalDoc = {
     {
       id: "objet",
       heading: "Objet",
-      body: `Gamestackr est un service de catalogue de jeux vidéo proposant des walkthroughs vidéo intégrés depuis YouTube. Le service est accessible sur le site web et via l'application mobile.`,
+      body: `Gamestackr est un service de catalogue de jeux vidéo proposant des walkthroughs vidéo intégrés depuis YouTube. Le service est accessible sur le site web et via l'application mobile.
+
+Gamestackr est un **projet personnel édité par un particulier à titre non professionnel**, sans but lucratif : il est fourni gratuitement, « en l'état », sans aucune garantie de disponibilité ni engagement de service.`,
     },
     {
       id: "acces",

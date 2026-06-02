@@ -6,6 +6,7 @@ User-agent: *
 Allow: /
 Disallow: /login
 Disallow: /register
+Disallow: /verifier-email
 Disallow: /profile
 
 Sitemap: https://gamestackr.com/sitemap.xml

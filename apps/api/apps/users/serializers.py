@@ -126,7 +126,21 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop("accept_terms", None)
         password = validated_data.pop("password")
         # create_user garantit is_staff=False / is_superuser=False (rôle `user`).
-        return User.objects.create_user(password=password, **validated_data)
+        # is_active=False : compte inactif tant que l'e-mail n'est pas vérifié
+        # (double opt-in) → impossible de se connecter avant confirmation.
+        return User.objects.create_user(password=password, is_active=False, **validated_data)
+
+
+class VerifyEmailSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/verify-email/` — token signé reçu par e-mail."""
+
+    token = serializers.CharField()
+
+
+class EmailInputSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/resend-verification/`."""
+
+    email = serializers.EmailField()
 
 
 class TermsAcceptanceSerializer(serializers.ModelSerializer):

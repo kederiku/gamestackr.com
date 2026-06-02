@@ -33,6 +33,20 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # en preview/staging.
 FRONTEND_URL = env("FRONTEND_URL")
 
+# E-mail — backend SMTP par défaut (dev override en console, test en locmem).
+# Config transactionnelle (vérification d'adresse à l'inscription) via env
+# (cPanel/o2switch). Pas de secret en dur.
+EMAIL_BACKEND = env.str("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env.str("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Gamestackr <no-reply@gamestackr.com>")
+
+# Durée de validité (secondes) du lien de vérification d'e-mail — 3 jours.
+EMAIL_VERIFICATION_MAX_AGE = 60 * 60 * 24 * 3
+
 # Clé API YouTube Data v3 utilisée par l'admin pour pré-générer les Video
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")

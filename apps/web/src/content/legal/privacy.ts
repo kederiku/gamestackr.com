@@ -12,16 +12,14 @@ export const privacyDoc: LegalDoc = {
     {
       id: "responsable",
       heading: "Responsable du traitement",
-      body: `**Identité du responsable**
+      body: `Gamestackr est un projet personnel édité par un **particulier à titre non professionnel** (sans but lucratif). Le responsable du traitement est donc une personne physique.
 
-- Dénomination : \`[À COMPLÉTER: raison sociale ou nom/prénom]\`
-- Forme juridique : \`[À COMPLÉTER: forme juridique]\`
-- Adresse postale : \`[À COMPLÉTER: adresse postale]\`
+- Nom ou pseudonyme : \`[À COMPLÉTER: nom/prénom ou pseudonyme]\`
 - E-mail de contact RGPD : \`[À COMPLÉTER: e-mail de contact RGPD]\`
 
 **Délégué à la protection des données (DPO)**
 
-\`[À COMPLÉTER: e-mail DPO ou « Pas de DPO désigné — contact RGPD : [e-mail] »]\``,
+Aucun DPO n'est désigné : la désignation n'est pas obligatoire ici (pas de traitement à grande échelle ni de données sensibles). Pour toute question relative à vos données, écrivez à l'adresse de contact ci-dessus.`,
     },
     {
       id: "donnees",

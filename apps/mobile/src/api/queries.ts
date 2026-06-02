@@ -55,6 +55,7 @@ export const {
   useLogin,
   useLogout,
   useRegister,
+  useResendVerification,
   useDeleteAccount,
   useAcceptTerms,
   useRecentGames,

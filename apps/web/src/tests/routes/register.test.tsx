@@ -37,19 +37,36 @@ describe("RegisterRoute", () => {
     expect(screen.getByRole("button", { name: /créer mon compte/i })).toBeEnabled();
   });
 
-  it("crée le compte puis enchaîne l'auto-login (cache ['me'] rempli)", async () => {
+  it("crée le compte puis affiche l'écran de vérification d'e-mail (pas d'auto-login)", async () => {
     const user = userEvent.setup();
-    const { queryClient } = renderRoute(
-      [
-        { path: "/register", Component: RegisterRoute },
-        { path: "/", element: <div>Accueil</div> },
-      ],
-      { initialEntries: ["/register"] },
-    );
+    const { queryClient } = renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
     await fillForm(user);
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
 
-    await waitFor(() => expect(queryClient.getQueryData(["me"])).toBeTruthy(), { timeout: 3000 });
+    // Double opt-in : message « vérifie tes e-mails » + e-mail affiché, et
+    // surtout PAS de session ouverte (cache ["me"] vide).
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /vérifie tes e-mails/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/new@example\.com/)).toBeInTheDocument();
+    expect(queryClient.getQueryData(["me"])).toBeFalsy();
+  });
+
+  it("permet de renvoyer l'e-mail de vérification", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    await fillForm(user);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+    await screen.findByRole("heading", { name: /vérifie tes e-mails/i });
+
+    await user.click(screen.getByRole("button", { name: /renvoyer l'e-mail/i }));
+    // Pas d'erreur → le bouton reste présent (mutation résolue par le handler MSW).
+    expect(screen.getByRole("button", { name: /renvoyer l'e-mail/i })).toBeInTheDocument();
   });
 });

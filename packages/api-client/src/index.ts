@@ -42,9 +42,11 @@ export type {
   Playlist,
   PlaylistRow,
   RegisterInput,
+  ResendVerificationInput,
   Tag,
   UpdateProfileInput,
   User,
+  VerifyEmailInput,
   Video,
 } from "./types";
 export { useDebounced } from "./useDebounced";

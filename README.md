@@ -76,7 +76,9 @@ Les textes légaux sont des modules TypeScript dans `apps/web/src/content/legal/
 
 | Endpoint | Effet |
 |---|---|
-| `POST /v1/auth/register/` | Inscription avec acceptation CGU + confidentialité |
+| `POST /v1/auth/register/` | Inscription (compte **inactif** jusqu'à vérification e-mail) + acceptation CGU/confidentialité |
+| `POST /v1/auth/verify-email/` | Active le compte via le token reçu par e-mail (double opt-in) |
+| `POST /v1/auth/resend-verification/` | Renvoie l'e-mail de vérification (anti-énumération) |
 | `PATCH /v1/me/` | Rectification du profil |
 | `DELETE /v1/me/` | Suppression du compte et de toutes les données (cascade) |
 | `GET /v1/me/export/` | Export JSON des données (portabilité) |

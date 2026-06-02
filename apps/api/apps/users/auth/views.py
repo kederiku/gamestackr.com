@@ -4,7 +4,8 @@ import contextlib
 
 import structlog
 from django.conf import settings
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, get_user_model
+from django.core import signing
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -14,24 +15,32 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
-from users.serializers import RegisterSerializer, UserSerializer
+from users.serializers import (
+    EmailInputSerializer,
+    RegisterSerializer,
+    UserSerializer,
+    VerifyEmailSerializer,
+)
 from users.services import record_initial_consent
 from users.utils import get_client_ip
 
 from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+from .email_verification import read_email_verification_token, send_verification_email
 from .throttling import LoginUsernameRateThrottle
 
 logger = structlog.get_logger(__name__)
+User = get_user_model()
 
 
 class RegisterView(APIView):
     """`POST /v1/auth/register/` — inscription publique (web + mobile).
 
     Crée un utilisateur standard (jamais staff/superuser, cf. RegisterSerializer
-    + create_user) et enregistre le consentement actif (CGU + confidentialité)
-    dans la même transaction. Ne pose ni cookie ni token : le client enchaîne
-    le login existant (auto-login) avec les mêmes identifiants, ce qui réutilise
-    toute la logique de transport (cookies web / Bearer mobile).
+    + create_user), INACTIF (`is_active=False`), et enregistre le consentement
+    actif (CGU + confidentialité) dans la même transaction. Envoie ensuite un
+    e-mail de vérification : le compte n'est activable qu'en confirmant l'adresse
+    (double opt-in). Ne pose donc ni cookie ni token — pas d'auto-login tant que
+    l'e-mail n'est pas vérifié.
     """
 
     permission_classes = (AllowAny,)
@@ -45,8 +54,74 @@ class RegisterView(APIView):
         with transaction.atomic():
             user = serializer.save()
             record_initial_consent(user, ip=get_client_ip(request))
+        # Hors transaction : un échec d'envoi d'e-mail ne doit pas annuler la
+        # création (l'utilisateur peut demander un renvoi). On loggue l'échec.
+        try:
+            send_verification_email(user)
+        except Exception:
+            logger.warning("verification_email_failed", user_id=user.id)
         logger.info("account_registered", user_id=user.id)
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+class VerifyEmailView(APIView):
+    """`POST /v1/auth/verify-email/` — active le compte via le token signé."""
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_scope = "auth"
+
+    @extend_schema(request=VerifyEmailSerializer, responses={200: None})
+    def post(self, request):
+        serializer = VerifyEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            uid = read_email_verification_token(serializer.validated_data["token"])
+        except signing.BadSignature:
+            return Response(
+                {"detail": "Lien de vérification invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = User.objects.filter(pk=uid).first()
+        if user is None:
+            return Response(
+                {"detail": "Lien de vérification invalide ou expiré."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not user.is_active:
+            user.is_active = True
+            user.save(update_fields=("is_active",))
+            logger.info("account_verified", user_id=user.id)
+        return Response({"detail": "Adresse e-mail vérifiée. Tu peux te connecter."})
+
+
+class ResendVerificationView(APIView):
+    """`POST /v1/auth/resend-verification/` — renvoie l'e-mail de vérification.
+
+    Réponse toujours 200 (anti-énumération) : on ne révèle pas si l'e-mail
+    correspond à un compte. Throttlé.
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_scope = "register"
+
+    @extend_schema(request=EmailInputSerializer, responses={200: None})
+    def post(self, request):
+        serializer = EmailInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].strip()
+        # Uniquement les comptes encore inactifs : inutile de renvoyer un lien
+        # à un compte déjà vérifié.
+        user = User.objects.filter(email__iexact=email, is_active=False).first()
+        if user is not None:
+            with contextlib.suppress(Exception):
+                send_verification_email(user)
+        return Response(
+            {
+                "detail": "Si un compte non vérifié correspond à cette adresse, un e-mail a été envoyé."
+            }
+        )
 
 
 def _cookie_kwargs(max_age: int) -> dict:

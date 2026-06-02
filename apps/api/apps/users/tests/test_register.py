@@ -2,8 +2,10 @@
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
+from users.auth.email_verification import generate_email_verification_token
 from users.auth.views import RegisterView
 from users.consent import DOCUMENT_PRIVACY, DOCUMENT_TERMS
 from users.models import TermsAcceptance
@@ -26,7 +28,8 @@ def test_register_creates_standard_user(api_client):
     # Rôle `user` par défaut — jamais staff/superuser.
     assert user.is_staff is False
     assert user.is_superuser is False
-    assert user.is_active is True
+    # Inactif tant que l'e-mail n'est pas vérifié (double opt-in).
+    assert user.is_active is False
 
 
 @pytest.mark.django_db
@@ -78,22 +81,73 @@ def test_register_rejects_duplicate_email_case_insensitive(api_client, user_alic
 
 
 @pytest.mark.django_db
-def test_registered_user_can_login(api_client):
-    """Auto-login : les identifiants créés fonctionnent sur les endpoints d'auth."""
+def test_register_sends_verification_email(api_client):
+    api_client.post("/v1/auth/register/", VALID_PAYLOAD, format="json")
+    assert len(mail.outbox) == 1
+    assert mail.outbox[0].to == ["new@example.com"]
+    assert "/verifier-email?token=" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+def test_unverified_user_cannot_login(api_client):
+    """Tant que l'e-mail n'est pas vérifié, le compte est inactif → login refusé."""
     api_client.post("/v1/auth/register/", VALID_PAYLOAD, format="json")
     web = api_client.post(
         "/v1/auth/web/login/",
         {"username": "newuser", "password": "Str0ngPassw0rd!"},
         format="json",
     )
-    assert web.status_code == 200
+    assert web.status_code == 401
     token = api_client.post(
         "/v1/auth/token/",
         {"username": "newuser", "password": "Str0ngPassw0rd!"},
         format="json",
     )
-    assert token.status_code == 200
-    assert "access" in token.json()
+    assert token.status_code in (401, 403)
+
+
+@pytest.mark.django_db
+def test_verify_email_activates_then_login_works(api_client):
+    api_client.post("/v1/auth/register/", VALID_PAYLOAD, format="json")
+    user = User.objects.get(username="newuser")
+    token = generate_email_verification_token(user)
+
+    verify = api_client.post("/v1/auth/verify-email/", {"token": token}, format="json")
+    assert verify.status_code == 200
+    user.refresh_from_db()
+    assert user.is_active is True
+
+    web = api_client.post(
+        "/v1/auth/web/login/",
+        {"username": "newuser", "password": "Str0ngPassw0rd!"},
+        format="json",
+    )
+    assert web.status_code == 200
+
+
+@pytest.mark.django_db
+def test_verify_email_invalid_token_returns_400(api_client):
+    response = api_client.post("/v1/auth/verify-email/", {"token": "garbage"}, format="json")
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_resend_verification_always_returns_200(api_client):
+    # Compte inexistant → 200 quand même (anti-énumération), pas d'e-mail.
+    resp = api_client.post(
+        "/v1/auth/resend-verification/", {"email": "ghost@example.com"}, format="json"
+    )
+    assert resp.status_code == 200
+    assert len(mail.outbox) == 0
+
+    # Compte inactif existant → 200 + e-mail renvoyé.
+    api_client.post("/v1/auth/register/", VALID_PAYLOAD, format="json")
+    mail.outbox.clear()
+    resp = api_client.post(
+        "/v1/auth/resend-verification/", {"email": "new@example.com"}, format="json"
+    )
+    assert resp.status_code == 200
+    assert len(mail.outbox) == 1
 
 
 # ---------- Throttle ----------

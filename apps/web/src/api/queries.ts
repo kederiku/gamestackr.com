@@ -38,6 +38,8 @@ export const {
   useLogin,
   useLogout,
   useRegister,
+  useVerifyEmail,
+  useResendVerification,
   useUpdateProfile,
   useExportData,
   useDeleteAccount,
