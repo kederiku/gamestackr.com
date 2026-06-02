@@ -20,6 +20,12 @@ from .serializers import (
     VideoSerializer,
 )
 
+# Rangs creator de la home : nombre de playlists tirées aléatoirement par
+# `row_playlists`. Défaut volontairement bas (une rangée), plafonné pour borner
+# le coût du ORDER BY RAND() même si un client demande un `limit` élevé.
+ROW_PLAYLISTS_DEFAULT_LIMIT = 15
+ROW_PLAYLISTS_MAX_LIMIT = 25
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -159,7 +165,10 @@ class CreatorViewSet(
                 name="limit",
                 type=OpenApiTypes.INT,
                 location=OpenApiParameter.QUERY,
-                description="Nombre max de playlists renvoyées (default 15, max 25).",
+                description=(
+                    f"Nombre max de playlists renvoyées "
+                    f"(default {ROW_PLAYLISTS_DEFAULT_LIMIT}, max {ROW_PLAYLISTS_MAX_LIMIT})."
+                ),
                 required=False,
             ),
         ],
@@ -180,10 +189,10 @@ class CreatorViewSet(
         """
         creator = get_object_or_404(Creator.objects.only("id"), slug=slug)
         try:
-            limit = int(request.query_params.get("limit", 15))
+            limit = int(request.query_params.get("limit", ROW_PLAYLISTS_DEFAULT_LIMIT))
         except ValueError:
-            limit = 15
-        limit = max(1, min(limit, 25))
+            limit = ROW_PLAYLISTS_DEFAULT_LIMIT
+        limit = max(1, min(limit, ROW_PLAYLISTS_MAX_LIMIT))
 
         ordered_videos_qs = Video.objects.order_by("order", "id")
         playlists_qs = (
