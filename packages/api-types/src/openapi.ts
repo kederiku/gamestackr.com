@@ -1941,10 +1941,12 @@ export interface components {
          * @description Rectification du profil (`PATCH /v1/me/`, RGPD art. 16).
          *
          *     `username` reste non modifiable (identifiant de connexion). `email` est
-         *     éditable mais SANS re-vérification : il n'existe aujourd'hui aucun flux de
-         *     validation d'e-mail ni de reset par e-mail, donc le risque de prise de
-         *     contrôle via e-mail non vérifié est nul en l'état. À ré-encadrer (double
-         *     opt-in) le jour où un reset par e-mail est ajouté.
+         *     éditable mais SANS re-vérification : la vérification d'e-mail existe à
+         *     l'inscription (double opt-in, cf. `auth.VerifyEmailView`) mais PAS sur la
+         *     modification ici — un e-mail changé via cette route n'est donc pas
+         *     re-vérifié. Il n'existe pas (encore) de reset de mot de passe par e-mail,
+         *     ce qui borne le risque, mais ce flux est à ré-encadrer (re-vérification du
+         *     nouvel e-mail) le jour où un reset par e-mail est ajouté.
          */
         PatchedUserUpdateRequest: {
             /** Prénom */
