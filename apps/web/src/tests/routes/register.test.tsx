@@ -5,10 +5,17 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import RegisterRoute from "@/routes/register";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
+
+// On mocke `sonner` pour capturer le message exact passé au toast d'erreur
+// (vérifie qu'on n'expose PAS le message backend révélant l'existence du compte).
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
 
 describe("RegisterRoute", () => {
   beforeEach(() => {
@@ -53,6 +60,28 @@ describe("RegisterRoute", () => {
     );
     expect(screen.getByText(/new@example\.com/)).toBeInTheDocument();
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
+  });
+
+  it("n'expose pas le message backend d'e-mail déjà utilisé (anti-énumération)", async () => {
+    const user = userEvent.setup();
+    // Le backend renvoie un message qui confirmerait l'existence du compte.
+    server.use(
+      http.post("*/v1/auth/register/", () =>
+        HttpResponse.json({ email: ["Un compte existe déjà avec cet e-mail."] }, { status: 400 }),
+      ),
+    );
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    await fillForm(user);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const msg = (toast.error as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string;
+    // Message générique, qui ne confirme pas l'existence d'un compte.
+    expect(msg).not.toMatch(/existe déjà|déjà utilis/i);
+    expect(msg).toMatch(/inscription impossible/i);
   });
 
   it("permet de renvoyer l'e-mail de vérification", async () => {

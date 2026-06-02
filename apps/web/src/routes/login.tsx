@@ -82,7 +82,12 @@ export default function LoginRoute() {
           <input
             type="text"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              // Masque le message d'erreur dès que l'utilisateur recommence
+              // à saisir (sinon l'erreur reste affichée jusqu'au prochain submit).
+              if (login.isError) login.reset();
+            }}
             autoCapitalize="off"
             autoCorrect="off"
             placeholder="admin"
@@ -95,7 +100,10 @@ export default function LoginRoute() {
           <input
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (login.isError) login.reset();
+            }}
             placeholder="••••••••"
             className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
           />

@@ -98,7 +98,7 @@ describe("apiFetch — branches", () => {
     expect(mainCalls).toBe(1);
   });
 
-  it("custom headers mergent avec defaults", async () => {
+  it("custom headers mergent + pas de Content-Type sur un GET sans body", async () => {
     const received: { headers: Headers | null } = { headers: null };
     server.use(
       http.get("*/v1/h/", ({ request }) => {
@@ -108,6 +108,20 @@ describe("apiFetch — branches", () => {
     );
     await apiFetch("/v1/h/", { headers: { "X-Custom": "yes" } });
     expect(received.headers?.get("x-custom")).toBe("yes");
+    // GET sans corps : on n'injecte PAS Content-Type (header trompeur +
+    // preflight CORS superflu).
+    expect(received.headers?.get("content-type")).toBeNull();
+  });
+
+  it("Content-Type: application/json injecté quand un body est présent (POST)", async () => {
+    const received: { headers: Headers | null } = { headers: null };
+    server.use(
+      http.post("*/v1/h/", ({ request }) => {
+        received.headers = request.headers;
+        return HttpResponse.json({});
+      }),
+    );
+    await apiFetch("/v1/h/", { method: "POST", body: JSON.stringify({ a: 1 }) });
     expect(received.headers?.get("content-type")).toContain("application/json");
   });
 });

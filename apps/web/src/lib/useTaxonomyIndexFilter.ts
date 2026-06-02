@@ -100,10 +100,15 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
     return matcher(item, deferredSearch);
   };
 
+  // Mémoïsé sur les vraies deps (`sorted`, `deferredSearch`, `matcher`) — on
+  // recalcule le filtre inline plutôt que de dépendre de `matchesSearch`, qui
+  // est recréée à chaque render et invaliderait le memo (recompte O(N) inutile).
   const matchCount = useMemo(
-    () => (deferredSearch ? sorted.filter(matchesSearch).length : sorted.length),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: matchesSearch closes over deferredSearch + matcher
-    [sorted, deferredSearch, matchesSearch],
+    () =>
+      deferredSearch
+        ? sorted.filter((item) => matcher(item, deferredSearch)).length
+        : sorted.length,
+    [sorted, deferredSearch, matcher],
   );
 
   return {

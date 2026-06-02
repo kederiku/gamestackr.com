@@ -1,3 +1,4 @@
+import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { GameCardGrid } from "../GameCardGrid";
 
@@ -30,7 +31,9 @@ interface SectionGamesProps {
  *   de query (les `included_games` sont déjà nested dans la GameDetail).
  */
 export function SectionGames({ game }: SectionGamesProps) {
-  const included = game.included_games ?? [];
+  // Filtre les jeux sans slug : un GameMini sans slug produirait un lien
+  // cassé vers `/games/` (racine catalogue) au lieu d'une fiche.
+  const included = (game.included_games ?? []).filter(hasSlug);
   if (included.length === 0) return null;
   return (
     <div className="space-y-4">
@@ -42,7 +45,7 @@ export function SectionGames({ game }: SectionGamesProps) {
         {included.map((g) => (
           <GameCardGrid
             key={g.id}
-            slug={g.slug ?? ""}
+            slug={g.slug}
             name={g.name}
             assets={g.assets}
             category={g.category}

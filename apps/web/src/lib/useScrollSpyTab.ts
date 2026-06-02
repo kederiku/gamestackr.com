@@ -68,7 +68,10 @@ export function useScrollSpyTab<T extends string>(
   // c'est juste un reflet du scroll, pas une intention de navigation).
   const syncUrl = useCallback(
     (id: T, opts: { replace: boolean }) => {
-      if (lastWrittenRef.current === id && !opts.replace) return;
+      // Skip si la valeur écrite n'a pas changé : l'IntersectionObserver peut
+      // firer plusieurs fois avec la même section gagnante — inutile de
+      // re-writer dans l'history à chaque fois.
+      if (lastWrittenRef.current === id) return;
       lastWrittenRef.current = id;
       setSearchParams(
         (prev) => {

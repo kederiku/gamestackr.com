@@ -72,13 +72,18 @@ async function refreshAccessToken(): Promise<boolean> {
 export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
   const { headers = {}, _retried = false, ...rest } = options;
 
+  // N'injecter `Content-Type: application/json` que s'il y a un corps de
+  // requête (POST/PATCH/PUT). Sur un GET/DELETE sans body, ce header est
+  // trompeur et peut provoquer un preflight CORS superflu.
+  const finalHeaders: Record<string, string> = { ...headers };
+  if (rest.body != null && finalHeaders["Content-Type"] === undefined) {
+    finalHeaders["Content-Type"] = "application/json";
+  }
+
   const response = await fetch(`${API_URL}${path}`, {
     ...rest,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    headers: finalHeaders,
   });
 
   if (response.status === 401 && !_retried && !path.startsWith("/v1/auth/web/")) {

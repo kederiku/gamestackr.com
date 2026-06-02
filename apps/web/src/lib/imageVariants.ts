@@ -18,9 +18,11 @@ export function buildVariantSrcset(
 ): string | undefined {
   const widths = asset.variants?.[format];
   if (!widths || Object.keys(widths).length === 0) return undefined;
+  // Tri numérique croissant par largeur : un `.sort()` lexicographique placerait
+  // "1080w" avant "360w" (ordre des chaînes), ce qui n'est pas valide.
   return Object.entries(widths)
+    .sort(([a], [b]) => Number(a) - Number(b))
     .map(([w, url]) => `${url} ${w}w`)
-    .sort()
     .join(", ");
 }
 

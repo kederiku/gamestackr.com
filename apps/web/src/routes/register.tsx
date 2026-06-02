@@ -98,7 +98,11 @@ export default function RegisterRoute() {
       { username, email, password, accept_terms: accepted },
       {
         onSuccess: () => setRegisteredEmail(email),
-        onError: (err) => notify.error(err),
+        // Message générique : ne PAS surfacer l'erreur backend brute, qui
+        // peut révéler qu'un compte existe déjà pour cet e-mail (énumération).
+        // Aligné sur le wording anti-énumération du resend.
+        onError: () =>
+          notify.error("Inscription impossible. Vérifie tes informations et réessaie."),
       },
     );
   };
