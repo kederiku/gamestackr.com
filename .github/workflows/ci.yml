@@ -209,8 +209,12 @@ jobs:
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v4
+        # enable-cache: false ici — ce job ne tourne qu'une fois par push et la
+        # purge du cache uv en post-job peut hang/échouer lors d'un incident du
+        # service de cache GitHub (vécu : 5 min puis exit 2). Pas de cache =
+        # pas d'étape post fragile.
         with:
-          enable-cache: true
+          enable-cache: false
 
       - name: Setup Python
         uses: actions/setup-python@v5
