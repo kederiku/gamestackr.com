@@ -40,8 +40,32 @@ describe("ConfirmDialog", () => {
   it("ferme au clic sur le backdrop", async () => {
     const user = userEvent.setup();
     const { onCancel } = setup();
-    await user.click(screen.getByRole("button", { name: /fermer/i }));
+    // Le backdrop est un div non focusable (aria-hidden) couvrant tout l'écran :
+    // on le récupère via le wrapper dialog, c'est son premier enfant direct.
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.firstElementChild as HTMLElement;
+    await user.click(backdrop);
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("le backdrop n'est pas dans le focus-trap (pas de fermeture accidentelle au clavier)", async () => {
+    const user = userEvent.setup();
+    setup();
+    // Le backdrop ne doit pas être focusable : ni <button>, et caché aux AT.
+    const dialog = screen.getByRole("dialog");
+    const backdrop = dialog.firstElementChild as HTMLElement;
+    expect(backdrop.tagName).toBe("DIV");
+    expect(backdrop).toHaveAttribute("aria-hidden", "true");
+
+    // On cycle le focus-trap (Tab x3 dépasse les 2 boutons d'action) : le
+    // focus boucle entre Annuler / Supprimer et ne se pose jamais sur le
+    // backdrop, donc un Espace/Entrée ne peut pas fermer la modale par erreur.
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).not.toBe(backdrop);
+    const actionButtons = screen.getAllByRole("button");
+    expect(actionButtons).toContain(document.activeElement);
   });
 
   it("déclenche onConfirm au clic sur le bouton de confirmation", async () => {

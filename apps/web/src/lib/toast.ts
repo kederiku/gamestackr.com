@@ -27,11 +27,29 @@ const ERROR_DURATION = 5000;
 const INFO_DURATION = 3000;
 
 /**
+ * Cherche le premier message d'erreur de champ DRF dans un body.
+ *
+ * DRF renvoie les erreurs de validation sous la forme `{ field: [msg, ...] }`
+ * (ex. `{ password: ["Mot de passe incorrect."] }`). On parcourt les valeurs
+ * et on retourne le premier string trouvé (dans un tableau ou directement).
+ */
+function extractFieldError(body: Record<string, unknown>): string | undefined {
+  for (const value of Object.values(body)) {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) {
+      const first = value.find((v): v is string => typeof v === "string");
+      if (first) return first;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Extrait un message lisible depuis n'importe quel `unknown`.
  *
- * Couvre : `ApiError` (body.detail | body.message), `Error` natif,
- * string brute, fallback générique. Jamais throw — toujours retourner
- * une string utilisable dans un toast.
+ * Couvre : `ApiError` (priorité body.detail > body.message > erreur de champ
+ * DRF `{ field: [msg] }`), `Error` natif, string brute, fallback générique.
+ * Jamais throw — toujours retourner une string utilisable dans un toast.
  */
 function getErrorMessage(err: unknown): string {
   if (typeof err === "string") return err;
@@ -42,6 +60,8 @@ function getErrorMessage(err: unknown): string {
       if (typeof detail === "string") return detail;
       const message = (body as { message?: unknown }).message;
       if (typeof message === "string") return message;
+      const fieldError = extractFieldError(body as Record<string, unknown>);
+      if (fieldError) return fieldError;
     }
     return err.message;
   }

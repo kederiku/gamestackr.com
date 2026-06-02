@@ -177,7 +177,11 @@ function ManufacturerSection({ group }: { group: ManufacturerGroup }) {
             lien vers `/studios/<slug>` — cross-link entre la fiche
             constructeur et la liste de ses consoles (maillage SEO). */}
         {group.slug ? (
+          // L'id doit exister dans LES DEUX branches : `aria-labelledby` de la
+          // <section> le référence inconditionnellement. Sans id ici, les
+          // sections constructeur connu (Sony…) avaient un aria-labelledby cassé.
           <Link
+            id={`manufacturer-${group.id}`}
             to={`/studios/${group.slug}`}
             className="font-bold text-2xl text-text decoration-text-dim/40 underline-offset-4 hover:underline"
           >

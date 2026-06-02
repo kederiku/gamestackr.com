@@ -145,10 +145,17 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData } =
     useGlobalSearchData(debouncedQuery, isSearching);
 
-  // Reset highlight quand les résultats changent.
-  useEffect(() => {
+  // Reset highlight quand la requête (donc la liste de résultats) change
+  // (pattern React "ajuster un state pendant le render" plutôt qu'un effet —
+  // évite un render supplémentaire et la dep "extra" signalée par Biome) :
+  // sinon highlightedIdx reste sur l'ancien index quand l'utilisateur affine
+  // sa requête → Enter navigue vers le mauvais résultat + aria-activedescendant
+  // pointe sur une option obsolète. `debouncedQuery` est un primitif stable.
+  const [prevQuery, setPrevQuery] = useState(debouncedQuery);
+  if (debouncedQuery !== prevQuery) {
+    setPrevQuery(debouncedQuery);
     setHighlightedIdx(-1);
-  }, []);
+  }
 
   const close = useCallback(() => {
     setQuery("");

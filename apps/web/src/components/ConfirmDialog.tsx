@@ -89,9 +89,12 @@ export function ConfirmDialog({
       onKeyDown={handleTabTrap}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
-      <button
-        type="button"
-        aria-label="Fermer"
+      {/* Backdrop : div non focusable (pas un <button>) + aria-hidden pour
+          rester hors du focus-trap. Sinon Tab pouvait s'y poser et Espace /
+          Entrée fermaient la modale par accident. La fermeture au clic reste
+          assurée ; ESC et le bouton « Annuler » couvrent l'accessibilité. */}
+      <div
+        aria-hidden="true"
         onClick={onCancel}
         className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
       />

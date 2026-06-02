@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { notify } from "@/lib/toast";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 /**
@@ -39,7 +40,15 @@ export default function ProfileRoute() {
   });
 
   const handleLogout = async () => {
-    await logout.mutateAsync();
+    try {
+      await logout.mutateAsync();
+    } catch (err) {
+      // Échec réseau / 5xx : on prévient l'utilisateur. On navigue quand même
+      // vers la home — le logout efface surtout des cookies serveur, et garder
+      // l'utilisateur bloqué sur le profil après un clic « Se déconnecter »
+      // serait pire UX. La session locale est de toute façon réputée terminée.
+      notify.error(err);
+    }
     // Mode anonyme : on revient à la home plutôt que de forcer /login.
     navigate("/", { replace: true });
   };
