@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gamestackr",
     "slug": "gamestackr-mobile",
-    "version": "0.6.1",
+    "version": "0.6.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "gamestackr",
