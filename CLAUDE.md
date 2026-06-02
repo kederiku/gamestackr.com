@@ -120,8 +120,10 @@ make lint / make format   # Biome (TS) + ruff (Python)
 | Code Python (apps/api) | `make api-test` puis `make api-lint` |
 | Code TS web | `make web-typecheck` + `make web-test` |
 | Code TS mobile | `make mobile-typecheck` + `make mobile-test` |
-| Modèle DRF / serializer | `make gen-types` ensuite |
+| Modèle DRF / serializer / viewset | `make gen-types` ensuite, **committer `packages/api-types/src/openapi.ts`** |
 | Tout | `make lint` avant de proposer un commit |
+
+> **Gate CI `api-types-drift`** : la CI régénère `openapi.ts` depuis un backend démarré et **échoue si un diff apparaît**. Donc après toute modif de serializer/viewset DRF, lancer `make api-up && make gen-types` et committer le `openapi.ts` régénéré — sinon la CI rouge.
 
 ## Pièges connus
 
