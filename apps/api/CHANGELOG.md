@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/kederiku/gamestackr.com/compare/api-v0.6.1...api-v0.6.2) (2026-06-02)
+
+
+### Chores
+
+* items reportés du cleanup (split hooks.ts, Maestro CI, tests taxonomies mobile, tsconfig) ([#33](https://github.com/kederiku/gamestackr.com/issues/33)) ([ddc33a1](https://github.com/kederiku/gamestackr.com/commit/ddc33a13387890b888832de168e3543eb384f239))
+
 ## [0.6.1](https://github.com/kederiku/gamestackr.com/compare/api-v0.6.0...api-v0.6.1) (2026-06-02)
 
 
