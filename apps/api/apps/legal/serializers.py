@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import LegalSection
@@ -32,7 +33,10 @@ class LegalDocumentSerializer(serializers.Serializer):
     sections = LegalSectionSerializer(many=True)
 
     def get_updatedAt(self, obj) -> str:
-        return obj.updated_at.date().isoformat()
+        # localtime() : `updated_at` est stocké en UTC ; sans conversion, .date()
+        # renvoie la date UTC qui peut tomber la veille du jour réel (TIME_ZONE)
+        # selon l'heure. On expose la date dans le fuseau du projet.
+        return timezone.localtime(obj.updated_at).date().isoformat()
 
     def get_intro(self, obj) -> str:
         return substitute(obj.intro, self.context.get("variables", {}))

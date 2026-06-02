@@ -24,7 +24,10 @@ export function LegalPage({ docKey, fallbackTitle }: LegalPageProps) {
   // mettent à jour quand la donnée arrive.
   useDocumentMeta({
     title: data?.title ?? fallbackTitle,
-    description: data?.description,
+    // `|| undefined` : une description vide ("") poserait une <meta description>
+    // vide (pire que pas de balise) — on laisse alors useDocumentMeta retomber
+    // sur son défaut plutôt que d'émettre une description vide.
+    description: data?.description || undefined,
     ogType: "article",
   });
 

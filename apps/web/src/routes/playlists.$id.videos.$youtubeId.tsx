@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -178,7 +179,7 @@ export default function VideoPlayerRoute() {
           <p className="mt-2 text-[11px] text-text-faint">
             La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
             <Link
-              to="/confidentialite#youtube"
+              to={`${LEGAL_PATHS.privacy}#youtube`}
               className="underline-offset-2 transition-colors hover:text-text-dim hover:underline"
             >
               En savoir plus
