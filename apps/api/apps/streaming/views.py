@@ -201,7 +201,13 @@ class CreatorViewSet(
             .filter(_video_count__gt=0)
             .select_related("game")
             .prefetch_related(
+                # `game` est rendu par GameListSerializer (cf. PlaylistRowSerializer)
+                # → prefetch des mêmes relations que la list playlists pour éviter
+                # un N+1 par playlist sur ce hot path (rangs creator de la home).
+                "game__genres",
                 "game__assets",
+                "game__releases__platform",
+                "game__age_ratings__age_rating__organization",
                 Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
             )
             .order_by("?")[:limit]
@@ -234,9 +240,15 @@ class PlaylistViewSet(
         .select_related("creator", "game")
         .prefetch_related(
             "videos",
+            # `game` est sérialisé par GameListSerializer → mêmes relations que
+            # la list /v1/games/ : genres, assets, releases.platform (pour
+            # `platforms`) et age_ratings (pour `primary_age_rating`). Sans
+            # releases/age_ratings : N+1 par playlist. `franchises` n'est PAS
+            # exposé par GameListSerializer → inutile de le prefetch.
             "game__genres",
-            "game__franchises",
             "game__assets",
+            "game__releases__platform",
+            "game__age_ratings__age_rating__organization",
         )
         # Annotation utilisée *uniquement* pour le `?ordering=total_duration_seconds` —
         # le serializer expose `videos_total_seconds` via prefetch (zéro query).
