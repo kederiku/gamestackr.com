@@ -236,7 +236,7 @@ interface StudioLogoPlaceholderProps {
 function StudioLogoPlaceholder({ name }: StudioLogoPlaceholderProps) {
   const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
   return (
-    <div className="flex size-[160px] items-center justify-center rounded-2xl bg-gradient-to-br from-[#f59e0b] via-[#f97316] to-[#ef4444] sm:size-[180px] lg:size-[200px]">
+    <div className="flex size-[160px] items-center justify-center rounded-2xl bg-gradient-to-br from-studio-mark-from via-studio-mark-via to-studio-mark-to sm:size-[180px] lg:size-[200px]">
       <span className="text-shadow-card font-bold text-[68px] text-white sm:text-[78px] lg:text-[84px]">
         {initial}
       </span>

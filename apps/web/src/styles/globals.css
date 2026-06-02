@@ -37,6 +37,14 @@
   --color-success-bg: rgba(16, 185, 129, 0.14);
   --color-danger: #ef4444;
 
+  /* Studio mark — gradient chaud orange→rouge du placeholder de logo studio
+     (StudioHero quand `logo_url` est absent). Tokenisé pour éviter les hex
+     inline ; consommé via `from-studio-mark-from via-studio-mark-via
+     to-studio-mark-to`. */
+  --color-studio-mark-from: #f59e0b;
+  --color-studio-mark-via: #f97316;
+  --color-studio-mark-to: #ef4444;
+
   --color-text: #f5f5f7;
   --color-text-muted: #a3a3a8;
   /* `text-dim` pour les labels secondaires (eyebrow, counts entre

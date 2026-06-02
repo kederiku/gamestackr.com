@@ -64,6 +64,16 @@ Le site est **100% dark mode** (`<html data-theme="dark">` fixé dans `index.htm
 | `success-bg` | `rgba(16,185,129,0.14)` | Background success |
 | `danger` | `#ef4444` | Erreurs |
 
+### Studio mark (placeholder logo)
+
+Gradient chaud orange→rouge du placeholder de logo studio (`StudioHero` sans `logo_url`). Consommé via `from-studio-mark-from via-studio-mark-via to-studio-mark-to`.
+
+| Token | Valeur | Usage |
+|---|---|---|
+| `studio-mark-from` | `#f59e0b` | Début du gradient (ambre) |
+| `studio-mark-via` | `#f97316` | Milieu (orange) |
+| `studio-mark-to` | `#ef4444` | Fin (rouge) |
+
 ### Texte (échelle de contraste)
 
 | Token | Valeur | Ratio sur `bg` | Usage | WCAG |

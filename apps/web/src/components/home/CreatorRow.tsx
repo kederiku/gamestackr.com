@@ -271,6 +271,9 @@ function CreatorRowTrack({
  *  avatar entre les visites pour un creator donné — petit ancrage visuel. */
 function pickGradient(slug: string): string {
   const gradients = Object.values(CREATOR_GRADIENTS);
+  // Fallback gris défensif inatteignable en pratique (CREATOR_GRADIENTS n'est
+  // jamais vide) — garde-fou TS pour `gradients[idx]`. Pas de token dédié : la
+  // couleur n'est jamais rendue.
   const fallback = "linear-gradient(135deg, #555, #888)";
   if (gradients.length === 0) return fallback;
   let hash = 0;
