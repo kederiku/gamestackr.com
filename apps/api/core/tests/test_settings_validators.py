@@ -66,6 +66,26 @@ def test_short_secret_key_is_rejected():
         )
 
 
+def test_session_cookie_httponly_false_is_rejected():
+    with pytest.raises(ImproperlyConfigured, match="SESSION_COOKIE_HTTPONLY"):
+        validate_production_settings(
+            allowed_hosts=["gamestackr.com"],
+            debug=False,
+            secret_key=_VALID_SECRET,
+            session_cookie_httponly=False,
+        )
+
+
+def test_csrf_cookie_httponly_false_is_rejected():
+    with pytest.raises(ImproperlyConfigured, match="CSRF_COOKIE_HTTPONLY"):
+        validate_production_settings(
+            allowed_hosts=["gamestackr.com"],
+            debug=False,
+            secret_key=_VALID_SECRET,
+            csrf_cookie_httponly=False,
+        )
+
+
 def test_multiple_errors_are_aggregated():
     with pytest.raises(ImproperlyConfigured) as exc_info:
         validate_production_settings(allowed_hosts=[], debug=True, secret_key="")

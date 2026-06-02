@@ -42,6 +42,7 @@ Ce document mappe chaque catégorie de donnée à sa durée de conservation et a
 | Donnée | Durée | Mécanisme |
 |---|---|---|
 | Compte (e-mail, nom, mot de passe haché) | Jusqu'à suppression explicite par l'utilisateur, ou `[À COMPLÉTER: durée d'inactivité, ex. 24 mois]` d'inactivité | `DELETE /v1/me/` (suppression cascade) + tâche périodique sur comptes inactifs `[À COMPLÉTER: implémenter]` |
+| Compte **jamais vérifié** (e-mail non confirmé, double opt-in) | 7 jours après inscription | Cron `purge_unverified_accounts` (supprime `is_active=False` > N jours) |
 | Historique de visionnage et progression | Lié au cycle de vie du compte | Suppression en cascade (`on_delete=CASCADE`) au `DELETE /v1/me/` |
 
 **Politique comptes inactifs :** `[À COMPLÉTER: définir la durée d'inactivité déclenchant la suppression ou l'anonymisation, ex. 24 mois sans connexion. Prévoir une notification e-mail préalable à la suppression.]`

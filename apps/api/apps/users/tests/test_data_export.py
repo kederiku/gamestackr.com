@@ -1,5 +1,6 @@
 """Tests de l'export RGPD — `GET /v1/me/export/` (art. 15 accès + art. 20 portabilité)."""
 
+import pytest
 from watch_history.models import WatchSession
 
 
@@ -44,3 +45,27 @@ def test_export_is_downloadable_attachment(api_client, user_alice):
     assert response.status_code == 200
     assert "attachment" in response["Content-Disposition"]
     assert ".json" in response["Content-Disposition"]
+
+
+@pytest.fixture
+def _force_export_throttle():
+    from django.core.cache import cache
+    from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
+    from users.views import UserDataExportView
+
+    original_classes = UserDataExportView.throttle_classes
+    original_rates = SimpleRateThrottle.THROTTLE_RATES
+    UserDataExportView.throttle_classes = [ScopedRateThrottle]
+    SimpleRateThrottle.THROTTLE_RATES = {"data_export": "2/min"}
+    cache.clear()
+    yield
+    UserDataExportView.throttle_classes = original_classes
+    SimpleRateThrottle.THROTTLE_RATES = original_rates
+    cache.clear()
+
+
+def test_export_is_throttled(api_client, user_alice, _force_export_throttle):
+    api_client.force_authenticate(user=user_alice)
+    statuses = [api_client.get("/v1/me/export/").status_code for _ in range(3)]
+    # Rate 2/min → la 3ᵉ requête est bloquée.
+    assert statuses == [200, 200, 429]

@@ -68,3 +68,31 @@ def test_delete_me_does_not_touch_other_accounts(api_client, user_alice, user_bo
     api_client.delete("/v1/me/", {"password": "pw"}, format="json")
     # L'endpoint est `me`-scopé : aucun paramètre ne permet de viser un autre user.
     assert User.objects.filter(pk=user_bob.pk).exists()
+
+
+@pytest.fixture
+def _force_deletion_throttle():
+    from django.core.cache import cache
+    from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
+    from users.views import MeView
+
+    original_classes = MeView.throttle_classes
+    original_rates = SimpleRateThrottle.THROTTLE_RATES
+    MeView.throttle_classes = [ScopedRateThrottle]
+    SimpleRateThrottle.THROTTLE_RATES = {"account_deletion": "2/min"}
+    cache.clear()
+    yield
+    MeView.throttle_classes = original_classes
+    SimpleRateThrottle.THROTTLE_RATES = original_rates
+    cache.clear()
+
+
+def test_delete_me_is_throttled(api_client, user_alice, _force_deletion_throttle):
+    api_client.force_authenticate(user=user_alice)
+    # Mauvais mot de passe → 400 (compte préservé), mais chaque requête compte
+    # pour le throttle. La 3ᵉ est bloquée (rate 2/min).
+    statuses = [
+        api_client.delete("/v1/me/", {"password": "wrong"}, format="json").status_code
+        for _ in range(3)
+    ]
+    assert statuses == [400, 400, 429]

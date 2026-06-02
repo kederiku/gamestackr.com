@@ -62,3 +62,16 @@ def test_consent_types_are_seeded_correctly():
     assert by_key["terms"] == "terms"
     assert by_key["legal_notice"] == ""
     assert by_key["cookies"] == ""
+
+
+@pytest.mark.django_db
+def test_keys_and_paths_match_web_routes():
+    """Contrat anti-désync : les 4 clés/chemins doivent rester alignés avec les
+    routes web (apps/web/src/router.tsx) et les LEGAL_PATHS de @gamestackr/constants."""
+    expected = {
+        "privacy": "/confidentialite",
+        "terms": "/cgu",
+        "legal_notice": "/mentions-legales",
+        "cookies": "/cookies",
+    }
+    assert dict(LegalDocument.objects.values_list("key", "path")) == expected

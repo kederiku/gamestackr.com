@@ -1,4 +1,10 @@
+from django.core.validators import RegexValidator
 from django.db import models
+
+_VERSION_VALIDATOR = RegexValidator(
+    r"^\d{4}-\d{2}-\d{2}$",
+    "Format de version attendu : AAAA-MM-JJ (ex. 2026-06-02).",
+)
 
 
 class LegalDocument(models.Model):
@@ -30,8 +36,9 @@ class LegalDocument(models.Model):
     intro = models.TextField(blank=True, help_text="Introduction (Markdown, variables autorisées).")
     version = models.CharField(
         max_length=20,
-        help_text="Incrémenter lors d'une modif substantielle → redemande le "
-        "consentement (uniquement pour CGU / confidentialité).",
+        validators=[_VERSION_VALIDATOR],
+        help_text="Format AAAA-MM-JJ. Incrémenter lors d'une modif substantielle "
+        "→ redemande le consentement (uniquement pour CGU / confidentialité).",
     )
     consent_type = models.CharField(
         max_length=20,
