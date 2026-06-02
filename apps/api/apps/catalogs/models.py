@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import structlog
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -12,6 +13,8 @@ from . import image_processing
 from .constants import ASSET_BUCKET_WIDTH  # ré-exporté : cf. tests/imports historiques
 from .storage import OverwriteStorage
 from .validators import validate_image_or_svg
+
+logger = structlog.get_logger(__name__)
 
 asset_storage = OverwriteStorage()
 
@@ -1148,6 +1151,11 @@ class _AbstractImageAsset(TimeStampedModel):
         # Garde le path du fichier aligné avec le métier (type/order). django-cleanup
         # supprime automatiquement l'ancien fichier après le save (image.name a changé).
         old_name: str | None = None
+        # Nouveau fichier uploadé pas encore commité au storage : un ré-upload avec
+        # même extension/type/order garde le même path, donc old_name == image.name
+        # après save() → _needs_variants seul ne détecterait pas le ré-upload. On
+        # capture le flag avant super().save() pour forcer la régénération.
+        file_changed = bool(self.image) and not getattr(self.image, "_committed", True)
         if self.pk and self.image:
             old_name = type(self).objects.filter(pk=self.pk).values_list("image", flat=True).first()
             if old_name and old_name == self.image.name:
@@ -1155,17 +1163,27 @@ class _AbstractImageAsset(TimeStampedModel):
                 # On délègue le calcul du path au callable upload_to du champ (asset_upload_to
                 # ou release_asset_upload_to selon la sous-classe).
                 new_name = self.image.field.upload_to(self, f"x.{ext}")
-                if old_name != new_name and asset_storage.exists(old_name):
-                    with asset_storage.open(old_name, "rb") as src:
-                        asset_storage.save(new_name, src)
-                    self.image.name = new_name
+                if old_name != new_name:
+                    if asset_storage.exists(old_name):
+                        with asset_storage.open(old_name, "rb") as src:
+                            asset_storage.save(new_name, src)
+                        self.image.name = new_name
+                    else:
+                        logger.warning(
+                            "asset_rename_source_missing",
+                            model=type(self).__name__,
+                            pk=self.pk,
+                            old_name=old_name,
+                            new_name=new_name,
+                        )
 
         super().save(*args, **kwargs)
 
         # Régénère les variantes WebP + blurhash si :
         # - première sauvegarde avec une image (rien encore traité)
         # - le path de l'original a changé (rename ou ré-upload) → variantes obsolètes
-        if self.image and self._needs_variants(old_name):
+        # - un nouveau fichier a été uploadé (même path mais contenu différent)
+        if self.image and self._needs_variants(old_name, file_changed):
             mode = getattr(settings, "ASSETS_PROCESSING_MODE", "sync")
             if mode == "async":
                 # On marque pending et on rend la main au client. Le cron
@@ -1180,8 +1198,10 @@ class _AbstractImageAsset(TimeStampedModel):
             else:
                 self._regenerate_derivatives(old_name)
 
-    def _needs_variants(self, old_name: str | None) -> bool:
+    def _needs_variants(self, old_name: str | None, file_changed: bool = False) -> bool:
         if not self.variants_generated_at:
+            return True
+        if file_changed:
             return True
         return old_name is not None and old_name != self.image.name
 

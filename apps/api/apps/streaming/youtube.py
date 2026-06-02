@@ -63,6 +63,10 @@ def parse_iso8601_duration(value: str) -> int:
     if not match:
         raise ValueError(f"Durée ISO 8601 invalide : {value!r}")
     hours, minutes, seconds = match.groups()
+    # "PT" sans aucun composant H/M/S matche le regex mais n'a pas de sens :
+    # on le traite comme invalide plutôt que de retourner 0 silencieusement.
+    if hours is None and minutes is None and seconds is None:
+        raise ValueError(f"Durée ISO 8601 invalide : {value!r}")
     return int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(seconds or 0)
 
 

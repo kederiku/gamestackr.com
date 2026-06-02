@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import structlog
 from catalogs.models import Game
 from django.conf import settings
 from django.db import transaction
@@ -21,9 +22,12 @@ from django.db.models import (
     Subquery,
     Sum,
 )
+from django.db.models.functions import Coalesce
 
 from .models import Creator, Playlist, Video
 from .youtube import MissingAPIKeyError, fetch_playlist_videos
+
+logger = structlog.get_logger(__name__)
 
 # `Video.order` est PositiveSmallIntegerField (max 32767). Une playlist YouTube
 # en pratique ne dépasse jamais 5000 vidéos, mais on cap par sécurité.
@@ -73,7 +77,17 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
     to_create: list[Video] = []
     skipped_duplicates = 0
     for item in result["videos"]:
-        youtube_id = item["youtube_id"][: Video.YOUTUBE_ID_MAX_LENGTH]
+        youtube_id = item["youtube_id"]
+        # Un ID plus long que le champ serait corrompu par un slice silencieux :
+        # on l'ignore proprement plutôt que de stocker un youtube_id tronqué.
+        if len(youtube_id) > Video.YOUTUBE_ID_MAX_LENGTH:
+            logger.warning(
+                "youtube_id_too_long",
+                playlist_id=playlist.pk,
+                youtube_id=youtube_id,
+                max_length=Video.YOUTUBE_ID_MAX_LENGTH,
+            )
+            continue
         if youtube_id in seen_ids:
             skipped_duplicates += 1
             continue
@@ -214,5 +228,7 @@ class PlaylistService:
             )
             # Annotation utilisée *uniquement* pour `?ordering=total_duration_seconds` ;
             # le serializer expose `videos_total_seconds` via prefetch (zéro query).
-            .annotate(total_duration_seconds=Sum("videos__duration_seconds"))
+            # Coalesce(..., 0) : sans vidéo, Sum() renvoie NULL et casserait le tri
+            # ASC (NULL en tête sur MariaDB) → on force 0 pour un ordering cohérent.
+            .annotate(total_duration_seconds=Coalesce(Sum("videos__duration_seconds"), 0))
         )

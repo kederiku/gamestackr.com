@@ -61,15 +61,18 @@ def test_sitemap_includes_taxonomy_hub_urls(
     """Les pages hub (/genres/<slug>, /franchises/<slug>, etc.) doivent
     figurer dans le sitemap pour que Google les découvre.
 
-    Pour studios/platforms : seules celles avec ≥1 jeu rattaché sont
-    listées (filtre Count > 0). On rattache donc explicitement le studio
-    et la plateforme via une release/GameCompany sur game_elden_ring.
+    Toutes les taxonomies (genres/franchises/tags comme studios/platforms)
+    ne sont listées que si elles ont ≥1 jeu rattaché (filtre Count > 0). On
+    rattache donc explicitement chacune à game_elden_ring.
     """
     from catalogs.models import Country, GameCompany, GameRelease
     from django.core.cache import cache
 
-    # Setup : on associe le studio + la plateforme à game_elden_ring pour
-    # que les pages hub soient eligible au sitemap.
+    # Setup : on associe genre/franchise/tag + studio + plateforme à
+    # game_elden_ring pour que toutes les pages hub soient éligibles au sitemap.
+    game_elden_ring.genres.add(genre_rpg)
+    game_elden_ring.franchises.add(franchise_witcher)
+    game_elden_ring.tags.add(tag_indie)
     GameCompany.objects.create(game=game_elden_ring, company=company_fromsoftware, role="DEVELOPER")
     fr_country, _ = Country.objects.get_or_create(
         code="FR", defaults={"name": "France", "macro_region": "EUROPE"}

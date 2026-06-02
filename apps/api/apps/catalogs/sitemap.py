@@ -98,7 +98,12 @@ def _build_sitemap_xml() -> str:
     # thématiques canoniques, indexables séparément. On ne liste que celles
     # qui ont au moins 1 jeu rattaché : sinon 1 page hub vide indexée n'apporte
     # rien et dilue le crawl budget.
-    for genre in Genre.objects.only("slug", "updated_at").iterator():
+    for genre in (
+        Genre.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/genres/{genre.slug}",
@@ -108,7 +113,12 @@ def _build_sitemap_xml() -> str:
             )
         )
 
-    for franchise in Franchise.objects.only("slug", "updated_at").iterator():
+    for franchise in (
+        Franchise.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/franchises/{franchise.slug}",
@@ -118,7 +128,9 @@ def _build_sitemap_xml() -> str:
             )
         )
 
-    for tag in Tag.objects.only("slug", "updated_at").iterator():
+    for tag in (
+        Tag.objects.only("slug", "updated_at").annotate(n=Count("games")).filter(n__gt=0).iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/tags/{tag.slug}",

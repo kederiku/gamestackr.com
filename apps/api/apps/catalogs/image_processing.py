@@ -82,13 +82,22 @@ def generate_variants(
         resized_by_width[w] = src.resize((w, h), Image.Resampling.LANCZOS)
 
     out: dict[str, dict[int, str]] = {fmt: {} for fmt in formats}
-    for fmt in formats:
-        for w, resized in resized_by_width.items():
-            data = _save_variant(resized, fmt)
-            path = variant_path(original_name, w, fmt)
-            # OverwriteStorage écrase si le path existe (cohérent avec original déterministe).
-            storage.save(path, ContentFile(data))
-            out[fmt][w] = path
+    written: list[str] = []
+    try:
+        for fmt in formats:
+            for w, resized in resized_by_width.items():
+                data = _save_variant(resized, fmt)
+                path = variant_path(original_name, w, fmt)
+                # OverwriteStorage écrase si le path existe (cohérent avec original déterministe).
+                storage.save(path, ContentFile(data))
+                written.append(path)
+                out[fmt][w] = path
+    except Exception:
+        # Échec partiel : on nettoie les variantes déjà écrites pour ne pas
+        # laisser d'orphelins sur le storage, puis on laisse l'erreur remonter.
+        for path in written:
+            storage.delete(path)
+        raise
     return out
 
 

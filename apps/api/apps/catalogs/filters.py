@@ -47,11 +47,15 @@ class CompanyFilter(django_filters.FilterSet):
         fields = ("has_games",)
 
     def filter_has_games(self, queryset, name, value):
+        if value is None:
+            return queryset
+        # `games` = related_name de GameCompany.company. distinct() pour
+        # éviter qu'un studio dev+publisher du même jeu soit compté 2x.
+        annotated = queryset.annotate(_n=Count("games__game", distinct=True))
         if value:
-            # `games` = related_name de GameCompany.company. distinct() pour
-            # éviter qu'un studio dev+publisher du même jeu soit compté 2x.
-            return queryset.annotate(_n=Count("games__game", distinct=True)).filter(_n__gt=0)
-        return queryset
+            return annotated.filter(_n__gt=0)
+        # value False → studios sans aucun jeu rattaché.
+        return annotated.filter(_n=0)
 
 
 class GameFilter(django_filters.FilterSet):
