@@ -26,17 +26,23 @@ jest.mock(
 jest.mock("react-native-reanimated", () => {
   // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
   const View = require("react-native").View as any;
+  // FlatList réel : `Animated.FlatList` doit rendre data/renderItem (les
+  // écrans listes en dépendent), un simple View ne suffirait pas.
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const FlatList = require("react-native").FlatList as any;
   return {
     __esModule: true,
     default: {
       View,
       ScrollView: View,
+      FlatList,
       Text: View,
       Image: View,
       createAnimatedComponent: (c: unknown) => c,
     },
     View,
     ScrollView: View,
+    FlatList,
     Text: View,
     Image: View,
     useSharedValue: (v: unknown) => ({ value: v }),
