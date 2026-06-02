@@ -1,0 +1,126 @@
+name: Mobile E2E (Maestro)
+
+# NON BLOQUANT pour les PR : déclenché manuellement (workflow_dispatch) ou en
+# nightly. Build APK + émulateur Android = ~15-25 min, trop lourd par PR — d'où
+# un workflow séparé de ci.yml. Couvre les flows apps/mobile/.maestro/ (login,
+# home smoke, browse search, detail navigation, logout).
+#
+# ⚠️ SCAFFOLD à valider lors d'un premier run réel (workflow_dispatch). Points
+# à cadrer avec expo-specialist / devops :
+#   - L'APK est buildé en debug via `expo prebuild` + Gradle, EXPO_PUBLIC_API_URL
+#     pointant sur l'IP host de l'émulateur (10.0.2.2:8000). Alternative : un
+#     build EAS `development` (nécessite EXPO_TOKEN en secret).
+#   - Le backend est seedé et expose le user attendu par login_flow.yaml
+#     (admin / admin12345). Le seed `seed_catalog` ne crée pas d'utilisateur →
+#     on crée un superuser non-interactif.
+#   - Si le 1er run échoue (autolinking / deps natives / timing émulateur),
+#     ajuster ici sans toucher la CI principale (ce job ne gate aucune PR).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *" # nightly 03:00 UTC
+
+concurrency:
+  group: mobile-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maestro-android:
+    name: Maestro (Android emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: core
+          MARIADB_USER: core
+          MARIADB_PASSWORD: core
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: core.settings.test
+      DJANGO_SECRET_KEY: ci-test-only-not-secret
+      DATABASE_URL: "mysql://core:core@127.0.0.1:3306/core"
+      # 10.0.2.2 = alias de l'hôte vu depuis l'émulateur Android.
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,10.0.2.2"
+      EXPO_PUBLIC_API_URL: "http://10.0.2.2:8000"
+      # Superuser de test consommé par .maestro/login_flow.yaml.
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_EMAIL: admin@example.com
+      DJANGO_SUPERUSER_PASSWORD: admin12345
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Java (build Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python deps
+        working-directory: apps/api
+        run: uv sync --frozen
+
+      - name: Apply MariaDB grants + migrate + seed + superuser
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u root -proot < infra/mariadb-init.sql
+          cd apps/api
+          uv run python manage.py migrate --noinput
+          uv run python manage.py seed_catalog
+          # createsuperuser --noinput lit DJANGO_SUPERUSER_* (idempotent : ignore
+          # l'erreur si le user existe déjà sur une base réutilisée).
+          uv run python manage.py createsuperuser --noinput || true
+
+      - name: Start Django (background)
+        working-directory: apps/api
+        run: uv run python manage.py runserver 0.0.0.0:8000 --noreload &
+
+      - name: Prebuild + build debug APK
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run Maestro on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            maestro test apps/mobile/.maestro/
