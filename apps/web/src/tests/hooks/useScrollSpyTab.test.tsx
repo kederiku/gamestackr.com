@@ -6,7 +6,7 @@
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useScrollSpyTab } from "@/lib/useScrollSpyTab";
 
 function wrapperRouter({ children }: { children: ReactNode }) {
@@ -121,5 +121,92 @@ describe("useScrollSpyTab", () => {
       { wrapper: wrapperRouter },
     );
     expect(result.current.active).toBe("b");
+  });
+
+  describe("deep-link scroll = montage uniquement (anti rubber-band)", () => {
+    let ioCallback: IntersectionObserverCallback | null = null;
+
+    beforeEach(() => {
+      ioCallback = null;
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          constructor(cb: IntersectionObserverCallback) {
+            ioCallback = cb;
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      document.body.innerHTML = "";
+    });
+
+    function makeSection(id: string) {
+      const el = document.createElement("section");
+      el.id = `section-${id}`;
+      el.scrollIntoView = vi.fn();
+      document.body.appendChild(el);
+      return el;
+    }
+
+    it("ne re-scrolle PAS quand le scroll-spy met l'URL à jour (régression)", () => {
+      const details = makeSection("details");
+      const playlists = makeSection("playlists");
+
+      // Montage avec URL vide → active = fallback (details), aucun deep-link.
+      renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+        wrapper: wrapperRouter,
+      });
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+      expect(details.scrollIntoView).not.toHaveBeenCalled();
+
+      // L'observer "voit" la section playlists en scrollant → l'active change
+      // et l'URL passe à ?tab=playlists. L'effet deep-link NE DOIT PAS
+      // re-déclencher de scrollIntoView (sinon l'utilisateur est ramené en
+      // arrière pendant son scroll).
+      act(() => {
+        ioCallback?.(
+          [
+            {
+              isIntersecting: true,
+              target: playlists,
+              boundingClientRect: { top: 100 },
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+
+      expect(playlists.scrollIntoView).not.toHaveBeenCalled();
+      expect(details.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("scrolle UNE fois au montage si l'URL deep-linke une section", () => {
+      const playlists = makeSection("playlists");
+      const router = ({ children }: { children: ReactNode }) => (
+        <MemoryRouter initialEntries={["/?tab=playlists"]}>{children}</MemoryRouter>
+      );
+      renderHook(() => useScrollSpyTab(["details", "playlists"] as const), { wrapper: router });
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+      expect(playlists.scrollIntoView).toHaveBeenCalledTimes(1);
+    });
   });
 });

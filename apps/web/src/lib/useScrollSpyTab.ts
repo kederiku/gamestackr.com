@@ -109,19 +109,24 @@ export function useScrollSpyTab<T extends string>(
     [syncUrl, reduceMotion],
   );
 
-  // Au montage, si l'URL pointe sur une section non-fallback, smooth-scroll
-  // vers elle (sinon la page charge en haut alors que l'utilisateur attendait
-  // d'arriver sur la section deep-linkée).
+  // Deep-link au MONTAGE uniquement : si l'URL pointe sur une section
+  // non-fallback, smooth-scroll vers elle une seule fois.
+  // `initialActive` est recalculé à CHAQUE render (reflet de l'URL courante).
+  // Sans le garde `hasDeepLinkedRef`, cet effet se redéclencherait à chaque
+  // sync d'URL faite par le scroll-spy lui-même (l'observer écrit `?tab=` en
+  // scrollant) → un scrollIntoView retardé ramènerait l'utilisateur sur la
+  // section précédente pendant qu'il scrolle (effet "rubber-band" vers le haut).
+  const hasDeepLinkedRef = useRef(false);
   useEffect(() => {
-    if (initialActive !== fallback) {
-      const target = document.getElementById(`section-${initialActive}`);
-      // Léger délai pour laisser le DOM finir de monter les sections.
-      const t = setTimeout(() => {
-        target?.scrollIntoView({ behavior: "auto", block: "start" });
-      }, 50);
-      return () => clearTimeout(t);
-    }
-    return undefined;
+    if (hasDeepLinkedRef.current) return undefined;
+    hasDeepLinkedRef.current = true;
+    if (initialActive === fallback) return undefined;
+    const target = document.getElementById(`section-${initialActive}`);
+    // Léger délai pour laisser le DOM finir de monter les sections.
+    const t = setTimeout(() => {
+      target?.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 50);
+    return () => clearTimeout(t);
   }, [initialActive, fallback]);
 
   // Scroll-spy : observe les <section id="section-<id>"> et active la première
