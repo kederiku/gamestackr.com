@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.6.0...web-v0.6.1) (2026-06-02)
+
+
+### Chores
+
+* nettoyage & optimisation best-practices (backend + web + mobile + CI) ([#31](https://github.com/kederiku/gamestackr.com/issues/31)) ([e2bd3d7](https://github.com/kederiku/gamestackr.com/commit/e2bd3d7a0265b1f16edc59bb043d0aeadd53a052))
+
 ## [0.6.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.5.0...web-v0.6.0) (2026-06-02)
 
 
