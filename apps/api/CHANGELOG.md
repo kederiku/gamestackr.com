@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.5.0...api-v0.6.0) (2026-06-02)
+
+
+### Features
+
+* rangs creator interleavés dans la home ([#29](https://github.com/kederiku/gamestackr.com/issues/29)) ([81e0122](https://github.com/kederiku/gamestackr.com/commit/81e012230266be211d978d81e572078aae82fd4d))
+
 ## [0.5.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.4.1...api-v0.5.0) (2026-05-23)
 
 
