@@ -32,19 +32,17 @@ export function colorFromString(input: string): { from: string; to: string } {
 }
 
 /**
- * Palette de gradients pour les avatars creators (stubs design).
+ * Palette de gradients pour les avatars creators.
  *
- * WHY : la home affiche 4 creators stubs dans 2 sections différentes
- *   (`ContinueWatching` + `FeaturedCreators`). Sans constante partagée, les
- *   4 strings `linear-gradient(...)` étaient dupliquées entre les deux
- *   fichiers — toute modif palette imposait 2 endroits à toucher. Indexé
- *   par slug pour qu'un même creator garde son gradient signature dans
- *   toutes les sections où il apparaît.
+ * WHY : sert de fallback visuel pour les creators (avatar généré sans image
+ *   uploadée) dans `CreatorRow` et `ContinueWatching`. Indexé par slug pour
+ *   les creators historiquement présents (les 4 originaux gardent leur
+ *   gradient signature) ; les autres tombent sur un tirage déterministe
+ *   parmi `Object.values(CREATOR_GRADIENTS)`.
  *
  * À TERME : quand l'endpoint `/v1/creators/` exposera une couleur signature
  *   par creator (champ `accent_gradient` à ajouter au Creator serializer),
- *   ce mapping local pourra être supprimé. En attendant : seule source de
- *   vérité pour les 4 creators stubs.
+ *   ce mapping local pourra être supprimé.
  */
 export const CREATOR_GRADIENTS = {
   vykker: "linear-gradient(135deg, #ef4444, #f59e0b)",

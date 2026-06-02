@@ -7,6 +7,7 @@ import { useHomeRowQuery } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { cn } from "@/lib/cn";
 import { Carousel } from "./Carousel";
+import { CreatorRow } from "./home/CreatorRow";
 
 interface HomeRowProps {
   row: HomeRowType;
@@ -32,6 +33,9 @@ interface HomeRowProps {
  *   - Store : type `HomeRow` (home/store)
  */
 export function HomeRow({ row, featured = false }: HomeRowProps) {
+  if (row.kind === "creator") {
+    return <CreatorRow slug={row.slug} title={row.title} playlistsCount={row.playlistsCount} />;
+  }
   if (row.kind === "tag") {
     return (
       <FilteredRow

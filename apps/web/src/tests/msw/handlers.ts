@@ -248,6 +248,7 @@ export const handlers = [
     return HttpResponse.json({ detail: "Not found" }, { status: 404 });
   }),
   http.get("*/v1/creators/:slug/games/", () => HttpResponse.json(fakeGames)),
+  http.get("*/v1/creators/:slug/row-playlists/", () => HttpResponse.json([])),
 
   // Playlists
   http.get("*/v1/playlists/", () => HttpResponse.json(paginated([]))),

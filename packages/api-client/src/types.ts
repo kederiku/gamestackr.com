@@ -10,6 +10,7 @@ export type Tag = components["schemas"]["Tag"];
 export type TagDetail = components["schemas"]["TagDetail"];
 export type Creator = components["schemas"]["Creator"];
 export type Playlist = components["schemas"]["Playlist"];
+export type PlaylistRow = components["schemas"]["PlaylistRow"];
 export type Video = components["schemas"]["Video"];
 export type User = components["schemas"]["User"];
 export type Asset = components["schemas"]["Asset"];

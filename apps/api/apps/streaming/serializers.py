@@ -4,6 +4,30 @@ from rest_framework import serializers
 from .models import Creator, Playlist, Video
 
 
+class PlaylistRowSerializer(serializers.ModelSerializer):
+    """Forme slim d'une playlist pour les rangs creator de la home.
+
+    Évite de sérialiser tout l'array `videos` (PlaylistSerializer standard)
+    quand on a besoin uniquement de la 1ère vidéo pour router le clic d'une
+    card vers le lecteur. La view qui consomme ce serializer doit prefetch
+    les vidéos triées via `Prefetch("videos", queryset=..., to_attr="ordered_videos")`.
+    """
+
+    game = GameListSerializer(read_only=True)
+    first_video_youtube_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Playlist
+        fields = ("id", "name", "game", "first_video_youtube_id")
+
+    def get_first_video_youtube_id(self, obj: Playlist) -> str | None:
+        ordered = getattr(obj, "ordered_videos", None)
+        if ordered:
+            return ordered[0].youtube_id
+        first = obj.videos.order_by("order", "id").first()
+        return first.youtube_id if first else None
+
+
 class CreatorSerializer(serializers.ModelSerializer):
     """Forme principale d'un creator.
 

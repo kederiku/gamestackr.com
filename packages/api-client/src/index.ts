@@ -22,6 +22,7 @@ export type {
   PaginatedTags,
   Platform,
   Playlist,
+  PlaylistRow,
   Tag,
   User,
   Video,

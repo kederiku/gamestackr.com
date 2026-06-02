@@ -131,3 +131,105 @@ def test_games_action_excludes_invisible_playlists(
 def test_games_action_404_for_unknown_creator(api_client):
     response = api_client.get("/v1/creators/does-not-exist/games/")
     assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_list_min_playlists_filters_eligible_creators(
+    api_client, creator_alice, creator_bob, game_hades
+):
+    """Le filtre `?min_playlists=N` ne renvoie que les creators ayant ≥ N
+    playlists visibles — alimente les rangs creator de la home (seuil 15)."""
+    from streaming.models import Creator, Playlist
+
+    eve = Creator.objects.create(name="Eve VOD", channel_url="https://youtube.com/@eve")
+
+    # Alice : 2 visibles → exclue
+    for i in range(2):
+        Playlist.objects.create(name=f"A{i}", creator=creator_alice, game=game_hades)
+    # Bob : 4 visibles → exclu (sous seuil)
+    for i in range(4):
+        Playlist.objects.create(name=f"B{i}", creator=creator_bob, game=game_hades)
+    # Eve : 5 visibles + 2 cachées → éligible au seuil 5 mais pas 6
+    for i in range(5):
+        Playlist.objects.create(name=f"E{i}", creator=eve, game=game_hades, is_visible=True)
+    for i in range(2):
+        Playlist.objects.create(name=f"Eh{i}", creator=eve, game=game_hades, is_visible=False)
+
+    response = api_client.get("/v1/creators/?min_playlists=5")
+    assert response.status_code == 200
+    slugs = {c["slug"] for c in response.json()["results"]}
+    assert slugs == {"eve-vod"}
+
+    response = api_client.get("/v1/creators/?min_playlists=6")
+    assert response.json()["results"] == []
+
+
+@pytest.mark.django_db
+def test_row_playlists_returns_first_video_per_playlist(
+    api_client, creator_alice, game_witcher, game_hades
+):
+    """L'action row-playlists renvoie un échantillon slim avec game +
+    first_video_youtube_id (ordre `order` ascendant)."""
+    from streaming.models import Playlist, Video
+
+    p1 = Playlist.objects.create(name="W", creator=creator_alice, game=game_witcher)
+    Video.objects.create(playlist=p1, youtube_id="first1", title="V0", duration_seconds=60, order=0)
+    Video.objects.create(
+        playlist=p1, youtube_id="second1", title="V1", duration_seconds=60, order=1
+    )
+    p2 = Playlist.objects.create(name="H", creator=creator_alice, game=game_hades)
+    Video.objects.create(playlist=p2, youtube_id="onlyh", title="H0", duration_seconds=60, order=0)
+
+    response = api_client.get("/v1/creators/alice-plays/row-playlists/")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    by_pid = {p["id"]: p for p in data}
+    assert by_pid[p1.id]["first_video_youtube_id"] == "first1"
+    assert by_pid[p1.id]["game"]["slug"] == "the-witcher-3"
+    assert by_pid[p2.id]["first_video_youtube_id"] == "onlyh"
+
+
+@pytest.mark.django_db
+def test_row_playlists_excludes_hidden_and_empty(
+    api_client, creator_alice, game_witcher, game_hades
+):
+    """is_visible=False ou playlist sans vidéo → exclues du tirage."""
+    from streaming.models import Playlist, Video
+
+    visible = Playlist.objects.create(name="V", creator=creator_alice, game=game_witcher)
+    Video.objects.create(playlist=visible, youtube_id="v0", title="V", duration_seconds=60, order=0)
+    Playlist.objects.create(
+        name="Hidden", creator=creator_alice, game=game_witcher, is_visible=False
+    )
+    Playlist.objects.create(name="Empty", creator=creator_alice, game=game_hades)  # 0 vidéo
+
+    response = api_client.get("/v1/creators/alice-plays/row-playlists/")
+    ids = [p["id"] for p in response.json()]
+    assert ids == [visible.id]
+
+
+@pytest.mark.django_db
+def test_row_playlists_respects_limit(api_client, creator_alice, game_hades):
+    """`?limit=N` cap le tirage. Default 15, max 25."""
+    from streaming.models import Playlist, Video
+
+    for i in range(20):
+        p = Playlist.objects.create(name=f"P{i}", creator=creator_alice, game=game_hades)
+        Video.objects.create(playlist=p, youtube_id=f"yt{i}", title=f"V{i}", duration_seconds=60)
+
+    response = api_client.get("/v1/creators/alice-plays/row-playlists/?limit=10")
+    assert len(response.json()) == 10
+
+    response = api_client.get("/v1/creators/alice-plays/row-playlists/")
+    assert len(response.json()) == 15
+
+    # Cap supérieur à 25
+    response = api_client.get("/v1/creators/alice-plays/row-playlists/?limit=999")
+    assert len(response.json()) == 20  # 20 dispo, 25 demandés clampés mais on en a que 20
+
+
+@pytest.mark.django_db
+def test_row_playlists_404_for_unknown_creator(api_client):
+    response = api_client.get("/v1/creators/does-not-exist/row-playlists/")
+    assert response.status_code == 404

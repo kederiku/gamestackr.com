@@ -408,6 +408,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/creators/{slug}/row-playlists/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Échantillon aléatoire de playlists d'un créateur pour les rangs home.
+         *
+         *     Renvoie un tirage random (ORDER BY RAND() en MariaDB) limité à `limit`
+         *     playlists visibles ayant au moins 1 vidéo. Forme slim (cf.
+         *     PlaylistRowSerializer) : juste de quoi rendre une card jeu cliquable
+         *     vers la 1ʳᵉ vidéo (`/playlists/:id/videos/:youtubeId`).
+         *
+         *     L'aléatoire est volontairement côté serveur (et non par shuffle front
+         *     sur une page list) pour rester cohérent même si le creator a 500
+         *     playlists — pas la peine de fetch toute la liste pour en garder 15.
+         */
+        get: operations["creators_row_playlists_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/franchises/": {
         parameters: {
             query?: never;
@@ -1711,6 +1739,20 @@ export interface components {
             readonly updated_at: string;
         };
         /**
+         * @description Forme slim d'une playlist pour les rangs creator de la home.
+         *
+         *     Évite de sérialiser tout l'array `videos` (PlaylistSerializer standard)
+         *     quand on a besoin uniquement de la 1ère vidéo pour router le clic d'une
+         *     card vers le lecteur. La view qui consomme ce serializer doit prefetch
+         *     les vidéos triées via `Prefetch("videos", queryset=..., to_attr="ordered_videos")`.
+         */
+        PlaylistRow: {
+            readonly id: number;
+            name: string;
+            readonly game: components["schemas"]["Game"];
+            readonly first_video_youtube_id: string | null;
+        };
+        /**
          * @description Forme compacte de l'organisme (PEGI, ESRB...) imbriquée dans
          *     AgeRating / ContentDescriptor. Le frontend lit `r.organization.code`
          *     pour les badges courts et `.name` pour les tooltips.
@@ -2343,6 +2385,8 @@ export interface operations {
     creators_list: {
         parameters: {
             query?: {
+                /** @description Filtre les creators ayant au moins N playlists visibles. Utilisé par les rangs creator de la home (seuil 15). */
+                min_playlists?: number;
                 /** @description Quel champ utiliser pour classer les résultats. */
                 ordering?: string;
                 /** @description Un numéro de page de l'ensemble des résultats. */
@@ -2409,6 +2453,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Game"][];
+                };
+            };
+        };
+    };
+    creators_row_playlists_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre max de playlists renvoyées (default 15, max 25). */
+                limit?: number;
+                /** @description Quel champ utiliser pour classer les résultats. */
+                ordering?: string;
+                /** @description Un terme de recherche. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistRow"][];
                 };
             };
         };

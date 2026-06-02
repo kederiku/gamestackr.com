@@ -1,9 +1,10 @@
 from catalogs.models import Game
 from catalogs.serializers import GameListSerializer
-from django.db.models import Count, IntegerField, OuterRef, Q, QuerySet, Subquery, Sum
+from django.db.models import Count, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
@@ -12,9 +13,30 @@ from rest_framework.response import Response
 
 from .filters import PlaylistFilter
 from .models import Creator, Playlist, Video
-from .serializers import CreatorSerializer, PlaylistSerializer, VideoSerializer
+from .serializers import (
+    CreatorSerializer,
+    PlaylistRowSerializer,
+    PlaylistSerializer,
+    VideoSerializer,
+)
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="min_playlists",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "Filtre les creators ayant au moins N playlists visibles. "
+                    "Utilisé par les rangs creator de la home (seuil 15)."
+                ),
+                required=False,
+            ),
+        ],
+    ),
+)
 class CreatorViewSet(
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
@@ -37,6 +59,29 @@ class CreatorViewSet(
         # gonflerait les compteurs (chaque playlist x chaque video).
         # Les playlists invisibles (is_visible=False) sont filtrées partout
         # pour cohérence avec PlaylistViewSet.
+        if self.action == "list":
+            # On annote `playlists_count` (visible only) pour permettre le
+            # filtre `?min_playlists=<n>` consommé par les rangs creator de
+            # la home. Subquery pour éviter le produit cartésien si plus tard
+            # on annote d'autres stats sur la list.
+            playlists_count_sq = (
+                Playlist.objects.filter(creator_id=OuterRef("pk"), is_visible=True)
+                .values("creator_id")
+                .annotate(c=Count("id"))
+                .values("c")
+            )
+            qs = Creator.objects.annotate(
+                playlists_count=Subquery(playlists_count_sq, output_field=IntegerField()),
+            )
+            min_playlists = self.request.query_params.get("min_playlists")
+            if min_playlists is not None:
+                try:
+                    threshold = int(min_playlists)
+                except ValueError:
+                    threshold = 0
+                qs = qs.filter(playlists_count__gte=threshold)
+            return qs
+
         if self.action != "retrieve":
             return Creator.objects.all()
 
@@ -106,6 +151,54 @@ class CreatorViewSet(
             .prefetch_related("assets")
         )
         serializer = GameListSerializer(games_qs, many=True, context={"request": request})
+        return Response(serializer.data)
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="limit",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                description="Nombre max de playlists renvoyées (default 15, max 25).",
+                required=False,
+            ),
+        ],
+        responses={200: PlaylistRowSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="row-playlists", pagination_class=None)
+    def row_playlists(self, request, slug: str | None = None) -> Response:
+        """Échantillon aléatoire de playlists d'un créateur pour les rangs home.
+
+        Renvoie un tirage random (ORDER BY RAND() en MariaDB) limité à `limit`
+        playlists visibles ayant au moins 1 vidéo. Forme slim (cf.
+        PlaylistRowSerializer) : juste de quoi rendre une card jeu cliquable
+        vers la 1ʳᵉ vidéo (`/playlists/:id/videos/:youtubeId`).
+
+        L'aléatoire est volontairement côté serveur (et non par shuffle front
+        sur une page list) pour rester cohérent même si le creator a 500
+        playlists — pas la peine de fetch toute la liste pour en garder 15.
+        """
+        creator = get_object_or_404(Creator.objects.only("id"), slug=slug)
+        try:
+            limit = int(request.query_params.get("limit", 15))
+        except ValueError:
+            limit = 15
+        limit = max(1, min(limit, 25))
+
+        ordered_videos_qs = Video.objects.order_by("order", "id")
+        playlists_qs = (
+            Playlist.objects.filter(creator_id=creator.id, is_visible=True)
+            .annotate(_video_count=Count("videos"))
+            .filter(_video_count__gt=0)
+            .select_related("game")
+            .prefetch_related(
+                "game__assets",
+                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
+            )
+            .order_by("?")[:limit]
+        )
+
+        serializer = PlaylistRowSerializer(playlists_qs, many=True, context={"request": request})
         return Response(serializer.data)
 
 

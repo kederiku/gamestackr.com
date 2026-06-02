@@ -31,6 +31,7 @@ import type {
   Platform,
   PlatformDetail,
   Playlist,
+  PlaylistRow,
   Tag,
   TagDetail,
   WatchSession,
@@ -485,6 +486,36 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     });
   }
 
+  /** Liste paginée des creators avec ≥ `minPlaylists` playlists visibles —
+   *  alimente les rangs creator de la home (seuil 15). Filtré et annoté
+   *  côté serveur via `?min_playlists=N`. `fetchAllPages` car la home en
+   *  pioche un sous-ensemble (shuffle) et a besoin de l'index complet. */
+  function useEligibleCreators(minPlaylists: number) {
+    return useQuery({
+      queryKey: ["creators", "eligible", minPlaylists],
+      queryFn: () =>
+        fetchAllPages<Creator>(
+          fetcher,
+          `/v1/creators/?min_playlists=${minPlaylists}&ordering=name`,
+        ),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
+  /** Échantillon random de playlists pour le rang creator de la home —
+   *  forme slim avec `first_video_youtube_id` pour router la card vers
+   *  `/playlists/:id/videos/:youtubeId`. Le tirage est côté serveur
+   *  (`ORDER BY RAND()`) pour ne pas fetch toute la liste. */
+  function useCreatorRowPlaylists(slug: string | undefined) {
+    return useQuery({
+      queryKey: ["creators", "row-playlists", slug],
+      queryFn: () =>
+        fetcher<PlaylistRow[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/row-playlists/`),
+      enabled: Boolean(slug),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function usePlaylist(id: number | undefined) {
     return useQuery({
       queryKey: ["playlists", "detail", id],
@@ -785,6 +816,8 @@ export function createApiHooks({ fetcher, auth }: CreateApiHooksOptions) {
     usePlaylistsByCreatorInfinite,
     useCreatorGames,
     useCreator,
+    useEligibleCreators,
+    useCreatorRowPlaylists,
     usePlaylist,
     useGamesInfinite,
     useHomeRowQuery,
