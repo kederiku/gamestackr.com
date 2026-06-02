@@ -115,10 +115,20 @@ export function Carousel({
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const last = viewableItems[viewableItems.length - 1];
     if (!last) return;
-    const lastVisible = last.index ?? 0;
-    const upcoming = gamesRef.current.slice(lastVisible + 1, lastVisible + 1 + PREFETCH_AHEAD);
+    const games = gamesRef.current;
+    const realLen = games.length;
+    if (realLen === 0) return;
+    const looping = isLoopingRef.current;
+    // `last.index` indexe renderedItems (3× games en mode loop). On le ramène à
+    // l'index réel via modulo.
+    const lastVisible = looping ? (last.index ?? 0) % realLen : (last.index ?? 0);
     const urls: string[] = [];
-    for (const game of upcoming) {
+    for (let i = 1; i <= PREFETCH_AHEAD; i++) {
+      const next = lastVisible + i;
+      // En loop on wrappe (frontière du bloc) ; en pagination on s'arrête au bord.
+      if (!looping && next >= realLen) break;
+      const game = games[next % realLen];
+      if (!game) continue;
       const asset = pickLibraryAsset(game.assets);
       if (!asset) continue;
       const url = pickAssetSource(asset, CARD_WIDTH);

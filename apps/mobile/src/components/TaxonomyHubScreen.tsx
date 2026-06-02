@@ -1,6 +1,6 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
 import { PackageX } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
 import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { EmptyState } from "@/components/EmptyState";
@@ -74,6 +74,22 @@ export function TaxonomyHubScreen({
     scrollY.value = event.contentOffset.y;
   });
 
+  // Mémoïsés : une fonction inline serait recréée à chaque render et casserait
+  // l'optimisation de la FlatList. renderItem dépend de cardWidth (recalculé sur
+  // changement de largeur d'écran).
+  const keyExtractor = useCallback((item: Game) => String(item.id), []);
+  const renderItem = useCallback(
+    ({ item }: { item: Game }) => (
+      <GameCardGrid
+        slug={requireSlug(item)}
+        name={item.name}
+        assets={item.assets}
+        width={cardWidth}
+      />
+    ),
+    [cardWidth],
+  );
+
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
@@ -139,16 +155,9 @@ export function TaxonomyHubScreen({
       ) : (
         <Animated.FlatList
           data={games}
-          keyExtractor={(item) => String(item.id)}
+          keyExtractor={keyExtractor}
           numColumns={2}
-          renderItem={({ item }) => (
-            <GameCardGrid
-              slug={requireSlug(item)}
-              name={item.name}
-              assets={item.assets}
-              width={cardWidth}
-            />
-          )}
+          renderItem={renderItem}
           ListHeaderComponent={Hero}
           columnWrapperStyle={{
             gap: GRID_GAP,

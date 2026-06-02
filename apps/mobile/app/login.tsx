@@ -14,7 +14,7 @@ import { useColors } from "@/lib/useThemeSync";
  *  n'accepte qu'un chemin interne commençant par "/" sans "//" — sinon repli
  *  sur la home, pour éviter toute redirection vers une destination externe. */
 function safeNext(raw: string | undefined): Href {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (!raw?.startsWith("/") || raw.startsWith("//")) {
     return "/(app)/(tabs)" as Href;
   }
   return raw as Href;
