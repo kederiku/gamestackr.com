@@ -122,6 +122,13 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
         # logique de stats annotées pour le détail.
         if self.action in ("retrieve", "list") and self.games_relation:
             qs = qs.annotate(games_count=Count(self.games_relation, distinct=True))
+            # L'annotation `Count` introduit un GROUP BY : Django considère alors
+            # que le default ordering Meta ne s'applique plus (`queryset.ordered`
+            # devient False), d'où l'UnorderedObjectListWarning de la pagination
+            # DRF et un ordre de page non déterministe. On ré-applique l'ordering
+            # du modèle explicitement.
+            if qs.model._meta.ordering:
+                qs = qs.order_by(*qs.model._meta.ordering)
         return qs
 
 
@@ -397,8 +404,13 @@ class CompanyViewSet(_TaxonomyViewSet):
         # ajoute juste 1 JOIN, et l'annotation games_count est en sous-query).
         qs = Company.objects.all()
         if self.action == "list":
-            qs = qs.select_related("country").annotate(
-                games_count=Count("games__game", distinct=True)
+            # `.order_by("name")` explicite : l'annotation Count → GROUP BY fait
+            # perdre le default ordering Meta du point de vue de la pagination DRF
+            # (cf. _TaxonomyViewSet.get_queryset). Ordre déterministe garanti.
+            qs = (
+                qs.select_related("country")
+                .annotate(games_count=Count("games__game", distinct=True))
+                .order_by("name")
             )
         if self.action == "retrieve":
             # 1 jointure unique (`games` via GameCompany) → annotation directe
