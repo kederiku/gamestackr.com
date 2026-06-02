@@ -188,6 +188,10 @@ jobs:
       DJANGO_SECRET_KEY: ci-test-only-not-secret
       DATABASE_URL: "mysql://core:core@127.0.0.1:3306/core"
       API_URL: "http://127.0.0.1:8000/v1/schema/"
+      # core.settings.test force DEBUG=False ; runserver exige donc des
+      # ALLOWED_HOSTS explicites (pytest n'en a pas besoin, il utilise le
+      # test client). On les fournit pour ce job qui démarre un vrai serveur.
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
     steps:
       - uses: actions/checkout@v4
 
@@ -227,7 +231,8 @@ jobs:
       - name: Regenerate api-types and fail on drift
         run: |
           # Démarre Django en arrière-plan puis attend que /v1/schema/ réponde.
-          (cd apps/api && uv run python manage.py runserver 0.0.0.0:8000 &)
+          # --noreload : pas d'autoreloader (process de fond propre en CI).
+          (cd apps/api && uv run python manage.py runserver 0.0.0.0:8000 --noreload &)
           for _ in $(seq 1 30); do
             curl -fsS "$API_URL" >/dev/null 2>&1 && break
             sleep 2
