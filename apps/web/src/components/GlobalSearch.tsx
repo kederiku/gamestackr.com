@@ -33,7 +33,7 @@ import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { useRecentSearches } from "@/lib/useRecentSearches";
 import { GlobalSearchEmptyState } from "./search/GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./search/GlobalSearchResults";
-import { GlobalSearchNoResults, KbdHint } from "./search/internals";
+import { GlobalSearchError, GlobalSearchNoResults, KbdHint } from "./search/internals";
 import { useGlobalSearchData } from "./search/useGlobalSearchData";
 
 interface GlobalSearchProps {
@@ -142,10 +142,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   }, []);
 
   // Data : useQueries x4 + results + flatItems — extrait dans le hook.
-  const { results, flatItems, isFetching, hasAnyResult, firstQueryHasData } = useGlobalSearchData(
-    debouncedQuery,
-    isSearching,
-  );
+  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData } =
+    useGlobalSearchData(debouncedQuery, isSearching);
 
   // Reset highlight quand les résultats changent.
   useEffect(() => {
@@ -278,6 +276,9 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   }, []);
 
   const showEmptyState = !isSearching;
+  // Erreur réseau / 5xx sur au moins un endpoint : on l'affiche tant qu'aucun
+  // résultat n'a pu être récupéré (sinon on laisse voir le partiel chargé).
+  const showError = isSearching && !isFetching && isError && !hasAnyResult;
   const showNoResults = isSearching && !isFetching && !hasAnyResult && firstQueryHasData;
 
   // Portal vers document.body : le `<header>` du site applique
@@ -393,6 +394,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               onRemoveRecent={removeRecent}
               onNavigateGame={(slug) => navigateTo("game", slug)}
             />
+          ) : showError ? (
+            <GlobalSearchError />
           ) : showNoResults ? (
             <GlobalSearchNoResults query={debouncedQuery} />
           ) : (

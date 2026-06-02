@@ -26,7 +26,11 @@ import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
 export default function FranchiseHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: franchise, isLoading: isFranchiseLoading, isError } = useFranchise(slug);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByFranchise(franchise?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+  } = useGamesByFranchise(franchise?.id);
 
   return (
     <FranchiseHubPage
@@ -35,6 +39,7 @@ export default function FranchiseHubRoute() {
       games={gamesData?.results ?? []}
       isLoading={isFranchiseLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
     />
   );
 }

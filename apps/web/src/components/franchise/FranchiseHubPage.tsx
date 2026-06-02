@@ -1,6 +1,6 @@
-import { type Game, requireSlug } from "@gamestackr/api-client";
+import { type Game, hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { PackageX } from "lucide-react";
+import { PackageX, ServerCrash } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
@@ -17,9 +17,12 @@ interface FranchiseHubPageProps {
   franchise: FranchiseDetail | undefined;
   /** Liste des jeux de la franchise. */
   games: Game[];
-  /** États du fetch parent. */
+  /** États du fetch parent (franchise). */
   isLoading: boolean;
   isError: boolean;
+  /** Erreur du fetch secondaire (jeux de la franchise) — affiche un état
+   *  d'erreur dans la section jeux au lieu d'un "aucun jeu" trompeur. */
+  gamesError?: boolean;
 }
 
 const SITE_URL = "https://gamestackr.com";
@@ -47,6 +50,7 @@ export function FranchiseHubPage({
   games,
   isLoading,
   isError,
+  gamesError = false,
 }: FranchiseHubPageProps) {
   const canonicalPath = `/franchises/${slug}`;
   const canonicalUrl = `${SITE_URL}${canonicalPath}`;
@@ -101,6 +105,10 @@ export function FranchiseHubPage({
   const yearsSpan =
     firstYear != null && lastYear != null && lastYear > firstYear ? lastYear - firstYear : null;
 
+  // Jeux exploitables (slug présent) — filtre défensif pour ne jamais throw au
+  // rendu du JSON-LD / de la grille si un slug manque (invariant backend).
+  const gamesWithSlug = games.filter(hasSlug);
+
   const collectionSchema = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
@@ -109,11 +117,11 @@ export function FranchiseHubPage({
     url: canonicalUrl,
     mainEntity: {
       "@type": "ItemList",
-      numberOfItems: games.length,
-      itemListElement: games.slice(0, 20).map((g, i) => ({
+      numberOfItems: gamesWithSlug.length,
+      itemListElement: gamesWithSlug.slice(0, 20).map((g, i) => ({
         "@type": "ListItem",
         position: i + 1,
-        url: `${SITE_URL}/games/${requireSlug(g)}`,
+        url: `${SITE_URL}/games/${g.slug}`,
         name: g.name,
       })),
     },
@@ -211,7 +219,15 @@ export function FranchiseHubPage({
           </h2>
         </header>
 
-        {games.length === 0 ? (
+        {gamesError ? (
+          // Le fetch des jeux a échoué (réseau / 5xx) — distinct du "aucun jeu
+          // rattaché" qui serait trompeur quand la requête a planté.
+          <EmptyState
+            icon={ServerCrash}
+            title="Erreur de chargement"
+            description="Impossible de récupérer les jeux pour l'instant. Réessaie dans un instant."
+          />
+        ) : gamesWithSlug.length === 0 ? (
           <EmptyState
             icon={PackageX}
             title="Aucun jeu pour le moment"
@@ -219,10 +235,10 @@ export function FranchiseHubPage({
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {games.map((g) => (
+            {gamesWithSlug.map((g) => (
               <GameCardGrid
                 key={g.id}
-                slug={requireSlug(g)}
+                slug={g.slug}
                 name={g.name}
                 assets={g.assets}
                 year={g.first_release_year}

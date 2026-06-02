@@ -10,7 +10,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { renderRoute } from "../../utils";
+import { mockApiError, renderRoute } from "../../utils";
 
 describe("GlobalSearch — interaction modal", () => {
   it("clic sur le trigger ouvre le modal centré", async () => {
@@ -41,6 +41,23 @@ describe("GlobalSearch — interaction modal", () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it("erreur sur les endpoints de recherche → message d'erreur dans le corps du modal", async () => {
+    // Tous les endpoints de recherche échouent → ni résultats ni no-results :
+    // sans feedback d'erreur, le corps du modal serait entièrement vide.
+    mockApiError("get", "/v1/games/", 500);
+    mockApiError("get", "/v1/companies/", 500);
+    mockApiError("get", "/v1/creators/", 500);
+    mockApiError("get", "/v1/franchises/", 500);
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+    await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
   });
 
   it("Escape ferme le modal", async () => {

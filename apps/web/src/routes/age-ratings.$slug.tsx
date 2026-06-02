@@ -24,7 +24,11 @@ import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 export default function AgeRatingHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByAgeRating(rating?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+  } = useGamesByAgeRating(rating?.id);
 
   // H1 = label complet (ex: "PEGI 18", "Mature 17+"), subtitle = organisme
   // + compteur ("PEGI · 52 jeux"). L'organisme préfixe le label dans certains
@@ -47,6 +51,7 @@ export default function AgeRatingHubRoute() {
       games={gamesData?.results ?? []}
       isLoading={isRatingLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
     />
   );
 }

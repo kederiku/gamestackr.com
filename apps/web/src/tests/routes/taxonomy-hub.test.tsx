@@ -13,7 +13,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import GenreHubRoute from "@/routes/genres.$slug";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { mockApiError, renderRoute } from "../utils";
 
 const fakeRpgGenre = {
   id: 1,
@@ -97,6 +97,22 @@ describe("Genre hub page", () => {
       "href",
       "/games/elden-ring",
     );
+  });
+
+  it("erreur sur le fetch des jeux → EmptyState d'erreur dans la section jeux (entité OK)", async () => {
+    // Le genre se charge mais les jeux échouent (500). On doit voir l'erreur
+    // de section, pas le "aucun jeu rattaché" trompeur — et l'entité (H1)
+    // reste affichée puisque seul le fetch secondaire a planté.
+    server.use(http.get("*/v1/genres/rpg/", () => HttpResponse.json(fakeRpgGenre)));
+    mockApiError("get", "/v1/games/", 500);
+
+    renderRoute([{ path: "/genres/:slug", Component: GenreHubRoute }], {
+      initialEntries: ["/genres/rpg"],
+    });
+
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("RPG"));
+    await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument());
+    expect(screen.queryByText(/aucun jeu pour le moment/i)).not.toBeInTheDocument();
   });
 
   it("affiche EmptyState quand le genre n'existe pas (404)", async () => {

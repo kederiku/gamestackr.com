@@ -26,7 +26,11 @@ import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 export default function PlatformHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByPlatform(platform?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+  } = useGamesByPlatform(platform?.id);
 
   // Subtitle riche : constructeur + année. Décrit la plateforme sans dépendre
   // d'une description manuelle (pas de champ `description` sur Platform).
@@ -49,6 +53,7 @@ export default function PlatformHubRoute() {
       games={gamesData?.results ?? []}
       isLoading={isPlatformLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
     />
   );
 }

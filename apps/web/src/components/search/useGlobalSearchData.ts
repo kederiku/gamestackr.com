@@ -17,6 +17,7 @@
  *   - `results: SearchResults` (4 arrays par catégorie)
  *   - `flatItems: {kind, slug}[]` (pour la nav clavier indexée)
  *   - `isFetching: boolean` (au moins un endpoint fetch en cours)
+ *   - `isError: boolean` (au moins un endpoint a échoué — réseau / 5xx)
  *   - `hasAnyResult: boolean` (au moins un item dans n'importe quelle section)
  * DEPS : `@tanstack/react-query` useQueries, `apiFetch`, types API.
  */
@@ -92,6 +93,9 @@ export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean
   });
 
   const isFetching = queries.some((q) => q.isFetching);
+  // Au moins un des 4 endpoints a échoué (réseau / 5xx). Permet au modal
+  // d'afficher un feedback d'erreur plutôt qu'un corps entièrement vide.
+  const isError = queries.some((q) => q.isError);
 
   const results: SearchResults = useMemo(
     () => ({
@@ -120,5 +124,5 @@ export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean
   // `!hasAnyResult` serait true en debut de fetch et flasherait le no-results).
   const firstQueryHasData = Boolean(queries[0]?.data);
 
-  return { results, flatItems, isFetching, hasAnyResult, firstQueryHasData };
+  return { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData };
 }
