@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.6.2...api-v0.7.0) (2026-06-02)
+
+
+### Features
+
+* mise en conformité RGPD (web + mobile + API) ([#35](https://github.com/kederiku/gamestackr.com/issues/35)) ([029f9b1](https://github.com/kederiku/gamestackr.com/commit/029f9b157a7c1f212454c03b501b6264ebdc8fe3))
+
 ## [0.6.2](https://github.com/kederiku/gamestackr.com/compare/api-v0.6.1...api-v0.6.2) (2026-06-02)
 
 
