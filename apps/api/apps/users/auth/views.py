@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from users.serializers import UserSerializer
 
 from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+from .throttling import LoginUsernameRateThrottle
 
 
 def _cookie_kwargs(max_age: int) -> dict:
@@ -37,7 +38,21 @@ class WebLoginView(APIView):
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
+    # Throttle `auth` par-IP (5/min) hérité des DEFAULT_THROTTLE_CLASSES via le
+    # scope. On y ajoute (cf. get_throttles) un throttle par-username pour
+    # borner le brute-force ciblé/distribué d'un compte précis. 429 si l'un OU
+    # l'autre déclenche.
     throttle_scope = "auth"
+
+    def get_throttles(self):
+        # Conserve les throttles par défaut (ScopedRateThrottle `auth`, etc. —
+        # vides en settings de test). On ajoute le throttle par-username
+        # uniquement si son rate est configuré, pour rester désactivable comme
+        # les autres en test (DEFAULT_THROTTLE_RATES vide).
+        throttles = super().get_throttles()
+        if LoginUsernameRateThrottle.scope in LoginUsernameRateThrottle.THROTTLE_RATES:
+            throttles.append(LoginUsernameRateThrottle())
+        return throttles
 
     def post(self, request):
         serializer = LoginInputSerializer(data=request.data)

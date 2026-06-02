@@ -352,6 +352,9 @@ REST_FRAMEWORK = {
         "anon": "60/min",
         "user": "200/min",
         "auth": "5/min",
+        # Login par username visé (toutes IP confondues) : borne le brute-force
+        # ciblé/distribué d'un compte précis, en complément du `auth` par-IP.
+        "login_username": "10/min",
         # Endpoints recherche (`/v1/games/?search=`) : `LIKE '%term%'` non
         # indexable, coût DB ~10x une list standard. Borne inférieure aux
         # taux user/anon pour limiter l'abuse (scraping, brute force).
