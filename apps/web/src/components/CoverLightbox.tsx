@@ -1,3 +1,4 @@
+import { COVER_TYPE_LABELS } from "@gamestackr/constants";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,13 +18,6 @@ interface CoverLightboxProps {
   open: boolean;
   onClose: () => void;
 }
-
-const TYPE_LABELS: Record<string, string> = {
-  COVER_FRONT: "Recto",
-  COVER_BACK: "Verso",
-  COVER_SLIPCASE: "Étui",
-  COVER_DISC: "Disque",
-};
 
 /**
  * Lightbox plein écran pour les covers d'une release — zoom + navigation.
@@ -151,7 +145,7 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
 
           {/* Cover label */}
           <div className="absolute top-4 left-4 z-10 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white backdrop-blur">
-            {TYPE_LABELS[cover.type] ?? cover.type} ({index + 1}/{covers.length})
+            {COVER_TYPE_LABELS[cover.type] ?? cover.type} ({index + 1}/{covers.length})
           </div>
 
           {/* Prev / Next */}
@@ -186,7 +180,7 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
           <motion.img
             key={cover.url}
             src={cover.url}
-            alt={cover.alt ?? TYPE_LABELS[cover.type] ?? "Jaquette"}
+            alt={cover.alt ?? COVER_TYPE_LABELS[cover.type] ?? "Jaquette"}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: zoomed ? 1.6 : 1 }}
             exit={{ opacity: 0, scale: 0.95 }}

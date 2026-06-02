@@ -1,3 +1,4 @@
+import { COVER_TYPE_LABELS } from "@gamestackr/constants";
 import { Image } from "expo-image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
@@ -24,13 +25,6 @@ interface CoverLightboxProps {
   open: boolean;
   onClose: () => void;
 }
-
-const TYPE_LABELS: Record<string, string> = {
-  COVER_FRONT: "Recto",
-  COVER_BACK: "Verso",
-  COVER_SLIPCASE: "Étui",
-  COVER_DISC: "Disque",
-};
 
 // Seuils swipe : distance (px) OU velocity (px/s) — l'un suffit. Threshold X
 // plus petit (80 / 500) car le geste horizontal est natif et attendu ;
@@ -184,7 +178,7 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
               {/* Cover label */}
               <View className="absolute top-12 left-4 z-10 rounded-full bg-white/10 px-3 py-1.5">
                 <Text className="text-sm text-white">
-                  {TYPE_LABELS[cover.type] ?? cover.type} ({index + 1}/{covers.length})
+                  {COVER_TYPE_LABELS[cover.type] ?? cover.type} ({index + 1}/{covers.length})
                 </Text>
               </View>
 

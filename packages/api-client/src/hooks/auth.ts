@@ -17,7 +17,11 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     return useQuery({
       queryKey: ["me"],
       queryFn: auth.fetchCurrentUser,
-      retry: false,
+      // Un 401 = « non connecté » : inutile de retry (l'état doit basculer
+      // immédiatement). Mais une erreur transitoire (500 / timeout réseau) ne
+      // doit PAS faire croire à une déconnexion → on retry jusqu'à 2 fois.
+      retry: (failureCount, error) =>
+        (error as { status?: number })?.status !== 401 && failureCount < 2,
       staleTime: STALE_TIMES.user,
       enabled,
     });
