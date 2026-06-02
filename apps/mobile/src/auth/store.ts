@@ -1,6 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { create } from "zustand";
-import { clearTokens, getAccessToken, setTokens } from "./storage";
+import { clearTokens, getRefreshToken, setTokens } from "./storage";
 
 type User = components["schemas"]["User"];
 
@@ -29,8 +29,12 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   sessionExpired: false,
   hydrate: async () => {
-    const token = await getAccessToken();
-    set({ status: token ? "authenticated" : "unauthenticated" });
+    // On se base sur le refresh token (longue durée, 7 j) et non sur l'access
+    // (15 min) : sa présence suffit à rétablir la session — apiFetch
+    // rafraîchira l'access au premier 401. Un access seul mais expiré ne doit
+    // pas être considéré comme "authenticated".
+    const refresh = await getRefreshToken();
+    set({ status: refresh ? "authenticated" : "unauthenticated" });
   },
   setSession: async (access, refresh, user) => {
     await setTokens(access, refresh);
