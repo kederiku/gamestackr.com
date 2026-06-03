@@ -11,7 +11,7 @@ from ..models import (
     CompanyNameHistory,
     GameCompany,
 )
-from ._common import CountryMiniSerializer, _absolute
+from ._common import AbsoluteFileURLField, CountryMiniSerializer
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -24,7 +24,7 @@ class CompanySerializer(serializers.ModelSerializer):
     (4 champs). Annotation `games_count` côté viewset (cf. `_TaxonomyViewSet
     .get_queryset`). Lecture seule — ce serializer ne sert que la list."""
 
-    logo_url = serializers.SerializerMethodField()
+    logo_url = AbsoluteFileURLField(source="logo")
     games_count = serializers.IntegerField(read_only=True)
     country = CountryMiniSerializer(read_only=True, allow_null=True)
 
@@ -41,10 +41,6 @@ class CompanySerializer(serializers.ModelSerializer):
             "games_count",
         )
 
-    def get_logo_url(self, obj: Company) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.logo.url) if obj.logo else None
-
 
 @extend_schema_serializer(component_name="CompanyMini")
 class CompanyMiniSerializer(serializers.ModelSerializer):
@@ -52,15 +48,11 @@ class CompanyMiniSerializer(serializers.ModelSerializer):
     parent, children, related_company dans events. Inclut logo_url + status
     pour rendre les cards parent/children riches au front."""
 
-    logo_url = serializers.SerializerMethodField()
+    logo_url = AbsoluteFileURLField(source="logo")
 
     class Meta:
         model = Company
         fields = ("id", "name", "slug", "status", "logo_url")
-
-    def get_logo_url(self, obj: Company) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.logo.url) if obj.logo else None
 
 
 @extend_schema_serializer(component_name="CompanyLogoHistory")
@@ -70,15 +62,11 @@ class CompanyLogoHistorySerializer(serializers.ModelSerializer):
     (`logo_history` array) ET dans CompanyEvent (`logo_history` nested)
     pour le rendu visuel dans la timeline."""
 
-    image_url = serializers.SerializerMethodField()
+    image_url = AbsoluteFileURLField(source="image")
 
     class Meta:
         model = CompanyLogoHistory
         fields = ("id", "image_url", "valid_from_year", "valid_to_year", "comment")
-
-    def get_image_url(self, obj: CompanyLogoHistory) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.image.url) if obj.image else None
 
 
 @extend_schema_serializer(component_name="CompanyEvent")
@@ -137,7 +125,7 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
     name_history = CompanyNameHistorySerializer(many=True, read_only=True)
     logo_history = CompanyLogoHistorySerializer(many=True, read_only=True)
     external_links = CompanyExternalLinkSerializer(many=True, read_only=True)
-    logo_url = serializers.SerializerMethodField()
+    logo_url = AbsoluteFileURLField(source="logo")
     games_count = serializers.IntegerField(read_only=True)
     developed_count = serializers.IntegerField(read_only=True)
     published_count = serializers.IntegerField(read_only=True)
@@ -165,10 +153,6 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
             "developed_count",
             "published_count",
         )
-
-    def get_logo_url(self, obj: Company) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.logo.url) if obj.logo else None
 
 
 class GameCompanyNestedSerializer(serializers.ModelSerializer):
