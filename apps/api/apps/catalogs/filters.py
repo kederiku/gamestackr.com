@@ -134,15 +134,21 @@ class GameFilter(django_filters.FilterSet):
     def filter_by_country(self, queryset, name, value):
         # Multi-valeurs OR : matche si une release du jeu cible un des pays demandés
         # OU est mondiale (les releases mondiales sortent partout).
+        # `.distinct()` : la double jointure releases→countries produit un row par
+        # release/pays matchant → un même jeu remonte plusieurs fois. Le viewset
+        # applique déjà distinct() dans filter_queryset, mais on le pose ici aussi
+        # pour les appels directs (commande, test) hors de ce chemin (idempotent).
         if not value:
             return queryset
         codes = [c.code for c in value]
         return queryset.filter(
             Q(releases__countries__code__in=codes) | Q(releases__is_worldwide=True)
-        )
+        ).distinct()
 
     def filter_by_macro_region(self, queryset, name, value):
         # Matche si une release a un pays dans la macro-région OU est mondiale.
+        # `.distinct()` : cf. filter_by_country — la jointure peut dédoubler un jeu
+        # ayant plusieurs releases/pays dans la macro-région.
         return queryset.filter(
             Q(releases__countries__macro_region=value) | Q(releases__is_worldwide=True)
-        )
+        ).distinct()

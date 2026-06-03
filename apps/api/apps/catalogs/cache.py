@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 from django.core.cache import cache
@@ -59,6 +61,70 @@ def _safe_cache_delete(key: str) -> None:
         cache.delete(key)
     except _CACHE_BACKEND_ERRORS as exc:
         logger.warning("cache.delete(%s) failed: %s", key, exc)
+
+
+def _safe_cache_add(key: str, value: Any, *, timeout: int) -> bool:
+    """`cache.add()` (set-if-absent, atomique côté Redis) résilient au backend.
+
+    Retourne True si la clé a été posée (on a gagné le verrou), False sinon
+    (clé déjà présente OU backend HS). En cas de panne Redis, retourner False
+    fait fallback chaque appelant sur un recompute direct : pas de stampede
+    évité mais comportement correct (jamais de valeur manquante)."""
+    try:
+        return bool(cache.add(key, value, timeout))
+    except _CACHE_BACKEND_ERRORS as exc:
+        logger.warning("cache.add(%s) failed: %s", key, exc)
+        return False
+
+
+# Paramètres du verrou anti-stampede (cf. cached_or_compute_with_lock).
+_STAMPEDE_LOCK_TTL = 30  # s — sécurité si le gagnant meurt avant de set la valeur
+_STAMPEDE_WAIT_TOTAL = 3.0  # s — budget max d'attente côté perdants du verrou
+_STAMPEDE_WAIT_STEP = 0.05  # s — granularité du polling cache
+
+
+def cached_or_compute_with_lock(
+    cache_key: str,
+    compute: Callable[[], Any],
+    *,
+    ttl: int,
+    lock_key: str | None = None,
+) -> Any:
+    """Lit `cache_key` ; sur miss, un seul appelant recompute (verrou Redis court).
+
+    Protège contre le cache stampede : après invalidation d'une valeur chère à
+    recalculer (sitemap 9 queries plein-table, year_range Min/Max), N requêtes
+    concurrentes recalculeraient toutes en même temps. Ici le gagnant du verrou
+    (`cache.add`, atomique) recompute et set la valeur ; les perdants attendent
+    brièvement puis relisent le cache.
+
+    Garantie de correction : si l'attente expire (gagnant lent / Redis HS), le
+    perdant recompute lui-même → jamais de valeur manquante, au pire un calcul
+    redondant ponctuel.
+    """
+    cached = _safe_cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    lock_key = lock_key or f"{cache_key}:lock"
+    if _safe_cache_add(lock_key, "1", timeout=_STAMPEDE_LOCK_TTL):
+        try:
+            value = compute()
+            _safe_cache_set(cache_key, value, timeout=ttl)
+            return value
+        finally:
+            _safe_cache_delete(lock_key)
+
+    # Perdant du verrou : on attend que le gagnant publie la valeur, en relisant
+    # le cache. Budget d'attente borné → on ne bloque jamais indéfiniment.
+    deadline = time.monotonic() + _STAMPEDE_WAIT_TOTAL
+    while time.monotonic() < deadline:
+        time.sleep(_STAMPEDE_WAIT_STEP)
+        cached = _safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+    # Timeout : le gagnant n'a pas (encore) publié → on recompute soi-même.
+    return compute()
 
 
 # Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :

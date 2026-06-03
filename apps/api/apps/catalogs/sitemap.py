@@ -27,8 +27,7 @@ from streaming.models import Creator
 from .cache import (
     SITEMAP_CACHE_KEY,
     SITEMAP_TTL,
-    _safe_cache_get,
-    _safe_cache_set,
+    cached_or_compute_with_lock,
 )
 
 
@@ -202,14 +201,14 @@ def sitemap_view(_request) -> HttpResponse:
     """GET /sitemap.xml — sitemap dynamique listant toutes les routes
     publiques crawlables.
 
-    Cache Redis 24h : le rendu fait 3 cursors plein-table (Game/Creator/Tag).
+    Cache Redis 24h : le rendu fait 9 cursors/aggregates plein-table. Après
+    invalidation par signal, un verrou Redis court évite que N requêtes
+    concurrentes rebuildent toutes en même temps (stampede) — un seul recompute,
+    les autres relisent le cache une fois publié.
     Invalidation par signal sur tout changement catalogs/streaming
     (cf. signals._invalidate_sitemap_on_catalog_change).
     """
-    body = _safe_cache_get(SITEMAP_CACHE_KEY)
-    if body is None:
-        body = _build_sitemap_xml()
-        _safe_cache_set(SITEMAP_CACHE_KEY, body, timeout=SITEMAP_TTL)
+    body = cached_or_compute_with_lock(SITEMAP_CACHE_KEY, _build_sitemap_xml, ttl=SITEMAP_TTL)
 
     response = HttpResponse(body, content_type="application/xml; charset=utf-8")
     # Cache 1h navigateur/CDN : le client peut servir sans round-trip pendant

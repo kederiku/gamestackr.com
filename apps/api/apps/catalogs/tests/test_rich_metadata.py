@@ -643,6 +643,38 @@ class TestGameFilters:
         slugs = {g["slug"] for g in response.json()["results"]}
         assert slugs == {"elden-ring"}
 
+    def test_filter_by_country_direct_call_is_distinct(
+        self, game_witcher_3, platform_ps5, platform_pc, country_pl
+    ):
+        # Appel direct du filtre (hors GameViewSet.filter_queryset qui ajoute
+        # déjà distinct) : un jeu avec 2 releases ciblant PL doit remonter UNE
+        # seule fois. Sans .distinct() dans filter_by_country, la double jointure
+        # releases→countries dédoublerait la ligne.
+        from catalogs.filters import GameFilter
+
+        for platform in (platform_ps5, platform_pc):
+            release = GameRelease.objects.create(game=game_witcher_3, platform=platform)
+            release.countries.add(country_pl)
+
+        f = GameFilter()
+        qs = f.filter_by_country(Game.objects.all(), "country", [country_pl])
+        assert list(qs.values_list("pk", flat=True)).count(game_witcher_3.pk) == 1
+
+    def test_filter_by_macro_region_direct_call_is_distinct(
+        self, game_witcher_3, platform_ps5, platform_pc, country_pl, country_de
+    ):
+        # Idem pour la macro-région : 2 releases sur 2 pays d'EUROPE → 1 ligne.
+        from catalogs.filters import GameFilter
+
+        r1 = GameRelease.objects.create(game=game_witcher_3, platform=platform_ps5)
+        r1.countries.add(country_pl)
+        r2 = GameRelease.objects.create(game=game_witcher_3, platform=platform_pc)
+        r2.countries.add(country_de)
+
+        f = GameFilter()
+        qs = f.filter_by_macro_region(Game.objects.all(), "macro_region", "EUROPE")
+        assert list(qs.values_list("pk", flat=True)).count(game_witcher_3.pk) == 1
+
 
 # ---------------------------------------------------------------------------
 # Endpoint /v1/games/year-range/ — bornes globales pour le slider browse
@@ -877,6 +909,47 @@ class TestRegionGroup:
         response = api_client.get("/v1/games/elden-ring/")
         body = response.json()["releases"][0]
         assert body["matching_group"] is None
+
+    def test_multiple_distinct_groups_resolved_in_one_region_group_query(
+        self,
+        api_client,
+        game_elden_ring,
+        platform_ps5,
+        platform_pc,
+        country_de,
+        country_at,
+        country_ch,
+    ):
+        """L11 : 2 releases matchant 2 RegionGroups DIFFÉRENTS (dach, benelux)
+        ne doivent générer qu'UNE seule query de fetch RegionGroup (préchargée
+        par get_serializer_context), pas une par group_pk."""
+        from catalogs.models import Country
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        dach = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        dach.countries.add(country_de, country_at, country_ch)
+        # Benelux (BE/NL/LU) — Country rows seedés par migration 0017.
+        benelux = GameRelease.objects.create(game=game_elden_ring, platform=platform_pc)
+        benelux.countries.add(*Country.objects.filter(code__in=["BE", "NL", "LU"]))
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = api_client.get("/v1/games/elden-ring/")
+        assert response.status_code == 200
+        groups = {r["matching_group"]["slug"] for r in response.json()["releases"]}
+        assert groups == {"dach", "benelux"}
+
+        # Une seule query qui SELECT la table regiongroup pour le fetch préchargé
+        # (le `get_region_groups_by_hash` lit aussi regiongroup mais via
+        # values_list pk/hash — on borne l'ensemble pour détecter un N+1).
+        region_group_fetches = [
+            q for q in ctx.captured_queries if "catalogs_regiongroup" in q["sql"].lower()
+        ]
+        assert len(region_group_fetches) <= 2, (
+            "N+1 sur RegionGroup au retrieve : "
+            f"{len(region_group_fetches)} queries regiongroup.\n"
+            + "\n".join(q["sql"][:120] for q in region_group_fetches)
+        )
 
 
 @pytest.mark.django_db
