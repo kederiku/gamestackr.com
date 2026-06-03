@@ -13,6 +13,7 @@ import logging
 import time
 from collections.abc import Callable
 from typing import Any, ClassVar
+from urllib.parse import parse_qsl, urlencode
 
 from django.core.cache import cache
 from django.db.models import Max
@@ -136,6 +137,29 @@ _NONE_SENTINEL = "__none__"
 # Préfixe commun aux clés de cache "ETag list" — exposé pour que les signals
 # d'invalidation puissent purger tout le bucket d'un coup.
 ETAG_LIST_KEY_PREFIX = "etag:list:"
+
+# Params de pagination à exclure de la clé de cache du `last_updated` d'une
+# liste : le MAX(updated_at) d'une collection est identique quelle que soit la
+# page demandée. Les garder dans la clé fragmentait le cache O(pages) par filtre
+# (une entrée par cursor/page) sans aucun gain. Couvre les 3 paginations utilisées
+# (cursor pour /v1/games/, page/page_size pour les taxonomies & watch sessions).
+_PAGINATION_QUERY_PARAMS = frozenset({"cursor", "page", "page_size"})
+
+
+def _filter_query_for_cache_key(query_string: str) -> str:
+    """Query string canonique pour la clé de cache `last_updated`, débarrassée
+    des params de PAGINATION (cf. `_PAGINATION_QUERY_PARAMS`) mais conservant
+    tous les params de FILTRE réels (genre, plateforme, search, year_min…).
+
+    Tri stable des paires pour que `?genre=1&platform=2` et `?platform=2&genre=1`
+    partagent la même entrée."""
+    pairs = sorted(
+        (k, v)
+        for k, v in parse_qsl(query_string, keep_blank_values=True)
+        if k not in _PAGINATION_QUERY_PARAMS
+    )
+    return urlencode(pairs)
+
 
 # Cache de la map {countries_hash: RegionGroup.pk} pour résoudre en O(1) le
 # `matching_group` d'une release sans charger toute la table à chaque
@@ -279,8 +303,12 @@ class ETagMixin:
         """Cache wrapper autour de `_compute_list_last_updated()`.
 
         Stocke le résultat dans Redis pendant `_LIST_LAST_UPDATED_TTL` (60s)
-        keyed sur la classe ViewSet + query string. Lis-cache → 1 query DB
-        par minute par variante de filtres au lieu d'1 par request.
+        keyed sur la classe ViewSet + query string DE FILTRE. La pagination
+        (cursor/page/page_size) est exclue de la clé : le MAX(updated_at) d'une
+        collection est identique quelle que soit la page → toutes les pages d'un
+        même filtre partagent une seule entrée (sinon fragmentation O(pages)).
+        Lis-cache → 1 query DB par minute par variante de filtres au lieu d'1
+        par request.
 
         Sous-classes : override `_compute_list_last_updated` (pas cette
         méthode) pour ajouter la logique métier d'agrégation cross-tables.
@@ -290,7 +318,7 @@ class ETagMixin:
             # Appel hors contexte HTTP (test direct du mixin) → pas de cache.
             return self._compute_list_last_updated(queryset)
 
-        query = request.META.get("QUERY_STRING", "")
+        query = _filter_query_for_cache_key(request.META.get("QUERY_STRING", ""))
         cache_key = f"{ETAG_LIST_KEY_PREFIX}{self.__class__.__name__}:{query}"
         cached = _safe_cache_get(cache_key)
         if cached is not None:
