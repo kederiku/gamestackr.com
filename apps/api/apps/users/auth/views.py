@@ -10,6 +10,7 @@ from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -48,7 +49,7 @@ class RegisterView(APIView):
     throttle_scope = "register"
 
     @extend_schema(request=RegisterSerializer, responses={201: UserSerializer})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -72,7 +73,7 @@ class VerifyEmailView(APIView):
     throttle_scope = "auth"
 
     @extend_schema(request=VerifyEmailSerializer, responses={200: None})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = VerifyEmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -107,7 +108,7 @@ class ResendVerificationView(APIView):
     throttle_scope = "register"
 
     @extend_schema(request=EmailInputSerializer, responses={200: None})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = EmailInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip()
@@ -168,7 +169,7 @@ class WebLoginView(APIView):
             401: OpenApiResponse(description="Identifiants invalides."),
         },
     )
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = LoginInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -214,7 +215,7 @@ class WebLogoutView(APIView):
     authentication_classes = ()
     throttle_scope = "auth"
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if refresh_token:
             # Token déjà invalide → on continue (objectif = effacer les cookies).
@@ -234,7 +235,7 @@ class WebRefreshView(APIView):
     authentication_classes = ()
     throttle_scope = "auth"
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if not refresh_token:
             return Response(
