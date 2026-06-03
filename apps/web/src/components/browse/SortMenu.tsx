@@ -6,7 +6,7 @@ import {
   Check,
   Clock,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Ordering } from "@/lib/useBrowseFilters";
 
@@ -59,25 +59,76 @@ const DEFAULT_OPTION = OPTIONS[0];
  */
 export function SortMenu({ ordering, onChange }: SortMenuProps) {
   const [open, setOpen] = useState(false);
+  // Index surligné pour la navigation clavier (WAI-ARIA Listbox). -1 = aucun.
+  const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
   const current = OPTIONS.find((o) => o.value === ordering) ?? DEFAULT_OPTION;
   const Icon = current.icon;
+
+  // À l'ouverture : surligne l'option active (ou la 1re) et donne le focus au
+  // listbox pour capter les flèches. Réinitialise à -1 à la fermeture.
+  useEffect(() => {
+    if (!open) {
+      setHighlightedIdx(-1);
+      return;
+    }
+    const activeIdx = OPTIONS.findIndex((o) => o.value === ordering);
+    setHighlightedIdx(activeIdx >= 0 ? activeIdx : 0);
+    listboxRef.current?.focus();
+  }, [open, ordering]);
 
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDocClick);
   }, [open]);
+
+  const select = (value: Ordering) => {
+    onChange(value);
+    setOpen(false);
+  };
+
+  // Navigation clavier WAI-ARIA Listbox : ↑↓ déplacent le highlight, Home/End
+  // sautent aux extrémités, Enter/Space sélectionnent, Escape ferme. Le focus
+  // clavier reste sur le conteneur listbox (les options sont tabIndex=-1) et
+  // l'option active est exposée via aria-activedescendant.
+  const onListboxKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlightedIdx((i) => Math.min(i + 1, OPTIONS.length - 1));
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlightedIdx((i) => Math.max(i - 1, 0));
+      return;
+    }
+    if (e.key === "Home") {
+      e.preventDefault();
+      setHighlightedIdx(0);
+      return;
+    }
+    if (e.key === "End") {
+      e.preventDefault();
+      setHighlightedIdx(OPTIONS.length - 1);
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const opt = OPTIONS[highlightedIdx];
+      if (opt) select(opt.value);
+    }
+  };
 
   return (
     <div ref={containerRef} className="relative">
@@ -92,26 +143,37 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
         {current.label}
       </button>
       {open ? (
+        // Pattern WAI-ARIA Listbox : le conteneur reçoit le focus clavier et
+        // gère ↑↓/Home/End ; les options sont tabIndex=-1, l'option active est
+        // exposée via aria-activedescendant.
         <div
+          ref={listboxRef}
           role="listbox"
           aria-label="Trier par"
-          className="absolute right-0 z-10 mt-1 min-w-[12rem] overflow-hidden rounded-md bg-bg-elevated/75 shadow-popover ring-1 ring-bg-divider backdrop-blur-xl"
+          tabIndex={-1}
+          aria-activedescendant={
+            highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
+          }
+          onKeyDown={onListboxKeyDown}
+          className="absolute right-0 z-10 mt-1 min-w-[12rem] overflow-hidden rounded-md bg-bg-elevated/75 shadow-popover outline-none ring-1 ring-bg-divider backdrop-blur-xl"
         >
-          {OPTIONS.map((opt) => {
+          {OPTIONS.map((opt, i) => {
             const OptIcon = opt.icon;
             const selected = opt.value === ordering;
+            const highlighted = i === highlightedIdx;
             return (
               <button
                 key={opt.value}
                 type="button"
                 role="option"
+                id={`${listboxId}-option-${i}`}
                 aria-selected={selected}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
+                tabIndex={-1}
+                onClick={() => select(opt.value)}
+                onMouseEnter={() => setHighlightedIdx(i)}
                 className={cn(
-                  "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-bg-chip",
+                  "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
+                  highlighted && "bg-bg-chip",
                   selected ? "text-text" : "text-text-muted",
                 )}
               >

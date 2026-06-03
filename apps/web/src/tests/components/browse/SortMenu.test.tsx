@@ -2,7 +2,7 @@
  * Tests SortMenu — dropdown trigger / open / select option / Escape (P1).
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SortMenu } from "@/components/browse/SortMenu";
@@ -50,5 +50,90 @@ describe("SortMenu — dropdown interaction (P1)", () => {
     await waitFor(() =>
       expect(screen.queryByRole("listbox", { name: /trier par/i })).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe("SortMenu — navigation clavier listbox (M5)", () => {
+  /** Récupère l'option pointée par aria-activedescendant du listbox. */
+  function activeOptionLabel(listbox: HTMLElement): string | null {
+    const id = listbox.getAttribute("aria-activedescendant");
+    if (!id) return null;
+    return document.getElementById(id)?.textContent ?? null;
+  }
+
+  it("ouvre avec l'option active surlignée (aria-activedescendant)", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<SortMenu ordering="name" onChange={vi.fn()} />));
+    await user.click(screen.getByRole("button", { name: /A → Z/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/A → Z/));
+  });
+
+  it("ArrowDown déplace le highlight vers l'option suivante", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/récents/i));
+    await user.keyboard("{ArrowDown}");
+    expect(activeOptionLabel(listbox)).toMatch(/A → Z/);
+  });
+
+  it("ArrowUp ne dépasse pas la première option", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/récents/i));
+    await user.keyboard("{ArrowUp}");
+    expect(activeOptionLabel(listbox)).toMatch(/récents/i);
+  });
+
+  it("End saute à la dernière option, Home revient à la première", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/récents/i));
+    await user.keyboard("{End}");
+    expect(activeOptionLabel(listbox)).toMatch(/année \(ancien\)/i);
+    await user.keyboard("{Home}");
+    expect(activeOptionLabel(listbox)).toMatch(/récents/i);
+  });
+
+  it("Enter sélectionne l'option surlignée et ferme", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={onChange} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/récents/i));
+    // Descend sur "A → Z" puis valide au clavier.
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onChange).toHaveBeenCalledWith("name");
+    await waitFor(() =>
+      expect(screen.queryByRole("listbox", { name: /trier par/i })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("Space sélectionne aussi l'option surlignée", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={onChange} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    await waitFor(() => expect(activeOptionLabel(listbox)).toMatch(/récents/i));
+    await user.keyboard("{ArrowDown}{ArrowDown}[Space]");
+    expect(onChange).toHaveBeenCalledWith("-name");
+  });
+
+  it("les options sont sorties du flux Tab (tabIndex=-1)", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
+    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const listbox = screen.getByRole("listbox", { name: /trier par/i });
+    for (const opt of within(listbox).getAllByRole("option")) {
+      expect(opt).toHaveAttribute("tabindex", "-1");
+    }
   });
 });
