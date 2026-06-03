@@ -199,7 +199,14 @@ export function useYouTubePlayer({
 
     const applySeek = (player: YTPlayer) => {
       const seekTarget = startSecondsRef.current;
-      if (!seekTarget || seekTarget <= 0) return;
+      if (!seekTarget || seekTarget <= 0) {
+        // Vidéo jamais vue (startSeconds 0/absent) : aucune reprise à faire.
+        // On considère le seek initial comme consommé pour qu'un upsert
+        // ultérieur (startSeconds 0 → N via le refetch) ne déclenche pas un
+        // seekTo(N) en arrière alors que l'utilisateur regarde déjà.
+        hasSeekedRef.current = true;
+        return;
+      }
       if (hasSeekedRef.current) return;
       try {
         player.seekTo(Math.floor(seekTarget), true);
