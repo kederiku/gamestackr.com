@@ -59,27 +59,40 @@ export function useHeroCarousel(all: GameList[], reduceMotion: boolean): HeroCar
     return () => window.clearInterval(id);
   }, [reduceMotion, isPaused, slides.length]);
 
-  // Preload des 2 prochaines slides : injecte des `<link rel="preload">` dans
-  // le `<head>` pour démarrer le téléchargement de leurs images HERO avant la
-  // transition. Évite le flash blanc au crossfade sur les connexions lentes.
-  useEffect(() => {
-    if (typeof document === "undefined" || slides.length <= 1) return;
-    const links: HTMLLinkElement[] = [];
+  // Clé stable des URLs des images HERO des 2 prochaines slides. Sérialisée
+  // en string pour fournir une dépendance d'effet STABLE : sans ça, l'effet
+  // de preload se re-déclenchait à chaque render (objet `slides`/`index`
+  // recalculé), retirant puis réinjectant les `<link>` inutilement.
+  const preloadKey = useMemo(() => {
+    if (slides.length <= 1) return "";
+    const hrefs: string[] = [];
     for (let offset = 1; offset <= Math.min(2, slides.length - 1); offset++) {
       const nextSlide = slides[(index + offset) % slides.length];
       const heroAsset = nextSlide?.assets?.find((a) => a.type === "HERO");
-      if (!heroAsset?.image) continue;
+      if (heroAsset?.image) hrefs.push(heroAsset.image);
+    }
+    return hrefs.join("|");
+  }, [slides, index]);
+
+  // Preload des 2 prochaines slides : injecte des `<link rel="preload">` dans
+  // le `<head>` pour démarrer le téléchargement de leurs images HERO avant la
+  // transition. Évite le flash blanc au crossfade sur les connexions lentes.
+  // Ne se re-déclenche que quand la liste d'URLs change réellement (`preloadKey`).
+  useEffect(() => {
+    if (typeof document === "undefined" || preloadKey === "") return;
+    const links: HTMLLinkElement[] = [];
+    for (const href of preloadKey.split("|")) {
       const link = document.createElement("link");
       link.rel = "preload";
       link.as = "image";
-      link.href = heroAsset.image;
+      link.href = href;
       document.head.appendChild(link);
       links.push(link);
     }
     return () => {
       for (const l of links) l.remove();
     };
-  }, [index, slides]);
+  }, [preloadKey]);
 
   return {
     slides,

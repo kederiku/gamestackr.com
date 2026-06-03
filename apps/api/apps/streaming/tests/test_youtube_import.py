@@ -272,6 +272,34 @@ def test_service_creates_videos_from_youtube(witcher_playlist, yt_key):
 
 @respx.mock
 @pytest.mark.django_db
+def test_service_total_fetched_counts_raw_youtube_items(witcher_playlist, yt_key):
+    """`total_fetched` reflète le brut renvoyé par YouTube (importables +
+    indisponibles), pas seulement les importables. Régression K6 : auparavant
+    `total_fetched = len(videos importables)`, ce qui sous-comptait les vidéos
+    privées/supprimées écartées."""
+    items = [
+        _make_item(video_id="pub_aaa", position=0, title="Public 1"),
+        _make_item(video_id="priv_bbb", position=1, title="Private video", privacy="private"),
+        _make_item(video_id="pub_ccc", position=2, title="Public 2"),
+        _make_item(video_id="del_ddd", position=3, title="Deleted video"),
+    ]
+    respx.get(PLAYLIST_ITEMS_URL).mock(
+        return_value=Response(200, json=_playlist_items_payload(items))
+    )
+    respx.get(VIDEOS_URL).mock(
+        return_value=Response(200, json=_videos_payload({"pub_aaa": "PT5M", "pub_ccc": "PT3M"}))
+    )
+
+    result = import_playlist_videos(witcher_playlist, "PL_test")
+
+    assert result.created == 2
+    assert result.skipped_unavailable == 2
+    # 2 importables + 2 indisponibles = 4 items bruts.
+    assert result.total_fetched == 4
+
+
+@respx.mock
+@pytest.mark.django_db
 def test_service_idempotent_skips_existing(witcher_playlist, yt_key):
     """Re-import : (playlist, youtube_id) déjà présent → skip + édition admin préservée."""
     # Modifier le titre admin de la 1ère vidéo existante avant le ré-import.

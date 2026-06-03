@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
+import { useFocusTrap } from "@/lib/useFocusTrap";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { FilterSidebar } from "./FilterSidebar";
 
 type FiltersHook = ReturnType<typeof useBrowseFilters>;
@@ -19,40 +20,42 @@ interface FilterSheetProps {
  *   (réutilise `<FilterSidebar>` à l'intérieur) — seul le chrome diffère.
  *   100% live : pas de bouton Appliquer / Réinitialiser, fermer = no-op.
  * STRUCTURE :
+ *   - Le contenu vit dans `<FilterSheetContent>`, monté/démonté avec `open` :
+ *     ce mount/unmount pilote les hooks a11y (focus-trap + scroll-lock).
  *   - Backdrop opaque (button aria-hidden, tabIndex=-1) → click ferme
  *   - Dialog 90vh slide-up depuis le bas, header avec bouton close
- *   - Escape ferme. Scroll lock du body pendant l'ouverture.
+ *   - Escape ferme + focus-trap + restauration du focus (via `useFocusTrap`)
  * DEPS :
  *   - Props : `filters` (ReturnType useBrowseFilters), `open`, `onClose`
  *   - Sous-composant : `FilterSidebar` (contenu identique au desktop)
+ *   - `useFocusTrap` + `useScrollLock` (lib)
  */
 export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
-  // Esc ferme. AddEventListener uniquement quand ouvert.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  if (!open) return null;
+  return <FilterSheetContent filters={filters} onClose={onClose} />;
+}
 
+interface FilterSheetContentProps {
+  filters: FiltersHook;
+  onClose: () => void;
+}
+
+/**
+ * Contenu du sheet — monté uniquement quand ouvert. Le montage active le
+ * focus-trap (focus initial sur le bouton fermer, piège Tab cyclique,
+ * restauration du focus au déclencheur à la fermeture — WCAG 2.1.2 / 2.4.3) et
+ * le verrou de scroll du body.
+ */
+function FilterSheetContent({ filters, onClose }: FilterSheetContentProps) {
   // Lock scroll du <body> pendant l'ouverture pour éviter le double-scroll
   // (utilisateur swipe le sheet, le body suit derrière).
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open]);
-
-  if (!open) return null;
+  useScrollLock();
+  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onClose });
 
   return (
     <div className="fixed inset-0 z-40 lg:hidden">
-      {/* Backdrop : click → close. Aria-hidden car ce n'est pas un contenu. */}
+      {/* Backdrop : click → close. Aria-hidden car ce n'est pas un contenu.
+       *  Hors du conteneur du dialog → jamais atteint par le focus-trap. */}
       <button
         type="button"
         aria-hidden="true"
@@ -62,6 +65,7 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
       />
       {/* Sheet body : 90% viewport height, slide-up depuis le bas. */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Filtres"

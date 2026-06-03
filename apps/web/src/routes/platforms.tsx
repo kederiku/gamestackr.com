@@ -1,4 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
+import { SITE_URL } from "@gamestackr/constants";
 import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -8,8 +9,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
-
-const SITE_URL = "https://gamestackr.com";
 
 interface ManufacturerGroup {
   /** Pseudo-id : pk Company quand connu, sentinel `0` pour les "sans constructeur" (ex: PC). */
@@ -177,7 +176,11 @@ function ManufacturerSection({ group }: { group: ManufacturerGroup }) {
             lien vers `/studios/<slug>` — cross-link entre la fiche
             constructeur et la liste de ses consoles (maillage SEO). */}
         {group.slug ? (
+          // L'id doit exister dans LES DEUX branches : `aria-labelledby` de la
+          // <section> le référence inconditionnellement. Sans id ici, les
+          // sections constructeur connu (Sony…) avaient un aria-labelledby cassé.
           <Link
+            id={`manufacturer-${group.id}`}
             to={`/studios/${group.slug}`}
             className="font-bold text-2xl text-text decoration-text-dim/40 underline-offset-4 hover:underline"
           >

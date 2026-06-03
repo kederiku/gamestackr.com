@@ -1,12 +1,14 @@
 import type { components } from "@gamestackr/api-types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  useClearAllWatchSessions,
   useDeleteWatchSession,
   useMe,
   useResetWatchSession,
   useUpsertWatchSession,
   useWatchSessionsContinue,
 } from "@/api/queries";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 type RemoteWatchSession = components["schemas"]["WatchSession"];
 
@@ -49,7 +51,7 @@ export interface ContinueWatchingEntry {
   serverId?: number;
 }
 
-const STORAGE_KEY = "gamestackr.continue-watching";
+const STORAGE_KEY = STORAGE_KEYS.continueWatching;
 const MAX_ENTRIES = 10;
 const TTL_MS = 14 * 24 * 60 * 60 * 1000;
 /** Seuil aligné avec le backend (`watch_history.models.COMPLETION_THRESHOLD`). */
@@ -282,6 +284,7 @@ function useRemoteContinueWatching(enabled: boolean): ContinueWatchingApi {
   const { mutate: upsertMutate } = useUpsertWatchSession();
   const { mutate: removeMutate } = useDeleteWatchSession();
   const { mutate: resetMutate } = useResetWatchSession();
+  const { mutate: clearAllMutate } = useClearAllWatchSessions();
 
   const items = useMemo<ContinueWatchingEntry[]>(() => {
     if (!data) return [];
@@ -341,10 +344,12 @@ function useRemoteContinueWatching(enabled: boolean): ContinueWatchingApi {
   );
 
   const apiClear = useCallback(() => {
-    items.forEach((it) => {
-      if (it.serverId) removeMutate(it.serverId);
-    });
-  }, [items, removeMutate]);
+    // Purge atomique via DELETE /clear/ (un seul appel) plutôt qu'un DELETE
+    // par item : `items` ne contient au plus que les ≤10 entrées dédoublonnées
+    // de `/continue/`, donc un remove item-par-item ne viderait que cette page
+    // et laisserait le reste de l'historique.
+    clearAllMutate();
+  }, [clearAllMutate]);
 
   return {
     items,

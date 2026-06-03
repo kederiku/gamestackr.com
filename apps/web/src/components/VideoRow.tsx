@@ -1,8 +1,8 @@
 import type { components } from "@gamestackr/api-types";
+import { formatDuration } from "@gamestackr/utils";
 import { CheckCircle2, ChevronRight, Play } from "lucide-react";
 import { memo } from "react";
 import { cn } from "@/lib/cn";
-import { formatDuration } from "@/lib/duration";
 
 type Video = components["schemas"]["Video"];
 

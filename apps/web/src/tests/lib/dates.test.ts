@@ -2,8 +2,8 @@
  * Tests lib/dates — formatRelative (ISO valide / undefined / invalide / past).
  */
 
+import { formatRelative } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { formatRelative } from "@/lib/dates";
 
 describe("lib/dates", () => {
   it("formatRelative — renvoie une chaîne pour une date ISO valide", () => {

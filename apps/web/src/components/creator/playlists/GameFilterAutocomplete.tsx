@@ -45,9 +45,17 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
 
   const showDropdown = focused && suggestions.length > 0;
 
-  useEffect(() => {
+  // Réinitialise le highlight quand la liste de suggestions change (l'identité
+  // de `suggestions` bouge dès que `query`/`games` change). Sans ça,
+  // highlightedIdx peut pointer un index qui a disparu après que la liste
+  // rétrécit → aria-activedescendant fantôme + Enter sélectionne le mauvais
+  // jeu. Pattern React "ajuster un state pendant le render" (comparer prev) —
+  // identique à GlobalSearch — plutôt qu'un effet (évite un render en plus).
+  const [prevSuggestions, setPrevSuggestions] = useState(suggestions);
+  if (suggestions !== prevSuggestions) {
+    setPrevSuggestions(suggestions);
     setHighlightedIdx(-1);
-  }, []);
+  }
 
   useEffect(() => {
     if (!focused) return;

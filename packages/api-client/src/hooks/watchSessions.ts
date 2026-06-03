@@ -64,27 +64,35 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
           body: JSON.stringify(input),
         }),
       onSuccess: (session) => {
-        // /continue/ : patch en place uniquement (nouvelle session visible au
-        // prochain refetch focus / staleTime).
+        // Détecte si la session existe déjà dans le cache by-playlist : un
+        // upsert sur une session connue = simple update de progression
+        // (patch optimiste OK) ; sinon c'est une création.
+        const byPlaylistKey = ["watch-sessions", "by-playlist", session.playlist_id] as const;
+        const existingByPlaylist = qc.getQueryData<PaginatedWatchSessions>(byPlaylistKey);
+        const isKnown = existingByPlaylist?.results.some((s) => s.id === session.id) ?? false;
+
+        // /continue/ : patch en place pour une session connue. Une nouvelle
+        // session n'y est jamais présente → on invalide pour la faire remonter.
         qc.setQueryData<WatchSession[]>(
           ["watch-sessions", "continue"],
           (old) => old?.map((s) => (s.id === session.id ? session : s)) ?? old,
         );
-        // /by-playlist/<id>/ : patch ou insert si nouvelle (sidebar lecteur).
-        qc.setQueryData<PaginatedWatchSessions>(
-          ["watch-sessions", "by-playlist", session.playlist_id],
-          (old) => {
-            if (!old) return old;
-            const exists = old.results.some((s) => s.id === session.id);
-            if (exists) {
-              return {
-                ...old,
-                results: old.results.map((s) => (s.id === session.id ? session : s)),
-              };
-            }
-            return { ...old, results: [session, ...old.results], count: old.count + 1 };
-          },
-        );
+
+        if (isKnown) {
+          // /by-playlist/<id>/ : update de progression en place (cas fréquent,
+          // tapé ~toutes les 15s) — pas de refetch.
+          qc.setQueryData<PaginatedWatchSessions>(byPlaylistKey, (old) =>
+            old
+              ? { ...old, results: old.results.map((s) => (s.id === session.id ? session : s)) }
+              : old,
+          );
+        } else {
+          // Session NOUVELLE : un insert optimiste corromprait `count` /
+          // dupliquerait sur une playlist paginée → on invalide pour resync
+          // exact depuis le serveur (continue + by-playlist).
+          qc.invalidateQueries({ queryKey: ["watch-sessions", "continue"] });
+          qc.invalidateQueries({ queryKey: byPlaylistKey });
+        }
       },
     });
   }
@@ -107,6 +115,10 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
               ? { ...old, results: old.results.map((s) => (s.id === session.id ? session : s)) }
               : old,
         );
+        // /history/ : un reset repasse la session à `completed: false`. Le cache
+        // infini de l'onglet « Terminées » (`history/true`) la contiendrait
+        // encore → on invalide l'historique pour le resync (les deux onglets).
+        qc.invalidateQueries({ queryKey: ["watch-sessions", "history"] });
       },
     });
   }

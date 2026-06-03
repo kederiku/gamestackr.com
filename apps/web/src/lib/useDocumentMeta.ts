@@ -52,6 +52,17 @@ function setLink(rel: string, href: string) {
   tag.setAttribute("href", href);
 }
 
+/** Retire un meta tag s'il existe (cleanup des balises route-spécifiques :
+ *  og:image, og:url, twitter:image — pas de valeur par défaut sensée). */
+function removeMeta(name: string, attr: "name" | "property" = "name") {
+  document.head.querySelector(`meta[${attr}="${name}"]`)?.remove();
+}
+
+/** Retire un link tag s'il existe (cleanup de la canonical route-spécifique). */
+function removeLink(rel: string) {
+  document.head.querySelector(`link[rel="${rel}"]`)?.remove();
+}
+
 function computeCanonical(custom: string | undefined): string {
   if (custom) return custom;
   if (typeof window === "undefined") return "";
@@ -118,6 +129,14 @@ export function useDocumentMeta({
       setMeta("og:title", DEFAULT_TITLE, "property");
       setMeta("og:description", DEFAULT_DESCRIPTION, "property");
       setMeta("og:type", "website", "property");
+      // og:url / og:image / twitter:image / canonical sont route-spécifiques :
+      // on les RETIRE au démontage pour ne pas leaker l'URL ou l'image d'une
+      // fiche vers la route suivante (qui pourrait ne pas en définir).
+      removeMeta("og:url", "property");
+      removeMeta("og:image", "property");
+      removeMeta("twitter:image");
+      removeLink("canonical");
+      setMeta("twitter:card", "summary");
     };
   }, [title, description, ogImage, ogType, canonicalUrl]);
 }

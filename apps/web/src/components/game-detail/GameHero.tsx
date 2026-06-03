@@ -1,10 +1,10 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { CATEGORY_EYEBROW_LABELS_FR, gameParentLabel, getOriginalName } from "@gamestackr/utils";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { type AlternativeName, getOriginalName } from "@/lib/alternative-names";
 import { cn } from "@/lib/cn";
 import { HERO_HEIGHT } from "@/lib/dimensions";
 import { GameImage } from "../GameImage";
@@ -38,7 +38,8 @@ interface GameHeroProps {
  *       - Description avec toggle voir plus
  * DEPS :
  *   - Props : `game` (GameDetail)
- *   - `HERO_HEIGHT` (lib/dimensions), `getOriginalName` (lib/alternative-names)
+ *   - `HERO_HEIGHT` (lib/dimensions), `getOriginalName` +
+ *     `CATEGORY_EYEBROW_LABELS_FR` (@gamestackr/utils)
  *   - `GameImage`, `HeroPrimaryCTA` (composants frères)
  *   - framer-motion : `useScroll`, `useTransform`, `useReducedMotion`
  */
@@ -83,16 +84,10 @@ export function GameHero({ game }: GameHeroProps) {
   // Eyebrow line — choix éditorial selon contexte :
   // - Franchise présente → "Franchise · {Nom}"
   // - Sinon catégorie → "Jeu vidéo" / "Extension" / "Remake" / "Compilation"
-  const categoryLabel: Record<string, string> = {
-    MAIN_GAME: "Jeu vidéo",
-    DLC: "DLC",
-    EXPANSION: "Extension",
-    REMAKE: "Remake",
-    COLLECTION: "Compilation",
-  };
+  //   (libellés partagés via `CATEGORY_EYEBROW_LABELS_FR`).
   const eyebrowLabel = primaryFranchise
     ? `Franchise · ${primaryFranchise.name}`
-    : (categoryLabel[game.category ?? "MAIN_GAME"] ?? "Jeu vidéo");
+    : (CATEGORY_EYEBROW_LABELS_FR[game.category ?? "MAIN_GAME"] ?? "Jeu vidéo");
 
   // Age rating : 1er rating attaché, format compact "{org} {code}" (ex
   // "PEGI 18") — aligné sur le pattern home/cards. Affiché en accent-to
@@ -102,19 +97,9 @@ export function GameHero({ game }: GameHeroProps) {
     ? `${firstRating.organization.code} ${firstRating.code}`
     : null;
 
-  // `alternative_names` est exposé par GameDetailSerializer mais pas encore
-  // typé dans api-types (régénérer via `make gen-types` après le déploiement
-  // backend). On caste vers le type local en attendant.
-  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
-    .alternative_names;
-  const originalName = getOriginalName(alternativeNames, game.name);
+  const originalName = getOriginalName(game.alternative_names, game.name);
 
-  const parentLabel =
-    game.category === "DLC" || game.category === "EXPANSION"
-      ? `DLC de ${game.parent_game?.name ?? ""}`
-      : game.category === "REMAKE"
-        ? `Remake de ${game.parent_game?.name ?? ""}`
-        : null;
+  const parentLabel = gameParentLabel(game.category, game.parent_game?.name);
 
   const totalHours =
     (game.total_playlists_duration_seconds ?? 0) >= 3600

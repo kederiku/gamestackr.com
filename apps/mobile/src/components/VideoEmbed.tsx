@@ -25,6 +25,15 @@ export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
   const colors = useColors();
   const [hasError, setHasError] = useState(false);
 
+  // Reset on prop change : quand on passe à une autre vidéo (router.replace avec
+  // un nouveau youtubeId sans démontage du composant), on réinitialise l'état
+  // d'erreur pour retenter la lecture au lieu d'afficher directement le fallback.
+  const [lastYoutubeId, setLastYoutubeId] = useState(youtubeId);
+  if (youtubeId !== lastYoutubeId) {
+    setLastYoutubeId(youtubeId);
+    setHasError(false);
+  }
+
   if (hasError) {
     return (
       <View

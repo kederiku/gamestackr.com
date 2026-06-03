@@ -10,6 +10,7 @@ maintenir la contrainte unique_together(game, platform, edition, countries_hash)
 en réponse aux modifications de la M2M `countries` ou du flag `is_worldwide`.
 """
 
+from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 
@@ -58,12 +59,28 @@ def _gamerelease_pre_save_hash(sender, instance: GameRelease, **kwargs) -> None:
 
 @receiver(m2m_changed, sender=GameRelease.countries.through)
 def _gamerelease_m2m_hash(sender, instance: GameRelease, action: str, **kwargs) -> None:
-    """Met à jour countries_hash après modification de la M2M `countries`."""
+    """Met à jour countries_hash après modification de la M2M `countries`.
+
+    Sérialise les m2m_changed concurrents via select_for_update() sur la
+    GameRelease : sous REPEATABLE READ, deux add() simultanés calculeraient
+    chacun un hash sur un snapshot partiel des countries et le dernier commit
+    écraserait l'autre → countries_hash corrompu. Le verrou de ligne force les
+    handlers à s'exécuter l'un après l'autre ; le second relit alors les
+    countries committées par le premier (lecture verrouillante = dernière
+    version) et calcule le hash complet.
+    """
     if action not in ("post_add", "post_remove", "post_clear"):
         return
-    new_hash = instance.compute_countries_hash()
-    # update direct pour éviter une re-entrée save() qui déclencherait pre_save.
-    GameRelease.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
+    if not instance.pk:
+        return
+    with transaction.atomic():
+        # Verrou de ligne : bloque jusqu'à ce qu'un handler concurrent sur la
+        # même release ait committé. La lecture FOR UPDATE voit la dernière
+        # version committée → le recalcul ci-dessous part d'un état à jour.
+        locked = GameRelease.objects.select_for_update().get(pk=instance.pk)
+        new_hash = locked.compute_countries_hash()
+        # update direct pour éviter une re-entrée save() qui déclencherait pre_save.
+        GameRelease.objects.filter(pk=instance.pk).update(countries_hash=new_hash)
     instance.countries_hash = new_hash
 
 

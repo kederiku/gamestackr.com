@@ -1,29 +1,20 @@
+import type { components } from "@gamestackr/api-types";
+
 /**
- * Helpers pour exploiter `Game.alternative_names` (noms originaux, traductions
- * localisées, romanisations, alias communautaires, anciens titres, autres
- * variantes). Mirror du fichier `apps/web/src/lib/alternative-names.ts` —
- * duplication assumée tant que les types ne sont pas dans un package partagé.
+ * Helpers pour exploiter `GameDetail.alternative_names` (noms originaux,
+ * traductions localisées, romanisations, alias communautaires, anciens titres,
+ * autres variantes).
  *
- * Le type local `AlternativeName` reflète le serializer DRF
- * `GameAlternativeNameSerializer` (cf. apps/api/apps/catalogs/serializers.py).
- * Une fois api-types régénéré via `make gen-types`, on peut importer
- * `components["schemas"]["GameAlternativeName"]` à la place.
+ * Les types proviennent directement de l'OpenAPI généré
+ * (`components["schemas"]["GameAlternativeName"]`) — plus de type local
+ * dupliqué ni de cast `as unknown` côté consommateurs.
  */
 
-export type AlternativeNameKind =
-  | "ORIGINAL"
-  | "LOCALIZED"
-  | "ROMANIZATION"
-  | "ALIAS"
-  | "HISTORICAL"
-  | "OTHER";
+/** Un nom alternatif tel qu'exposé par le serializer DRF. */
+export type AlternativeName = components["schemas"]["GameAlternativeName"];
 
-export interface AlternativeName {
-  name: string;
-  kind: AlternativeNameKind;
-  language: string;
-  comment: string;
-}
+/** Enum des catégories de noms alternatifs (aligné sur `Kind.choices` Django). */
+export type AlternativeNameKind = components["schemas"]["GameAlternativeNameKindEnum"];
 
 /** Libellés FR pour l'UI. Aligné sur Kind.choices côté Django. */
 export const KIND_LABELS: Record<AlternativeNameKind, string> = {
@@ -39,13 +30,13 @@ export const KIND_LABELS: Record<AlternativeNameKind, string> = {
  * Retourne le nom original du jeu s'il diffère du nom principal.
  *
  * Cas typique : Game.name = "Le Vaillant Petit Page" et alternative_names
- * contient un kind=ORIGINAL avec name="The Plucky Squire" → on affiche le
- * sub-title "aka The Plucky Squire" sous le H1. Si name = "Hades" et qu'aucun
+ * contient un kind=ORIGINAL avec name="The Plucky Squire" → on affiche le sub-
+ * title "aka The Plucky Squire" sous le H1. Si name = "Hades" et qu'aucun
  * ORIGINAL n'est défini (ou si l'ORIGINAL est égal à name), on renvoie null
  * → le composant masque le sous-titre.
  */
 export function getOriginalName(
-  alternativeNames: AlternativeName[] | undefined | null,
+  alternativeNames: readonly AlternativeName[] | undefined | null,
   currentName: string,
 ): AlternativeName | null {
   const original = alternativeNames?.find((alt) => alt.kind === "ORIGINAL");
@@ -55,14 +46,18 @@ export function getOriginalName(
 
 /**
  * Regroupe les noms alternatifs par catégorie sémantique pour la section
- * « Aussi connu sous » du tab détail mobile (mirror du helper web).
+ * « Aussi connu sous » de la page détail.
  *
- * - `aliases` (ALIAS) : acronymes courts → pills compactes inline
+ * - `aliases` (ALIAS) : acronymes/abréviations communautaires courts → render
+ *   en pills compactes inline (pattern « tag », gain de scroll vertical).
  * - `localizations` (ORIGINAL + LOCALIZED + ROMANIZATION) : titres dans
- *   d'autres langues → lignes pleines avec guillemets typographiques
- * - `historical` (HISTORICAL) : anciens titres → section dédiée
- * - `others` (OTHER) : autres noms alternatifs (édition spéciale renommée,
- *   sous-titre marketing régional, nom commercial vs nom de code, etc.)
+ *   d'autres langues → render en lignes pleines (long, contextuel) avec
+ *   guillemets typographiques pour les titres étrangers.
+ * - `historical` (HISTORICAL) : anciens titres → section dédiée pour bien
+ *   séparer la temporalité.
+ * - `others` (OTHER) : autres noms alternatifs.
+ *
+ * L'ordre interne préserve celui du serveur (Meta.ordering du modèle Django).
  */
 export interface GroupedAlternativeNames {
   aliases: AlternativeName[];
@@ -72,7 +67,7 @@ export interface GroupedAlternativeNames {
 }
 
 export function groupAlternativeNames(
-  alternativeNames: AlternativeName[] | undefined | null,
+  alternativeNames: readonly AlternativeName[] | undefined | null,
 ): GroupedAlternativeNames {
   const result: GroupedAlternativeNames = {
     aliases: [],
@@ -90,8 +85,8 @@ export function groupAlternativeNames(
   return result;
 }
 
-/** True si au moins une des 4 catégories est non vide. Permet de masquer
- * toute la section « Aussi connu sous » d'un coup. */
+/** True si au moins une des 4 catégories contient quelque chose. Permet de
+ * masquer toute la section « Aussi connu sous » d'un coup. */
 export function hasAnyAlternativeName(grouped: GroupedAlternativeNames): boolean {
   return (
     grouped.aliases.length > 0 ||

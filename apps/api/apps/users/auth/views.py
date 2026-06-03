@@ -7,9 +7,10 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core import signing
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -48,7 +49,7 @@ class RegisterView(APIView):
     throttle_scope = "register"
 
     @extend_schema(request=RegisterSerializer, responses={201: UserSerializer})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -72,7 +73,7 @@ class VerifyEmailView(APIView):
     throttle_scope = "auth"
 
     @extend_schema(request=VerifyEmailSerializer, responses={200: None})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = VerifyEmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -107,7 +108,7 @@ class ResendVerificationView(APIView):
     throttle_scope = "register"
 
     @extend_schema(request=EmailInputSerializer, responses={200: None})
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         serializer = EmailInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip()
@@ -161,7 +162,14 @@ class WebLoginView(APIView):
             throttles.append(LoginUsernameRateThrottle())
         return throttles
 
-    def post(self, request):
+    @extend_schema(
+        request=LoginInputSerializer,
+        responses={
+            200: inline_serializer(name="WebLoginResponse", fields={"user": UserSerializer()}),
+            401: OpenApiResponse(description="Identifiants invalides."),
+        },
+    )
+    def post(self, request: Request) -> Response:
         serializer = LoginInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -194,12 +202,20 @@ class WebLoginView(APIView):
 
 
 class WebLogoutView(APIView):
-    """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies."""
+    """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies.
 
-    permission_classes = (IsAuthenticated,)
+    AllowAny + pas d'authentification : l'objectif est d'EFFACER la session, pas
+    de prouver l'identité. Avec IsAuthenticated, un access expiré (15 min)
+    renvoyait 401 sur le logout → le refresh n'était jamais blacklisté ni les
+    cookies effacés (refresh encore exploitable 7 j, problème sur poste
+    partagé). On identifie la session via le seul cookie refresh.
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
     throttle_scope = "auth"
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if refresh_token:
             # Token déjà invalide → on continue (objectif = effacer les cookies).
@@ -219,7 +235,7 @@ class WebRefreshView(APIView):
     authentication_classes = ()
     throttle_scope = "auth"
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if not refresh_token:
             return Response(
@@ -254,6 +270,12 @@ class WebRefreshView(APIView):
             refresh.set_jti()
             refresh.set_exp()
             refresh.set_iat()
+            # outstand() : enregistre le refresh rotaté dans OutstandingToken
+            # (comme le fait TokenRefreshSerializer officiel). Sans ça, les
+            # refresh rotatés sont absents de la liste et MeView.delete (qui
+            # blackliste en itérant sur OutstandingToken) ne peut pas les
+            # révoquer → tokens orphelins exploitables après suppression.
+            refresh.outstand()
             response.set_cookie(
                 REFRESH_COOKIE_NAME,
                 str(refresh),

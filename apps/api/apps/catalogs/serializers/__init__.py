@@ -1,7 +1,8 @@
 """Serializers catalogs, organisés par domaine.
 
 Package éclaté depuis l'ancien `serializers.py` monolithique (~820 lignes) :
-- `_common`   : helpers partagés (`_absolute`, `_ImageAssetVariantsMixin`)
+- `_common`   : helpers partagés (`_absolute`, `AbsoluteFileURLField`,
+                `_ImageAssetVariantsMixin`)
 - `taxonomy`  : genres, franchises, tags, pays, plateformes, ratings, regions
 - `company`   : studios/éditeurs + imbrication Game+rôle
 - `game`      : assets, releases, list/detail, barcode
@@ -11,7 +12,12 @@ Ce `__init__` ré-exporte tous les noms publics : les imports historiques
 et le schéma OpenAPI (component_name) reste inchangé.
 """
 
-from ._common import CountryMiniSerializer, _absolute, _ImageAssetVariantsMixin
+from ._common import (
+    AbsoluteFileURLField,
+    CountryMiniSerializer,
+    _absolute,
+    _ImageAssetVariantsMixin,
+)
 from .company import (
     CompanyDetailSerializer,
     CompanyEventSerializer,
@@ -55,6 +61,7 @@ from .taxonomy import (
 )
 
 __all__ = [
+    "AbsoluteFileURLField",
     "AgeRatingDetailSerializer",
     "AgeRatingSerializer",
     "AssetSerializer",

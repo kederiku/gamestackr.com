@@ -1,10 +1,10 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { formatDurationLong } from "@gamestackr/utils";
 import { useRouter } from "expo-router";
 import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { formatDurationLong } from "@/lib/duration";
 import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 import { CreatorAvatar } from "./CreatorAvatar";

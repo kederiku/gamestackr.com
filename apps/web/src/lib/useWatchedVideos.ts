@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useMe, useWatchSessionsByPlaylist } from "@/api/queries";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useLocalContinueWatching } from "@/lib/useContinueWatching";
 
 /** État de visionnage par vidéo pour une playlist donnée. Source automatique
@@ -69,7 +70,7 @@ export function useWatchedVideos(playlistId: number | undefined): WatchedVideosS
     // unifié `useContinueWatching` qui partage le même storage event).
     if (typeof window === "undefined") return EMPTY;
     try {
-      const raw = window.localStorage.getItem("gamestackr.continue-watching");
+      const raw = window.localStorage.getItem(STORAGE_KEYS.continueWatching);
       if (!raw) return EMPTY;
       const parsed = JSON.parse(raw) as Array<{
         playlistId: number;

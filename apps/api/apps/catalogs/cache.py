@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
+from collections.abc import Callable
 from typing import Any, ClassVar
+from urllib.parse import parse_qsl, urlencode
 
 from django.core.cache import cache
 from django.db.models import Max
@@ -61,6 +64,70 @@ def _safe_cache_delete(key: str) -> None:
         logger.warning("cache.delete(%s) failed: %s", key, exc)
 
 
+def _safe_cache_add(key: str, value: Any, *, timeout: int) -> bool:
+    """`cache.add()` (set-if-absent, atomique côté Redis) résilient au backend.
+
+    Retourne True si la clé a été posée (on a gagné le verrou), False sinon
+    (clé déjà présente OU backend HS). En cas de panne Redis, retourner False
+    fait fallback chaque appelant sur un recompute direct : pas de stampede
+    évité mais comportement correct (jamais de valeur manquante)."""
+    try:
+        return bool(cache.add(key, value, timeout))
+    except _CACHE_BACKEND_ERRORS as exc:
+        logger.warning("cache.add(%s) failed: %s", key, exc)
+        return False
+
+
+# Paramètres du verrou anti-stampede (cf. cached_or_compute_with_lock).
+_STAMPEDE_LOCK_TTL = 30  # s — sécurité si le gagnant meurt avant de set la valeur
+_STAMPEDE_WAIT_TOTAL = 3.0  # s — budget max d'attente côté perdants du verrou
+_STAMPEDE_WAIT_STEP = 0.05  # s — granularité du polling cache
+
+
+def cached_or_compute_with_lock(
+    cache_key: str,
+    compute: Callable[[], Any],
+    *,
+    ttl: int,
+    lock_key: str | None = None,
+) -> Any:
+    """Lit `cache_key` ; sur miss, un seul appelant recompute (verrou Redis court).
+
+    Protège contre le cache stampede : après invalidation d'une valeur chère à
+    recalculer (sitemap 9 queries plein-table, year_range Min/Max), N requêtes
+    concurrentes recalculeraient toutes en même temps. Ici le gagnant du verrou
+    (`cache.add`, atomique) recompute et set la valeur ; les perdants attendent
+    brièvement puis relisent le cache.
+
+    Garantie de correction : si l'attente expire (gagnant lent / Redis HS), le
+    perdant recompute lui-même → jamais de valeur manquante, au pire un calcul
+    redondant ponctuel.
+    """
+    cached = _safe_cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    lock_key = lock_key or f"{cache_key}:lock"
+    if _safe_cache_add(lock_key, "1", timeout=_STAMPEDE_LOCK_TTL):
+        try:
+            value = compute()
+            _safe_cache_set(cache_key, value, timeout=ttl)
+            return value
+        finally:
+            _safe_cache_delete(lock_key)
+
+    # Perdant du verrou : on attend que le gagnant publie la valeur, en relisant
+    # le cache. Budget d'attente borné → on ne bloque jamais indéfiniment.
+    deadline = time.monotonic() + _STAMPEDE_WAIT_TOTAL
+    while time.monotonic() < deadline:
+        time.sleep(_STAMPEDE_WAIT_STEP)
+        cached = _safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+    # Timeout : le gagnant n'a pas (encore) publié → on recompute soi-même.
+    return compute()
+
+
 # Sentinel pour distinguer "cache hit avec valeur None" vs "cache miss" :
 # Django `cache.get()` retourne None dans les deux cas. On encode None via
 # une chaîne dédiée et on convertit au retour.
@@ -70,6 +137,29 @@ _NONE_SENTINEL = "__none__"
 # Préfixe commun aux clés de cache "ETag list" — exposé pour que les signals
 # d'invalidation puissent purger tout le bucket d'un coup.
 ETAG_LIST_KEY_PREFIX = "etag:list:"
+
+# Params de pagination à exclure de la clé de cache du `last_updated` d'une
+# liste : le MAX(updated_at) d'une collection est identique quelle que soit la
+# page demandée. Les garder dans la clé fragmentait le cache O(pages) par filtre
+# (une entrée par cursor/page) sans aucun gain. Couvre les 3 paginations utilisées
+# (cursor pour /v1/games/, page/page_size pour les taxonomies & watch sessions).
+_PAGINATION_QUERY_PARAMS = frozenset({"cursor", "page", "page_size"})
+
+
+def _filter_query_for_cache_key(query_string: str) -> str:
+    """Query string canonique pour la clé de cache `last_updated`, débarrassée
+    des params de PAGINATION (cf. `_PAGINATION_QUERY_PARAMS`) mais conservant
+    tous les params de FILTRE réels (genre, plateforme, search, year_min…).
+
+    Tri stable des paires pour que `?genre=1&platform=2` et `?platform=2&genre=1`
+    partagent la même entrée."""
+    pairs = sorted(
+        (k, v)
+        for k, v in parse_qsl(query_string, keep_blank_values=True)
+        if k not in _PAGINATION_QUERY_PARAMS
+    )
+    return urlencode(pairs)
+
 
 # Cache de la map {countries_hash: RegionGroup.pk} pour résoudre en O(1) le
 # `matching_group` d'une release sans charger toute la table à chaque
@@ -213,8 +303,12 @@ class ETagMixin:
         """Cache wrapper autour de `_compute_list_last_updated()`.
 
         Stocke le résultat dans Redis pendant `_LIST_LAST_UPDATED_TTL` (60s)
-        keyed sur la classe ViewSet + query string. Lis-cache → 1 query DB
-        par minute par variante de filtres au lieu d'1 par request.
+        keyed sur la classe ViewSet + query string DE FILTRE. La pagination
+        (cursor/page/page_size) est exclue de la clé : le MAX(updated_at) d'une
+        collection est identique quelle que soit la page → toutes les pages d'un
+        même filtre partagent une seule entrée (sinon fragmentation O(pages)).
+        Lis-cache → 1 query DB par minute par variante de filtres au lieu d'1
+        par request.
 
         Sous-classes : override `_compute_list_last_updated` (pas cette
         méthode) pour ajouter la logique métier d'agrégation cross-tables.
@@ -224,7 +318,7 @@ class ETagMixin:
             # Appel hors contexte HTTP (test direct du mixin) → pas de cache.
             return self._compute_list_last_updated(queryset)
 
-        query = request.META.get("QUERY_STRING", "")
+        query = _filter_query_for_cache_key(request.META.get("QUERY_STRING", ""))
         cache_key = f"{ETAG_LIST_KEY_PREFIX}{self.__class__.__name__}:{query}"
         cached = _safe_cache_get(cache_key)
         if cached is not None:

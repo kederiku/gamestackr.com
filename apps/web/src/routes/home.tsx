@@ -1,4 +1,4 @@
-import { PackageOpen } from "lucide-react";
+import { PackageOpen, ServerCrash } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { useEligibleCreators, useFranchises, useGenres, useTags } from "@/api/queries";
@@ -43,13 +43,17 @@ export default function HomeRoute() {
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
   // longtemps (catalog stale time), donc 3 requêtes parallèles light.
-  const { data: tags } = useTags();
-  const { data: genres } = useGenres();
-  const { data: franchises } = useFranchises();
+  const { data: tags, isError: isTagsError } = useTags();
+  const { data: genres, isError: isGenresError } = useGenres();
+  const { data: franchises, isError: isFranchisesError } = useFranchises();
   // Creators éligibles (≥ 15 playlists visibles) — alimentent les rangs
   // creator interleavés dans la queue. Si vide (catalogue jeune ou seed
   // minimal), aucun rang creator n'est inséré, pas de plantage.
-  const { data: creators } = useEligibleCreators(15);
+  const { data: creators, isError: isCreatorsError } = useEligibleCreators(15);
+  // Si une des 4 sources échoue, sa `data` reste undefined → la queue ne se
+  // génère jamais et la home reste bloquée sur le skeleton à vie. On bascule
+  // donc sur un état d'erreur explicite plutôt qu'un loading infini.
+  const hasSourceError = isTagsError || isGenresError || isFranchisesError || isCreatorsError;
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
@@ -89,7 +93,26 @@ export default function HomeRoute() {
       </div>
 
       <div className="mx-auto max-w-[1680px]">
-        {rowOrder === null ? (
+        {hasSourceError ? (
+          // Une des sources de taxonomies a échoué (réseau / 5xx). Sans ce
+          // garde-fou, sa `data` resterait undefined et la queue ne se
+          // génèrerait jamais → skeleton infini. On affiche une erreur
+          // explicite avec une action de rechargement.
+          <EmptyState
+            icon={ServerCrash}
+            title="Erreur de chargement"
+            description="Impossible de charger la page d'accueil pour l'instant. Vérifie ta connexion et réessaie."
+            action={
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110"
+              >
+                Réessayer
+              </button>
+            }
+          />
+        ) : rowOrder === null ? (
           <HomeSkeleton />
         ) : rowOrder.length === 0 ? (
           // Empty state : aucune row à afficher (catalogue sans tag/genre/

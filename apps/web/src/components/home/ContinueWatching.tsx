@@ -1,13 +1,12 @@
+import { colorFromString, formatDurationLong } from "@gamestackr/utils";
 import { ChevronLeft, ChevronRight, MoreVertical, Play, RotateCcw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
-import { colorFromString } from "@/lib/colors";
-import { CAROUSEL_SCROLL_AMOUNT } from "@/lib/dimensions";
-import { formatDurationLong } from "@/lib/duration";
 import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContinueWatching";
+import { useEmblaRow } from "@/lib/useEmblaRow";
 
 /**
  * Section "Continue à regarder" de la home — désormais branchée sur le
@@ -19,36 +18,19 @@ import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContin
  *   ce qui permet un rendu immédiat sans re-fetch côté API.
  * STRUCTURE :
  *   - Header row-style (titre + count)
- *   - Track horizontal scroll-snap + flèches prev/next (visibles au hover)
+ *   - Track horizontal Embla (`useEmblaRow`) + flèches prev/next (au hover)
  *   - ContinueCard : thumb 16/9 + EP badge + time-left + play hover +
  *     progress bar + creator chip + bouton remove top-right au hover
  *   - 10 cards max (cap du store), section cachée si vide
- * DEPS : `useContinueWatching` (lib), `CreatorAvatar`, `formatDurationLong`,
- *   `colorFromString`, `CAROUSEL_SCROLL_AMOUNT`.
+ * DEPS : `useContinueWatching` (lib), `useEmblaRow` (carousel partagé),
+ *   `CreatorAvatar`, `formatDurationLong`, `colorFromString`.
  */
 export function ContinueWatching() {
   const { items, isLoading, remove, reset } = useContinueWatching();
   const navigate = useNavigate();
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-
-  const updateArrows = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  // Recalcule l'état des flèches dès que la liste change (ex: remove qui
-  // réduit la largeur de la track sous la viewport).
-  useEffect(() => {
-    updateArrows();
-  }, [updateArrows]);
-
-  const scrollBy = (offset: number) => {
-    scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
-  };
+  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+    slideCount: items.length,
+  });
 
   // Skeleton uniquement au tout premier fetch (cache vide) — évite le saut
   // visuel « section absente → section pleine » au login pour les users
@@ -75,30 +57,31 @@ export function ContinueWatching() {
        *  collision avec les `group-hover/continue` internes aux cards. */}
       <div className="group/cwrow relative">
         <div
-          ref={scrollRef}
-          onScroll={updateArrows}
-          className="no-scrollbar flex snap-x snap-proximity gap-4 overflow-x-auto scroll-px-4 px-4 py-1 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] sm:scroll-px-6 sm:px-6 lg:scroll-px-8 lg:px-8"
+          ref={emblaRef}
+          className="overflow-hidden px-4 py-1 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] sm:px-6 lg:px-8"
         >
-          {items.map((entry) => (
-            <ContinueCard
-              key={entry.youtubeId}
-              entry={entry}
-              onRemove={remove}
-              onResetAndPlay={(yt) => {
-                reset(yt);
-                navigate(`/playlists/${entry.playlistId}/videos/${yt}`);
-              }}
-            />
-          ))}
+          <div className="flex gap-4">
+            {items.map((entry) => (
+              <ContinueCard
+                key={entry.youtubeId}
+                entry={entry}
+                onRemove={remove}
+                onResetAndPlay={(yt) => {
+                  reset(yt);
+                  navigate(`/playlists/${entry.playlistId}/videos/${yt}`);
+                }}
+              />
+            ))}
+          </div>
         </div>
 
         {/* Flèches au hover (desktop md+) — cohérent avec Carousel.tsx. */}
         <button
           type="button"
-          onClick={() => scrollBy(-CAROUSEL_SCROLL_AMOUNT)}
+          onClick={scrollPrev}
           className={cn(
             "-translate-y-1/2 absolute top-1/2 left-2 hidden size-10 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollLeft
+            canScrollPrev
               ? "opacity-0 group-hover/cwrow:opacity-100 focus-visible:opacity-100"
               : "pointer-events-none opacity-0",
           )}
@@ -108,10 +91,10 @@ export function ContinueWatching() {
         </button>
         <button
           type="button"
-          onClick={() => scrollBy(CAROUSEL_SCROLL_AMOUNT)}
+          onClick={scrollNext}
           className={cn(
             "-translate-y-1/2 absolute top-1/2 right-2 hidden size-10 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollRight
+            canScrollNext
               ? "opacity-0 group-hover/cwrow:opacity-100 focus-visible:opacity-100"
               : "pointer-events-none opacity-0",
           )}
@@ -199,7 +182,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
   return (
     <Link
       to={`/playlists/${playlistId}/videos/${youtubeId}`}
-      className="group/continue block w-[320px] shrink-0 snap-start transition-transform duration-200 hover:-translate-y-0.5"
+      className="group/continue block w-[320px] shrink-0 grow-0 transition-transform duration-200 hover:-translate-y-0.5"
     >
       <div className="relative aspect-video overflow-hidden rounded-card bg-bg-card">
         <img

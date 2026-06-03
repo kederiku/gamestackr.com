@@ -10,7 +10,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { renderRoute } from "../../utils";
+import { mockApiError, renderRoute } from "../../utils";
 
 describe("GlobalSearch — interaction modal", () => {
   it("clic sur le trigger ouvre le modal centré", async () => {
@@ -41,6 +41,23 @@ describe("GlobalSearch — interaction modal", () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it("erreur sur les endpoints de recherche → message d'erreur dans le corps du modal", async () => {
+    // Tous les endpoints de recherche échouent → ni résultats ni no-results :
+    // sans feedback d'erreur, le corps du modal serait entièrement vide.
+    mockApiError("get", "/v1/games/", 500);
+    mockApiError("get", "/v1/companies/", 500);
+    mockApiError("get", "/v1/creators/", 500);
+    mockApiError("get", "/v1/franchises/", 500);
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+    await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
   });
 
   it("Escape ferme le modal", async () => {
@@ -149,6 +166,20 @@ describe("GlobalSearch — focus management (P1)", () => {
     // Le previousActiveRef du modal capture le trigger à l'ouverture et
     // le restaure au démontage (cleanup du useEffect).
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("verrouille le scroll du body à l'ouverture, le restaure à la fermeture", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await screen.findByRole("dialog", { name: /recherche globale/i });
+    expect(document.body.style.overflow).toBe("hidden");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
+    );
+    expect(document.body.style.overflow).not.toBe("hidden");
   });
 
   it("focus trap garde le focus dans le dialog au Tab", async () => {

@@ -1,13 +1,12 @@
-import { requireSlug } from "@gamestackr/api-client";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useCreatorRowPlaylists } from "@/api/queries";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";
-import { CAROUSEL_SCROLL_AMOUNT } from "@/lib/dimensions";
+import { useEmblaRow } from "@/lib/useEmblaRow";
 
 interface CreatorRowProps {
   /** Slug du creator — sert à fetch les playlists et linker la card vers
@@ -47,7 +46,7 @@ const MIN_PLAYLISTS_PER_ROW = 10;
  * DEPS :
  *   - `useCreatorRowPlaylists(slug)` (cache long, TanStack Query)
  *   - `LetsPlayCard` (composant frère)
- *   - `CREATOR_GRADIENTS` (avatar fallback), `CAROUSEL_SCROLL_AMOUNT`
+ *   - `CREATOR_GRADIENTS` (avatar fallback), Embla (track horizontal)
  */
 export function CreatorRow({ slug, title, playlistsCount }: CreatorRowProps) {
   const reduceMotion = useReducedMotion();
@@ -140,12 +139,12 @@ interface CreatorRowTrackProps {
     : never;
 }
 
-/** Track scroll horizontal avec flèches prev/next — mêmes patterns visuels
- *  que `Carousel` (group/carousel, mask gradient, snap, flèches au hover)
- *  mais simplifié : pas de triple-buffer (set fini ≤ 15 cards) ni de
- *  pré-fetch (les données viennent en un seul payload). La card creator
- *  est rendue à GAUCHE du carrousel, en dehors du scroll → elle reste
- *  fixe pendant que les let's plays défilent. */
+/** Track horizontal (Embla) avec flèches prev/next — mêmes patterns visuels
+ *  que `Carousel` (group/carousel, mask gradient, flèches au hover) mais
+ *  simplifié : pas de loop (set fini ≤ 15 cards) ni de pré-fetch (données en un
+ *  seul payload). Le plugin wheel-gestures conserve le scroll trackpad/molette.
+ *  La card creator est rendue à GAUCHE du carrousel, en dehors du track → elle
+ *  reste fixe pendant que les let's plays défilent. */
 function CreatorRowTrack({
   slug,
   title,
@@ -154,25 +153,9 @@ function CreatorRowTrack({
   displayCount,
   playlists,
 }: CreatorRowTrackProps) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
-
-  const updateArrows = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: recalc on dataset change
-  useEffect(() => {
-    updateArrows();
-  }, [updateArrows, playlists.length]);
-
-  const scrollBy = (offset: number) => {
-    scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
-  };
+  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+    slideCount: playlists.length,
+  });
 
   return (
     <div className="flex items-stretch gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
@@ -209,27 +192,27 @@ function CreatorRowTrack({
        *  (et pas sur la card creator à gauche). */}
       <div className="group/carousel relative min-w-0 flex-1">
         <div
-          ref={scrollRef}
-          onScroll={updateArrows}
-          className="no-scrollbar flex gap-3 overflow-x-auto scroll-px-2 py-3 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] snap-x snap-proximity sm:gap-4"
+          ref={emblaRef}
+          className="overflow-hidden py-3 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)]"
         >
-          {playlists.map((p) => {
-            if (!p.first_video_youtube_id) return null;
-            const gameSlug = requireSlug(p.game);
-            return (
-              <div key={p.id} className="w-[140px] shrink-0 snap-start sm:w-[160px]">
-                <LetsPlayCard
-                  slug={gameSlug}
-                  name={p.game.name}
-                  assets={p.game.assets}
-                  year={p.game.first_release_year}
-                  category={p.game.category ?? null}
-                  playlistId={p.id}
-                  firstVideoYoutubeId={p.first_video_youtube_id}
-                />
-              </div>
-            );
-          })}
+          <div className="flex gap-3 sm:gap-4">
+            {playlists.map((p) => {
+              if (!p.first_video_youtube_id || !p.game.slug) return null;
+              return (
+                <div key={p.id} className="min-w-0 shrink-0 grow-0 basis-[140px] sm:basis-[160px]">
+                  <LetsPlayCard
+                    slug={p.game.slug}
+                    name={p.game.name}
+                    assets={p.game.assets}
+                    year={p.game.first_release_year}
+                    category={p.game.category ?? null}
+                    playlistId={p.id}
+                    firstVideoYoutubeId={p.first_video_youtube_id}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Flèches au hover (desktop md+) — mêmes positions/styles que
@@ -238,10 +221,10 @@ function CreatorRowTrack({
          *  card creator qui est en dehors). */}
         <button
           type="button"
-          onClick={() => scrollBy(-CAROUSEL_SCROLL_AMOUNT)}
+          onClick={scrollPrev}
           className={cn(
             "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollLeft
+            canScrollPrev
               ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
               : "pointer-events-none opacity-0",
           )}
@@ -251,10 +234,10 @@ function CreatorRowTrack({
         </button>
         <button
           type="button"
-          onClick={() => scrollBy(CAROUSEL_SCROLL_AMOUNT)}
+          onClick={scrollNext}
           className={cn(
             "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollRight
+            canScrollNext
               ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
               : "pointer-events-none opacity-0",
           )}

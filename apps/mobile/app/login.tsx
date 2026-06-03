@@ -3,12 +3,22 @@ import { Eye, EyeOff, Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLogin } from "@/api/queries";
+import { useAcceptTerms, useLogin } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
+
+/** Sanitise le `?next=` reçu (potentiellement via deep link non fiable) : on
+ *  n'accepte qu'un chemin interne commençant par "/" sans "//" — sinon repli
+ *  sur la home, pour éviter toute redirection vers une destination externe. */
+function safeNext(raw: string | undefined): Href {
+  if (!raw?.startsWith("/") || raw.startsWith("//")) {
+    return "/(app)/(tabs)" as Href;
+  }
+  return raw as Href;
+}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -21,17 +31,26 @@ export default function LoginScreen() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const login = useLogin();
+  const acceptTerms = useAcceptTerms();
 
   const handleSubmit = () => {
+    // Garde double-submit : onSubmitEditing (clavier "done") + bouton peuvent
+    // déclencher deux mutations concurrentes.
+    if (login.isPending) return;
     setErrorMessage(null);
     login.mutate(
       { username, password },
       {
         onSuccess: () => {
+          // Repli RGPD comptes legacy (créés avant l'écran d'inscription) :
+          // enregistre l'acceptation des versions courantes (idempotent côté
+          // serveur). Fire-and-forget, ne bloque pas la navigation. Aligné sur
+          // le login web.
+          acceptTerms.mutate({ document_type: "terms" });
+          acceptTerms.mutate({ document_type: "privacy" });
           notifySuccess();
           toast.show("Connecté", "success");
-          const target = (next ?? "/(app)/(tabs)") as Href;
-          router.replace(target);
+          router.replace(safeNext(next));
         },
         onError: () => {
           notifyError();

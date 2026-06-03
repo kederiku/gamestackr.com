@@ -1,5 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { useCallback, useEffect, useState } from "react";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 type Game = components["schemas"]["Game"];
 type GameDetail = components["schemas"]["GameDetail"];
@@ -19,7 +20,7 @@ export interface RecentlyViewedGame {
   viewedAt: string;
 }
 
-const STORAGE_KEY = "gamestackr.recently-viewed";
+const STORAGE_KEY = STORAGE_KEYS.recentlyViewed;
 const MAX_ENTRIES = 10;
 /** TTL : on n'expose pas les entrées vues il y a plus de 7 jours. La
  *  fraîcheur est importante pour ne pas montrer un jeu qu'on a regardé

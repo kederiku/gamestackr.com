@@ -119,6 +119,56 @@ def test_country_change_invalidates_region_groups_cache():
     assert cache.get(REGION_GROUPS_CACHE_KEY) is None
 
 
+def test_filter_query_for_cache_key_strips_pagination():
+    """K4 : la clé de cache `last_updated` exclut cursor/page/page_size mais
+    garde les params de filtre, et est stable quel que soit l'ordre des paires."""
+    from catalogs.cache import _filter_query_for_cache_key
+
+    # Pagination retirée, filtres conservés.
+    assert _filter_query_for_cache_key("genre=1&cursor=abc123") == "genre=1"
+    assert _filter_query_for_cache_key("page=3&page_size=20&platform=2") == "platform=2"
+    # Toutes pages d'un même filtre → même clé.
+    assert _filter_query_for_cache_key("genre=1&cursor=p2") == _filter_query_for_cache_key(
+        "genre=1&cursor=p9"
+    )
+    # Ordre des params indifférent (tri stable).
+    assert _filter_query_for_cache_key("genre=1&platform=2") == _filter_query_for_cache_key(
+        "platform=2&genre=1"
+    )
+    # Filtres différents → clés différentes.
+    assert _filter_query_for_cache_key("genre=1") != _filter_query_for_cache_key("genre=2")
+
+
+@pytest.mark.django_db
+def test_list_last_updated_cache_shared_across_pages(api_client):
+    """K4 : deux pages du même filtre écrivent la MÊME entrée `etag:list:*`
+    (avant le fix, le cursor était dans la clé → une entrée par page)."""
+    from catalogs.cache import ETAG_LIST_KEY_PREFIX
+
+    for i in range(25):  # > page_size (20) → 2 pages cursor
+        Game.objects.create(name=f"Game {i:02d}", first_release_year=2000 + i)
+
+    cache.clear()
+    # Clé déterministe attendue : pagination strippée → seul `year_min` reste.
+    shared_key = f"{ETAG_LIST_KEY_PREFIX}GameViewSet:year_min=2000"
+
+    r1 = api_client.get("/v1/games/?year_min=2000")
+    assert r1.status_code == 200
+    cursor = r1.json().get("next")
+    assert cursor, "il faut une 2e page pour ce test"
+    # La page 1 a peuplé l'entrée partagée (clé sans cursor).
+    assert cache.get(shared_key) is not None
+
+    # La page 2 (cursor différent) lit/écrit la MÊME clé : aucune clé "cursor".
+    r2 = api_client.get(cursor)
+    assert r2.status_code == 200
+    assert cache.get(shared_key) is not None
+
+    # Un filtre DIFFÉRENT crée bien une entrée distincte.
+    api_client.get("/v1/games/?year_min=2010")
+    assert cache.get(f"{ETAG_LIST_KEY_PREFIX}GameViewSet:year_min=2010") is not None
+
+
 @pytest.mark.django_db
 def test_save_doesnt_break_when_cache_backend_is_down(monkeypatch, game_witcher_3):
     """Régression : si Redis est down (`cache.delete_pattern` raise), un save()

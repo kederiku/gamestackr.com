@@ -56,6 +56,18 @@ export default function CreatorScreen() {
     [playlistsData],
   );
 
+  // Mémoïsés : une fonction inline serait recréée à chaque render et casserait
+  // l'optimisation de la FlatList (re-render de toutes les rows).
+  const keyExtractor = useCallback((item: Playlist) => String(item.id), []);
+  const renderItem = useCallback(
+    ({ item }: { item: Playlist }) => (
+      <View className="px-4 pb-3">
+        <PlaylistAccordion playlist={item} variant="game" />
+      </View>
+    ),
+    [],
+  );
+
   // Pas d'index /creators — fallback sur l'accueil si slug absent.
   if (!slug) return <Redirect href="/(app)/(tabs)" />;
 
@@ -141,13 +153,9 @@ export default function CreatorScreen() {
       />
       <Animated.FlatList
         data={playlists}
-        keyExtractor={(item) => String(item.id)}
+        keyExtractor={keyExtractor}
         ListHeaderComponent={Hero}
-        renderItem={({ item }) => (
-          <View className="px-4 pb-3">
-            <PlaylistAccordion playlist={item} variant="game" />
-          </View>
-        )}
+        renderItem={renderItem}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         onEndReached={handleEndReached}

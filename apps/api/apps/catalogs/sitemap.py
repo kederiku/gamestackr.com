@@ -27,8 +27,17 @@ from streaming.models import Creator
 from .cache import (
     SITEMAP_CACHE_KEY,
     SITEMAP_TTL,
-    _safe_cache_get,
-    _safe_cache_set,
+    cached_or_compute_with_lock,
+)
+
+# Chemins des pages légales (RGPD/LCEN) indexables. Source de vérité côté front :
+# `LEGAL_PATHS` dans packages/constants (+ le router web). Dupliqué ici car Python
+# ne peut pas importer le package TS — à garder synchronisé en cas d'ajout/rename.
+LEGAL_SITEMAP_PATHS = (
+    "/confidentialite",
+    "/mentions-legales",
+    "/cgu",
+    "/cookies",
 )
 
 
@@ -62,14 +71,8 @@ def _build_sitemap_xml() -> str:
         entries.append(_url_entry(f"{base}{path}", None, "weekly", "0.7"))
 
     # Pages légales (RGPD/LCEN) — indexables, contenu quasi statique.
-    # NB : doit rester synchronisé avec `LEGAL_PATHS` (packages/constants, côté
-    # front) + le router web. Hardcodé ici car Python n'importe pas le package TS.
-    for path in (
-        "/confidentialite",
-        "/mentions-legales",
-        "/cgu",
-        "/cookies",
-    ):
+    # Chemins centralisés dans `LEGAL_SITEMAP_PATHS` (cf. note source de vérité TS).
+    for path in LEGAL_SITEMAP_PATHS:
         entries.append(_url_entry(f"{base}{path}", None, "yearly", "0.3"))
 
     # Fiches jeu (~175 entries dans le dataset actuel ; pas de pagination
@@ -98,7 +101,12 @@ def _build_sitemap_xml() -> str:
     # thématiques canoniques, indexables séparément. On ne liste que celles
     # qui ont au moins 1 jeu rattaché : sinon 1 page hub vide indexée n'apporte
     # rien et dilue le crawl budget.
-    for genre in Genre.objects.only("slug", "updated_at").iterator():
+    for genre in (
+        Genre.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/genres/{genre.slug}",
@@ -108,7 +116,12 @@ def _build_sitemap_xml() -> str:
             )
         )
 
-    for franchise in Franchise.objects.only("slug", "updated_at").iterator():
+    for franchise in (
+        Franchise.objects.only("slug", "updated_at")
+        .annotate(n=Count("games"))
+        .filter(n__gt=0)
+        .iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/franchises/{franchise.slug}",
@@ -118,7 +131,9 @@ def _build_sitemap_xml() -> str:
             )
         )
 
-    for tag in Tag.objects.only("slug", "updated_at").iterator():
+    for tag in (
+        Tag.objects.only("slug", "updated_at").annotate(n=Count("games")).filter(n__gt=0).iterator()
+    ):
         entries.append(
             _url_entry(
                 f"{base}/tags/{tag.slug}",
@@ -190,14 +205,14 @@ def sitemap_view(_request) -> HttpResponse:
     """GET /sitemap.xml — sitemap dynamique listant toutes les routes
     publiques crawlables.
 
-    Cache Redis 24h : le rendu fait 3 cursors plein-table (Game/Creator/Tag).
+    Cache Redis 24h : le rendu fait 9 cursors/aggregates plein-table. Après
+    invalidation par signal, un verrou Redis court évite que N requêtes
+    concurrentes rebuildent toutes en même temps (stampede) — un seul recompute,
+    les autres relisent le cache une fois publié.
     Invalidation par signal sur tout changement catalogs/streaming
     (cf. signals._invalidate_sitemap_on_catalog_change).
     """
-    body = _safe_cache_get(SITEMAP_CACHE_KEY)
-    if body is None:
-        body = _build_sitemap_xml()
-        _safe_cache_set(SITEMAP_CACHE_KEY, body, timeout=SITEMAP_TTL)
+    body = cached_or_compute_with_lock(SITEMAP_CACHE_KEY, _build_sitemap_xml, ttl=SITEMAP_TTL)
 
     response = HttpResponse(body, content_type="application/xml; charset=utf-8")
     # Cache 1h navigateur/CDN : le client peut servir sans round-trip pendant

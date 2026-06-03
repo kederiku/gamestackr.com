@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import structlog
 from catalogs.models import Game
 from django.conf import settings
 from django.db import transaction
@@ -21,9 +22,12 @@ from django.db.models import (
     Subquery,
     Sum,
 )
+from django.db.models.functions import Coalesce
 
 from .models import Creator, Playlist, Video
 from .youtube import MissingAPIKeyError, fetch_playlist_videos
+
+logger = structlog.get_logger(__name__)
 
 # `Video.order` est PositiveSmallIntegerField (max 32767). Une playlist YouTube
 # en pratique ne dépasse jamais 5000 vidéos, mais on cap par sécurité.
@@ -45,7 +49,14 @@ _GAME_LIST_PREFETCH_FROM_PLAYLIST = tuple(f"game__{rel}" for rel in _GAME_LIST_R
 
 @dataclass(frozen=True)
 class ImportResult:
-    """Résumé d'un import pour message flash admin."""
+    """Résumé d'un import pour message flash admin.
+
+    `total_fetched` = nombre brut d'items renvoyés par YouTube (importables +
+    indisponibles), pas seulement les importables. Sémantiquement :
+    `total_fetched == len(videos importables) + skipped_unavailable`, dont
+    `created` + `skipped_duplicates` (+ youtube_id trop longs) sont des
+    sous-ensembles des importables.
+    """
 
     created: int
     skipped_duplicates: int
@@ -68,12 +79,30 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
         raise MissingAPIKeyError("YOUTUBE_API_KEY n'est pas configurée.")
 
     result = fetch_playlist_videos(youtube_playlist_id, api_key)
+    # Sérialise les imports concurrents de LA MÊME playlist : sans ce verrou, deux
+    # imports simultanés lisent le même snapshot, génèrent le même `to_create` et
+    # le 2e bulk_create heurte la contrainte UNIQUE (playlist, youtube_id) →
+    # IntegrityError → 500. Le verrou est pris APRÈS le fetch réseau (lent) pour
+    # ne pas immobiliser une ligne DB pendant l'appel YouTube ; le SELECT FOR
+    # UPDATE force la lecture des données committées, donc `seen_ids` lu juste
+    # après reflète l'import concurrent déjà terminé.
+    Playlist.objects.select_for_update().get(pk=playlist.pk)
     seen_ids = set(playlist.videos.values_list("youtube_id", flat=True))
 
     to_create: list[Video] = []
     skipped_duplicates = 0
     for item in result["videos"]:
-        youtube_id = item["youtube_id"][: Video.YOUTUBE_ID_MAX_LENGTH]
+        youtube_id = item["youtube_id"]
+        # Un ID plus long que le champ serait corrompu par un slice silencieux :
+        # on l'ignore proprement plutôt que de stocker un youtube_id tronqué.
+        if len(youtube_id) > Video.YOUTUBE_ID_MAX_LENGTH:
+            logger.warning(
+                "youtube_id_too_long",
+                playlist_id=playlist.pk,
+                youtube_id=youtube_id,
+                max_length=Video.YOUTUBE_ID_MAX_LENGTH,
+            )
+            continue
         if youtube_id in seen_ids:
             skipped_duplicates += 1
             continue
@@ -97,7 +126,10 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
         created=len(to_create),
         skipped_duplicates=skipped_duplicates,
         skipped_unavailable=result["skipped_unavailable"],
-        total_fetched=len(result["videos"]),
+        # Brut réellement fetché = importables + indisponibles (privées/
+        # supprimées/sans durée). `result["videos"]` est déjà filtré, d'où l'ajout
+        # de `skipped_unavailable` pour refléter le total renvoyé par YouTube.
+        total_fetched=len(result["videos"]) + result["skipped_unavailable"],
     )
 
 
@@ -214,5 +246,7 @@ class PlaylistService:
             )
             # Annotation utilisée *uniquement* pour `?ordering=total_duration_seconds` ;
             # le serializer expose `videos_total_seconds` via prefetch (zéro query).
-            .annotate(total_duration_seconds=Sum("videos__duration_seconds"))
+            # Coalesce(..., 0) : sans vidéo, Sum() renvoie NULL et casserait le tri
+            # ASC (NULL en tête sur MariaDB) → on force 0 pour un ordering cohérent.
+            .annotate(total_duration_seconds=Coalesce(Sum("videos__duration_seconds"), 0))
         )

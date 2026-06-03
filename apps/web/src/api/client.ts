@@ -15,7 +15,13 @@
  *   - `ApiError` : class custom avec `status` + `body` pour le UI handling.
  * EDGE : path qui start avec `/v1/auth/web/` ne triggere PAS le retry refresh
  *   (sinon loop infinie si refresh lui-même retourne 401).
+ * SESSION : si le refresh échoue définitivement, on émet `emitSessionExpired()`
+ *   — un signal écouté par le root layout (toast + refresh de `useMe`). Le
+ *   listener filtre les faux positifs (visiteur anonyme jamais connecté) via
+ *   le cache `["me"]` : ce module ne décide pas, il signale juste.
  */
+
+import { emitSessionExpired } from "@/lib/sessionExpired";
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
 
@@ -72,13 +78,18 @@ async function refreshAccessToken(): Promise<boolean> {
 export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
   const { headers = {}, _retried = false, ...rest } = options;
 
+  // N'injecter `Content-Type: application/json` que s'il y a un corps de
+  // requête (POST/PATCH/PUT). Sur un GET/DELETE sans body, ce header est
+  // trompeur et peut provoquer un preflight CORS superflu.
+  const finalHeaders: Record<string, string> = { ...headers };
+  if (rest.body != null && finalHeaders["Content-Type"] === undefined) {
+    finalHeaders["Content-Type"] = "application/json";
+  }
+
   const response = await fetch(`${API_URL}${path}`, {
     ...rest,
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    headers: finalHeaders,
   });
 
   if (response.status === 401 && !_retried && !path.startsWith("/v1/auth/web/")) {
@@ -86,6 +97,10 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     if (refreshed) {
       return apiFetch<T>(path, { ...options, _retried: true });
     }
+    // Refresh définitivement échoué : signale l'expiration de session. Le
+    // listener racine décide quoi faire (toast + refresh `useMe`) et ignore
+    // le cas du visiteur anonyme (pas de session à expirer).
+    emitSessionExpired();
   }
 
   const contentType = response.headers.get("content-type") ?? "";

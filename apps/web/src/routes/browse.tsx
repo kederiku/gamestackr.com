@@ -1,5 +1,5 @@
-import { requireSlug } from "@gamestackr/api-client";
-import { SearchX, SlidersHorizontal } from "lucide-react";
+import { hasSlug } from "@gamestackr/api-client";
+import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGamesInfinite } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
@@ -12,14 +12,16 @@ import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
+import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
-const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
+const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
 
 /**
  * Page catalogue — grille filtrable de tous les jeux.
@@ -81,11 +83,17 @@ export default function BrowseRoute() {
   // state (return null si l'historique est vide).
   const showContinueWatching = !filters.hasActiveFilters;
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useGamesInfinite(
-    filters.filters,
-  );
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } =
+    useGamesInfinite(filters.filters);
 
-  const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
+  // Filtre défensif : un jeu sans slug ferait throw `requireSlug` au rendu de
+  // la grille. Le slug est read-only côté DRF (toujours présent en lecture),
+  // mais on dégrade proprement plutôt que de crasher la route si l'invariant
+  // est violé (cache stale, payload partiel).
+  const games = useMemo(
+    () => (data?.pages.flatMap((p) => p.results) ?? []).filter(hasSlug),
+    [data],
+  );
 
   const handleLoadMore = useCallback(() => {
     void fetchNextPage();
@@ -97,12 +105,32 @@ export default function BrowseRoute() {
   function renderResults() {
     if (isLoading) {
       return (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+        <div className={GAME_GRID_CLASSES}>
           {Array.from({ length: 12 }).map((_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
             <SkeletonCard key={i} />
           ))}
         </div>
+      );
+    }
+    // Erreur réseau / 5xx : sans ce check, `games` serait `[]` et on
+    // afficherait à tort le "Aucun jeu trouvé" alors que la requête a échoué.
+    if (isError) {
+      return (
+        <EmptyState
+          icon={ServerCrash}
+          title="Erreur de chargement"
+          description="Impossible de récupérer le catalogue pour l'instant. Vérifie ta connexion et réessaie."
+          action={
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
+            >
+              Réessayer
+            </button>
+          }
+        />
       );
     }
     if (games.length === 0) {
@@ -138,18 +166,18 @@ export default function BrowseRoute() {
     return (
       <>
         {viewMode === "grid" ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <GameGrid>
             {games.map((game) => (
               <GameCardGrid
                 key={game.id}
-                slug={requireSlug(game)}
+                slug={game.slug}
                 name={game.name}
                 assets={game.assets}
                 year={game.first_release_year}
                 category={game.category}
               />
             ))}
-          </div>
+          </GameGrid>
         ) : (
           // Mode liste : 1 colonne, cards horizontales avec plus de méta
           // visible (année, genres, plateformes). Adapté au scan rapide.

@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { colorFromString, formatDurationLong } from "@gamestackr/utils";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -23,8 +24,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
-import { colorFromString } from "@/lib/colors";
-import { formatDurationLong } from "@/lib/duration";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
@@ -61,6 +61,23 @@ export default function ProfileHistoryRoute() {
 
   const [tab, setTab] = useState<Tab>("in-progress");
   const completed = TABS.find((t) => t.id === tab)?.completed;
+  const tablistRef = useRef<HTMLDivElement>(null);
+
+  // Roving tabIndex (WAI-ARIA Tabs) : ←/→ déplacent le focus + activent le tab
+  // adjacent (avec wrap). Calque GameSectionNav — seul le tab actif est dans le
+  // flux Tab (tabIndex=0), les autres à -1.
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next =
+      e.key === "ArrowRight" ? (i + 1) % TABS.length : (i - 1 + TABS.length) % TABS.length;
+    const target = TABS[next];
+    if (!target) return;
+    setTab(target.id);
+    const btn = tablistRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next];
+    btn?.focus();
+  };
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError } =
     useWatchSessionsHistory({ completed, enabled: true });
@@ -136,7 +153,7 @@ export default function ProfileHistoryRoute() {
                 // (un user qui a un peu d'historique pré-login s'attend à un
                 // vrai clean slate après confirmation).
                 try {
-                  window.localStorage.removeItem("gamestackr.continue-watching");
+                  window.localStorage.removeItem(STORAGE_KEYS.continueWatching);
                 } catch {
                   // mode privé / quota / storage désactivé — non bloquant.
                 }
@@ -147,15 +164,23 @@ export default function ProfileHistoryRoute() {
         />
       ) : null}
 
-      {/* Tabs filter — pattern simple sans lib externe, focus visible + keyboard. */}
-      <div role="tablist" className="mb-6 flex gap-2 border-white/[0.05] border-b">
+      {/* Tabs filter — pattern WAI-ARIA Tabs : roving tabIndex + ←/→ (focus
+       *  visible + clavier). Calque GameSectionNav. */}
+      <div
+        ref={tablistRef}
+        role="tablist"
+        aria-label="Filtrer l'historique par état"
+        className="mb-6 flex gap-2 border-white/[0.05] border-b"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
+            onKeyDown={onTabKeyDown}
             className={cn(
               "-mb-px relative px-4 py-2.5 font-medium text-sm transition-colors",
               tab === t.id ? "text-text" : "text-text-muted hover:text-text",

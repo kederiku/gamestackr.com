@@ -23,7 +23,11 @@ import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 export default function GenreHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: genre, isLoading: isGenreLoading, isError } = useGenre(slug);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByGenre(genre?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+  } = useGamesByGenre(genre?.id);
 
   return (
     <TaxonomyHubPage
@@ -35,6 +39,7 @@ export default function GenreHubRoute() {
       games={gamesData?.results ?? []}
       isLoading={isGenreLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
     />
   );
 }

@@ -40,7 +40,16 @@ export function useTripleBuffer<T>(items: T[], isLooping: boolean): TripleBuffer
  *
  * - Si on dépasse le 2e bloc à droite (`offset >= 2 * blockWidth`), on snap
  *   un bloc en arrière → même rendu visuel mais offset shifté.
- * - Si on est avant le 2e bloc (`offset <= 0`), on snap un bloc en avant.
+ * - Si on revient au tout début (`offset <= 0`), on snap au début du 2e bloc
+ *   (cible FIXE `blockWidth`, toujours une position de scroll valide).
+ *
+ * NB : on NE snap PAS pour `0 < offset < blockWidth`. Tentant pour couvrir le
+ * drag lent qui s'arrête dans le 1er bloc, mais `offset + blockWidth` peut
+ * dépasser le scroll max (`scrollWidth - clientWidth`) quand un bloc est plus
+ * étroit que le viewport (rangée avec peu de cartes sur grand écran) : le
+ * navigateur clampe alors la valeur et la boucle se bloque. Le cas du drag lent
+ * devra être traité côté Carousel (en désactivant le loop quand le contenu tient
+ * dans le viewport), pas ici.
  *
  * Partagé entre web (DOM `scrollLeft = X`) et mobile (`FlatList.scrollToOffset`). */
 export function getLoopSnapOffset(offset: number, blockWidth: number): number | null {

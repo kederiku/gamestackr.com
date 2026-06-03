@@ -19,6 +19,7 @@ from catalogs.models import (
     Platform,
     RegionGroup,
 )
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from streaming.models import Creator, Playlist, Video
 
@@ -140,6 +141,47 @@ class TestGameRelease:
         release.countries.add(country_ch, country_at, country_de)  # ordre random
         release.refresh_from_db()
         assert release.countries_hash == "AT-CH-DE"
+
+    # --- K1 : invariant is_worldwide XOR countries via clean() ---
+
+    def test_clean_worldwide_with_countries_is_invalid(
+        self, game_elden_ring, platform_ps5, country_pl
+    ):
+        # Une release mondiale ne doit pas cibler de pays.
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_pl)
+        release.is_worldwide = True
+        with pytest.raises(ValidationError) as exc:
+            release.full_clean()
+        assert "is_worldwide" in exc.value.message_dict
+
+    def test_clean_not_worldwide_without_countries_is_invalid(self, game_elden_ring, platform_ps5):
+        # Une release non mondiale sans aucun pays (état fantôme) est invalide.
+        release = GameRelease.objects.create(
+            game=game_elden_ring, platform=platform_ps5, is_worldwide=False
+        )
+        with pytest.raises(ValidationError) as exc:
+            release.full_clean()
+        assert "countries" in exc.value.message_dict
+
+    def test_clean_worldwide_without_countries_is_valid(self, game_elden_ring, platform_ps5):
+        release = GameRelease.objects.create(
+            game=game_elden_ring, platform=platform_ps5, is_worldwide=True
+        )
+        release.full_clean()  # ne doit pas lever
+
+    def test_clean_country_specific_with_countries_is_valid(
+        self, game_elden_ring, platform_ps5, country_pl
+    ):
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_pl)
+        release.full_clean()  # ne doit pas lever
+
+    def test_clean_on_unsaved_instance_does_not_raise(self, game_elden_ring, platform_ps5):
+        # Création (pk=None) : la M2M countries n'est pas accessible → on ne lève
+        # pas (les pays sont ajoutés après le save, cf. flux admin/seed).
+        release = GameRelease(game=game_elden_ring, platform=platform_ps5, is_worldwide=False)
+        release.full_clean(exclude=("countries_hash",))  # ne doit pas lever sur l'invariant
 
 
 @pytest.mark.django_db
@@ -535,8 +577,9 @@ class TestGameFilters:
         assert slugs == ["elden-ring"]
 
     def test_filter_by_year(self, api_client, game_elden_ring, game_witcher_3):
-        # game_witcher_3 fixture n'a pas first_release_year → seul Elden Ring matche
-        response = api_client.get("/v1/games/?year=2022")
+        # game_witcher_3 fixture n'a pas first_release_year → seul Elden Ring matche.
+        # Année exacte = fenêtre [year_min=year_max] depuis le retrait du `?year=`.
+        response = api_client.get("/v1/games/?year_min=2022&year_max=2022")
         assert response.status_code == 200
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == ["elden-ring"]
@@ -616,7 +659,9 @@ class TestGameFilters:
         # Autre jeu sur PS5 mais 2020
         other = Game.objects.create(name="Other 2020", first_release_year=2020)
         GameRelease.objects.create(game=other, platform=platform_ps5)
-        response = api_client.get(f"/v1/games/?platform={platform_ps5.id}&year=2022")
+        response = api_client.get(
+            f"/v1/games/?platform={platform_ps5.id}&year_min=2022&year_max=2022"
+        )
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == ["elden-ring"]
 
@@ -642,6 +687,38 @@ class TestGameFilters:
         response = api_client.get("/v1/games/?year_min=2020&year_max=2023")
         slugs = {g["slug"] for g in response.json()["results"]}
         assert slugs == {"elden-ring"}
+
+    def test_filter_by_country_direct_call_is_distinct(
+        self, game_witcher_3, platform_ps5, platform_pc, country_pl
+    ):
+        # Appel direct du filtre (hors GameViewSet.filter_queryset qui ajoute
+        # déjà distinct) : un jeu avec 2 releases ciblant PL doit remonter UNE
+        # seule fois. Sans .distinct() dans filter_by_country, la double jointure
+        # releases→countries dédoublerait la ligne.
+        from catalogs.filters import GameFilter
+
+        for platform in (platform_ps5, platform_pc):
+            release = GameRelease.objects.create(game=game_witcher_3, platform=platform)
+            release.countries.add(country_pl)
+
+        f = GameFilter()
+        qs = f.filter_by_country(Game.objects.all(), "country", [country_pl])
+        assert list(qs.values_list("pk", flat=True)).count(game_witcher_3.pk) == 1
+
+    def test_filter_by_macro_region_direct_call_is_distinct(
+        self, game_witcher_3, platform_ps5, platform_pc, country_pl, country_de
+    ):
+        # Idem pour la macro-région : 2 releases sur 2 pays d'EUROPE → 1 ligne.
+        from catalogs.filters import GameFilter
+
+        r1 = GameRelease.objects.create(game=game_witcher_3, platform=platform_ps5)
+        r1.countries.add(country_pl)
+        r2 = GameRelease.objects.create(game=game_witcher_3, platform=platform_pc)
+        r2.countries.add(country_de)
+
+        f = GameFilter()
+        qs = f.filter_by_macro_region(Game.objects.all(), "macro_region", "EUROPE")
+        assert list(qs.values_list("pk", flat=True)).count(game_witcher_3.pk) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -878,6 +955,47 @@ class TestRegionGroup:
         body = response.json()["releases"][0]
         assert body["matching_group"] is None
 
+    def test_multiple_distinct_groups_resolved_in_one_region_group_query(
+        self,
+        api_client,
+        game_elden_ring,
+        platform_ps5,
+        platform_pc,
+        country_de,
+        country_at,
+        country_ch,
+    ):
+        """L11 : 2 releases matchant 2 RegionGroups DIFFÉRENTS (dach, benelux)
+        ne doivent générer qu'UNE seule query de fetch RegionGroup (préchargée
+        par get_serializer_context), pas une par group_pk."""
+        from catalogs.models import Country
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        dach = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        dach.countries.add(country_de, country_at, country_ch)
+        # Benelux (BE/NL/LU) — Country rows seedés par migration 0017.
+        benelux = GameRelease.objects.create(game=game_elden_ring, platform=platform_pc)
+        benelux.countries.add(*Country.objects.filter(code__in=["BE", "NL", "LU"]))
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = api_client.get("/v1/games/elden-ring/")
+        assert response.status_code == 200
+        groups = {r["matching_group"]["slug"] for r in response.json()["releases"]}
+        assert groups == {"dach", "benelux"}
+
+        # Une seule query qui SELECT la table regiongroup pour le fetch préchargé
+        # (le `get_region_groups_by_hash` lit aussi regiongroup mais via
+        # values_list pk/hash — on borne l'ensemble pour détecter un N+1).
+        region_group_fetches = [
+            q for q in ctx.captured_queries if "catalogs_regiongroup" in q["sql"].lower()
+        ]
+        assert len(region_group_fetches) <= 2, (
+            "N+1 sur RegionGroup au retrieve : "
+            f"{len(region_group_fetches)} queries regiongroup.\n"
+            + "\n".join(q["sql"][:120] for q in region_group_fetches)
+        )
+
 
 @pytest.mark.django_db
 class TestRegionGroupEndpoint:
@@ -894,3 +1012,26 @@ class TestRegionGroupEndpoint:
         body = response.json()
         assert body["slug"] == "dach"
         assert set(body["countries"]) == {"DE", "AT", "CH"}
+
+
+@pytest.mark.django_db
+class TestPublishedVisibility:
+    """Workflow draft→published : un jeu dépublié (`published_at=None`) doit
+    disparaître de l'API publique (liste + détail), pendant que les jeux publiés
+    (défaut) restent visibles."""
+
+    def test_unpublished_game_hidden_from_list(self, api_client):
+        Game.objects.create(name="Live Game")  # published_at défaut = now
+        Game.objects.create(name="Draft Game", published_at=None)
+        response = api_client.get("/v1/games/")
+        names = {g["name"] for g in response.json()["results"]}
+        assert "Live Game" in names
+        assert "Draft Game" not in names
+
+    def test_unpublished_game_detail_returns_404(self, api_client):
+        draft = Game.objects.create(name="Draft Game", published_at=None)
+        assert api_client.get(f"/v1/games/{draft.slug}/").status_code == 404
+
+    def test_published_game_detail_ok(self, api_client):
+        live = Game.objects.create(name="Live Game")
+        assert api_client.get(f"/v1/games/{live.slug}/").status_code == 200

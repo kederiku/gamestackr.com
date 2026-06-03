@@ -10,11 +10,12 @@
  *   - `InitialBadge` : badge initiale + gradient pour items sans visuel
  *   - `KbdHint` : pill kbd + label pour le footer ("↑↓ Naviguer", etc.)
  *   - `GlobalSearchNoResults` : empty state quand search non-vide → 0 match
+ *   - `GlobalSearchError` : feedback quand un endpoint de recherche échoue
  * DEPS : `cn`, `Library` icon comme typeof (référence générique LucideIcon),
- *   `TriangleAlert` pour le no-results.
+ *   `TriangleAlert` pour le no-results, `ServerCrash` pour l'erreur réseau.
  */
 
-import { type Library, TriangleAlert } from "lucide-react";
+import { type Library, ServerCrash, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -123,6 +124,27 @@ export function GlobalSearchNoResults({ query }: { query: string }) {
         <p className="text-text-muted text-xs">
           Pour <span className="font-medium italic text-text">« {query} »</span> — essaie avec
           d'autres mots-clés.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * État d'erreur du modal quand au moins un endpoint de recherche échoue
+ * (réseau / 5xx). Sans ce feedback, le corps du modal resterait entièrement
+ * vide (ni résultats, ni no-results), laissant l'utilisateur sans repère.
+ */
+export function GlobalSearchError() {
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
+        <ServerCrash size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
+      </div>
+      <div className="space-y-1">
+        <p className="font-medium text-sm text-text">Erreur de chargement</p>
+        <p className="text-text-muted text-xs">
+          La recherche est momentanément indisponible. Vérifie ta connexion et réessaie.
         </p>
       </div>
     </div>

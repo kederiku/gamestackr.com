@@ -1,8 +1,9 @@
 import type { components } from "@gamestackr/api-types";
 import { motion } from "framer-motion";
 import { Loader2, SearchX, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
+import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 type Playlist = components["schemas"]["Playlist"];
 
@@ -29,21 +30,14 @@ export function PlaylistInfiniteList({
   isFetchingNextPage,
   onLoadMore,
 }: PlaylistInfiniteListProps) {
-  const sentinelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) onLoadMore();
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, onLoadMore]);
+  // Observer stable (refs internes au hook) : `enabled` gate le déclenchement
+  // sans recréer l'observer quand `isFetchingNextPage` repasse à false, évitant
+  // la cascade de chargements (page courte = sentinel resté visible).
+  const handleLoadMore = useCallback(() => onLoadMore(), [onLoadMore]);
+  const sentinelRef = useInfiniteScroll(handleLoadMore, {
+    rootMargin: "200px",
+    enabled: hasNextPage && !isFetchingNextPage,
+  });
 
   if (playlists.length === 0) {
     return (

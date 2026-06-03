@@ -158,9 +158,16 @@ export function useYouTubePlayer({
   // même `iframeId` — le src iframe peut changer (switch de vidéo) sans
   // déstruire le player (YT s'adapte via postMessage).
   useEffect(() => {
-    if (!onProgressRef.current && (!startSecondsRef.current || startSecondsRef.current <= 0))
-      return;
     if (typeof window === "undefined") return;
+
+    // Le player est utile dès qu'on a au moins un consommateur : tracking de
+    // progression, position de reprise, OU beacon de fin (qui lit
+    // `getCurrentTime()` au pagehide, donc nécessite aussi le player).
+    const needsPlayer =
+      Boolean(onProgressRef.current) ||
+      (typeof startSecondsRef.current === "number" && startSecondsRef.current > 0) ||
+      Boolean(beaconUrlRef.current);
+    if (!needsPlayer) return;
 
     let pollHandle: number | null = null;
     let destroyed = false;
@@ -199,7 +206,14 @@ export function useYouTubePlayer({
 
     const applySeek = (player: YTPlayer) => {
       const seekTarget = startSecondsRef.current;
-      if (!seekTarget || seekTarget <= 0) return;
+      if (!seekTarget || seekTarget <= 0) {
+        // Vidéo jamais vue (startSeconds 0/absent) : aucune reprise à faire.
+        // On considère le seek initial comme consommé pour qu'un upsert
+        // ultérieur (startSeconds 0 → N via le refetch) ne déclenche pas un
+        // seekTo(N) en arrière alors que l'utilisateur regarde déjà.
+        hasSeekedRef.current = true;
+        return;
+      }
       if (hasSeekedRef.current) return;
       try {
         player.seekTo(Math.floor(seekTarget), true);

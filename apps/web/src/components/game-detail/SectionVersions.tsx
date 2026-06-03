@@ -4,6 +4,7 @@ import { ChevronDown, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useCountries } from "@/api/queries";
 import { cn } from "@/lib/cn";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
 import { ReleaseCard, type ReleaseDensity } from "./ReleaseCard";
 
@@ -14,7 +15,7 @@ interface SectionVersionsProps {
   game: GameDetail;
 }
 
-const DENSITY_STORAGE_KEY = "gamestackr.game-detail.versions-density";
+const DENSITY_STORAGE_KEY = STORAGE_KEYS.gameDetailVersionsDensity;
 /** Nombre de plateformes ouvertes par défaut (les plus pertinentes vu
  * l'ordering serveur — souvent les plus récentes / plus jouées). */
 const PLATFORMS_OPEN_BY_DEFAULT = 3;

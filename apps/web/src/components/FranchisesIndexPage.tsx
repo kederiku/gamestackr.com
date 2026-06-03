@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { SITE_URL } from "@gamestackr/constants";
 import { Layers, PackageX, SearchX, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -20,7 +21,6 @@ interface FranchisesIndexPageProps {
   isError: boolean;
 }
 
-const SITE_URL = "https://gamestackr.com";
 const TOP_COUNT = 12;
 const DESCRIPTION =
   "Toutes les franchises de jeux référencées sur GameStackr. " +

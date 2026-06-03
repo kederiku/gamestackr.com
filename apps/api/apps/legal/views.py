@@ -1,3 +1,4 @@
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import AllowAny
@@ -7,6 +8,11 @@ from rest_framework.response import Response
 from .cache import LEGAL_DOC_TTL, cache_get, cache_set, doc_cache_key
 from .models import LegalDocument, LegalVariable
 from .serializers import LegalDocumentSerializer
+
+# Jeu fixe des 4 clés connues (cf. LegalDocument.KEY_CHOICES). On valide la key
+# AVANT tout accès Redis/DB : une clé inconnue (/v1/legal/unknown/) ne doit pas
+# coûter un miss cache + une query 404 à chaque hit (DoS amplification bon marché).
+_VALID_KEYS = frozenset(key for key, _ in LegalDocument.KEY_CHOICES)
 
 
 class LegalDocumentViewSet(
@@ -38,6 +44,10 @@ class LegalDocumentViewSet(
     @extend_schema(responses=LegalDocumentSerializer)
     def retrieve(self, request: Request, *args, **kwargs) -> Response:
         key = kwargs[self.lookup_field]
+        # Court-circuit pour une clé inconnue : 404 immédiat sans miss Redis ni
+        # query DB (le set de clés valides est fixe). Préserve la réponse 404.
+        if key not in _VALID_KEYS:
+            raise Http404
         cached = cache_get(doc_cache_key(key))
         if cached is not None:
             return Response(cached)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useGameYearRange } from "@/api/queries";
 import { useColors } from "@/lib/useThemeSync";
@@ -23,12 +23,31 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
   const [minStr, setMinStr] = useState(yearMin !== undefined ? String(yearMin) : "");
   const [maxStr, setMaxStr] = useState(yearMax !== undefined ? String(yearMax) : "");
 
+  // Refs miroir des valeurs courantes : le onBlur d'un input commit avec les
+  // deux valeurs à jour (évite la stale closure où, en blurrant min, on émet
+  // un maxStr périmé capturé au render précédent).
+  const minStrRef = useRef(minStr);
+  const maxStrRef = useRef(maxStr);
+
   useEffect(() => {
-    setMinStr(yearMin !== undefined ? String(yearMin) : "");
+    const next = yearMin !== undefined ? String(yearMin) : "";
+    setMinStr(next);
+    minStrRef.current = next;
   }, [yearMin]);
   useEffect(() => {
-    setMaxStr(yearMax !== undefined ? String(yearMax) : "");
+    const next = yearMax !== undefined ? String(yearMax) : "";
+    setMaxStr(next);
+    maxStrRef.current = next;
   }, [yearMax]);
+
+  const handleMinChange = (text: string) => {
+    minStrRef.current = text;
+    setMinStr(text);
+  };
+  const handleMaxChange = (text: string) => {
+    maxStrRef.current = text;
+    setMaxStr(text);
+  };
 
   if (!bounds || bounds.min == null || bounds.max == null || bounds.min === bounds.max) {
     return null;
@@ -36,9 +55,10 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
   const lo = bounds.min;
   const hi = bounds.max;
 
-  function commit(rawMin: string, rawMax: string) {
-    const parsedMin = parseClamp(rawMin, lo, hi);
-    const parsedMax = parseClamp(rawMax, lo, hi);
+  // Commit toujours avec les dernières valeurs (refs), pas une closure périmée.
+  function commit() {
+    const parsedMin = parseClamp(minStrRef.current, lo, hi);
+    const parsedMax = parseClamp(maxStrRef.current, lo, hi);
     // Si min > max (input incohérent), on swap silencieusement.
     const [finalMin, finalMax] =
       parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax
@@ -75,8 +95,8 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
           <Text className="mb-1.5 ml-3 text-text-muted text-xs">De</Text>
           <TextInput
             value={minStr}
-            onChangeText={setMinStr}
-            onBlur={() => commit(minStr, maxStr)}
+            onChangeText={handleMinChange}
+            onBlur={commit}
             keyboardType="number-pad"
             maxLength={4}
             placeholder={String(lo)}
@@ -92,8 +112,8 @@ export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectio
           <Text className="mb-1.5 ml-3 text-text-muted text-xs">À</Text>
           <TextInput
             value={maxStr}
-            onChangeText={setMaxStr}
-            onBlur={() => commit(minStr, maxStr)}
+            onChangeText={handleMaxChange}
+            onBlur={commit}
             keyboardType="number-pad"
             maxLength={4}
             placeholder={String(hi)}

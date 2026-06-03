@@ -1,15 +1,15 @@
-/** Tests unitaires pour `lib/alternative-names.ts`. Le helper est utilisé
- * par `GameHero.tsx` (sous-titre "aka <original>") et `SectionDetails.tsx`
- * (section "Aussi connu sous"). */
+/** Tests unitaires pour les helpers de noms alternatifs (@gamestackr/utils).
+ * Le helper est utilisé par `GameHero.tsx` (sous-titre "aka <original>") et
+ * `SectionDetails.tsx` (section "Aussi connu sous"). */
 
-import { describe, expect, it } from "vitest";
 import {
   type AlternativeName,
   getOriginalName,
   groupAlternativeNames,
   hasAnyAlternativeName,
   KIND_LABELS,
-} from "@/lib/alternative-names";
+} from "@gamestackr/utils";
+import { describe, expect, it } from "vitest";
 
 describe("KIND_LABELS", () => {
   it("expose un libellé FR pour chacun des 5 kinds du backend", () => {

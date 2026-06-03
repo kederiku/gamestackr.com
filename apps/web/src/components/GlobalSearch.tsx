@@ -31,9 +31,10 @@ import { useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { useRecentSearches } from "@/lib/useRecentSearches";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { GlobalSearchEmptyState } from "./search/GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./search/GlobalSearchResults";
-import { GlobalSearchNoResults, KbdHint } from "./search/internals";
+import { GlobalSearchError, GlobalSearchNoResults, KbdHint } from "./search/internals";
 import { useGlobalSearchData } from "./search/useGlobalSearchData";
 
 interface GlobalSearchProps {
@@ -123,6 +124,10 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
   const { items: recentlyViewed } = useRecentlyViewed();
 
+  // Verrou scroll body pendant l'ouverture (le modal monte/démonte avec
+  // l'AnimatePresence parent) — évite le double-scroll du contenu derrière.
+  useScrollLock();
+
   const isSearching = debouncedQuery.length >= MIN_QUERY_LENGTH;
 
   // Focus l'input au mount (autoFocus est cassé dans certaines anim).
@@ -142,15 +147,20 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   }, []);
 
   // Data : useQueries x4 + results + flatItems — extrait dans le hook.
-  const { results, flatItems, isFetching, hasAnyResult, firstQueryHasData } = useGlobalSearchData(
-    debouncedQuery,
-    isSearching,
-  );
+  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData } =
+    useGlobalSearchData(debouncedQuery, isSearching);
 
-  // Reset highlight quand les résultats changent.
-  useEffect(() => {
+  // Reset highlight quand la requête (donc la liste de résultats) change
+  // (pattern React "ajuster un state pendant le render" plutôt qu'un effet —
+  // évite un render supplémentaire et la dep "extra" signalée par Biome) :
+  // sinon highlightedIdx reste sur l'ancien index quand l'utilisateur affine
+  // sa requête → Enter navigue vers le mauvais résultat + aria-activedescendant
+  // pointe sur une option obsolète. `debouncedQuery` est un primitif stable.
+  const [prevQuery, setPrevQuery] = useState(debouncedQuery);
+  if (debouncedQuery !== prevQuery) {
+    setPrevQuery(debouncedQuery);
     setHighlightedIdx(-1);
-  }, []);
+  }
 
   const close = useCallback(() => {
     setQuery("");
@@ -278,6 +288,9 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   }, []);
 
   const showEmptyState = !isSearching;
+  // Erreur réseau / 5xx sur au moins un endpoint : on l'affiche tant qu'aucun
+  // résultat n'a pu être récupéré (sinon on laisse voir le partiel chargé).
+  const showError = isSearching && !isFetching && isError && !hasAnyResult;
   const showNoResults = isSearching && !isFetching && !hasAnyResult && firstQueryHasData;
 
   // Portal vers document.body : le `<header>` du site applique
@@ -393,6 +406,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               onRemoveRecent={removeRecent}
               onNavigateGame={(slug) => navigateTo("game", slug)}
             />
+          ) : showError ? (
+            <GlobalSearchError />
           ) : showNoResults ? (
             <GlobalSearchNoResults query={debouncedQuery} />
           ) : (

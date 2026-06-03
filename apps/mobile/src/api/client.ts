@@ -1,4 +1,4 @@
-import { getAccessToken, getRefreshToken, setAccessToken } from "@/auth/storage";
+import { getAccessToken, getRefreshToken, setAccessToken, setTokens } from "@/auth/storage";
 import { useAuthStore } from "@/auth/store";
 import { API_URL } from "@/lib/env";
 
@@ -64,7 +64,24 @@ async function fetchWithTimeout(
   }
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+/** Single-flight du refresh. Au boot de la home plusieurs requêtes partent en
+ *  parallèle (useMe, recent games, genres…) ; si l'access est expiré elles
+ *  prennent toutes un 401 en même temps. Sans mutualisation, chacune lance son
+ *  propre refresh avec le MÊME refresh token : avec ROTATE_REFRESH_TOKENS +
+ *  BLACKLIST_AFTER_ROTATION côté backend, le premier refresh rotate+blackliste
+ *  le token et les refresh concurrents échouent → déconnexion d'une session
+ *  pourtant valide. On partage donc une unique promise. */
+let refreshPromise: Promise<string | null> | null = null;
+
+function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = doRefresh().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+async function doRefresh(): Promise<string | null> {
   const refresh = await getRefreshToken();
   if (!refresh) return null;
 
@@ -83,18 +100,30 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
 
-  const data = (await response.json()) as { access: string };
-  await setAccessToken(data.access);
+  // ROTATE_REFRESH_TOKENS=True côté backend : la réponse contient un NOUVEAU
+  // refresh et l'ancien est blacklisté (BLACKLIST_AFTER_ROTATION). On DOIT
+  // persister ce refresh rotaté, sinon le prochain refresh présentera un token
+  // blacklisté → 401 → déconnexion ~15 min après le login.
+  const data = (await response.json()) as { access: string; refresh?: string };
+  if (data.refresh) {
+    await setTokens(data.access, data.refresh);
+  } else {
+    await setAccessToken(data.access);
+  }
   return data.access;
 }
 
 export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
   const { auth = true, headers = {}, _retried = false, timeoutMs, ...rest } = options;
 
-  const finalHeaders: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...headers,
-  };
+  // N'injecter `Content-Type: application/json` que s'il y a un corps de
+  // requête (POST/PATCH/PUT) — aligné avec le client web. Sur un GET/DELETE
+  // sans body ce header est trompeur. Un header custom fourni par l'appelant
+  // n'est jamais écrasé.
+  const finalHeaders: Record<string, string> = { ...headers };
+  if (rest.body != null && finalHeaders["Content-Type"] === undefined) {
+    finalHeaders["Content-Type"] = "application/json";
+  }
 
   if (auth) {
     const access = await getAccessToken();

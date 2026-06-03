@@ -3,6 +3,7 @@
  * suppression de compte (confirmation par mot de passe, art. 17).
  */
 
+import { LEGAL_URLS } from "@gamestackr/constants";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
@@ -57,9 +58,7 @@ describe("ProfileScreen — RGPD", () => {
   it("ouvre la politique de confidentialité dans le navigateur in-app", () => {
     render(<ProfileScreen />, { wrapper });
     fireEvent.press(screen.getByLabelText("Politique de confidentialité"));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-      "https://gamestackr.com/confidentialite",
-    );
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(LEGAL_URLS.privacy);
   });
 
   it("demande le mot de passe avant de supprimer le compte", () => {

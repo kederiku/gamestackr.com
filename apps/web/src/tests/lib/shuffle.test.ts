@@ -2,8 +2,8 @@
  * Tests shuffle — taille préservée + non-mutation de l'entrée.
  */
 
+import { shuffle } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { shuffle } from "@/lib/shuffle";
 
 describe("shuffle", () => {
   it("retourne un tableau de la même longueur", () => {

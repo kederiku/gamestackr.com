@@ -9,7 +9,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import BrowseRoute from "@/routes/browse";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { mockApiError, renderRoute } from "../utils";
 
 describe("BrowseRoute — empty state branches", () => {
   it("zéro jeu sans filtre → EmptyState 'catalogue vide'", async () => {
@@ -23,6 +23,17 @@ describe("BrowseRoute — empty state branches", () => {
     });
     await waitFor(() => expect(screen.getByText(/aucun jeu trouvé/i)).toBeInTheDocument());
     expect(screen.getByText(/catalogue est vide/i)).toBeInTheDocument();
+  });
+
+  it("500 sur /v1/games/ → EmptyState d'erreur (pas 'aucun jeu trouvé')", async () => {
+    mockApiError("get", "/v1/games/", 500);
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse"],
+    });
+    await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument());
+    // Le faux "aucun jeu trouvé" ne doit PAS apparaître sur une erreur réseau.
+    expect(screen.queryByText(/aucun jeu trouvé/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /réessayer/i })).toBeInTheDocument();
   });
 
   it("zéro jeu avec filtre actif → message 'aucun jeu correspond aux critères' + clear button", async () => {

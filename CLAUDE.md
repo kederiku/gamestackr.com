@@ -158,6 +158,6 @@ Sous-CLAUDE.md disponibles dans chaque workspace pour les détails (`apps/api/CL
 ## Privacy & RGPD
 
 - **URLs légales** : toujours importer depuis `@gamestackr/constants` (`LEGAL_URLS` côté absolu, `LEGAL_PATHS` côté routes relatives). Ne jamais hardcoder `/confidentialite`, `/cgu`, etc.
-- **Versions de documents** : `LEGAL_VERSIONS` dans `@gamestackr/constants` (côté front) et `apps/api/apps/users/consent.py` (côté back) doivent rester synchronisées. Toute bump de version CGU/confidentialité nécessite une mise à jour des deux.
+- **Versions de documents** : depuis le PR #35, les versions de consentement (qui pilotent la re-demande) sont **éditables en admin Django** sur `legal.LegalDocument.version` et lues côté back via `users.services.get_current_consent_versions()`. Il n'y a **plus de constante `LEGAL_VERSIONS`** à synchroniser côté front : bumper une version CGU/confidentialité = modifier le champ `version` du document dans l'admin (aucun changement de code requis).
 - **Manifest iOS** : `app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` doit rester cohérent avec les déclarations faites dans App Store Connect. Vérifier [`docs/legal/store-data-safety-checklist.md`](docs/legal/store-data-safety-checklist.md) avant toute soumission.
 - **Contrat API hooks** : si un hook lié aux droits utilisateur est ajouté ou modifié (`useDeleteAccount`, `useExportData`…), mettre à jour `apiHooksContract.test.ts` en conséquence.

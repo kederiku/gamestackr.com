@@ -31,7 +31,7 @@ Section : **App Store Connect → Mon App → Confidentialité de l'app**
 Vérifier la cohérence avec `apps/mobile/app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` :
 
 - [ ] `NSPrivacyCollectedDataTypeEmailAddress` présent
-- [ ] `NSPrivacyCollectedDataTypeOtherUserContent` ou équivalent pour l'historique
+- [ ] `NSPrivacyCollectedDataTypeOtherUsageData` pour l'historique de visionnage (= type réellement déclaré dans `app.json`)
 - [ ] Aucun type publicitaire déclaré
 
 ---

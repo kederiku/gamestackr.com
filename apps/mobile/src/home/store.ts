@@ -1,7 +1,7 @@
+import { shuffle } from "@gamestackr/utils";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "recent"; key: "recent" }

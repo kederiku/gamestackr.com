@@ -307,6 +307,85 @@ describe("useYouTubePlayer", () => {
     expect(sendBeacon).not.toHaveBeenCalled();
   });
 
+  it("instancie le player et beacon même sans onProgress ni startSeconds (beaconUrl seul)", async () => {
+    // Régression L3 : un caller qui ne fournit QUE beaconUrl + beaconVideoId
+    // (player passif, beacon final uniquement) doit quand même instancier le
+    // player et brancher le pagehide — sinon le beacon n'a aucun player à lire.
+    const mock = setupYouTubeMock();
+    mountIframe("iframe-test");
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    // biome-ignore lint/suspicious/noExplicitAny: jsdom n'expose pas sendBeacon
+    (navigator as any).sendBeacon = sendBeacon;
+    mock.setCurrentTime(200);
+    renderHook(() =>
+      useYouTubePlayer({
+        iframeId: "iframe-test",
+        youtubeId: "abc",
+        beaconUrl: "/v1/me/watch-sessions/",
+        beaconVideoId: 9,
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(lastPlayerInstance).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne re-seek PAS quand startSeconds passe de 0 à N après un upsert (vidéo jamais vue)", async () => {
+    // BUG-M10 : vidéo neuve (startSeconds=0). Le 1er upsert réussit ~15 s plus
+    // tard, le refetch renvoie progress=15 et startSeconds passe 0 → 15.
+    // L'effet [startSeconds] ne doit PAS seekTo(15) (sinon retour arrière
+    // visible alors que l'utilisateur regarde déjà).
+    setupYouTubeMock();
+    mountIframe("iframe-test");
+    const onProgress = vi.fn();
+    const { rerender } = renderHook(
+      ({ startSeconds }: { startSeconds: number }) =>
+        useYouTubePlayer({ iframeId: "iframe-test", youtubeId: "abc", onProgress, startSeconds }),
+      { initialProps: { startSeconds: 0 } },
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      // onReady sur une vidéo neuve : applySeek consomme le seek initial sans
+      // seekTo (rien à reprendre) et arme hasSeekedRef.
+      lastPlayerInstance?.fireOnReady();
+    });
+    expect(lastPlayerInstance?.seekTo).not.toHaveBeenCalled();
+
+    // L'upsert a renvoyé progress=15 → startSeconds 0 → 15.
+    act(() => {
+      rerender({ startSeconds: 15 });
+    });
+    expect(lastPlayerInstance?.seekTo).not.toHaveBeenCalled();
+  });
+
+  it("seek de reprise légitime : vidéo rouverte avec startSeconds>0 au montage", async () => {
+    // Garde-fou non-régression : le fix M10 ne doit pas casser la reprise.
+    setupYouTubeMock();
+    mountIframe("iframe-test");
+    renderHook(() =>
+      useYouTubePlayer({
+        iframeId: "iframe-test",
+        youtubeId: "abc",
+        startSeconds: 120,
+        onProgress: vi.fn(),
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      lastPlayerInstance?.fireOnReady();
+    });
+    expect(lastPlayerInstance?.seekTo).toHaveBeenCalledWith(120, true);
+  });
+
   it("utilise l'iframe identifiée par iframeId comme target du player", async () => {
     setupYouTubeMock();
     const iframe = mountIframe("specific-id");

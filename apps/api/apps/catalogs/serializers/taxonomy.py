@@ -14,7 +14,7 @@ from ..models import (
     RegionGroup,
     Tag,
 )
-from ._common import _absolute
+from ._common import AbsoluteFileURLField
 from .company import CompanyMiniSerializer
 
 
@@ -102,7 +102,10 @@ class TagDetailSerializer(serializers.ModelSerializer):
 
 
 class PlatformSerializer(serializers.ModelSerializer):
-    manufacturer = CompanyMiniSerializer(read_only=True)
+    # allow_null : Platform.manufacturer est un FK SET_NULL (null=True). L'API
+    # renvoie null pour une plateforme sans constructeur — le schéma doit donc
+    # le déclarer nullable, sinon le type TS généré ment au consommateur.
+    manufacturer = CompanyMiniSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Platform
@@ -112,7 +115,10 @@ class PlatformSerializer(serializers.ModelSerializer):
 class PlatformDetailSerializer(serializers.ModelSerializer):
     """Detail pour la page hub `/platforms/<slug>` : ajoute le compteur."""
 
-    manufacturer = CompanyMiniSerializer(read_only=True)
+    # allow_null : Platform.manufacturer est un FK SET_NULL (null=True). L'API
+    # renvoie null pour une plateforme sans constructeur — le schéma doit donc
+    # le déclarer nullable, sinon le type TS généré ment au consommateur.
+    manufacturer = CompanyMiniSerializer(read_only=True, allow_null=True)
     games_count = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -154,23 +160,19 @@ class RatingOrganizationSerializer(serializers.ModelSerializer):
 
 
 class AgeRatingSerializer(serializers.ModelSerializer):
-    image = serializers.SerializerMethodField()
+    image = AbsoluteFileURLField()
     organization = RatingOrganizationMiniSerializer(read_only=True)
 
     class Meta:
         model = AgeRating
         fields = ("id", "organization", "code", "label", "slug", "image")
 
-    def get_image(self, obj: AgeRating) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.image.url) if obj.image else None
-
 
 class AgeRatingDetailSerializer(serializers.ModelSerializer):
     """Forme detail pour la page hub `/age-ratings/<slug>` : ajoute description
     + games_count par rapport à la list. Cf. pattern Genre/Franchise/etc."""
 
-    image = serializers.SerializerMethodField()
+    image = AbsoluteFileURLField()
     organization = RatingOrganizationMiniSerializer(read_only=True)
     games_count = serializers.IntegerField(read_only=True)
 
@@ -187,47 +189,31 @@ class AgeRatingDetailSerializer(serializers.ModelSerializer):
             "games_count",
         )
 
-    def get_image(self, obj: AgeRating) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.image.url) if obj.image else None
-
 
 class ContentDescriptorSerializer(serializers.ModelSerializer):
-    image = serializers.SerializerMethodField()
+    image = AbsoluteFileURLField()
     organization = RatingOrganizationMiniSerializer(read_only=True)
 
     class Meta:
         model = ContentDescriptor
         fields = ("id", "organization", "code", "label", "slug", "description", "image")
 
-    def get_image(self, obj: ContentDescriptor) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.image.url) if obj.image else None
-
 
 class CountrySerializer(serializers.ModelSerializer):
-    flag = serializers.SerializerMethodField()
+    flag = AbsoluteFileURLField()
 
     class Meta:
         model = Country
         fields = ("code", "name", "slug", "macro_region", "flag")
 
-    def get_flag(self, obj: Country) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.flag.url) if obj.flag else None
-
 
 class RegionGroupSerializer(serializers.ModelSerializer):
-    flag = serializers.SerializerMethodField()
+    flag = AbsoluteFileURLField()
     countries = serializers.SerializerMethodField()
 
     class Meta:
         model = RegionGroup
         fields = ("slug", "name", "flag", "countries")
-
-    def get_flag(self, obj: RegionGroup) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.flag.url) if obj.flag else None
 
     def get_countries(self, obj: RegionGroup) -> list[str]:
         # `obj.countries.all()` utilise le prefetch (RegionGroupViewSet le fait
@@ -240,12 +226,8 @@ class RegionGroupMiniSerializer(serializers.ModelSerializer):
     """Forme compacte pour l'imbrication `matching_group` dans GameReleaseNested.
     Pas de countries (le frontend les a déjà via `release.countries`)."""
 
-    flag = serializers.SerializerMethodField()
+    flag = AbsoluteFileURLField()
 
     class Meta:
         model = RegionGroup
         fields = ("slug", "name", "flag")
-
-    def get_flag(self, obj: RegionGroup) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.flag.url) if obj.flag else None

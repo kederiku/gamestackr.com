@@ -1,9 +1,8 @@
 import type { components } from "@gamestackr/api-types";
+import { gameCategoryLabel, groupAlternativeNames, KIND_LABELS } from "@gamestackr/utils";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { type AlternativeName, groupAlternativeNames, KIND_LABELS } from "@/lib/alternative-names";
-import { gameCategoryLabel } from "@/lib/gameCategoryLabels";
 import { Chip } from "../Chip";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -44,8 +43,9 @@ const TAGS_COLLAPSED_LIMIT = 10;
  *   - DLC & extensions : grille 2-cols cards avec cover thumb 48×64
  * DEPS :
  *   - Props : `game` (GameDetail)
- *   - `groupAlternativeNames` + `KIND_LABELS` (lib/alternative-names)
- *   - `gameCategoryLabel` (lib/), `Chip` (composant frère)
+ *   - `groupAlternativeNames` + `KIND_LABELS` + `gameCategoryLabel`
+ *     (@gamestackr/utils)
+ *   - `Chip` (composant frère)
  */
 export function SectionDetails({ game }: SectionDetailsProps) {
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -54,11 +54,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAGS_COLLAPSED_LIMIT);
   const hiddenTagsCount = allTags.length - visibleTags.length;
 
-  // `alternative_names` pas encore typé dans api-types. Cf. note dans
-  // GameHero / GameMetaSidebar.
-  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
-    .alternative_names;
-  const groupedAltNames = groupAlternativeNames(alternativeNames);
+  const groupedAltNames = groupAlternativeNames(game.alternative_names);
   // Les acronymes (aliases) sont désormais dans la sidebar. Cette section
   // garde la richesse éditoriale : localisations, anciens noms, autres.
   const showAltNamesSection =

@@ -69,13 +69,25 @@ type Fetcher = <R>(path: string) => Promise<R>;
  * Walk DRF pagination en suivant `next` jusqu'au bout et concatène les `results`.
  * Utilisé pour les taxonomies (genres, franchises, tags) qu'on consomme en intégralité côté client.
  */
+/** Plafond de pages suivies — garde-fou anti boucle infinie si l'API renvoie
+ *  un `next` qui ne progresse jamais (réponse malformée). 100 pages couvrent
+ *  largement les taxonomies réelles. */
+const MAX_PAGES = 100;
+
 export async function fetchAllPages<T>(fetcher: Fetcher, initialPath: string): Promise<T[]> {
   const all: T[] = [];
   let url: string | null = initialPath;
-  while (url) {
+  const seen = new Set<string>();
+  let pages = 0;
+  while (url && pages < MAX_PAGES) {
+    // Détection de non-progression : un `next` identique à une URL déjà
+    // visitée signale une pagination cassée → on stoppe proprement.
+    if (seen.has(url)) break;
+    seen.add(url);
     const page: PaginatedShape<T> = await fetcher<PaginatedShape<T>>(url);
     all.push(...page.results);
     url = page.next ? extractRelativePath(page.next) : null;
+    pages += 1;
   }
   return all;
 }

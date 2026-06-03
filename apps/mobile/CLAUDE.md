@@ -67,3 +67,11 @@ __tests__/                 # Jest + RNTL
 - **Manifest iOS** : `app.json` → `expo.ios.privacyManifests.NSPrivacyCollectedDataTypes` doit rester cohérent avec les déclarations App Store Connect. Voir [`docs/legal/store-data-safety-checklist.md`](../../docs/legal/store-data-safety-checklist.md).
 - **Google Play** : l'URL de suppression de compte déclarée dans la console est `https://gamestackr.com/confidentialite#droits`. Vérifier qu'elle reste accessible avant toute soumission.
 - **Contrat hooks** : si `useDeleteAccount` ou `useExportData` sont modifiés, mettre à jour `apiHooksContract.test.ts`.
+
+## Divergences & dette connue (suivi)
+
+Items structurels assumés (audit) — à garder en tête, pas des bugs :
+
+- **HomeRow web ≠ mobile** : `useHomeStore` (interface de base + algo de shuffle) est partagé, mais le rendu `HomeRow` **diverge volontairement**. Le web gère 4 sources interleavées (`tag | genre | franchise | creator`, avec dédup, insertion creator, filtre `games_count`) ; le mobile en gère un sous-ensemble. **Ne pas présumer la parité** : toute évolution d'une row doit être portée des deux côtés explicitement (pas de mutualisation du composant tant que les deux UX divergent).
+- **Couverture de tests mobile** : historiquement plus mince que le web (~20 suites pour ~48 composants/hooks). Priorité d'extension quand on touche : `FilterSheet`/`FilterSection`/`ActiveFiltersBar`, `PlaylistAccordion`, `CoverLightbox`, `HomeRow`. Les helpers purs sont désormais couverts via `@gamestackr/utils`.
+- **Inventaire hooks `createApiHooks`** : la factory (`@gamestackr/api-client`) expose plus de hooks que ce que `apps/mobile/src/api/queries.ts` ré-exporte (ex. `useUpdateProfile`, `useExportData` sont **web-only en v1**, cf. le commentaire dans `queries.ts`). Avant de consommer un hook côté mobile, vérifier qu'il est bien ré-exporté ; sinon l'ajouter à la liste de `queries.ts`.

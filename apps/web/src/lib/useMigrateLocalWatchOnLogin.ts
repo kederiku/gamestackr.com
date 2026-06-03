@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useBulkUpsertWatchSessions, useMe } from "@/api/queries";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-const STORAGE_KEY = "gamestackr.continue-watching";
+const STORAGE_KEY = STORAGE_KEYS.continueWatching;
 
 interface StoredEntry {
   videoId?: number;
@@ -31,7 +32,7 @@ interface StoredEntry {
  */
 export function useMigrateLocalWatchOnLogin(): void {
   const me = useMe();
-  const bulk = useBulkUpsertWatchSessions();
+  const { mutate: bulkUpsert } = useBulkUpsertWatchSessions();
   const ranRef = useRef(false);
 
   useEffect(() => {
@@ -73,17 +74,20 @@ export function useMigrateLocalWatchOnLogin(): void {
     }
 
     ranRef.current = true;
-    bulk.mutate(items, {
+    bulkUpsert(items, {
       onSuccess: () => {
         // Source de vérité = backend désormais — on vide le storage local
         // pour éviter une double-source qui divergerait.
         window.localStorage.removeItem(STORAGE_KEY);
       },
       onError: () => {
-        // On laisse le storage intact : l'user pourra retenter au prochain
-        // mount (refresh / login dans un autre tab). `ranRef` reste true
-        // pour éviter de spam le backend si l'endpoint est down.
+        // On laisse le storage intact (pas de perte de données). `ranRef`
+        // reste true : on ne re-tape PAS le backend dans la session courante
+        // si l'endpoint est down. Une nouvelle tentative aura lieu au prochain
+        // montage de l'app (refresh / réouverture d'onglet).
       },
     });
-  }, [me.data, bulk]);
+    // Dépend de la fonction de mutation STABLE (`bulkUpsert`) et non de l'objet
+    // mutation entier (nouvelle référence à chaque render → re-runs inutiles).
+  }, [me.data, bulkUpsert]);
 }

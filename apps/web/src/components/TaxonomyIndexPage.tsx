@@ -1,3 +1,4 @@
+import { SITE_URL } from "@gamestackr/constants";
 import { PackageX } from "lucide-react";
 import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -34,8 +35,6 @@ const KIND_DESCRIPTIONS: Record<TaxonomyIndexPageProps["taxonomyKind"], string> 
   tags: "Tous les tags utilisés pour classer les jeux du catalogue.",
   studios: "Tous les studios et éditeurs ayant au moins un jeu sur Gamestackr.",
 };
-
-const SITE_URL = "https://gamestackr.com";
 
 /**
  * Page d'index générique pour une taxonomie — wrapper pills alpha plat.

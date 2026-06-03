@@ -1,3 +1,4 @@
+import { canonicalUrl } from "@gamestackr/constants";
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -130,10 +131,8 @@ export default function GameDetailRoute() {
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
-  const canonicalUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/games/${game.slug}`
-      : `/games/${game.slug}`;
+  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
+  const canonicalGameUrl = canonicalUrl(`/games/${game.slug}`);
 
   // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
   // quand elle existe : maille mieux le SEO (les bots suivent le chemin
@@ -169,7 +168,7 @@ export default function GameDetailRoute() {
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildVideoGameSchema(game, canonicalUrl)} />
+      <StructuredData data={buildVideoGameSchema(game, canonicalGameUrl)} />
       <StructuredData
         data={buildBreadcrumbList(
           breadcrumbs.map((b) => ({

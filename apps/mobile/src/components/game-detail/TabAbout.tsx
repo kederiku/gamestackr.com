@@ -1,13 +1,8 @@
 import type { components } from "@gamestackr/api-types";
+import { groupAlternativeNames, hasAnyAlternativeName, KIND_LABELS } from "@gamestackr/utils";
 import { useRouter } from "expo-router";
 import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import {
-  type AlternativeName,
-  groupAlternativeNames,
-  hasAnyAlternativeName,
-  KIND_LABELS,
-} from "@/lib/alternativeNames";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -54,11 +49,7 @@ export function TabAbout({ game }: TabAboutProps) {
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, TAGS_COLLAPSED_LIMIT);
   const hiddenTagsCount = allTags.length - visibleTags.length;
 
-  // `alternative_names` pas encore typé dans api-types (régénérer via
-  // `make gen-types`). Cast vers le type local en attendant.
-  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
-    .alternative_names;
-  const groupedAltNames = groupAlternativeNames(alternativeNames);
+  const groupedAltNames = groupAlternativeNames(game.alternative_names);
   const showAltNamesSection = hasAnyAlternativeName(groupedAltNames);
 
   return (

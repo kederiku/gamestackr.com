@@ -20,7 +20,11 @@ import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 export default function TagHubRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: tag, isLoading: isTagLoading, isError } = useTag(slug);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByTag(tag?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+  } = useGamesByTag(tag?.id);
 
   return (
     <TaxonomyHubPage
@@ -32,6 +36,7 @@ export default function TagHubRoute() {
       games={gamesData?.results ?? []}
       isLoading={isTagLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
     />
   );
 }

@@ -1,3 +1,4 @@
+import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { Bookmark, Compass, Play } from "lucide-react";
 import { Link } from "react-router";
@@ -73,13 +74,17 @@ export function HeroContent({
       {/* CTAs — primaire gradient + secondaire glass + bookmark icon
        *  (placeholder, pas encore branché sur un store). */}
       <div className="mt-7 flex flex-wrap items-center gap-3">
-        <Link
-          to={`/games/${current.slug}`}
-          className="inline-flex h-[52px] items-center gap-2 rounded-button bg-gradient-to-br from-accent-from to-accent-to px-7 font-medium text-[15px] text-white shadow-[0_4px_16px_rgba(124,58,237,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all hover:brightness-110 active:translate-y-px"
-        >
-          <Play size={18} strokeWidth={0} fill="currentColor" aria-hidden="true" />
-          <span>Voir la fiche</span>
-        </Link>
+        {/* CTA primaire masqué si le jeu n'a pas de slug : éviter un lien
+         *  cassé vers `/games/undefined`. */}
+        {hasSlug(current) ? (
+          <Link
+            to={`/games/${current.slug}`}
+            className="inline-flex h-[52px] items-center gap-2 rounded-button bg-gradient-to-br from-accent-from to-accent-to px-7 font-medium text-[15px] text-white shadow-[0_4px_16px_rgba(124,58,237,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all hover:brightness-110 active:translate-y-px"
+          >
+            <Play size={18} strokeWidth={0} fill="currentColor" aria-hidden="true" />
+            <span>Voir la fiche</span>
+          </Link>
+        ) : null}
         {/* CTA secondaire ghost : pointe vers la franchise du jeu si existante
          *  (priorité éditoriale), sinon fallback "Explorer le catalogue". */}
         {primaryFranchise ? (

@@ -50,7 +50,10 @@ jest.mock("react-native-reanimated", () => {
     useAnimatedScrollHandler: () => () => undefined,
     withTiming: (v: unknown) => v,
     withSpring: (v: unknown) => v,
-    withRepeat: (v: unknown) => v,
+    // jest.fn pour que les tests puissent espionner le démarrage/annulation
+    // de la boucle (Skeleton shimmer + reduce-motion).
+    withRepeat: jest.fn((v: unknown) => v),
+    cancelAnimation: jest.fn(),
     runOnJS:
       (fn: (...args: unknown[]) => unknown) =>
       (...args: unknown[]) =>

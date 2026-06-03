@@ -1,9 +1,11 @@
-import { type Game, requireSlug } from "@gamestackr/api-client";
-import { PackageX } from "lucide-react";
+import { type Game, hasSlug } from "@gamestackr/api-client";
+import { SITE_URL } from "@gamestackr/constants";
+import { PackageX, ServerCrash } from "lucide-react";
 import type { ReactNode } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
+import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -25,9 +27,12 @@ interface TaxonomyHubPageProps {
   subtitle?: string;
   /** Liste des jeux à afficher. */
   games: Game[];
-  /** États du fetch parent. */
+  /** États du fetch parent (entité taxonomy). */
   isLoading: boolean;
   isError: boolean;
+  /** Erreur du fetch secondaire (jeux de la taxonomy) — affiche un état
+   *  d'erreur dans la section jeux au lieu d'un "aucun jeu" trompeur. */
+  gamesError?: boolean;
   /** Slot pour ajouter un bloc custom (ex: avatar studio, drapeau plateforme). */
   headerExtra?: ReactNode;
 }
@@ -50,8 +55,6 @@ const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
   "age-ratings": "Classifications",
 };
 
-const SITE_URL = "https://gamestackr.com";
-
 /**
  * Page hub réutilisable — wrapper visuel partagé par tous les hubs taxonomies.
  *
@@ -67,7 +70,8 @@ const SITE_URL = "https://gamestackr.com";
  *   - Grille `GameCardGrid` des jeux + EmptyState si zéro
  * DEPS :
  *   - Props : `slug`, `taxonomyKind`, `name`, `description`, `subtitle`,
- *     `gamesCount`, `games`, `isLoading`, `isError`, `headerExtra` slot
+ *     `gamesCount`, `games`, `isLoading`, `isError`, `gamesError`,
+ *     `headerExtra` slot
  *   - Sous-composants partagés : Breadcrumbs, EmptyState, GameCardGrid, etc.
  * - Le grid des jeux filtrés par cette taxonomy
  *
@@ -84,6 +88,7 @@ export function TaxonomyHubPage({
   games,
   isLoading,
   isError,
+  gamesError = false,
   headerExtra,
 }: TaxonomyHubPageProps) {
   const kindLabel = KIND_LABELS[taxonomyKind];
@@ -130,6 +135,11 @@ export function TaxonomyHubPage({
     { name },
   ];
 
+  // Jeux exploitables (slug présent) — le slug est read-only côté DRF (toujours
+  // là en lecture), mais on filtre défensivement pour ne jamais throw au rendu
+  // du JSON-LD / de la grille si l'invariant backend est violé.
+  const gamesWithSlug = games.filter(hasSlug);
+
   // CollectionPage JSON-LD : signale aux moteurs qu'on liste un ensemble de
   // VideoGame liés à cette taxonomy. Combine bien avec BreadcrumbList.
   const collectionSchema = {
@@ -140,11 +150,11 @@ export function TaxonomyHubPage({
     url: canonicalUrl,
     mainEntity: {
       "@type": "ItemList",
-      numberOfItems: games.length,
-      itemListElement: games.slice(0, 20).map((g, i) => ({
+      numberOfItems: gamesWithSlug.length,
+      itemListElement: gamesWithSlug.slice(0, 20).map((g, i) => ({
         "@type": "ListItem",
         position: i + 1,
-        url: `${SITE_URL}/games/${requireSlug(g)}`,
+        url: `${SITE_URL}/games/${g.slug}`,
         name: g.name,
       })),
     },
@@ -191,25 +201,33 @@ export function TaxonomyHubPage({
       </header>
 
       <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
-        {games.length === 0 ? (
+        {gamesError ? (
+          // Le fetch des jeux a échoué (réseau / 5xx) — on distingue ce cas du
+          // "aucun jeu rattaché" qui serait trompeur quand la requête a planté.
+          <EmptyState
+            icon={ServerCrash}
+            title="Erreur de chargement"
+            description="Impossible de récupérer les jeux pour l'instant. Réessaie dans un instant."
+          />
+        ) : gamesWithSlug.length === 0 ? (
           <EmptyState
             icon={PackageX}
             title="Aucun jeu pour le moment"
             description={`Pas encore de jeu rattaché à ce ${kindLabel.toLowerCase()}.`}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {games.map((g) => (
+          <GameGrid>
+            {gamesWithSlug.map((g) => (
               <GameCardGrid
                 key={g.id}
-                slug={requireSlug(g)}
+                slug={g.slug}
                 name={g.name}
                 assets={g.assets}
                 year={g.first_release_year}
                 category={g.category}
               />
             ))}
-          </div>
+          </GameGrid>
         )}
       </section>
     </div>

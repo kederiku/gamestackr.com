@@ -105,9 +105,11 @@ class GameReleaseNestedSerializer(serializers.ModelSerializer):
     def get_matching_group(self, obj: GameRelease):
         """Résolution O(1) hash → group via cache Redis partagé (cf. cache.py).
 
-        La map est cachée 1h et invalidée par signal sur RegionGroup. Pour la
-        sérialisation : 1 query (fetch du group par pk, re-utilisé dans le
-        contexte) au lieu de N par release.
+        La map {hash → pk} est cachée 1h et invalidée par signal sur RegionGroup.
+        Les RegionGroup eux-mêmes sont préchargés en UNE query par la vue
+        (GameViewSet.get_serializer_context → `_region_groups_by_pk`), donc 0
+        query ici. Fallback DB par pk si la clé context est absente (serializer
+        utilisé hors GameViewSet) — mémoïsé dans le context pour rester O(1).
         """
         if obj.is_worldwide or not obj.countries_hash:
             return None
@@ -115,9 +117,8 @@ class GameReleaseNestedSerializer(serializers.ModelSerializer):
         group_pk = groups_by_hash.get(obj.countries_hash)
         if not group_pk:
             return None
-        # Cache local au context pour éviter 1 query par release pointant sur
-        # le même group dans la même requête (cas typique : 5 releases EU sur
-        # une fiche game → 1 fetch au lieu de 5).
+        # Dict {pk: RegionGroup} préchargé par la vue. Fallback : 1 fetch par pk
+        # mémoïsé dans le context (cas serializer utilisé hors GameViewSet).
         groups_in_context = self.context.setdefault("_region_groups_by_pk", {})
         group = groups_in_context.get(group_pk)
         if group is None:
@@ -311,7 +312,10 @@ class GameDetailSerializer(serializers.ModelSerializer):
     companies = GameCompanyNestedSerializer(many=True, read_only=True)
     releases = GameReleaseNestedSerializer(many=True, read_only=True)
     age_ratings = GameAgeRatingNestedSerializer(many=True, read_only=True)
-    parent_game = GameMiniSerializer(read_only=True)
+    # allow_null : Game.parent_game est null=True (la plupart des jeux ne sont
+    # ni DLC ni remake). Le schéma doit le déclarer nullable pour coller à la
+    # réponse réelle (parent_game: null).
+    parent_game = GameMiniSerializer(read_only=True, allow_null=True)
     children = GameMiniSerializer(many=True, read_only=True)
     included_games = GameMiniSerializer(many=True, read_only=True)
     part_of_collections = GameMiniSerializer(many=True, read_only=True)

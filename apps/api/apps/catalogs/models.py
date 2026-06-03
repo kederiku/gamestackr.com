@@ -1,5 +1,7 @@
+import uuid
 from pathlib import Path
 
+import structlog
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -12,6 +14,8 @@ from . import image_processing
 from .constants import ASSET_BUCKET_WIDTH  # ré-exporté : cf. tests/imports historiques
 from .storage import OverwriteStorage
 from .validators import validate_image_or_svg
+
+logger = structlog.get_logger(__name__)
 
 asset_storage = OverwriteStorage()
 
@@ -68,14 +72,16 @@ def _company_logo_upload_to(instance: "Company", filename: str) -> str:
 
 def _company_logo_history_upload_to(instance: "CompanyLogoHistory", filename: str) -> str:
     """Path versionné pour les logos historiques :
-    companies/logos/history/<slug>-<from_year|id>.<ext>.
+    companies/logos/history/<slug>-<from_year|id|draft-uuid>.<ext>.
 
-    Suffixe `valid_from_year` quand renseigné (cas nominal — ex: "-2014"),
-    sinon fallback sur l'id (post-save) ou "draft" (création vide).
-    Séparé du logo courant pour que OverwriteStorage n'écrase pas les
-    versions historiques entre elles. Chaque version persiste physiquement."""
+    Suffixe `valid_from_year` quand renseigné (cas nominal — ex: "-2014"), sinon
+    fallback sur l'id (post-save). Si NI année NI pk (création d'un brouillon vide
+    avant le 1er save), on suffixe un uuid4 court : sinon plusieurs brouillons
+    écriraient tous sur `<slug>-draft.<ext>` et OverwriteStorage les écraserait
+    entre eux (collision K2). Séparé du logo courant pour que OverwriteStorage
+    n'écrase pas les versions historiques. Chaque version persiste physiquement."""
     ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
-    suffix = instance.valid_from_year or instance.pk or "draft"
+    suffix = instance.valid_from_year or instance.pk or f"draft-{uuid.uuid4().hex[:8]}"
     return f"companies/logos/history/{instance.company.slug}-{suffix}.{ext}"
 
 
@@ -751,6 +757,17 @@ class RegionGroup(TimeStampedModel):
         return ""
 
 
+class GameQuerySet(models.QuerySet):
+    """QuerySet de `Game` avec le filtre de visibilité publique."""
+
+    def published(self) -> "GameQuerySet":
+        """Exclut les brouillons et jeux dépubliés (`published_at` NULL).
+
+        Source de vérité du workflow draft→published : tout queryset exposé via
+        l'API publique passe par ce filtre (cf. `GameService`)."""
+        return self.filter(published_at__isnull=False)
+
+
 class Game(_SluggedModel):
     class Category(models.TextChoices):
         MAIN_GAME = "MAIN_GAME", "Main game"
@@ -807,19 +824,22 @@ class Game(_SluggedModel):
         ),
     )
 
-    # Workflow draft → published. NULL = brouillon (modifiable, invisible côté API
-    # publique quand le filtre y sera activé). Renseigné = horodatage de la
-    # publication. Permet d'éditer un Game sereinement avant de l'exposer.
-    # Filtre API non actif par défaut (à activer manuellement via
-    # `Game.objects.filter(published_at__isnull=False)` dans les ViewSets quand
-    # tu veux enforcer) — les jeux existants conservent leur visibilité grâce
-    # à la data migration qui leur set published_at = created_at.
+    # Visibilité publique. Publié par défaut (`default=timezone.now`) : un jeu
+    # créé via le seed, l'import ou l'admin est visible immédiatement — aucun
+    # chemin de création ne posait `published_at`, donc un défaut NULL aurait
+    # rendu tout le catalogue invisible. Mettre le champ à NULL (« Dépublier »
+    # en admin) RETIRE le jeu de l'API publique : le filtre vit dans
+    # `GameQuerySet.published()`, appliqué par tous les querysets de
+    # `GameService`. (La data migration 0024 a backfillé l'existant.)
     published_at = models.DateTimeField(
         null=True,
         blank=True,
+        default=timezone.now,
         db_index=True,
-        help_text="Date de publication. Vide = brouillon (admin uniquement).",
+        help_text="Date de publication. Vide = dépublié (invisible côté public).",
     )
+
+    objects = GameQuerySet.as_manager()
 
     # Historique des modifications : qui a changé quoi quand (consultable depuis
     # l'admin via SimpleHistoryAdmin). Ne suit pas les M2M (genres/franchises/tags
@@ -1037,6 +1057,57 @@ class GameRelease(TimeStampedModel):
         geo = "WW" if self.is_worldwide else (self.countries_hash or "—")
         return f"{self.game.name} — {self.platform.abbreviation or self.platform.name}{edition_part} ({geo}, {date_part})"
 
+    def clean(self) -> None:
+        """Valide l'invariant `is_worldwide` XOR `countries` (mondial OU des pays,
+        jamais les deux, jamais aucun).
+
+        Portée : exécuté par `full_clean()` (formulaire admin standalone, scripts,
+        tests). NE tourne PAS sur les `save()` programmatiques/bulk — donc les
+        données existantes et le seed (qui créent la release puis `add()` les
+        pays) ne sont pas cassés.
+
+        Limite M2M : `countries` n'est lisible que si l'instance a un pk (Django
+        interdit l'accès M2M avant le 1er save). Sur une création (pk=None) on ne
+        peut donc valider que la partie sûre : si `is_worldwide=False` et qu'aucun
+        pays ne peut encore être lu, on ne lève pas (les pays seront ajoutés après
+        le save, cf. flux admin/seed). La validation complète de la M2M passe par
+        un `full_clean()` post-save (instance avec pk)."""
+        super().clean()
+
+        # Flux formulaire admin : `GameReleaseAdminForm.clean()` a déjà normalisé
+        # `is_worldwide` et posé `_pending_countries_hash` (le hash géo final, qui
+        # peut refléter des countries pas encore committées). On s'y fie pour
+        # éviter un faux positif basé sur la M2M encore stale en base.
+        pending_hash = getattr(self, "_pending_countries_hash", None)
+        if pending_hash is not None:
+            has_countries = pending_hash not in ("", "WW")
+        elif self.pk:
+            has_countries = self.countries.exists()
+        else:
+            # Création hors formulaire admin (pk=None, pas de hint) : la M2M
+            # `countries` n'est pas encore accessible. On ne peut valider que la
+            # partie sûre → on ne lève pas (cf. docstring, pays ajoutés post-save).
+            return
+
+        if self.is_worldwide and has_countries:
+            raise ValidationError(
+                {
+                    "is_worldwide": (
+                        "Une release mondiale ne doit pas cibler de pays : "
+                        "décocher `is_worldwide` ou vider `countries`."
+                    )
+                }
+            )
+        if not self.is_worldwide and not has_countries:
+            raise ValidationError(
+                {
+                    "countries": (
+                        "Une release non mondiale doit cibler au moins un pays "
+                        "(ou cocher `is_worldwide`)."
+                    )
+                }
+            )
+
     def compute_countries_hash(self) -> str:
         """Représentation canonique pour unique_together :
         - 'WW' si is_worldwide=True
@@ -1148,6 +1219,11 @@ class _AbstractImageAsset(TimeStampedModel):
         # Garde le path du fichier aligné avec le métier (type/order). django-cleanup
         # supprime automatiquement l'ancien fichier après le save (image.name a changé).
         old_name: str | None = None
+        # Nouveau fichier uploadé pas encore commité au storage : un ré-upload avec
+        # même extension/type/order garde le même path, donc old_name == image.name
+        # après save() → _needs_variants seul ne détecterait pas le ré-upload. On
+        # capture le flag avant super().save() pour forcer la régénération.
+        file_changed = bool(self.image) and not getattr(self.image, "_committed", True)
         if self.pk and self.image:
             old_name = type(self).objects.filter(pk=self.pk).values_list("image", flat=True).first()
             if old_name and old_name == self.image.name:
@@ -1155,17 +1231,27 @@ class _AbstractImageAsset(TimeStampedModel):
                 # On délègue le calcul du path au callable upload_to du champ (asset_upload_to
                 # ou release_asset_upload_to selon la sous-classe).
                 new_name = self.image.field.upload_to(self, f"x.{ext}")
-                if old_name != new_name and asset_storage.exists(old_name):
-                    with asset_storage.open(old_name, "rb") as src:
-                        asset_storage.save(new_name, src)
-                    self.image.name = new_name
+                if old_name != new_name:
+                    if asset_storage.exists(old_name):
+                        with asset_storage.open(old_name, "rb") as src:
+                            asset_storage.save(new_name, src)
+                        self.image.name = new_name
+                    else:
+                        logger.warning(
+                            "asset_rename_source_missing",
+                            model=type(self).__name__,
+                            pk=self.pk,
+                            old_name=old_name,
+                            new_name=new_name,
+                        )
 
         super().save(*args, **kwargs)
 
         # Régénère les variantes WebP + blurhash si :
         # - première sauvegarde avec une image (rien encore traité)
         # - le path de l'original a changé (rename ou ré-upload) → variantes obsolètes
-        if self.image and self._needs_variants(old_name):
+        # - un nouveau fichier a été uploadé (même path mais contenu différent)
+        if self.image and self._needs_variants(old_name, file_changed):
             mode = getattr(settings, "ASSETS_PROCESSING_MODE", "sync")
             if mode == "async":
                 # On marque pending et on rend la main au client. Le cron
@@ -1180,8 +1266,10 @@ class _AbstractImageAsset(TimeStampedModel):
             else:
                 self._regenerate_derivatives(old_name)
 
-    def _needs_variants(self, old_name: str | None) -> bool:
+    def _needs_variants(self, old_name: str | None, file_changed: bool = False) -> bool:
         if not self.variants_generated_at:
+            return True
+        if file_changed:
             return True
         return old_name is not None and old_name != self.image.name
 

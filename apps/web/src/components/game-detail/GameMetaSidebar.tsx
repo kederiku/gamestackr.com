@@ -1,9 +1,9 @@
 import type { components } from "@gamestackr/api-types";
+import { groupAlternativeNames } from "@gamestackr/utils";
 import { ExternalLink } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
 import { Chip } from "@/components/Chip";
-import { type AlternativeName, groupAlternativeNames } from "@/lib/alternative-names";
 import { cn } from "@/lib/cn";
 import { EXTERNAL_LINK_ICONS, EXTERNAL_LINK_LABELS } from "./externalLinks";
 import { MetaBadges } from "./MetaBadges";
@@ -44,7 +44,7 @@ const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
  *     desktop sticky ET en mobile accordion
  * DEPS :
  *   - Props : `game` (GameDetail, contient toutes les méta nested)
- *   - `groupAlternativeNames` (lib/) pour les noms alternatifs
+ *   - `groupAlternativeNames` (@gamestackr/utils) pour les noms alternatifs
  *   - `MetaBadges` (sous-composant)
  *   - `EXTERNAL_LINK_LABELS` / `_ICONS` (externalLinks.ts co-localisé)
  */
@@ -82,13 +82,9 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
     return [...dates].sort()[0] ?? null;
   }, [game.releases]);
 
-  // `alternative_names` pas encore typé dans api-types — cast local en
-  // attendant `make gen-types`. Cf. note dans GameHero / SectionDetails.
-  const alternativeNames = (game as unknown as { alternative_names?: AlternativeName[] })
-    .alternative_names;
   const aliases = useMemo(
-    () => groupAlternativeNames(alternativeNames).aliases,
-    [alternativeNames],
+    () => groupAlternativeNames(game.alternative_names).aliases,
+    [game.alternative_names],
   );
 
   const collections = game.part_of_collections ?? [];

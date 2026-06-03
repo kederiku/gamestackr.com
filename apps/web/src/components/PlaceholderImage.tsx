@@ -1,5 +1,5 @@
+import { colorFromString } from "@gamestackr/utils";
 import { cn } from "@/lib/cn";
-import { colorFromString } from "@/lib/colors";
 
 type AspectRatio = "portrait" | "landscape" | "square";
 

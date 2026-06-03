@@ -173,6 +173,7 @@ class PlaylistViewSet(
     def get_queryset(self) -> QuerySet[Playlist]:
         return PlaylistService.visible_queryset()
 
+    @extend_schema(responses=VideoSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="videos")
     def videos(self, request, pk: int | None = None) -> Response:
         """Liste paginée des vidéos d'une playlist.

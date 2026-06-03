@@ -47,11 +47,15 @@ class CompanyFilter(django_filters.FilterSet):
         fields = ("has_games",)
 
     def filter_has_games(self, queryset, name, value):
+        if value is None:
+            return queryset
+        # `games` = related_name de GameCompany.company. distinct() pour
+        # éviter qu'un studio dev+publisher du même jeu soit compté 2x.
+        annotated = queryset.annotate(_n=Count("games__game", distinct=True))
         if value:
-            # `games` = related_name de GameCompany.company. distinct() pour
-            # éviter qu'un studio dev+publisher du même jeu soit compté 2x.
-            return queryset.annotate(_n=Count("games__game", distinct=True)).filter(_n__gt=0)
-        return queryset
+            return annotated.filter(_n__gt=0)
+        # value False → studios sans aucun jeu rattaché.
+        return annotated.filter(_n=0)
 
 
 class GameFilter(django_filters.FilterSet):
@@ -87,10 +91,6 @@ class GameFilter(django_filters.FilterSet):
         field_name="age_ratings__age_rating",
         queryset=AgeRating.objects.all(),
     )
-    year = django_filters.NumberFilter(
-        field_name="first_release_year",
-        help_text="DEPRECATED — use year_min / year_max for ranges. Kept for backward compat.",
-    )
     year_min = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="gte")
     year_max = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="lte")
     category = django_filters.ChoiceFilter(choices=Game.Category.choices)
@@ -118,7 +118,6 @@ class GameFilter(django_filters.FilterSet):
             "platform",
             "company",
             "age_rating",
-            "year",
             "year_min",
             "year_max",
             "category",
@@ -130,15 +129,21 @@ class GameFilter(django_filters.FilterSet):
     def filter_by_country(self, queryset, name, value):
         # Multi-valeurs OR : matche si une release du jeu cible un des pays demandés
         # OU est mondiale (les releases mondiales sortent partout).
+        # `.distinct()` : la double jointure releases→countries produit un row par
+        # release/pays matchant → un même jeu remonte plusieurs fois. Le viewset
+        # applique déjà distinct() dans filter_queryset, mais on le pose ici aussi
+        # pour les appels directs (commande, test) hors de ce chemin (idempotent).
         if not value:
             return queryset
         codes = [c.code for c in value]
         return queryset.filter(
             Q(releases__countries__code__in=codes) | Q(releases__is_worldwide=True)
-        )
+        ).distinct()
 
     def filter_by_macro_region(self, queryset, name, value):
         # Matche si une release a un pays dans la macro-région OU est mondiale.
+        # `.distinct()` : cf. filter_by_country — la jointure peut dédoubler un jeu
+        # ayant plusieurs releases/pays dans la macro-région.
         return queryset.filter(
             Q(releases__countries__macro_region=value) | Q(releases__is_worldwide=True)
-        )
+        ).distinct()

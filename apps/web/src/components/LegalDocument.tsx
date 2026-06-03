@@ -68,7 +68,10 @@ export function LegalDocument({ doc, className }: LegalDocumentProps) {
     <article className={cn("mx-auto max-w-3xl px-4 py-10 sm:py-14", className)}>
       <h1 className="font-display font-semibold text-3xl text-text tracking-tight">{doc.title}</h1>
       <p className="mt-2 text-sm text-text-faint">
-        Dernière mise à jour : {DATE_FMT.format(new Date(doc.updatedAt))}
+        {/* updatedAt est une date seule "YYYY-MM-DD" (cf. serializer back).
+            new Date("YYYY-MM-DD") la parse en UTC et décale le jour affiché
+            dans les fuseaux négatifs → on force minuit LOCAL en suffixant. */}
+        Dernière mise à jour : {DATE_FMT.format(new Date(`${doc.updatedAt.slice(0, 10)}T00:00:00`))}
       </p>
 
       {doc.intro ? (

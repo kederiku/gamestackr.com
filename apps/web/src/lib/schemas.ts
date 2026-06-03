@@ -1,12 +1,11 @@
 import type { components } from "@gamestackr/api-types";
+import { SITE_URL } from "@gamestackr/constants";
 
 type GameDetail = components["schemas"]["GameDetail"];
 type Creator = components["schemas"]["Creator"];
 type Video = components["schemas"]["Video"];
 type Playlist = components["schemas"]["Playlist"];
 type CompanyDetail = components["schemas"]["CompanyDetail"];
-
-const SITE_URL = "https://gamestackr.com";
 
 /** schema.org/VideoGame pour la fiche détail jeu. Couvre les champs
  * utiles aux Rich Results : nom, image, description, genre, dev/publisher,

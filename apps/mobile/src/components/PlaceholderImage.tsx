@@ -1,6 +1,6 @@
+import { colorFromString } from "@gamestackr/utils";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text, View } from "react-native";
-import { colorFromString } from "@/lib/colors";
 
 interface PlaceholderImageProps {
   slug: string;

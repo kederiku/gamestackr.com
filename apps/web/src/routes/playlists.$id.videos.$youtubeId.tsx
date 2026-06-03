@@ -1,4 +1,6 @@
 import type { components } from "@gamestackr/api-types";
+import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
+import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -10,7 +12,6 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
-import { formatDuration, formatDurationLong } from "@/lib/duration";
 import { buildVideoObjectSchema } from "@/lib/schemas";
 import { useContinueWatching } from "@/lib/useContinueWatching";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -121,10 +122,10 @@ export default function VideoPlayerRoute() {
     return <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" fullHeight />;
   }
 
-  const canonicalUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`
-      : `/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`;
+  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
+  const canonicalVideoUrl = canonicalUrl(
+    `/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`,
+  );
 
   // Index 1-based de la vidéo courante dans la playlist — utilisé dans
   // l'eyebrow "Épisode X sur N". Plus parlant que le titre brut (qui peut
@@ -148,7 +149,7 @@ export default function VideoPlayerRoute() {
 
   return (
     <div className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
-      <StructuredData data={buildVideoObjectSchema(currentVideo, playlist, canonicalUrl)} />
+      <StructuredData data={buildVideoObjectSchema(currentVideo, playlist, canonicalVideoUrl)} />
 
       {/* Bouton "Retour à la fiche" — cible la fiche jeu de la playlist
        *  (vs `navigate(-1)` qui dépend de l'historique navigateur, peu
@@ -178,7 +179,7 @@ export default function VideoPlayerRoute() {
           <p className="mt-2 text-[11px] text-text-faint">
             La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
             <Link
-              to="/confidentialite#youtube"
+              to={`${LEGAL_PATHS.privacy}#youtube`}
               className="underline-offset-2 transition-colors hover:text-text-dim hover:underline"
             >
               En savoir plus

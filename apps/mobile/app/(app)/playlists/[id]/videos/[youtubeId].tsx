@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { formatDurationLong } from "@gamestackr/utils";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { ChevronLeft, PackageX } from "lucide-react-native";
@@ -18,7 +19,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { PLAYER_RATIO } from "@/lib/dimensions";
-import { formatDurationLong } from "@/lib/duration";
 import { useColors } from "@/lib/useThemeSync";
 
 type Video = components["schemas"]["Video"];

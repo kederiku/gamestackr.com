@@ -20,6 +20,24 @@ describe("lib/imageVariants", () => {
     expect(srcset).toContain("720w");
   });
 
+  it("buildVariantSrcset — trie les largeurs numériquement (pas lexicographiquement)", () => {
+    const asset = {
+      variants: {
+        avif: {
+          // Ordre d'insertion volontairement non trié pour vérifier le tri.
+          "1080": "https://cdn/avif1080.avif",
+          "360": "https://cdn/avif360.avif",
+          "720": "https://cdn/avif720.avif",
+        },
+      },
+    };
+    const srcset = buildVariantSrcset(asset, "avif");
+    // 360w < 720w < 1080w : un tri lexico aurait placé "1080w" en premier.
+    expect(srcset).toBe(
+      "https://cdn/avif360.avif 360w, https://cdn/avif720.avif 720w, https://cdn/avif1080.avif 1080w",
+    );
+  });
+
   it("buildVariantSrcset — undefined si format absent", () => {
     expect(buildVariantSrcset({} as never, "avif")).toBeUndefined();
     expect(buildVariantSrcset({ variants: {} }, "avif")).toBeUndefined();

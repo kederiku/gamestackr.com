@@ -1,3 +1,4 @@
+import httpx
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
@@ -167,6 +168,10 @@ class PlaylistAdmin(UpdatedAtOrderingMixin, ModelAdmin):
                 )
             except YouTubeAPIError as exc:
                 messages.error(request, f"Erreur API YouTube : {exc}")
+            except httpx.RequestError as exc:
+                # Erreur réseau (timeout, connexion, protocole) : on évite un 500
+                # admin et on signale proprement via un message flash.
+                messages.error(request, f"Erreur réseau lors de l'appel YouTube : {exc}")
             else:
                 msg = (
                     f"{result.created} vidéo(s) importée(s), "

@@ -111,4 +111,18 @@ describe("useStudiosFilter", () => {
     act(() => result.current.setSearchInput("test"));
     expect(result.current.searchInput).toBe("test");
   });
+
+  it("matcher stable → les memos dérivés ne se recalculent pas au re-render (L4)", () => {
+    // Le matcher est défini au niveau module (référence stable). Un re-render
+    // avec les mêmes `items` ne doit donc PAS réinvalider les memos
+    // (`sorted` / `top`) — sinon filter O(N) inutile sur 200+ studios.
+    const { result, rerender } = renderHook(({ list }) => useStudiosFilter(list, 12), {
+      initialProps: { list: studios },
+    });
+    const sortedRef = result.current.sorted;
+    const topRef = result.current.topStudios;
+    rerender({ list: studios });
+    expect(result.current.sorted).toBe(sortedRef);
+    expect(result.current.topStudios).toBe(topRef);
+  });
 });

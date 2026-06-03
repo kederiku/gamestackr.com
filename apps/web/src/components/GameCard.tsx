@@ -1,9 +1,9 @@
 import type { components } from "@gamestackr/api-types";
+import { CATEGORY_LABELS } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
 import { usePrefetchGame } from "@/api/queries";
 import { cn } from "@/lib/cn";
-import { CATEGORY_LABELS } from "@/lib/gameLabels";
 import { GameImage } from "./GameImage";
 
 type Asset = components["schemas"]["Asset"];

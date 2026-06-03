@@ -33,6 +33,13 @@ def test_unknown_key_returns_404(api_client):
     assert api_client.get("/v1/legal/inconnu/").status_code == 404
 
 
+def test_unknown_key_short_circuits_before_db(api_client, django_assert_num_queries):
+    # Une clé inconnue est rejetée AVANT tout accès DB/Redis (validation contre
+    # le set fixe des 4 clés connues) : pas de query 404 répétée à chaque hit.
+    with django_assert_num_queries(0):
+        assert api_client.get("/v1/legal/unknown/").status_code == 404
+
+
 def test_empty_variable_renders_placeholder(api_client):
     data = api_client.get("/v1/legal/privacy/").json()
     responsable = next(s for s in data["sections"] if s["id"] == "responsable")

@@ -14,6 +14,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 interface CookieNoticeState {
   dismissed: boolean;
@@ -26,6 +27,6 @@ export const useCookieNoticeStore = create<CookieNoticeState>()(
       dismissed: false,
       dismiss: () => set({ dismissed: true }),
     }),
-    { name: "gamestackr.cookie-notice" },
+    { name: STORAGE_KEYS.cookieNotice },
   ),
 );

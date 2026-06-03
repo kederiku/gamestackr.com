@@ -1,4 +1,5 @@
-import { motion } from "framer-motion";
+import { canonicalUrl } from "@gamestackr/constants";
+import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -52,6 +53,8 @@ function sortToOrdering(sort: SortKey): string | undefined {
 export default function CreatorRoute() {
   const { slug } = useParams<{ slug: string }>();
   const { data: creator, isLoading, isError } = useCreator(slug);
+  // Respecte `prefers-reduced-motion` : on neutralise l'animation d'entrée.
+  const reduceMotion = useReducedMotion();
 
   // Sort + filtre lifted ici parce qu'ils paramètrent la requête backend.
   // L'UI (toggle sort + autocomplete) vit dans CreatorPlaylistsSection en
@@ -121,16 +124,14 @@ export default function CreatorRoute() {
     );
   }
 
-  const canonicalUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/creators/${creator.slug}`
-      : `/creators/${creator.slug}`;
+  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
+  const canonicalCreatorUrl = canonicalUrl(`/creators/${creator.slug}`);
 
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildPersonSchema(creator, canonicalUrl)} />
+      <StructuredData data={buildPersonSchema(creator, canonicalCreatorUrl)} />
       <StructuredData
         data={buildBreadcrumbList(
           breadcrumbs.map((b) => ({
@@ -142,9 +143,9 @@ export default function CreatorRoute() {
       <Breadcrumbs items={breadcrumbs} />
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
+        transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeOut" }}
         className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
       >
         <CreatorHero creator={creator} />

@@ -2,7 +2,7 @@
 et `CountryMiniSerializer` (placé ici car référencé à la fois par `company`
 et `taxonomy` — éviter un cycle d'import entre ces deux modules)."""
 
-from drf_spectacular.utils import extend_schema_serializer
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from ..image_processing import ASSET_VARIANT_FORMATS, variant_path
@@ -15,6 +15,28 @@ def _absolute(request, url: str | None) -> str | None:
     return request.build_absolute_uri(url) if request else url
 
 
+@extend_schema_field({"type": "string", "nullable": True})
+class AbsoluteFileURLField(serializers.ReadOnlyField):
+    """Champ read-only exposant `obj.<source>` (FileField/ImageField) en URL
+    absolue, ou None si vide.
+
+    Factorise le patron répété dans ~13 méthodes `get_logo_url` / `get_flag` /
+    `get_image` / `get_image_url` : `request = self.context.get("request")` puis
+    `_absolute(request, obj.<field>.url) if obj.<field> else None`. Comportement
+    strictement identique (None si pas de fichier, URL absolue sinon).
+
+    `@extend_schema_field` force le schéma OpenAPI à `{type: string, nullable}`
+    — identique à ce que produisait l'ancien `SerializerMethodField` annoté
+    `-> str | None` (le `readOnly: true` vient du `ReadOnlyField`).
+    """
+
+    def to_representation(self, value) -> str | None:
+        # `value` = le FileField/ImageField (résolu depuis `source`). `.url` lève
+        # si le champ est vide → on garde le garde-fou `if value`.
+        request = self.context.get("request")
+        return _absolute(request, value.url) if value else None
+
+
 @extend_schema_serializer(component_name="CountryMini")
 class CountryMiniSerializer(serializers.ModelSerializer):
     """Forme compacte de Country pour les imbrications (CompanyDetail).
@@ -22,15 +44,11 @@ class CountryMiniSerializer(serializers.ModelSerializer):
     Inclut le flag_url construit en absolu (cohérent avec CountrySerializer
     parent), mais omet `macro_region` qui n'est pas utile dans le hero studio."""
 
-    flag_url = serializers.SerializerMethodField()
+    flag_url = AbsoluteFileURLField(source="flag")
 
     class Meta:
         model = Country
         fields = ("code", "name", "slug", "flag_url")
-
-    def get_flag_url(self, obj: Country) -> str | None:
-        request = self.context.get("request")
-        return _absolute(request, obj.flag.url) if obj.flag else None
 
 
 class _ImageAssetVariantsMixin:

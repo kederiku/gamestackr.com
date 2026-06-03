@@ -25,8 +25,8 @@ from .cache import (
     GAME_YEAR_RANGE_CACHE_KEY,
     GAME_YEAR_RANGE_TTL,
     ETagMixin,
-    _safe_cache_get,
-    _safe_cache_set,
+    cached_or_compute_with_lock,
+    get_region_groups_by_hash,
 )
 from .filters import AgeRatingFilter, CompanyFilter, ContentDescriptorFilter, GameFilter
 from .models import (
@@ -167,6 +167,33 @@ class GameViewSet(_ReadOnlySlugViewSet):
             return GameService.detail_queryset()
         return GameService.list_queryset()
 
+    def get_serializer_context(self) -> dict:
+        ctx = super().get_serializer_context()
+        if self.action == "retrieve":
+            ctx["_region_groups_by_pk"] = self._region_groups_for_instance()
+        return ctx
+
+    def _region_groups_for_instance(self) -> dict[int, RegionGroup]:
+        """Précharge en UNE query les RegionGroup référencés par les releases
+        de la fiche, pour que `get_matching_group` lise depuis ce dict plutôt
+        que de faire 1 SELECT par group_pk (N+1 au retrieve multi-release).
+
+        Les releases (et leur countries_hash) sont déjà prefetchées par
+        GameService.detail_queryset() → l'itération est in-memory."""
+        instance = self.get_object()  # mémoïsé par ETagMixin.get_object
+        hashes = {
+            r.countries_hash
+            for r in instance.releases.all()
+            if not r.is_worldwide and r.countries_hash
+        }
+        if not hashes:
+            return {}
+        groups_by_hash = get_region_groups_by_hash()
+        pks = {pk for h, pk in groups_by_hash.items() if h in hashes}
+        if not pks:
+            return {}
+        return {g.pk: g for g in RegionGroup.objects.filter(pk__in=pks)}
+
     def filter_queryset(self, queryset: QuerySet[Game]) -> QuerySet[Game]:
         # `.distinct()` indispensable dès qu'on combine plusieurs filtres M2M
         # (ex: ?genre=A&genre=B, ou ?tag=X&genre=A) : sans ça, les JOINs
@@ -194,10 +221,13 @@ class GameViewSet(_ReadOnlySlugViewSet):
         # Cache Redis 1h : les bornes ne changent qu'à l'ajout d'un jeu plus
         # ancien/récent. Browser cache 1h en plus → 1 query DB / 1h / process.
         # Invalidation explicite via signal post_save Game si une frontière bouge.
-        bounds = _safe_cache_get(GAME_YEAR_RANGE_CACHE_KEY)
-        if bounds is None:
-            bounds = GameService.year_range_bounds()
-            _safe_cache_set(GAME_YEAR_RANGE_CACHE_KEY, bounds, timeout=GAME_YEAR_RANGE_TTL)
+        # Verrou anti-stampede : après invalidation, un seul appelant recalcule le
+        # Min/Max, les autres relisent le cache (cf. cached_or_compute_with_lock).
+        bounds = cached_or_compute_with_lock(
+            GAME_YEAR_RANGE_CACHE_KEY,
+            GameService.year_range_bounds,
+            ttl=GAME_YEAR_RANGE_TTL,
+        )
         response = Response({"min": bounds["min"], "max": bounds["max"]})
         response["Cache-Control"] = "public, max-age=3600"
         return response
@@ -228,15 +258,24 @@ class GameViewSet(_ReadOnlySlugViewSet):
         return max((c for c in candidates if c is not None), default=None)
 
     def _instance_last_updated(self, instance: Game) -> datetime:
-        # Les 3 relations sont prefetchées par get_queryset() retrieve action :
-        # on calcule le max in-memory plutôt que de relancer 3 aggregates DB.
+        # Toutes ces relations sont prefetchées par GameService.detail_queryset() :
+        # on calcule le max in-memory plutôt que de relancer des aggregates DB.
+        # On inclut les taxonomies imbriquées (genres/franchises/tags) en plus des
+        # relations directes : sinon renommer un genre ne ferait pas bouger l'ETag
+        # et un client recevrait un 304 servant l'ancien nom de genre.
         candidates: list[datetime] = [instance.updated_at]
         for related in (
             instance.companies.all(),
             instance.releases.all(),
             instance.age_ratings.all(),
+            instance.genres.all(),
+            instance.franchises.all(),
+            instance.tags.all(),
         ):
             candidates.extend(r.updated_at for r in related)
+        # Limite connue : un rename d'AgeRating ou de Platform (objets liés via
+        # GameAgeRating / GameRelease, non prefetchés à plat ici) ne bouge pas
+        # l'ETag — un éditeur peut purger via le bump `_CACHE_VERSION` si besoin.
         return max(candidates)
 
 
@@ -502,9 +541,11 @@ class GameReleaseByBarcodeView(APIView):
 
     def get(self, request, barcode: str) -> Response:
         release = get_object_or_404(
-            GameRelease.objects.select_related("game", "platform__manufacturer").prefetch_related(
-                "covers", "countries"
-            ),
+            GameRelease.objects.select_related("game", "platform__manufacturer")
+            .prefetch_related("covers", "countries")
+            # Cohérence visibilité : un jeu non publié ne doit pas être
+            # résoluble par scan de code-barre.
+            .filter(game__published_at__isnull=False),
             barcode=barcode,
         )
         serializer = GameReleaseByBarcodeSerializer(release, context={"request": request})
