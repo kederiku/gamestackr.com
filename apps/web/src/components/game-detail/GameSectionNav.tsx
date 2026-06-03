@@ -42,10 +42,14 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
   // chaque render et déstabilise les deps de l'IntersectionObserver dans
   // useScrollSpyTab (disconnect/reconnect à chaque refetch parent → scroll-spy
   // qui décroche). On dépend de `sections` pour rester correct si l'ordre change.
-  const ids = useMemo(
-    () => sections.map((s) => s.id) as unknown as readonly [GameSectionId, ...GameSectionId[]],
-    [sections],
-  );
+  //
+  // `sections` est un tuple non-vide (`[GameSection, ...GameSection[]]`) : en
+  // destructurant tête + reste, le tableau d'ids dérivé conserve la forme
+  // non-vide attendue par `useScrollSpyTab` — pas de cast nécessaire.
+  const ids = useMemo<readonly [GameSectionId, ...GameSectionId[]]>(() => {
+    const [first, ...rest] = sections;
+    return [first.id, ...rest.map((s) => s.id)];
+  }, [sections]);
   const { active, select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
     aliases: { about: "details" },
   });
