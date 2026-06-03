@@ -49,6 +49,36 @@ describe("apiFetch", () => {
     expect(init.headers.Authorization).toBe("Bearer my-access");
   });
 
+  it("ne pose PAS de Content-Type sur un GET sans body", async () => {
+    mockedFetch.mockResolvedValueOnce(jsonResponse({ ok: 1 }));
+    await apiFetch("/v1/games/", { auth: false });
+    const [, init] = mockedFetch.mock.calls[0] ?? [];
+    expect(init.headers["Content-Type"]).toBeUndefined();
+  });
+
+  it("pose Content-Type: application/json sur une requête avec body", async () => {
+    mockedFetch.mockResolvedValueOnce(jsonResponse({ ok: 1 }));
+    await apiFetch("/v1/me/watch-sessions/", {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify({ video_id: 1, progress_seconds: 20 }),
+    });
+    const [, init] = mockedFetch.mock.calls[0] ?? [];
+    expect(init.headers["Content-Type"]).toBe("application/json");
+  });
+
+  it("n'écrase pas un Content-Type custom fourni par l'appelant", async () => {
+    mockedFetch.mockResolvedValueOnce(jsonResponse({ ok: 1 }));
+    await apiFetch("/v1/upload/", {
+      method: "POST",
+      auth: false,
+      headers: { "Content-Type": "text/plain" },
+      body: "raw",
+    });
+    const [, init] = mockedFetch.mock.calls[0] ?? [];
+    expect(init.headers["Content-Type"]).toBe("text/plain");
+  });
+
   it("ne pose pas d'Authorization si auth=false", async () => {
     await setTokens("my-access", "my-refresh");
     mockedFetch.mockResolvedValueOnce(jsonResponse({ ok: 1 }));

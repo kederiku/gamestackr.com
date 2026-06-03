@@ -116,10 +116,14 @@ async function doRefresh(): Promise<string | null> {
 export async function apiFetch<T = unknown>(path: string, options: FetchOptions = {}): Promise<T> {
   const { auth = true, headers = {}, _retried = false, timeoutMs, ...rest } = options;
 
-  const finalHeaders: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...headers,
-  };
+  // N'injecter `Content-Type: application/json` que s'il y a un corps de
+  // requête (POST/PATCH/PUT) — aligné avec le client web. Sur un GET/DELETE
+  // sans body ce header est trompeur. Un header custom fourni par l'appelant
+  // n'est jamais écrasé.
+  const finalHeaders: Record<string, string> = { ...headers };
+  if (rest.body != null && finalHeaders["Content-Type"] === undefined) {
+    finalHeaders["Content-Type"] = "application/json";
+  }
 
   if (auth) {
     const access = await getAccessToken();
