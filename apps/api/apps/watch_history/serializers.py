@@ -3,6 +3,12 @@ from streaming.models import Video
 
 from .models import WatchSession
 
+# Borne haute de `progress_seconds`. La colonne est un PositiveIntegerField
+# (INT UNSIGNED, max 4 294 967 295) avec sql_mode strict : une valeur démesurée
+# (ex: payload localStorage corrompu envoyé en bulk) lèverait un DataError → 500.
+# 24 h couvre largement la plus longue vidéo ; au-delà, on rejette en 400.
+MAX_PROGRESS_SECONDS = 86_400
+
 
 class WatchSessionSerializer(serializers.ModelSerializer):
     """Serializer principal — exposition d'une session enrichie.
@@ -29,7 +35,7 @@ class WatchSessionSerializer(serializers.ModelSerializer):
     # (ex: 6.939036). Le `PositiveIntegerField` côté model rejetterait un
     # float (-> 400). On override le serializer pour accepter un float côté
     # write et le coercer en int — `completed` est calculé sur l'entier.
-    progress_seconds = serializers.FloatField(min_value=0)
+    progress_seconds = serializers.FloatField(min_value=0, max_value=MAX_PROGRESS_SECONDS)
     # Exposé en read pour permettre au client de réutiliser cette session
     # via `useUpsertWatchSession` (qui attend `video_id` en POST) lors d'un
     # `updateProgress` — sans avoir à re-fetcher la playlist pour retrouver
@@ -136,4 +142,4 @@ class WatchSessionBulkItemSerializer(serializers.Serializer):
     )
     # Idem `WatchSessionSerializer.progress_seconds` : accepte un float et le
     # coerce en int dans la view (le model est `PositiveIntegerField`).
-    progress_seconds = serializers.FloatField(min_value=0)
+    progress_seconds = serializers.FloatField(min_value=0, max_value=MAX_PROGRESS_SECONDS)
