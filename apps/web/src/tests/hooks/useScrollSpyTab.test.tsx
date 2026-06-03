@@ -208,5 +208,37 @@ describe("useScrollSpyTab", () => {
       });
       expect(playlists.scrollIntoView).toHaveBeenCalledTimes(1);
     });
+
+    it("active la section la plus BASSE entrée dans la bande (anti-lag d'indicateur)", () => {
+      const details = makeSection("details");
+      const playlists = makeSection("playlists");
+      const { result } = renderHook(() => useScrollSpyTab(["details", "playlists"] as const), {
+        wrapper: wrapperRouter,
+      });
+
+      // Les deux sections intersectent la bande : details scrollée au-dessus
+      // (top négatif) et playlists dont le titre vient d'entrer (top positif).
+      // C'est playlists (la plus basse / plus grand top) qui doit être active —
+      // l'ancien comportement gardait details (la plus haute), d'où le lag.
+      act(() => {
+        ioCallback?.(
+          [
+            {
+              isIntersecting: true,
+              target: details,
+              boundingClientRect: { top: -200 },
+            } as unknown as IntersectionObserverEntry,
+            {
+              isIntersecting: true,
+              target: playlists,
+              boundingClientRect: { top: 150 },
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+      });
+
+      expect(result.current.active).toBe("playlists");
+    });
   });
 });

@@ -129,24 +129,26 @@ export function useScrollSpyTab<T extends string>(
     return () => clearTimeout(t);
   }, [initialActive, fallback]);
 
-  // Scroll-spy : observe les <section id="section-<id>"> et active la première
-  // qui dépasse la ligne top+120px (sous Header + nav sticky).
+  // Scroll-spy : observe les <section id="section-<id>"> et active la section
+  // que l'utilisateur est en train de lire (la plus basse à avoir franchi la
+  // bande de détection, sous le Header + la nav sticky).
   useEffect(() => {
     if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
       return undefined;
     }
 
-    // On observe les sections, et on retient celle dont le top est le plus
-    // proche (mais déjà dépassé) de la ligne `scroll-padding-top: 120px`.
     const observer = new IntersectionObserver(
       (entries) => {
-        // On accumule les entries en cours d'intersection, et on choisit
-        // celle qui est la plus "haute" (plus proche du top, donc la section
-        // courante de lecture).
+        // Parmi les sections en intersection avec la bande, on retient la plus
+        // BASSE (le plus grand `top`) : c'est celle dont le titre vient d'entrer
+        // dans la zone de lecture, donc la section courante. Prendre la plus
+        // haute (ancien comportement) gardait l'indicateur sur la section
+        // précédente tant qu'elle effleurait encore la bande → lag perçu
+        // (on était dans « Let's Play » mais l'onglet affichait « Détails »).
         const intersecting = entries
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        const winner = intersecting[0];
+        const winner = intersecting[intersecting.length - 1];
         if (!winner) return;
         const id = winner.target.id.replace(/^section-/, "") as T;
         if (!(tabs as readonly string[]).includes(id)) return;
@@ -154,11 +156,12 @@ export function useScrollSpyTab<T extends string>(
         syncUrl(id, { replace: true });
       },
       {
-        // `-120px` en top = on n'active qu'une fois que la section a passé
-        // la barre sticky (120px depuis le top du viewport).
-        // `-60%` en bottom = on ne considère pas la section comme "visible"
-        // tant qu'elle n'occupe pas au moins ~40% du viewport visible.
-        rootMargin: "-120px 0px -60% 0px",
+        // Bande de détection = [120px ; 30% du viewport]. `-120px` en haut :
+        // sous le Header + la nav sticky. `-70%` en bas : une section devient
+        // candidate dès que son titre franchit le tiers supérieur de l'écran
+        // (et non plus seulement quand il atteint la barre tout en haut), ce
+        // qui aligne l'indicateur sur ce que l'utilisateur voit réellement.
+        rootMargin: "-120px 0px -70% 0px",
         threshold: 0,
       },
     );
