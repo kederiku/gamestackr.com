@@ -846,7 +846,7 @@ export interface paths {
          */
         get: operations["me_watch_sessions_list"];
         put?: never;
-        /** @description Upsert d'une session — `update_or_create` par (user, video). */
+        /** @description Upsert atomique d'une session de visionnage, par (user, video). */
         post: operations["me_watch_sessions_create"];
         delete?: never;
         options?: never;
