@@ -1,9 +1,9 @@
 import type { components } from "@gamestackr/api-types";
+import { formatDuration } from "@gamestackr/utils";
 import { Image } from "expo-image";
 import { ChevronRight, Play } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "@/lib/dimensions";
-import { formatDuration } from "@/lib/duration";
 import { RADIUS } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
 

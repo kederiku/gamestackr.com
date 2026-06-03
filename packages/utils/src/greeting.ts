@@ -2,10 +2,9 @@
  * Salutation selon l'heure locale — "Bonjour" / "Bon après-midi" / "Bonsoir" / "Bonne nuit".
  *
  * WHY : helper trivial pour personnaliser une page selon le moment de la
- *   journée. Utilisé historiquement dans le HomeHero (avant la refonte
- *   featured carousel). Conservé pour usage futur ou pages auth.
- * EDGE : utilise l'heure locale du navigateur (`new Date().getHours()`) —
- *   pas de TZ explicite, donc varie selon le device.
+ *   journée.
+ * EDGE : utilise l'heure locale du device (`new Date().getHours()`) — pas de
+ *   TZ explicite, donc varie selon le fuseau de l'utilisateur.
  */
 export function getGreeting(): string {
   const hour = new Date().getHours();

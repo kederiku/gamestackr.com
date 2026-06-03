@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { colorFromString, formatDurationLong } from "@gamestackr/utils";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -23,8 +24,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
-import { colorFromString } from "@/lib/colors";
-import { formatDurationLong } from "@/lib/duration";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 

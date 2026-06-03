@@ -1,12 +1,11 @@
+import { colorFromString, formatDurationLong } from "@gamestackr/utils";
 import { ChevronLeft, ChevronRight, MoreVertical, Play, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
-import { colorFromString } from "@/lib/colors";
 import { CAROUSEL_SCROLL_AMOUNT } from "@/lib/dimensions";
-import { formatDurationLong } from "@/lib/duration";
 import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContinueWatching";
 
 /**

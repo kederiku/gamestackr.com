@@ -26,10 +26,10 @@
  *   - `GameImage` (composant racine) pour les covers de jeux
  */
 
+import { gameCategoryLabel } from "@gamestackr/utils";
 import { ChevronRight, Film, Gamepad2, Library, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { gameCategoryLabel } from "@/lib/gameCategoryLabels";
 import { highlightMatch } from "@/lib/highlightMatch";
 import { GameImage } from "../GameImage";
 import { InitialBadge, SectionWrapper } from "./internals";

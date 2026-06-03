@@ -1,9 +1,9 @@
 import type { components } from "@gamestackr/api-types";
+import { CATEGORY_LABELS } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
 import { GameImage } from "@/components/GameImage";
 import { cn } from "@/lib/cn";
-import { CATEGORY_LABELS } from "@/lib/gameLabels";
 
 type Asset = components["schemas"]["Asset"];
 type CategoryEnum = components["schemas"]["CategoryEnum"];

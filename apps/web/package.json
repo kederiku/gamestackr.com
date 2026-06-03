@@ -18,6 +18,7 @@
     "@gamestackr/api-client": "workspace:*",
     "@gamestackr/api-types": "workspace:*",
     "@gamestackr/constants": "workspace:*",
+    "@gamestackr/utils": "workspace:*",
     "@tanstack/react-query": "^5.100.0",
     "blurhash": "^2.0.5",
     "clsx": "^2.1.1",

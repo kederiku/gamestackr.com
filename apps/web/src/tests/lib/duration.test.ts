@@ -2,8 +2,8 @@
  * Tests formatDuration + formatDurationLong — edge cases, secondes, minutes, heures.
  */
 
+import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatDurationLong } from "@/lib/duration";
 
 describe("formatDuration — edge cases", () => {
   it("retourne '0s' pour 0 ou négatif", () => {

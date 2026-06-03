@@ -2,8 +2,8 @@
  * Tests gameCategoryLabel + CATEGORY_LABELS_FR — enum complet + fallback.
  */
 
+import { CATEGORY_LABELS_FR, gameCategoryLabel } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { CATEGORY_LABELS_FR, gameCategoryLabel } from "@/lib/gameCategoryLabels";
 
 describe("gameCategoryLabel — enum complet", () => {
   it("mappe les 5 catégories canoniques", () => {

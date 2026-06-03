@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@/lib/duration";
+import { formatDurationLong } from "@gamestackr/utils";
 
 type Creator = components["schemas"]["Creator"];
 

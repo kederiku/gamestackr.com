@@ -20,8 +20,8 @@
  * DEPS : `shuffle` (lib/), API types via `NamedSlugged` interface locale.
  */
 
+import { shuffle } from "@gamestackr/utils";
 import { create } from "zustand";
-import { shuffle } from "@/lib/shuffle";
 
 export type HomeRow =
   | { kind: "tag"; id: number; slug: string; title: string; key: string }

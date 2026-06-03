@@ -1,3 +1,4 @@
+import { getGreeting } from "@gamestackr/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
@@ -7,7 +8,6 @@ import { useMe, useTags } from "@/api/queries";
 import { HomeRow } from "@/components/HomeRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
-import { getGreeting } from "@/lib/greeting";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function HomeScreen() {

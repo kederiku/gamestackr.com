@@ -37,6 +37,9 @@ importers:
       '@gamestackr/constants':
         specifier: workspace:*
         version: link:../../packages/constants
+      '@gamestackr/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       '@react-native-async-storage/async-storage':
         specifier: ^2.2.0
         version: 2.2.0(react-native@0.83.6(@babel/core@7.29.0)(@types/react@19.2.14)(react@19.2.0))
@@ -200,6 +203,9 @@ importers:
       '@gamestackr/constants':
         specifier: workspace:*
         version: link:../../packages/constants
+      '@gamestackr/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       '@tanstack/react-query':
         specifier: ^5.100.0
         version: 5.100.6(react@19.2.0)
@@ -304,6 +310,15 @@ importers:
   packages/api-types: {}
 
   packages/constants: {}
+
+  packages/utils:
+    dependencies:
+      '@gamestackr/api-types':
+        specifier: workspace:*
+        version: link:../api-types
+      date-fns:
+        specifier: ^4.1.0
+        version: 4.1.0
 
 packages:
 

@@ -2,8 +2,8 @@
  * Tests colorFromString — déterminisme + différenciation + chaîne vide.
  */
 
+import { colorFromString } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { colorFromString } from "@/lib/colors";
 
 describe("colorFromString", () => {
   it("retourne la même couleur pour le même slug", () => {

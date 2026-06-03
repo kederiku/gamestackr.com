@@ -1,5 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { LEGAL_PATHS } from "@gamestackr/constants";
+import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -11,7 +12,6 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
-import { formatDuration, formatDurationLong } from "@/lib/duration";
 import { buildVideoObjectSchema } from "@/lib/schemas";
 import { useContinueWatching } from "@/lib/useContinueWatching";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";

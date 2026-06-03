@@ -2,8 +2,8 @@
  * Tests getGreeting — chaîne non vide + tranches horaires.
  */
 
+import { getGreeting } from "@gamestackr/utils";
 import { describe, expect, it, vi } from "vitest";
-import { getGreeting } from "@/lib/greeting";
 
 describe("getGreeting", () => {
   it("retourne une chaîne non vide", () => {

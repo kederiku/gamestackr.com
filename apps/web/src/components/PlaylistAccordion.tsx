@@ -1,11 +1,11 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { formatDurationLong } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Youtube } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
-import { formatDurationLong } from "@/lib/duration";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
