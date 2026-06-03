@@ -1,3 +1,4 @@
+import { canonicalUrl } from "@gamestackr/constants";
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -123,16 +124,14 @@ export default function CreatorRoute() {
     );
   }
 
-  const canonicalUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/creators/${creator.slug}`
-      : `/creators/${creator.slug}`;
+  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
+  const canonicalCreatorUrl = canonicalUrl(`/creators/${creator.slug}`);
 
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildPersonSchema(creator, canonicalUrl)} />
+      <StructuredData data={buildPersonSchema(creator, canonicalCreatorUrl)} />
       <StructuredData
         data={buildBreadcrumbList(
           breadcrumbs.map((b) => ({

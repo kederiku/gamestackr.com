@@ -1,4 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
+import { SITE_URL } from "@gamestackr/constants";
 import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -8,8 +9,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
-
-const SITE_URL = "https://gamestackr.com";
 
 interface ManufacturerGroup {
   /** Pseudo-id : pk Company quand connu, sentinel `0` pour les "sans constructeur" (ex: PC). */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 /** Recherche persistée dans localStorage. Snapshot minimal : juste le
  *  texte saisi + timestamp pour ordering. Pas de résultats stockés
@@ -9,7 +10,7 @@ export interface RecentSearch {
   searchedAt: string;
 }
 
-const STORAGE_KEY = "gamestackr.recent-searches";
+const STORAGE_KEY = STORAGE_KEYS.recentSearches;
 const MAX_ENTRIES = 5;
 /** TTL 14 jours : au-delà, la recherche est probablement périmée pour
  *  l'utilisateur ("ah oui c'était quoi déjà ce que je cherchais ?"). */

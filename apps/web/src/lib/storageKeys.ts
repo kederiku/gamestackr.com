@@ -1,0 +1,48 @@
+/**
+ * Registre central des clés `localStorage` du web.
+ *
+ * WHY : les clés étaient inline et éparpillées sur 8+ fichiers, avec une clé
+ *   définie d'un côté (`useContinueWatching`) puis re-référencée en dur ailleurs
+ *   (`useWatchedVideos`, `profile.history`…). Risque de typo silencieuse (deux
+ *   clés qui divergent → données invisibles). Ce module est la SEULE source de
+ *   vérité : toute lecture/écriture localStorage passe par ces constantes.
+ * CONVENTION : toutes les clés sont préfixées `gamestackr.` pour ne pas entrer
+ *   en collision avec d'autres scripts du même domaine.
+ *
+ * Migration de clé : les clés `studio-games-*` étaient historiquement NON
+ *   préfixées. Elles sont désormais préfixées `gamestackr.studio-games-*`. Seul
+ *   impact : un utilisateur perd sa préférence d'affichage (grid/list) et l'état
+ *   déplié/replié des décennies sur les fiches studio au premier chargement
+ *   après déploiement — purement cosmétique (re-défaut), aucune donnée métier.
+ */
+
+/** Clés statiques (valeur fixe). */
+export const STORAGE_KEYS = {
+  /** File d'attente "Continue watching" du visiteur anonyme (épisodes ouverts). */
+  continueWatching: "gamestackr.continue-watching",
+  /** Jeux vus récemment (row "Vous regardiez" du Browse). */
+  recentlyViewed: "gamestackr.recently-viewed",
+  /** Recherches récentes (état vide de la recherche globale). */
+  recentSearches: "gamestackr.recent-searches",
+  /** Préférence d'affichage du Browse (grid / list). */
+  browseViewMode: "gamestackr.browse.view-mode",
+  /** Densité préférée de la section "Versions" d'une fiche jeu. */
+  gameDetailVersionsDensity: "gamestackr.game-detail.versions-density",
+  /** État déplié/replié de l'accordion méta mobile d'une fiche jeu. */
+  gameDetailMetaExpanded: "gamestackr.game-detail.meta-expanded",
+  /** Préférence d'affichage des jeux d'une fiche studio (grid / list). */
+  studioGamesViewMode: "gamestackr.studio-games-view-mode",
+  /**
+   * Bandeau cookies fermé. ATTENTION : clé liée à la transparence cookies —
+   * sa VALEUR ne doit pas changer (sinon le bandeau se ré-affiche à tous). Le
+   * store Zustand (`consent/store.ts`) la référence via cette constante.
+   */
+  cookieNotice: "gamestackr.cookie-notice",
+} as const;
+
+/**
+ * Clé dynamique : état déplié/replié des décennies d'une fiche studio,
+ * scopé par slug + rôle (workflow différent par studio développé/édité).
+ */
+export const studioGamesDecadesKey = (slug: string, role: string): string =>
+  `gamestackr.studio-games-decades-${slug}-${role.toLowerCase()}`;

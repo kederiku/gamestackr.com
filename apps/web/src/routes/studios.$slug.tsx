@@ -1,3 +1,4 @@
+import { canonicalUrl } from "@gamestackr/constants";
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
@@ -65,10 +66,8 @@ export default function StudioHubRoute() {
     );
   }
 
-  const canonicalUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/studios/${company.slug}`
-      : `/studios/${company.slug}`;
+  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
+  const canonicalStudioUrl = canonicalUrl(`/studios/${company.slug}`);
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
@@ -80,7 +79,7 @@ export default function StudioHubRoute() {
 
   return (
     <main className="pb-12">
-      <StructuredData data={buildOrganizationSchema(company, canonicalUrl)} />
+      <StructuredData data={buildOrganizationSchema(company, canonicalStudioUrl)} />
       <StructuredData
         data={buildBreadcrumbList(
           breadcrumbs.map((b) => ({

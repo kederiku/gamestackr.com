@@ -12,14 +12,16 @@ import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
+import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
-const VIEW_MODE_STORAGE_KEY = "gamestackr.browse.view-mode";
+const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
 
 /**
  * Page catalogue — grille filtrable de tous les jeux.
@@ -103,7 +105,7 @@ export default function BrowseRoute() {
   function renderResults() {
     if (isLoading) {
       return (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+        <div className={GAME_GRID_CLASSES}>
           {Array.from({ length: 12 }).map((_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
             <SkeletonCard key={i} />
@@ -164,7 +166,7 @@ export default function BrowseRoute() {
     return (
       <>
         {viewMode === "grid" ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <GameGrid>
             {games.map((game) => (
               <GameCardGrid
                 key={game.id}
@@ -175,7 +177,7 @@ export default function BrowseRoute() {
                 category={game.category}
               />
             ))}
-          </div>
+          </GameGrid>
         ) : (
           // Mode liste : 1 colonne, cards horizontales avec plus de méta
           // visible (année, genres, plateformes). Adapté au scan rapide.

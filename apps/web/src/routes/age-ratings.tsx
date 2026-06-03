@@ -1,4 +1,5 @@
 import type { AgeRating } from "@gamestackr/api-client";
+import { SITE_URL } from "@gamestackr/constants";
 import { PackageX, ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -8,8 +9,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
-
-const SITE_URL = "https://gamestackr.com";
 
 interface OrganizationGroup {
   organization: string;

@@ -1,5 +1,18 @@
-/** Domaine canonique du site (pour construire les URLs absolues côté mobile). */
-export const LEGAL_BASE_URL = "https://gamestackr.com";
+/** Domaine canonique du site (production). Source unique pour construire
+ * toutes les URLs absolues : canonical SEO, JSON-LD, URLs légales… Ne jamais
+ * hardcoder ce domaine ailleurs (un canonical doit toujours pointer la prod,
+ * pas l'origin courant qui diffère en staging/preview). */
+export const SITE_URL = "https://gamestackr.com";
+
+/** Domaine canonique du site (pour construire les URLs absolues côté mobile).
+ * Alias historique de `SITE_URL` — conservé pour les consommateurs légaux. */
+export const LEGAL_BASE_URL = SITE_URL;
+
+/** Construit une URL absolue canonique à partir d'un chemin relatif.
+ * `canonicalUrl("/games/zelda")` → `"https://gamestackr.com/games/zelda"`.
+ * Tolère un `path` déjà préfixé par `/` ou non. */
+export const canonicalUrl = (path: string): string =>
+  `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 
 /** Chemins relatifs des pages légales — consommés par le router web. */
 export const LEGAL_PATHS = {

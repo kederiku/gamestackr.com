@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
@@ -152,7 +153,7 @@ export default function ProfileHistoryRoute() {
                 // (un user qui a un peu d'historique pré-login s'attend à un
                 // vrai clean slate après confirmation).
                 try {
-                  window.localStorage.removeItem("gamestackr.continue-watching");
+                  window.localStorage.removeItem(STORAGE_KEYS.continueWatching);
                 } catch {
                   // mode privé / quota / storage désactivé — non bloquant.
                 }

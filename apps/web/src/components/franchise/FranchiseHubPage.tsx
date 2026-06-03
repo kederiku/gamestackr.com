@@ -1,9 +1,11 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { SITE_URL } from "@gamestackr/constants";
 import { PackageX, ServerCrash } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
+import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StructuredData } from "@/components/StructuredData";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -24,8 +26,6 @@ interface FranchiseHubPageProps {
    *  d'erreur dans la section jeux au lieu d'un "aucun jeu" trompeur. */
   gamesError?: boolean;
 }
-
-const SITE_URL = "https://gamestackr.com";
 
 /**
  * Page hub franchise — fiche éditoriale dédiée vs `TaxonomyHubPage` générique.
@@ -234,7 +234,7 @@ export function FranchiseHubPage({
             description="Pas encore de jeu rattaché à cette franchise."
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
+          <GameGrid>
             {gamesWithSlug.map((g) => (
               <GameCardGrid
                 key={g.id}
@@ -245,7 +245,7 @@ export function FranchiseHubPage({
                 category={g.category}
               />
             ))}
-          </div>
+          </GameGrid>
         )}
       </section>
     </div>

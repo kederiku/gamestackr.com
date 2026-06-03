@@ -8,6 +8,7 @@ import {
   useUpsertWatchSession,
   useWatchSessionsContinue,
 } from "@/api/queries";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 type RemoteWatchSession = components["schemas"]["WatchSession"];
 
@@ -50,7 +51,7 @@ export interface ContinueWatchingEntry {
   serverId?: number;
 }
 
-const STORAGE_KEY = "gamestackr.continue-watching";
+const STORAGE_KEY = STORAGE_KEYS.continueWatching;
 const MAX_ENTRIES = 10;
 const TTL_MS = 14 * 24 * 60 * 60 * 1000;
 /** Seuil aligné avec le backend (`watch_history.models.COMPLETION_THRESHOLD`). */

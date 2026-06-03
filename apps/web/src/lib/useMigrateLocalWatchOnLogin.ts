@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useBulkUpsertWatchSessions, useMe } from "@/api/queries";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-const STORAGE_KEY = "gamestackr.continue-watching";
+const STORAGE_KEY = STORAGE_KEYS.continueWatching;
 
 interface StoredEntry {
   videoId?: number;

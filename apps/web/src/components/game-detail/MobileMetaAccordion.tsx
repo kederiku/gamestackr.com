@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 interface MobileMetaAccordionProps {
   children: React.ReactNode;
@@ -12,7 +13,7 @@ interface MobileMetaAccordionProps {
   teaser?: string;
 }
 
-const STORAGE_KEY = "gamestackr.game-detail.meta-expanded";
+const STORAGE_KEY = STORAGE_KEYS.gameDetailMetaExpanded;
 
 /**
  * Accordion mobile autour de `GameMetaSidebar` — préserve le fold mobile.

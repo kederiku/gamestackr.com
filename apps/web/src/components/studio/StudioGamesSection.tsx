@@ -2,6 +2,7 @@ import { useDebounced } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
 import { useCompanyGamesDecades } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
+import { STORAGE_KEYS, studioGamesDecadesKey } from "@/lib/storageKeys";
 import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
 import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
@@ -20,10 +21,10 @@ interface StudioGamesSectionProps {
 }
 
 /** Clés localStorage. View-mode global (toutes fiches studios), state
- *  des décennies par slug+role (workflow différent par studio). */
-const VIEW_MODE_KEY = "studio-games-view-mode";
-const decadeStateKey = (slug: string, role: Role) =>
-  `studio-games-decades-${slug}-${role.toLowerCase()}`;
+ *  des décennies par slug+role (workflow différent par studio). Clés
+ *  centralisées dans `lib/storageKeys` (désormais préfixées `gamestackr.`). */
+const VIEW_MODE_KEY = STORAGE_KEYS.studioGamesViewMode;
+const decadeStateKey = (slug: string, role: Role) => studioGamesDecadesKey(slug, role);
 
 function loadViewMode(): BrowseViewMode {
   if (typeof window === "undefined") return "grid";
