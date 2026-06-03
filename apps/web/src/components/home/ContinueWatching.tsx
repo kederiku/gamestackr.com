@@ -42,9 +42,10 @@ export function ContinueWatching() {
 
   // Recalcule l'état des flèches dès que la liste change (ex: remove qui
   // réduit la largeur de la track sous la viewport).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dépend de items.length (recalcul après remove)
   useEffect(() => {
     updateArrows();
-  }, [updateArrows]);
+  }, [updateArrows, items.length]);
 
   const scrollBy = (offset: number) => {
     scrollRef.current?.scrollBy({ left: offset, behavior: "smooth" });
