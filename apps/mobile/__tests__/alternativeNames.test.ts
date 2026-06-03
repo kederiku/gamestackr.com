@@ -1,6 +1,5 @@
-/** Tests unitaires pour `lib/alternativeNames.ts`. Mirror du fichier
- * `apps/web/src/tests/alternative-names.test.ts` — duplication assumée tant
- * que le helper n'est pas dans un package partagé. */
+/** Tests unitaires pour les helpers de noms alternatifs (@gamestackr/utils),
+ * consommés côté mobile par `GameHero.tsx` et `TabAbout.tsx`. */
 
 import {
   type AlternativeName,
@@ -8,7 +7,7 @@ import {
   groupAlternativeNames,
   hasAnyAlternativeName,
   KIND_LABELS,
-} from "@/lib/alternativeNames";
+} from "@gamestackr/utils";
 
 describe("KIND_LABELS", () => {
   it("expose un libellé FR pour chacun des 5 kinds du backend", () => {
