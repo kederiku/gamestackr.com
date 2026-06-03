@@ -2,6 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { type LayoutChangeEvent, View, type ViewStyle } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -32,12 +33,19 @@ export function Skeleton({ className, style }: SkeletonProps) {
   const translateX = useSharedValue(-1);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    // reduce-motion : on annule la boucle en cours (sinon le worklet continue
+    // de tourner en fond → CPU/batterie, et un re-toggle empilerait un 2e
+    // withRepeat sur la même SharedValue).
+    if (reduceMotion) {
+      cancelAnimation(translateX);
+      return;
+    }
     translateX.value = withRepeat(
       withTiming(1, { duration: ANIMATION_DURATIONS.slow, easing: Easing.inOut(Easing.ease) }),
       -1,
       false,
     );
+    return () => cancelAnimation(translateX);
   }, [translateX, reduceMotion]);
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
