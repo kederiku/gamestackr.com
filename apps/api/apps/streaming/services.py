@@ -72,6 +72,14 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
         raise MissingAPIKeyError("YOUTUBE_API_KEY n'est pas configurée.")
 
     result = fetch_playlist_videos(youtube_playlist_id, api_key)
+    # Sérialise les imports concurrents de LA MÊME playlist : sans ce verrou, deux
+    # imports simultanés lisent le même snapshot, génèrent le même `to_create` et
+    # le 2e bulk_create heurte la contrainte UNIQUE (playlist, youtube_id) →
+    # IntegrityError → 500. Le verrou est pris APRÈS le fetch réseau (lent) pour
+    # ne pas immobiliser une ligne DB pendant l'appel YouTube ; le SELECT FOR
+    # UPDATE force la lecture des données committées, donc `seen_ids` lu juste
+    # après reflète l'import concurrent déjà terminé.
+    Playlist.objects.select_for_update().get(pk=playlist.pk)
     seen_ids = set(playlist.videos.values_list("youtube_id", flat=True))
 
     to_create: list[Video] = []
