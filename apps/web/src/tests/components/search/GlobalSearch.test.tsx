@@ -168,6 +168,20 @@ describe("GlobalSearch — focus management (P1)", () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
+  it("verrouille le scroll du body à l'ouverture, le restaure à la fermeture", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await screen.findByRole("dialog", { name: /recherche globale/i });
+    expect(document.body.style.overflow).toBe("hidden");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
+    );
+    expect(document.body.style.overflow).not.toBe("hidden");
+  });
+
   it("focus trap garde le focus dans le dialog au Tab", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);

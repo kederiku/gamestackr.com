@@ -1,7 +1,8 @@
 import { AlertTriangle, type LucideIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { cn } from "@/lib/cn";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface ConfirmDialogProps {
   title: string;
@@ -42,42 +43,18 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
   const descId = useId();
   const Icon = icon ?? (destructive ? AlertTriangle : undefined);
 
-  // Focus initial sur l'action safe (Annuler).
-  useEffect(() => {
-    cancelRef.current?.focus();
-  }, []);
-
-  // ESC ferme.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
-
-  // Focus-trap : Tab/Shift+Tab boucle à l'intérieur de la modale (a11y modale).
-  const handleTabTrap = (e: React.KeyboardEvent) => {
-    if (e.key !== "Tab" || !dialogRef.current) return;
-    const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+  // Focus-trap a11y mutualisé : focus initial sur l'action safe (Annuler),
+  // piège Tab cyclique, Escape ferme, restauration du focus au déclencheur à
+  // la fermeture (WCAG 2.4.3). Le backdrop reste hors du trap (aria-hidden +
+  // non focusable), donc jamais atteint par Tab.
+  const dialogRef = useFocusTrap<HTMLDivElement>({
+    onEscape: onCancel,
+    initialFocus: cancelRef,
+  });
 
   return (
     <div
@@ -86,7 +63,6 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
-      onKeyDown={handleTabTrap}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       {/* Backdrop : div non focusable (pas un <button>) + aria-hidden pour

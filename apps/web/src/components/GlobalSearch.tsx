@@ -31,6 +31,7 @@ import { useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { useRecentSearches } from "@/lib/useRecentSearches";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { GlobalSearchEmptyState } from "./search/GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./search/GlobalSearchResults";
 import { GlobalSearchError, GlobalSearchNoResults, KbdHint } from "./search/internals";
@@ -122,6 +123,10 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const debouncedQuery = useDebounced(query, 250);
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
   const { items: recentlyViewed } = useRecentlyViewed();
+
+  // Verrou scroll body pendant l'ouverture (le modal monte/démonte avec
+  // l'AnimatePresence parent) — évite le double-scroll du contenu derrière.
+  useScrollLock();
 
   const isSearching = debouncedQuery.length >= MIN_QUERY_LENGTH;
 

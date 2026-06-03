@@ -2,8 +2,9 @@
  * Tests FilterSheet — open/close + Escape + scroll lock (P1).
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { withQueryClientAndRouter } from "../../utils";
@@ -84,8 +85,39 @@ describe("FilterSheet — open/close (P1)", () => {
         <FilterSheet filters={noopFilters as never} open={true} onClose={onClose} />,
       ),
     );
+    // Le focus-trap pose le focus initial dans le dialog (bouton fermer) —
+    // Escape bubble alors jusqu'au listener du conteneur.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /fermer les filtres/i })).toHaveFocus(),
+    );
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("focus-trap : restaure le focus au déclencheur à la fermeture", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir filtres
+          </button>
+          <FilterSheet filters={noopFilters as never} open={open} onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+    render(withQueryClientAndRouter(<Harness />));
+    const trigger = screen.getByRole("button", { name: /ouvrir filtres/i });
+    trigger.focus();
+    await user.click(trigger);
+    // Focus initial dans le dialog.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /fermer les filtres/i })).toHaveFocus(),
+    );
+    await user.keyboard("{Escape}");
+    // Démontage → focus restauré sur le trigger.
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("body overflow lock à l'ouverture, restore à la fermeture", () => {

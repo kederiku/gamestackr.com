@@ -85,6 +85,9 @@ describe("CoverLightbox — clavier + focus (P1)", () => {
 
     await user.click(trigger);
     await screen.findByRole("dialog", { name: /visualisation des jaquettes/i });
+    // Attendre le focus initial dans le dialog (bouton fermer) — Escape bubble
+    // alors jusqu'au listener du conteneur (useFocusTrap).
+    await waitFor(() => expect(screen.getByRole("button", { name: /fermer/i })).toHaveFocus());
 
     await user.keyboard("{Escape}");
 
@@ -103,6 +106,24 @@ describe("CoverLightbox — clavier + focus (P1)", () => {
     expect(
       screen.queryByRole("dialog", { name: /visualisation des jaquettes/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("verrouille le scroll du body à l'ouverture, le restaure à la fermeture", async () => {
+    const user = userEvent.setup();
+    render(<LightboxHarness />);
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await user.click(screen.getByRole("button", { name: /ouvrir lightbox/i }));
+    await screen.findByRole("dialog", { name: /visualisation des jaquettes/i });
+    expect(document.body.style.overflow).toBe("hidden");
+    // Attendre le focus initial pour que Escape bubble jusqu'au conteneur.
+    await waitFor(() => expect(screen.getByRole("button", { name: /fermer/i })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: /visualisation des jaquettes/i }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(document.body.style.overflow).not.toBe("hidden");
   });
 });
 
