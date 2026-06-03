@@ -12,6 +12,13 @@ import { useTaxonomyIndexFilter } from "./useTaxonomyIndexFilter";
 
 type Franchise = components["schemas"]["Franchise"];
 
+/** Matcher franchises : recherche dans le nom uniquement (pas de country/year —
+ *  un icontains d'année serait trompeur). Défini au niveau module (fonction
+ *  pure) pour garder une référence stable et éviter de ré-invalider le memo
+ *  `matchCount` de `useTaxonomyIndexFilter` à chaque render. */
+const matchFranchise = (f: Franchise & { slug: string }, q: string): boolean =>
+  f.name.toLowerCase().includes(q);
+
 export interface UseFranchisesFilterResult {
   sorted: ReadonlyArray<Franchise & { slug: string }>;
   topFranchises: ReadonlyArray<Franchise & { slug: string }>;
@@ -31,11 +38,7 @@ export function useFranchisesFilter(
   items: Franchise[] | undefined,
   topCount: number,
 ): UseFranchisesFilterResult {
-  // Match nom uniquement (pas de country/year — un icontains d'année serait
-  // trompeur). Cf. useStudiosFilter pour la variante nom + pays.
-  const base = useTaxonomyIndexFilter<Franchise>(items, topCount, (f, q) =>
-    f.name.toLowerCase().includes(q),
-  );
+  const base = useTaxonomyIndexFilter<Franchise>(items, topCount, matchFranchise);
 
   return {
     sorted: base.sorted,

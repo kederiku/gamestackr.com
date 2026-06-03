@@ -12,6 +12,13 @@ import { useTaxonomyIndexFilter } from "./useTaxonomyIndexFilter";
 
 type Company = components["schemas"]["Company"];
 
+/** Matcher studios : recherche dans le nom ET le nom du pays ("japon" →
+ *  studios JP). Défini au niveau module (fonction pure, sans closure) pour
+ *  garder une référence stable — sinon `useTaxonomyIndexFilter` ré-invaliderait
+ *  son memo `matchCount` à chaque render (filter O(N) sur 200+ items). */
+const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
+  s.name.toLowerCase().includes(q) || (s.country?.name?.toLowerCase().includes(q) ?? false);
+
 export interface UseStudiosFilterResult {
   sorted: ReadonlyArray<Company & { slug: string }>;
   topStudios: ReadonlyArray<Company & { slug: string }>;
@@ -28,13 +35,7 @@ export function useStudiosFilter(
   items: Company[] | undefined,
   topCount: number,
 ): UseStudiosFilterResult {
-  const base = useTaxonomyIndexFilter<Company>(
-    items,
-    topCount,
-    // Recherche dans le nom ET le nom du pays ("japon" → studios JP).
-    (s, q) =>
-      s.name.toLowerCase().includes(q) || (s.country?.name?.toLowerCase().includes(q) ?? false),
-  );
+  const base = useTaxonomyIndexFilter<Company>(items, topCount, matchStudio);
 
   return {
     sorted: base.sorted,
