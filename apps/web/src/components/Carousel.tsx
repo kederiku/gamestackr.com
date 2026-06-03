@@ -1,17 +1,13 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import useEmblaCarousel from "embla-carousel-react";
-import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { cn } from "@/lib/cn";
+import { useEmblaRow } from "@/lib/useEmblaRow";
 import { GameCard } from "./GameCard";
 import { SkeletonCard } from "./Skeleton";
 
 type Game = components["schemas"]["Game"];
-
-/** Ratio de scroll (0→1) au-delà duquel on pré-fetch la page suivante. */
-const LOAD_MORE_THRESHOLD = 0.8;
 
 interface CarouselProps {
   games: Game[];
@@ -59,61 +55,13 @@ export function Carousel({
   // que de throw au rendu (le slug est read-only DRF, donc présent en pratique).
   const slides = useMemo(() => games.filter(hasSlug), [games]);
 
-  const options = useMemo(
-    () => ({
-      loop: isLooping,
-      dragFree: true,
-      align: "start" as const,
-      // "auto" : les flèches sautent d'une page visible entière (≈ comportement
-      // de l'ancien scrollBy multi-cartes).
-      slidesToScroll: "auto" as const,
-      // En loop, pas de containScroll (le wrap a besoin de tout l'espace) ;
-      // sinon "trimSnaps" évite le vide en fin de liste.
-      containScroll: (isLooping ? false : "trimSnaps") as false | "trimSnaps",
-    }),
-    [isLooping],
-  );
-  const plugins = useMemo(() => [WheelGesturesPlugin()], []);
-  const [emblaRef, emblaApi] = useEmblaCarousel(options, plugins);
-
-  const [canScrollPrev, setCanScrollPrev] = useState(false);
-  const [canScrollNext, setCanScrollNext] = useState(false);
-
-  const onSelect = useCallback(() => {
-    if (!emblaApi) return;
-    setCanScrollPrev(emblaApi.canScrollPrev());
-    setCanScrollNext(emblaApi.canScrollNext());
-  }, [emblaApi]);
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    onSelect();
-    emblaApi.on("select", onSelect).on("reInit", onSelect);
-    return () => {
-      emblaApi.off("select", onSelect).off("reInit", onSelect);
-    };
-  }, [emblaApi, onSelect]);
-
-  // Re-init quand le set de slides change (page suivante chargée) — Embla ne
-  // détecte pas seul les changements d'enfants. Le changement de mode loop
-  // est déjà géré via `options` (reInit auto sur changement d'options).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reInit volontaire au changement du nombre de slides
-  useEffect(() => {
-    emblaApi?.reInit();
-  }, [emblaApi, slides.length]);
-
-  // Mode pagination : pré-fetch à 80% du scroll. Désactivé en loop (pas de bout).
-  useEffect(() => {
-    if (!emblaApi || isLooping) return;
-    const onScroll = () => {
-      if (!onLoadMore || !hasNextPage || isFetchingNextPage) return;
-      if (emblaApi.scrollProgress() >= LOAD_MORE_THRESHOLD) onLoadMore();
-    };
-    emblaApi.on("scroll", onScroll);
-    return () => {
-      emblaApi.off("scroll", onScroll);
-    };
-  }, [emblaApi, isLooping, onLoadMore, hasNextPage, isFetchingNextPage]);
+  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+    loop: isLooping,
+    slideCount: slides.length,
+    onLoadMore,
+    hasNextPage,
+    isFetchingNextPage,
+  });
 
   if (isLoading && games.length === 0) {
     return (
@@ -154,7 +102,7 @@ export function Carousel({
       {/* Flèches au hover (desktop md+) */}
       <button
         type="button"
-        onClick={() => emblaApi?.scrollPrev()}
+        onClick={scrollPrev}
         className={cn(
           "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           canScrollPrev
@@ -167,7 +115,7 @@ export function Carousel({
       </button>
       <button
         type="button"
-        onClick={() => emblaApi?.scrollNext()}
+        onClick={scrollNext}
         className={cn(
           "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
           canScrollNext

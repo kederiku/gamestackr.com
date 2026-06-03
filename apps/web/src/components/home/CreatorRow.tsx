@@ -1,13 +1,12 @@
-import useEmblaCarousel from "embla-carousel-react";
-import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useCreatorRowPlaylists } from "@/api/queries";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";
+import { useEmblaRow } from "@/lib/useEmblaRow";
 
 interface CreatorRowProps {
   /** Slug du creator — sert à fetch les playlists et linker la card vers
@@ -154,37 +153,9 @@ function CreatorRowTrack({
   displayCount,
   playlists,
 }: CreatorRowTrackProps) {
-  const options = useMemo(
-    () => ({ dragFree: true, align: "start" as const, slidesToScroll: "auto" as const }),
-    [],
-  );
-  const plugins = useMemo(() => [WheelGesturesPlugin()], []);
-  const [emblaRef, emblaApi] = useEmblaCarousel(options, plugins);
-
-  const [canScrollPrev, setCanScrollPrev] = useState(false);
-  const [canScrollNext, setCanScrollNext] = useState(false);
-
-  const onSelect = useCallback(() => {
-    if (!emblaApi) return;
-    setCanScrollPrev(emblaApi.canScrollPrev());
-    setCanScrollNext(emblaApi.canScrollNext());
-  }, [emblaApi]);
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    onSelect();
-    emblaApi.on("select", onSelect).on("reInit", onSelect);
-    return () => {
-      emblaApi.off("select", onSelect).off("reInit", onSelect);
-    };
-  }, [emblaApi, onSelect]);
-
-  // Re-init quand le set de let's plays change (Embla ne détecte pas seul les
-  // changements d'enfants).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reInit volontaire au changement du nombre de slides
-  useEffect(() => {
-    emblaApi?.reInit();
-  }, [emblaApi, playlists.length]);
+  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+    slideCount: playlists.length,
+  });
 
   return (
     <div className="flex items-stretch gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
@@ -250,7 +221,7 @@ function CreatorRowTrack({
          *  card creator qui est en dehors). */}
         <button
           type="button"
-          onClick={() => emblaApi?.scrollPrev()}
+          onClick={scrollPrev}
           className={cn(
             "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
             canScrollPrev
@@ -263,7 +234,7 @@ function CreatorRowTrack({
         </button>
         <button
           type="button"
-          onClick={() => emblaApi?.scrollNext()}
+          onClick={scrollNext}
           className={cn(
             "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
             canScrollNext
