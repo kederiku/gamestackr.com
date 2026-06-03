@@ -49,7 +49,14 @@ _GAME_LIST_PREFETCH_FROM_PLAYLIST = tuple(f"game__{rel}" for rel in _GAME_LIST_R
 
 @dataclass(frozen=True)
 class ImportResult:
-    """Résumé d'un import pour message flash admin."""
+    """Résumé d'un import pour message flash admin.
+
+    `total_fetched` = nombre brut d'items renvoyés par YouTube (importables +
+    indisponibles), pas seulement les importables. Sémantiquement :
+    `total_fetched == len(videos importables) + skipped_unavailable`, dont
+    `created` + `skipped_duplicates` (+ youtube_id trop longs) sont des
+    sous-ensembles des importables.
+    """
 
     created: int
     skipped_duplicates: int
@@ -119,7 +126,10 @@ def import_playlist_videos(playlist: Playlist, youtube_playlist_id: str) -> Impo
         created=len(to_create),
         skipped_duplicates=skipped_duplicates,
         skipped_unavailable=result["skipped_unavailable"],
-        total_fetched=len(result["videos"]),
+        # Brut réellement fetché = importables + indisponibles (privées/
+        # supprimées/sans durée). `result["videos"]` est déjà filtré, d'où l'ajout
+        # de `skipped_unavailable` pour refléter le total renvoyé par YouTube.
+        total_fetched=len(result["videos"]) + result["skipped_unavailable"],
     )
 
 
