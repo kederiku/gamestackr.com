@@ -1,3 +1,5 @@
+import contextlib
+
 from django.core.files.storage import FileSystemStorage
 
 
@@ -13,6 +15,14 @@ class OverwriteStorage(FileSystemStorage):
     """
 
     def get_available_name(self, name: str, max_length: int | None = None) -> str:
-        if self.exists(name):
+        # On supprime sans `exists()` préalable : le check séparé créait une
+        # fenêtre TOCTOU (le fichier pouvait disparaître entre `exists()` et
+        # `delete()`). `FileSystemStorage.delete()` est déjà idempotent (no-op si
+        # absent) ; on enveloppe quand même la course résiduelle (un autre
+        # process supprime juste avant notre `os.remove`) pour rester robuste.
+        # NB : sur un backend object-storage sans suppression atomique, deux
+        # uploads concurrents du même `name` peuvent encore se chevaucher — la
+        # garantie « écraser » tient, l'ordre du dernier writer gagnant non.
+        with contextlib.suppress(FileNotFoundError):
             self.delete(name)
         return name
