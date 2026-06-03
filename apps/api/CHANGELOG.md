@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/kederiku/gamestackr.com/compare/api-v0.7.0...api-v0.7.1) (2026-06-03)
+
+
+### Bug Fixes
+
+* audit monorepo — bugs, dette technique, a11y & carousels Embla ([#37](https://github.com/kederiku/gamestackr.com/issues/37)) ([2039470](https://github.com/kederiku/gamestackr.com/commit/2039470122310046d56df8176229d15c0f99725a))
+
 ## [0.7.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.6.2...api-v0.7.0) (2026-06-02)
 
 
