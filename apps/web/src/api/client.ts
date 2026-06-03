@@ -15,7 +15,13 @@
  *   - `ApiError` : class custom avec `status` + `body` pour le UI handling.
  * EDGE : path qui start avec `/v1/auth/web/` ne triggere PAS le retry refresh
  *   (sinon loop infinie si refresh lui-même retourne 401).
+ * SESSION : si le refresh échoue définitivement, on émet `emitSessionExpired()`
+ *   — un signal écouté par le root layout (toast + refresh de `useMe`). Le
+ *   listener filtre les faux positifs (visiteur anonyme jamais connecté) via
+ *   le cache `["me"]` : ce module ne décide pas, il signale juste.
  */
+
+import { emitSessionExpired } from "@/lib/sessionExpired";
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
 
@@ -91,6 +97,10 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     if (refreshed) {
       return apiFetch<T>(path, { ...options, _retried: true });
     }
+    // Refresh définitivement échoué : signale l'expiration de session. Le
+    // listener racine décide quoi faire (toast + refresh `useMe`) et ignore
+    // le cas du visiteur anonyme (pas de session à expirer).
+    emitSessionExpired();
   }
 
   const contentType = response.headers.get("content-type") ?? "";

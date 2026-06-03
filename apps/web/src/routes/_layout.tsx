@@ -4,6 +4,7 @@ import { BackToTop } from "@/components/BackToTop";
 import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { SessionExpiredWatcher } from "@/components/SessionExpiredWatcher";
 import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
 
 /**
@@ -53,6 +54,9 @@ export default function AppLayout() {
       <Footer />
       <BackToTop />
       <CookieBanner />
+      {/* Écoute le signal d'expiration de session émis par apiFetch (toast +
+       *  invalidation useMe). Rend null — purement comportemental. */}
+      <SessionExpiredWatcher />
       <Toaster
         position="bottom-right"
         theme="dark"

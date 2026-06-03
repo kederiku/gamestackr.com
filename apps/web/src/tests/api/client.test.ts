@@ -3,8 +3,9 @@
  */
 
 import { HttpResponse, http } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiFetch } from "@/api/client";
+import { onSessionExpired } from "@/lib/sessionExpired";
 import { server } from "../msw/server";
 
 describe("apiFetch — branches", () => {
@@ -96,6 +97,37 @@ describe("apiFetch — branches", () => {
     );
     await expect(apiFetch("/v1/protected/")).rejects.toBeInstanceOf(ApiError);
     expect(mainCalls).toBe(1);
+  });
+
+  it("401 + refresh fail → émet le signal session expirée (K7)", async () => {
+    server.use(
+      http.get("*/v1/protected/", () => HttpResponse.json({ detail: "expired" }, { status: 401 })),
+      http.post("*/v1/auth/web/refresh/", () =>
+        HttpResponse.json({ detail: "expired" }, { status: 401 }),
+      ),
+    );
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    await expect(apiFetch("/v1/protected/")).rejects.toBeInstanceOf(ApiError);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("401 + refresh OK → n'émet PAS le signal session expirée (K7)", async () => {
+    let mainCalls = 0;
+    server.use(
+      http.get("*/v1/protected/", () => {
+        mainCalls++;
+        if (mainCalls === 1) return HttpResponse.json({ detail: "expired" }, { status: 401 });
+        return HttpResponse.json({ ok: true });
+      }),
+      http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({ access: "new" })),
+    );
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    await apiFetch("/v1/protected/");
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   it("custom headers mergent + pas de Content-Type sur un GET sans body", async () => {
