@@ -1,8 +1,65 @@
 import { getLoopSnapOffset } from "@gamestackr/api-client";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Carousel } from "@/components/Carousel";
 import { withQueryClientAndRouter } from "../utils";
+
+// Embla mesure le DOM réel (offsetWidth/getBoundingClientRect) → inopérant en
+// jsdom. On le mocke pour piloter `scrollProgress`/les events et vérifier notre
+// CÂBLAGE (load-more au seuil, flèches → scrollPrev/Next), pas Embla lui-même.
+const embla = vi.hoisted(() => {
+  const handlers = new Map<string, Set<() => void>>();
+  const api = {
+    progress: 0,
+    canPrev: true,
+    canNext: true,
+    on: vi.fn((evt: string, cb: () => void) => {
+      const set = handlers.get(evt) ?? new Set();
+      set.add(cb);
+      handlers.set(evt, set);
+      return api;
+    }),
+    off: vi.fn((evt: string, cb: () => void) => {
+      handlers.get(evt)?.delete(cb);
+      return api;
+    }),
+    canScrollPrev: vi.fn(() => api.canPrev),
+    canScrollNext: vi.fn(() => api.canNext),
+    scrollPrev: vi.fn(),
+    scrollNext: vi.fn(),
+    scrollProgress: vi.fn(() => api.progress),
+    reInit: vi.fn(),
+    emit(evt: string) {
+      for (const cb of handlers.get(evt) ?? []) cb();
+    },
+    reset() {
+      handlers.clear();
+      api.progress = 0;
+      api.canPrev = true;
+      api.canNext = true;
+      for (const fn of [
+        api.on,
+        api.off,
+        api.scrollPrev,
+        api.scrollNext,
+        api.reInit,
+        api.canScrollPrev,
+        api.canScrollNext,
+        api.scrollProgress,
+      ]) {
+        fn.mockClear();
+      }
+    },
+  };
+  return { api };
+});
+
+vi.mock("embla-carousel-react", () => ({
+  default: () => [vi.fn(), embla.api],
+}));
+vi.mock("embla-carousel-wheel-gestures", () => ({
+  WheelGesturesPlugin: () => ({}),
+}));
 
 interface Game {
   id: number;
@@ -20,193 +77,109 @@ function makeGames(n: number): Game[] {
   }));
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: shape Game minimale suffisante au rendu
+function renderCarousel(props: Record<string, any>) {
+  return render(withQueryClientAndRouter(<Carousel games={[]} {...props} />));
+}
+
+beforeEach(() => embla.api.reset());
+
 describe("Carousel", () => {
   it("affiche des skeletons quand isLoading et games vide", () => {
-    render(withQueryClientAndRouter(<Carousel games={[]} isLoading />));
-    // 6 skeletons (cf. Carousel.tsx → SkeletonCard renderés en boucle [0..5]).
+    renderCarousel({ games: [], isLoading: true });
     expect(screen.queryByText(/Game 1/)).not.toBeInTheDocument();
+    // 6 SkeletonCard (aria-hidden) rendus.
+    expect(document.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(5);
   });
 
-  it("affiche exactement le tableau passé en mode pagination (hasNextPage=true)", () => {
-    const games = makeGames(3);
-    // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape suffisant pour le rendu
-    render(withQueryClientAndRouter(<Carousel games={games as any} hasNextPage />));
-    // Chaque GameCard affiche le nom 2× (PlaceholderImage + label sous l'image).
-    // Le ratio entre pagination et loop est donc 2× → 6×, pas 1× → 3×.
+  it("rend chaque jeu une fois (2× = PlaceholderImage + label) en pagination", () => {
+    renderCarousel({ games: makeGames(3), hasNextPage: true });
     expect(screen.getAllByText(/^Game 1$/)).toHaveLength(2);
     expect(screen.getAllByText(/^Game 2$/)).toHaveLength(2);
     expect(screen.getAllByText(/^Game 3$/)).toHaveLength(2);
   });
 
-  it("rend 3× les items en mode seamless loop (loop=true + hasNextPage=false)", () => {
-    const games = makeGames(2);
-    render(
-      withQueryClientAndRouter(
-        // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape suffisant
-        <Carousel games={games as any} hasNextPage={false} loop />,
-      ),
-    );
-    // Triple-buffer : chaque jeu apparaît 3× × 2 (PlaceholderImage + label).
-    expect(screen.getAllByText(/^Game 1$/)).toHaveLength(6);
-    expect(screen.getAllByText(/^Game 2$/)).toHaveLength(6);
-  });
-
-  it("ne loop pas par défaut sans loop=true (liste statique style franchise)", () => {
-    const games = makeGames(3);
-    // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape
-    render(withQueryClientAndRouter(<Carousel games={games as any} />));
-    // Pas de triple-buffer : 1× × 2 (PlaceholderImage + label).
+  it("rend chaque jeu une fois en mode loop (Embla gère le wrap, pas de duplication React)", () => {
+    renderCarousel({ games: makeGames(2), hasNextPage: false, loop: true });
     expect(screen.getAllByText(/^Game 1$/)).toHaveLength(2);
     expect(screen.getAllByText(/^Game 2$/)).toHaveLength(2);
-    expect(screen.getAllByText(/^Game 3$/)).toHaveLength(2);
   });
 
-  it("appelle onLoadMore quand on scrolle au-delà de 80% en mode pagination", () => {
+  it("filtre les jeux sans slug (pas de lien cassé)", () => {
+    const games = [
+      { id: 1, slug: "ok", name: "Avec slug", assets: [] },
+      { id: 2, name: "Sans slug", assets: [] },
+    ];
+    renderCarousel({ games });
+    expect(screen.getAllByText(/^Avec slug$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Sans slug$/)).not.toBeInTheDocument();
+  });
+
+  it("appelle onLoadMore au-delà de 80% de scroll en pagination", () => {
     const onLoadMore = vi.fn();
-    const games = makeGames(10);
-    render(
-      withQueryClientAndRouter(
-        // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape suffisant
-        <Carousel games={games as any} hasNextPage onLoadMore={onLoadMore} />,
-      ),
-    );
-
-    // Le scrollable est le premier div avec overflow-x-auto. On simule un scroll
-    // avec des dimensions qui placent l'utilisateur à 90% (au-delà du seuil 80%).
-    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
-    expect(scrollable).toBeTruthy();
-    Object.defineProperty(scrollable, "scrollLeft", {
-      configurable: true,
-      writable: true,
-      value: 850,
-    });
-    Object.defineProperty(scrollable, "clientWidth", { configurable: true, value: 150 });
-    Object.defineProperty(scrollable, "scrollWidth", { configurable: true, value: 1000 });
-    fireEvent.scroll(scrollable);
-
+    renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore });
+    embla.api.progress = 0.85;
+    act(() => embla.api.emit("scroll"));
     expect(onLoadMore).toHaveBeenCalled();
   });
 
-  it("n'appelle pas onLoadMore quand isFetchingNextPage=true (debounce concurrent fetch)", () => {
+  it("n'appelle pas onLoadMore sous le seuil", () => {
     const onLoadMore = vi.fn();
-    const games = makeGames(10);
-    render(
-      withQueryClientAndRouter(
-        <Carousel
-          // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape
-          games={games as any}
-          hasNextPage
-          onLoadMore={onLoadMore}
-          isFetchingNextPage
-        />,
-      ),
-    );
-    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
-    Object.defineProperty(scrollable, "scrollLeft", {
-      configurable: true,
-      writable: true,
-      value: 850,
-    });
-    Object.defineProperty(scrollable, "clientWidth", { configurable: true, value: 150 });
-    Object.defineProperty(scrollable, "scrollWidth", { configurable: true, value: 1000 });
-    fireEvent.scroll(scrollable);
-    // Pendant un fetch en cours, scroll au-delà du seuil ne déclenche PAS
-    // un nouvel onLoadMore (sinon doublon de fetch concurrent).
+    renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore });
+    embla.api.progress = 0.5;
+    act(() => embla.api.emit("scroll"));
     expect(onLoadMore).not.toHaveBeenCalled();
   });
 
-  it("n'appelle pas onLoadMore en mode loop (loop=true + hasNextPage=false)", () => {
+  it("n'appelle pas onLoadMore pendant un fetch en cours (anti-doublon)", () => {
     const onLoadMore = vi.fn();
-    const games = makeGames(5);
-    render(
-      withQueryClientAndRouter(
-        <Carousel
-          // biome-ignore lint/suspicious/noExplicitAny: minimal Game shape
-          games={games as any}
-          hasNextPage={false}
-          loop
-          onLoadMore={onLoadMore}
-        />,
-      ),
-    );
-    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
-    Object.defineProperty(scrollable, "scrollLeft", {
-      configurable: true,
-      writable: true,
-      value: 900,
+    renderCarousel({
+      games: makeGames(10),
+      hasNextPage: true,
+      onLoadMore,
+      isFetchingNextPage: true,
     });
-    Object.defineProperty(scrollable, "clientWidth", { configurable: true, value: 150 });
-    Object.defineProperty(scrollable, "scrollWidth", { configurable: true, value: 1000 });
-    fireEvent.scroll(scrollable);
+    embla.api.progress = 0.9;
+    act(() => embla.api.emit("scroll"));
     expect(onLoadMore).not.toHaveBeenCalled();
   });
-});
 
-describe("Carousel — arrow buttons trigger scrollBy", () => {
-  const makeArrowGames = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      id: i + 1,
-      slug: `game-${i + 1}`,
-      name: `Game ${i + 1}`,
-      assets: [],
-    }));
+  it("ne câble pas le load-more en mode loop", () => {
+    const onLoadMore = vi.fn();
+    renderCarousel({ games: makeGames(5), hasNextPage: false, loop: true, onLoadMore });
+    embla.api.progress = 0.95;
+    act(() => embla.api.emit("scroll"));
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
 
-  it("click flèche 'Suivant' déclenche scrollBy positive", () => {
-    render(
-      withQueryClientAndRouter(
-        <Carousel games={makeArrowGames(10) as never} hasNextPage onLoadMore={vi.fn()} />,
-      ),
-    );
-    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
-    const scrollBy = vi.fn();
-    scrollable.scrollBy = scrollBy as never;
-
+  it("flèche Suivant → emblaApi.scrollNext", () => {
+    renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore: vi.fn() });
     fireEvent.click(screen.getByRole("button", { name: /^suivant$/i }));
-    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: expect.any(Number) }));
+    expect(embla.api.scrollNext).toHaveBeenCalled();
   });
 
-  it("click flèche 'Précédent' déclenche scrollBy négative", () => {
-    render(
-      withQueryClientAndRouter(
-        <Carousel games={makeArrowGames(10) as never} hasNextPage onLoadMore={vi.fn()} />,
-      ),
-    );
-    const scrollable = document.querySelector(".overflow-x-auto") as HTMLDivElement;
-    const scrollBy = vi.fn();
-    scrollable.scrollBy = scrollBy as never;
-
+  it("flèche Précédent → emblaApi.scrollPrev", () => {
+    renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore: vi.fn() });
     fireEvent.click(screen.getByRole("button", { name: /^précédent$/i }));
-    expect(scrollBy).toHaveBeenCalled();
-    const call = scrollBy.mock.calls[0]?.[0] as { left: number };
-    expect(call.left).toBeLessThan(0);
-  });
-
-  it("loading state affiche les skeletons", () => {
-    render(withQueryClientAndRouter(<Carousel games={[] as never} isLoading />));
-    // 6 SkeletonCard rendus (indices 0..5).
-    expect(document.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(5);
+    expect(embla.api.scrollPrev).toHaveBeenCalled();
   });
 });
 
-describe("getLoopSnapOffset (helper triple-buffer)", () => {
+describe("getLoopSnapOffset (helper triple-buffer — toujours utilisé par le mobile)", () => {
   it("retourne null dans la zone safe du 2e bloc", () => {
-    expect(getLoopSnapOffset(150, 100)).toBeNull(); // milieu du 2e bloc
+    expect(getLoopSnapOffset(150, 100)).toBeNull();
   });
 
   it("snap d'un bloc en arrière quand on dépasse à droite", () => {
-    expect(getLoopSnapOffset(220, 100)).toBe(120); // 220 - 100
+    expect(getLoopSnapOffset(220, 100)).toBe(120);
   });
 
   it("snap vers le 2e bloc quand on revient au tout début (offset <= 0)", () => {
-    expect(getLoopSnapOffset(0, 100)).toBe(100); // cible fixe = blockWidth
+    expect(getLoopSnapOffset(0, 100)).toBe(100);
     expect(getLoopSnapOffset(-20, 100)).toBe(100);
   });
 
   it("ne snap PAS dans l'intérieur du 1er bloc (0 < offset < blockWidth)", () => {
-    // `offset + blockWidth` dépasserait le scroll max quand un bloc est plus
-    // étroit que le viewport → clamp navigateur → boucle bloquée. On laisse donc
-    // null ici (le drag lent est géré côté Carousel en désactivant le loop si le
-    // contenu tient dans le viewport).
     expect(getLoopSnapOffset(30, 100)).toBeNull();
     expect(getLoopSnapOffset(99, 100)).toBeNull();
   });
