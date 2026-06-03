@@ -30,6 +30,16 @@ from .cache import (
     cached_or_compute_with_lock,
 )
 
+# Chemins des pages légales (RGPD/LCEN) indexables. Source de vérité côté front :
+# `LEGAL_PATHS` dans packages/constants (+ le router web). Dupliqué ici car Python
+# ne peut pas importer le package TS — à garder synchronisé en cas d'ajout/rename.
+LEGAL_SITEMAP_PATHS = (
+    "/confidentialite",
+    "/mentions-legales",
+    "/cgu",
+    "/cookies",
+)
+
 
 def _url_entry(loc: str, lastmod: str | None, changefreq: str, priority: str) -> str:
     parts = [f"<loc>{escape(loc)}</loc>"]
@@ -61,14 +71,8 @@ def _build_sitemap_xml() -> str:
         entries.append(_url_entry(f"{base}{path}", None, "weekly", "0.7"))
 
     # Pages légales (RGPD/LCEN) — indexables, contenu quasi statique.
-    # NB : doit rester synchronisé avec `LEGAL_PATHS` (packages/constants, côté
-    # front) + le router web. Hardcodé ici car Python n'importe pas le package TS.
-    for path in (
-        "/confidentialite",
-        "/mentions-legales",
-        "/cgu",
-        "/cookies",
-    ):
+    # Chemins centralisés dans `LEGAL_SITEMAP_PATHS` (cf. note source de vérité TS).
+    for path in LEGAL_SITEMAP_PATHS:
         entries.append(_url_entry(f"{base}{path}", None, "yearly", "0.3"))
 
     # Fiches jeu (~175 entries dans le dataset actuel ; pas de pagination
