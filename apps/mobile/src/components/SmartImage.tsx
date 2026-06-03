@@ -1,4 +1,5 @@
 import { Image, type ImageContentFit, type ImageStyle } from "expo-image";
+import { useEffect, useState } from "react";
 import { type StyleProp, View } from "react-native";
 import { SvgUri } from "react-native-svg";
 
@@ -34,6 +35,15 @@ export function SmartImage({
   contentFit = "contain",
   accessibilityLabel,
 }: SmartImageProps) {
+  // Échec de chargement du SVG → fallback neutre (la branche SvgUri n'a aucun
+  // état d'erreur natif et laisserait sinon un trou vide). Reset si l'uri
+  // change pour réessayer avec la nouvelle source.
+  const [svgError, setSvgError] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `uri` est le trigger volontaire du reset (pattern reset-on-prop-change) — le body n'appelle qu'un setter stable.
+  useEffect(() => {
+    setSvgError(false);
+  }, [uri]);
+
   if (!uri) return null;
   // On regarde uniquement le pathname (sans query string) pour le suffix.
   const path = uri.toLowerCase().split("?")[0] ?? "";
@@ -45,7 +55,13 @@ export function SmartImage({
         accessibilityLabel={accessibilityLabel}
         style={[{ width, height, overflow: "hidden" }, style]}
       >
-        <SvgUri uri={uri} width={width} height={height} />
+        {svgError ? (
+          // Carré neutre de mêmes dimensions — évite le trou vide quand le SVG
+          // distant échoue.
+          <View className="size-full bg-bg-elevated" />
+        ) : (
+          <SvgUri uri={uri} width={width} height={height} onError={() => setSvgError(true)} />
+        )}
       </View>
     );
   }
