@@ -91,10 +91,6 @@ class GameFilter(django_filters.FilterSet):
         field_name="age_ratings__age_rating",
         queryset=AgeRating.objects.all(),
     )
-    year = django_filters.NumberFilter(
-        field_name="first_release_year",
-        help_text="DEPRECATED — use year_min / year_max for ranges. Kept for backward compat.",
-    )
     year_min = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="gte")
     year_max = django_filters.NumberFilter(field_name="first_release_year", lookup_expr="lte")
     category = django_filters.ChoiceFilter(choices=Game.Category.choices)
@@ -122,7 +118,6 @@ class GameFilter(django_filters.FilterSet):
             "platform",
             "company",
             "age_rating",
-            "year",
             "year_min",
             "year_max",
             "category",

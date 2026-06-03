@@ -19,6 +19,7 @@ from catalogs.models import (
     Platform,
     RegionGroup,
 )
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from streaming.models import Creator, Playlist, Video
 
@@ -140,6 +141,47 @@ class TestGameRelease:
         release.countries.add(country_ch, country_at, country_de)  # ordre random
         release.refresh_from_db()
         assert release.countries_hash == "AT-CH-DE"
+
+    # --- K1 : invariant is_worldwide XOR countries via clean() ---
+
+    def test_clean_worldwide_with_countries_is_invalid(
+        self, game_elden_ring, platform_ps5, country_pl
+    ):
+        # Une release mondiale ne doit pas cibler de pays.
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_pl)
+        release.is_worldwide = True
+        with pytest.raises(ValidationError) as exc:
+            release.full_clean()
+        assert "is_worldwide" in exc.value.message_dict
+
+    def test_clean_not_worldwide_without_countries_is_invalid(self, game_elden_ring, platform_ps5):
+        # Une release non mondiale sans aucun pays (état fantôme) est invalide.
+        release = GameRelease.objects.create(
+            game=game_elden_ring, platform=platform_ps5, is_worldwide=False
+        )
+        with pytest.raises(ValidationError) as exc:
+            release.full_clean()
+        assert "countries" in exc.value.message_dict
+
+    def test_clean_worldwide_without_countries_is_valid(self, game_elden_ring, platform_ps5):
+        release = GameRelease.objects.create(
+            game=game_elden_ring, platform=platform_ps5, is_worldwide=True
+        )
+        release.full_clean()  # ne doit pas lever
+
+    def test_clean_country_specific_with_countries_is_valid(
+        self, game_elden_ring, platform_ps5, country_pl
+    ):
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_pl)
+        release.full_clean()  # ne doit pas lever
+
+    def test_clean_on_unsaved_instance_does_not_raise(self, game_elden_ring, platform_ps5):
+        # Création (pk=None) : la M2M countries n'est pas accessible → on ne lève
+        # pas (les pays sont ajoutés après le save, cf. flux admin/seed).
+        release = GameRelease(game=game_elden_ring, platform=platform_ps5, is_worldwide=False)
+        release.full_clean(exclude=("countries_hash",))  # ne doit pas lever sur l'invariant
 
 
 @pytest.mark.django_db
@@ -535,8 +577,9 @@ class TestGameFilters:
         assert slugs == ["elden-ring"]
 
     def test_filter_by_year(self, api_client, game_elden_ring, game_witcher_3):
-        # game_witcher_3 fixture n'a pas first_release_year → seul Elden Ring matche
-        response = api_client.get("/v1/games/?year=2022")
+        # game_witcher_3 fixture n'a pas first_release_year → seul Elden Ring matche.
+        # Année exacte = fenêtre [year_min=year_max] depuis le retrait du `?year=`.
+        response = api_client.get("/v1/games/?year_min=2022&year_max=2022")
         assert response.status_code == 200
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == ["elden-ring"]
@@ -616,7 +659,9 @@ class TestGameFilters:
         # Autre jeu sur PS5 mais 2020
         other = Game.objects.create(name="Other 2020", first_release_year=2020)
         GameRelease.objects.create(game=other, platform=platform_ps5)
-        response = api_client.get(f"/v1/games/?platform={platform_ps5.id}&year=2022")
+        response = api_client.get(
+            f"/v1/games/?platform={platform_ps5.id}&year_min=2022&year_max=2022"
+        )
         slugs = [g["slug"] for g in response.json()["results"]]
         assert slugs == ["elden-ring"]
 

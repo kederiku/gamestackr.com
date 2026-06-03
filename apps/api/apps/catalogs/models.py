@@ -1,3 +1,4 @@
+import uuid
 from pathlib import Path
 
 import structlog
@@ -71,14 +72,16 @@ def _company_logo_upload_to(instance: "Company", filename: str) -> str:
 
 def _company_logo_history_upload_to(instance: "CompanyLogoHistory", filename: str) -> str:
     """Path versionné pour les logos historiques :
-    companies/logos/history/<slug>-<from_year|id>.<ext>.
+    companies/logos/history/<slug>-<from_year|id|draft-uuid>.<ext>.
 
-    Suffixe `valid_from_year` quand renseigné (cas nominal — ex: "-2014"),
-    sinon fallback sur l'id (post-save) ou "draft" (création vide).
-    Séparé du logo courant pour que OverwriteStorage n'écrase pas les
-    versions historiques entre elles. Chaque version persiste physiquement."""
+    Suffixe `valid_from_year` quand renseigné (cas nominal — ex: "-2014"), sinon
+    fallback sur l'id (post-save). Si NI année NI pk (création d'un brouillon vide
+    avant le 1er save), on suffixe un uuid4 court : sinon plusieurs brouillons
+    écriraient tous sur `<slug>-draft.<ext>` et OverwriteStorage les écraserait
+    entre eux (collision K2). Séparé du logo courant pour que OverwriteStorage
+    n'écrase pas les versions historiques. Chaque version persiste physiquement."""
     ext = _safe_ext(filename, default="png", allowed=_ALL_IMAGE_EXTENSIONS)
-    suffix = instance.valid_from_year or instance.pk or "draft"
+    suffix = instance.valid_from_year or instance.pk or f"draft-{uuid.uuid4().hex[:8]}"
     return f"companies/logos/history/{instance.company.slug}-{suffix}.{ext}"
 
 
@@ -1053,6 +1056,57 @@ class GameRelease(TimeStampedModel):
         edition_part = f" {self.edition}" if self.edition else ""
         geo = "WW" if self.is_worldwide else (self.countries_hash or "—")
         return f"{self.game.name} — {self.platform.abbreviation or self.platform.name}{edition_part} ({geo}, {date_part})"
+
+    def clean(self) -> None:
+        """Valide l'invariant `is_worldwide` XOR `countries` (mondial OU des pays,
+        jamais les deux, jamais aucun).
+
+        Portée : exécuté par `full_clean()` (formulaire admin standalone, scripts,
+        tests). NE tourne PAS sur les `save()` programmatiques/bulk — donc les
+        données existantes et le seed (qui créent la release puis `add()` les
+        pays) ne sont pas cassés.
+
+        Limite M2M : `countries` n'est lisible que si l'instance a un pk (Django
+        interdit l'accès M2M avant le 1er save). Sur une création (pk=None) on ne
+        peut donc valider que la partie sûre : si `is_worldwide=False` et qu'aucun
+        pays ne peut encore être lu, on ne lève pas (les pays seront ajoutés après
+        le save, cf. flux admin/seed). La validation complète de la M2M passe par
+        un `full_clean()` post-save (instance avec pk)."""
+        super().clean()
+
+        # Flux formulaire admin : `GameReleaseAdminForm.clean()` a déjà normalisé
+        # `is_worldwide` et posé `_pending_countries_hash` (le hash géo final, qui
+        # peut refléter des countries pas encore committées). On s'y fie pour
+        # éviter un faux positif basé sur la M2M encore stale en base.
+        pending_hash = getattr(self, "_pending_countries_hash", None)
+        if pending_hash is not None:
+            has_countries = pending_hash not in ("", "WW")
+        elif self.pk:
+            has_countries = self.countries.exists()
+        else:
+            # Création hors formulaire admin (pk=None, pas de hint) : la M2M
+            # `countries` n'est pas encore accessible. On ne peut valider que la
+            # partie sûre → on ne lève pas (cf. docstring, pays ajoutés post-save).
+            return
+
+        if self.is_worldwide and has_countries:
+            raise ValidationError(
+                {
+                    "is_worldwide": (
+                        "Une release mondiale ne doit pas cibler de pays : "
+                        "décocher `is_worldwide` ou vider `countries`."
+                    )
+                }
+            )
+        if not self.is_worldwide and not has_countries:
+            raise ValidationError(
+                {
+                    "countries": (
+                        "Une release non mondiale doit cibler au moins un pays "
+                        "(ou cocher `is_worldwide`)."
+                    )
+                }
+            )
 
     def compute_countries_hash(self) -> str:
         """Représentation canonique pour unique_together :
