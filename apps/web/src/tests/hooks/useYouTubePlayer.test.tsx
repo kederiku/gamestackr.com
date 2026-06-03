@@ -307,6 +307,34 @@ describe("useYouTubePlayer", () => {
     expect(sendBeacon).not.toHaveBeenCalled();
   });
 
+  it("instancie le player et beacon même sans onProgress ni startSeconds (beaconUrl seul)", async () => {
+    // Régression L3 : un caller qui ne fournit QUE beaconUrl + beaconVideoId
+    // (player passif, beacon final uniquement) doit quand même instancier le
+    // player et brancher le pagehide — sinon le beacon n'a aucun player à lire.
+    const mock = setupYouTubeMock();
+    mountIframe("iframe-test");
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    // biome-ignore lint/suspicious/noExplicitAny: jsdom n'expose pas sendBeacon
+    (navigator as any).sendBeacon = sendBeacon;
+    mock.setCurrentTime(200);
+    renderHook(() =>
+      useYouTubePlayer({
+        iframeId: "iframe-test",
+        youtubeId: "abc",
+        beaconUrl: "/v1/me/watch-sessions/",
+        beaconVideoId: 9,
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(lastPlayerInstance).not.toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+  });
+
   it("ne re-seek PAS quand startSeconds passe de 0 à N après un upsert (vidéo jamais vue)", async () => {
     // BUG-M10 : vidéo neuve (startSeconds=0). Le 1er upsert réussit ~15 s plus
     // tard, le refetch renvoie progress=15 et startSeconds passe 0 → 15.

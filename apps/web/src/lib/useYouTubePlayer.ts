@@ -158,9 +158,16 @@ export function useYouTubePlayer({
   // même `iframeId` — le src iframe peut changer (switch de vidéo) sans
   // déstruire le player (YT s'adapte via postMessage).
   useEffect(() => {
-    if (!onProgressRef.current && (!startSecondsRef.current || startSecondsRef.current <= 0))
-      return;
     if (typeof window === "undefined") return;
+
+    // Le player est utile dès qu'on a au moins un consommateur : tracking de
+    // progression, position de reprise, OU beacon de fin (qui lit
+    // `getCurrentTime()` au pagehide, donc nécessite aussi le player).
+    const needsPlayer =
+      Boolean(onProgressRef.current) ||
+      (typeof startSecondsRef.current === "number" && startSecondsRef.current > 0) ||
+      Boolean(beaconUrlRef.current);
+    if (!needsPlayer) return;
 
     let pollHandle: number | null = null;
     let destroyed = false;
