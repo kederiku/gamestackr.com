@@ -106,5 +106,10 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  // Reset de l'état global modifié par les modales (useScrollLock) : garantit
+  // que chaque test démarre avec un body « scrollable », sinon une modale d'un
+  // test précédent mal nettoyée polluait `body.style.overflow` et faisait
+  // échouer aléatoirement les assertions scroll-lock des autres (flaky).
+  document.body.style.overflow = "";
 });
 afterAll(() => server.close());
