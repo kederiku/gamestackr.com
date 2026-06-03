@@ -365,3 +365,19 @@ class TestWatchSessionBulk:
         assert (
             WatchSession.objects.get(user=user_alice, video=video_episode_1).progress_seconds == 300
         )
+
+    def test_bulk_preserves_progress_when_item_sends_zero(
+        self, api_client, user_alice, video_episode_1
+    ):
+        # Cohérence avec `create` : un item bulk à 0 (remount) ne doit pas écraser
+        # une progression déjà enregistrée.
+        WatchSession.objects.create(user=user_alice, video=video_episode_1, progress_seconds=200)
+        api_client.force_authenticate(user_alice)
+        response = api_client.post(
+            "/v1/me/watch-sessions/bulk/",
+            [{"video_id": video_episode_1.id, "progress_seconds": 0}],
+            format="json",
+        )
+        assert response.status_code == 200
+        session = WatchSession.objects.get(user=user_alice, video=video_episode_1)
+        assert session.progress_seconds == 200

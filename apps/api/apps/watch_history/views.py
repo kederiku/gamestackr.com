@@ -15,6 +15,37 @@ _TRUE_VALUES = frozenset({"true", "1", "yes"})
 _FALSE_VALUES = frozenset({"false", "0", "no"})
 
 
+def _upsert_watch_session(user, video, progress_seconds: int) -> tuple[WatchSession, bool]:
+    """Upsert atomique d'une session (user, video) — source unique de la logique.
+
+    `select_for_update` sérialise les écritures concurrentes sur la MÊME row
+    (onglets multiples, player + sync background, flush de remount) : la séquence
+    lecture-décision-écriture devient atomique, ce qui évite à la fois le lost
+    update sur `progress_seconds` et un `completed` incohérent. Un flush de
+    remount (`progress_seconds == 0`, position antérieure inconnue) ne régresse
+    jamais une progression déjà enregistrée.
+    """
+    with transaction.atomic():
+        session, created = WatchSession.objects.select_for_update().get_or_create(
+            user=user,
+            video=video,
+            defaults={"progress_seconds": progress_seconds},
+        )
+        if not created and progress_seconds > 0:
+            session.progress_seconds = progress_seconds
+        session.recompute_completed()
+        if created:
+            # get_or_create a déjà inséré progress_seconds : on ne réécrit que si
+            # le flag `completed` a basculé (progress initial au-delà du seuil).
+            if session.completed:
+                session.save(update_fields=("completed",))
+        else:
+            # Persiste progression + completed + bump `updated_at` (« dernier vu »
+            # qui pilote l'ordre de « Continue à regarder »).
+            session.save(update_fields=("progress_seconds", "completed", "updated_at"))
+        return session, created
+
+
 class WatchSessionViewSet(
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
@@ -89,47 +120,21 @@ class WatchSessionViewSet(
         return super().list(request, *args, **kwargs)
 
     def create(self, request: Request, *args, **kwargs) -> Response:
-        """Upsert d'une session — `update_or_create` par (user, video)."""
+        """Upsert atomique d'une session de visionnage, par (user, video)."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         video = serializer.validated_data["video"]
-        # `progress_seconds` est exposé en FloatField pour accepter
-        # `YT.Player.getCurrentTime()` côté client — on tronque en int pour
-        # le stockage (PositiveIntegerField).
+        # `progress_seconds` est un FloatField (accepte YT.getCurrentTime()) —
+        # tronqué en int pour le stockage (PositiveIntegerField). La préservation
+        # de la progression sur un flush à 0 (remount) est gérée atomiquement
+        # dans `_upsert_watch_session`.
         progress_seconds = int(serializer.validated_data["progress_seconds"])
-        # Préserve la progress existante si le client envoie 0 — cas typique :
-        # remount du lecteur qui ré-ouvre la session sans connaître encore la
-        # position antérieure (le snapshot initial est toujours envoyé avec
-        # `progress=0`). Sans ce garde, on écraserait 30s lus par 0 et la
-        # reprise via `seekTo` ne fonctionnerait jamais. Le même garde existe
-        # côté localStorage (cf. `useLocalContinueWatching.add`).
-        if progress_seconds == 0:
-            existing = (
-                WatchSession.objects.filter(user=request.user, video=video)
-                .only("progress_seconds")
-                .first()
-            )
-            if existing and existing.progress_seconds > 0:
-                progress_seconds = existing.progress_seconds
-        session, created = WatchSession.objects.update_or_create(
-            user=request.user,
-            video=video,
-            defaults={"progress_seconds": progress_seconds},
-        )
-        # Recalcul du flag « complétée » + écriture seulement si changement
-        # (évite un update inutile sur les playthroughs longs : un flush à 50%
-        # n'a aucune raison de toucher le `completed`).
-        was_completed = session.completed
-        session.recompute_completed()
-        if session.completed != was_completed:
-            session.save(update_fields=("completed",))
-        # Re-fetch avec les jointures : `update_or_create` ne précharge pas les
-        # relations, la sérialisation déclencherait sinon ~4 requêtes par flush
-        # (endpoint appelé en boucle par le player).
+        session, created = _upsert_watch_session(request.user, video, progress_seconds)
+        # Re-fetch préfetché : sérialisation sans N+1 (endpoint appelé en boucle
+        # par le player).
         session = self._base_queryset().get(pk=session.pk)
-        response_serializer = self.get_serializer(session)
         return Response(
-            response_serializer.data,
+            self.get_serializer(session).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
@@ -228,32 +233,14 @@ class WatchSessionViewSet(
         serializer = WatchSessionBulkItemSerializer(data=request.data, many=True)
         serializer.is_valid(raise_exception=True)
         session_ids: list[int] = []
-        # Transaction : la migration localStorage→compte est tout-ou-rien. Sans
-        # atomic, une erreur DB à mi-boucle (deadlock, connexion perdue)
-        # laisserait un historique partiellement importé (état incohérent).
+        # Tout-ou-rien : la migration localStorage→compte ne doit pas laisser un
+        # historique partiellement importé si une écriture échoue en cours de
+        # route. Chaque item est upserté atomiquement (cf. `_upsert_watch_session`).
         with transaction.atomic():
             for item in serializer.validated_data:
                 video = item["video_id"]  # `PrimaryKeyRelatedField` → instance Video
                 progress_seconds = int(item["progress_seconds"])
-                # Idem `create` : préserve la progress existante si le payload
-                # bulk envoie 0 pour une vidéo qu'on a déjà tracké côté serveur.
-                if progress_seconds == 0:
-                    existing = (
-                        WatchSession.objects.filter(user=request.user, video=video)
-                        .only("progress_seconds")
-                        .first()
-                    )
-                    if existing and existing.progress_seconds > 0:
-                        progress_seconds = existing.progress_seconds
-                session, _ = WatchSession.objects.update_or_create(
-                    user=request.user,
-                    video=video,
-                    defaults={"progress_seconds": progress_seconds},
-                )
-                was_completed = session.completed
-                session.recompute_completed()
-                if session.completed != was_completed:
-                    session.save(update_fields=("completed",))
+                session, _ = _upsert_watch_session(request.user, video, progress_seconds)
                 session_ids.append(session.id)
         # Re-fetch avec jointures pour sérialiser sans N+1 (chaque session lit
         # game/creator/playlist + `total_episodes` via les vidéos préfetchées).
