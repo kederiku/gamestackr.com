@@ -754,6 +754,17 @@ class RegionGroup(TimeStampedModel):
         return ""
 
 
+class GameQuerySet(models.QuerySet):
+    """QuerySet de `Game` avec le filtre de visibilité publique."""
+
+    def published(self) -> "GameQuerySet":
+        """Exclut les brouillons et jeux dépubliés (`published_at` NULL).
+
+        Source de vérité du workflow draft→published : tout queryset exposé via
+        l'API publique passe par ce filtre (cf. `GameService`)."""
+        return self.filter(published_at__isnull=False)
+
+
 class Game(_SluggedModel):
     class Category(models.TextChoices):
         MAIN_GAME = "MAIN_GAME", "Main game"
@@ -810,19 +821,22 @@ class Game(_SluggedModel):
         ),
     )
 
-    # Workflow draft → published. NULL = brouillon (modifiable, invisible côté API
-    # publique quand le filtre y sera activé). Renseigné = horodatage de la
-    # publication. Permet d'éditer un Game sereinement avant de l'exposer.
-    # Filtre API non actif par défaut (à activer manuellement via
-    # `Game.objects.filter(published_at__isnull=False)` dans les ViewSets quand
-    # tu veux enforcer) — les jeux existants conservent leur visibilité grâce
-    # à la data migration qui leur set published_at = created_at.
+    # Visibilité publique. Publié par défaut (`default=timezone.now`) : un jeu
+    # créé via le seed, l'import ou l'admin est visible immédiatement — aucun
+    # chemin de création ne posait `published_at`, donc un défaut NULL aurait
+    # rendu tout le catalogue invisible. Mettre le champ à NULL (« Dépublier »
+    # en admin) RETIRE le jeu de l'API publique : le filtre vit dans
+    # `GameQuerySet.published()`, appliqué par tous les querysets de
+    # `GameService`. (La data migration 0024 a backfillé l'existant.)
     published_at = models.DateTimeField(
         null=True,
         blank=True,
+        default=timezone.now,
         db_index=True,
-        help_text="Date de publication. Vide = brouillon (admin uniquement).",
+        help_text="Date de publication. Vide = dépublié (invisible côté public).",
     )
+
+    objects = GameQuerySet.as_manager()
 
     # Historique des modifications : qui a changé quoi quand (consultable depuis
     # l'admin via SimpleHistoryAdmin). Ne suit pas les M2M (genres/franchises/tags

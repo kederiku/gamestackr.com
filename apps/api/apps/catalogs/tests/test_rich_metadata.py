@@ -894,3 +894,26 @@ class TestRegionGroupEndpoint:
         body = response.json()
         assert body["slug"] == "dach"
         assert set(body["countries"]) == {"DE", "AT", "CH"}
+
+
+@pytest.mark.django_db
+class TestPublishedVisibility:
+    """Workflow draft→published : un jeu dépublié (`published_at=None`) doit
+    disparaître de l'API publique (liste + détail), pendant que les jeux publiés
+    (défaut) restent visibles."""
+
+    def test_unpublished_game_hidden_from_list(self, api_client):
+        Game.objects.create(name="Live Game")  # published_at défaut = now
+        Game.objects.create(name="Draft Game", published_at=None)
+        response = api_client.get("/v1/games/")
+        names = {g["name"] for g in response.json()["results"]}
+        assert "Live Game" in names
+        assert "Draft Game" not in names
+
+    def test_unpublished_game_detail_returns_404(self, api_client):
+        draft = Game.objects.create(name="Draft Game", published_at=None)
+        assert api_client.get(f"/v1/games/{draft.slug}/").status_code == 404
+
+    def test_published_game_detail_ok(self, api_client):
+        live = Game.objects.create(name="Live Game")
+        assert api_client.get(f"/v1/games/{live.slug}/").status_code == 200

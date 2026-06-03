@@ -47,7 +47,8 @@ class GameService:
         """Liste browse/home : cache les non-MAIN_GAME orphelins (DLC/remake
         sans playlist visible). Prefetch aligné sur GameListSerializer."""
         return (
-            Game.objects.filter(
+            Game.objects.published()
+            .filter(
                 Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
                 | Q(playlists__is_visible=True)
             )
@@ -77,7 +78,8 @@ class GameService:
             .values("total")
         )
         return (
-            Game.objects.select_related("parent_game")
+            Game.objects.published()
+            .select_related("parent_game")
             .prefetch_related(
                 "genres",
                 "franchises",
@@ -110,7 +112,9 @@ class GameService:
     @staticmethod
     def year_range_bounds() -> dict[str, int | None]:
         """Bornes (min/max) de `first_release_year` du catalogue complet."""
-        return Game.objects.aggregate(min=Min("first_release_year"), max=Max("first_release_year"))
+        return Game.objects.published().aggregate(
+            min=Min("first_release_year"), max=Max("first_release_year")
+        )
 
     @staticmethod
     def role_games_queryset(
@@ -124,7 +128,11 @@ class GameService:
         """Jeux d'un studio filtrés par rôle (DEV/PUB), avec décennie/recherche
         optionnelles. Ordering whitelisté, tie-breaker `name` pour stabilité de
         la cursor pagination."""
-        qs = Game.objects.filter(companies__company=company, companies__role=role).distinct()
+        qs = (
+            Game.objects.published()
+            .filter(companies__company=company, companies__role=role)
+            .distinct()
+        )
         if decade is not None:
             qs = qs.filter(first_release_year__gte=decade, first_release_year__lt=decade + 10)
         if search:

@@ -502,9 +502,11 @@ class GameReleaseByBarcodeView(APIView):
 
     def get(self, request, barcode: str) -> Response:
         release = get_object_or_404(
-            GameRelease.objects.select_related("game", "platform__manufacturer").prefetch_related(
-                "covers", "countries"
-            ),
+            GameRelease.objects.select_related("game", "platform__manufacturer")
+            .prefetch_related("covers", "countries")
+            # Cohérence visibilité : un jeu non publié ne doit pas être
+            # résoluble par scan de code-barre.
+            .filter(game__published_at__isnull=False),
             barcode=barcode,
         )
         serializer = GameReleaseByBarcodeSerializer(release, context={"request": request})
