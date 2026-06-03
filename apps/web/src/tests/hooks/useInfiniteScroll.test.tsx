@@ -1,0 +1,135 @@
+/**
+ * Tests useInfiniteScroll — observer stable + garde anti-cascade (BUG-M8).
+ *
+ * On installe un IntersectionObserver contrôlable : chaque instance est
+ * enregistrée et son callback peut être déclenché manuellement par le test
+ * (`fireIntersect`). On vérifie que l'observer n'est PAS recréé quand `enabled`
+ * change et que seules les intersections survenant pendant `enabled=true`
+ * appellent `onIntersect` — ce qui empêche la cascade de chargements quand le
+ * sentinel reste visible après qu'un fetch se termine.
+ */
+
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+
+interface ControllableObserver {
+  callback: IntersectionObserverCallback;
+  observe: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+}
+
+let observers: ControllableObserver[] = [];
+
+class ControllableIO {
+  callback: IntersectionObserverCallback;
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn(() => {
+    observers = observers.filter((o) => o !== (this as unknown as ControllableObserver));
+  });
+  takeRecords = vi.fn(() => []);
+  root = null;
+  rootMargin = "";
+  thresholds: number[] = [];
+
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+    observers.push(this as unknown as ControllableObserver);
+  }
+}
+
+/** Déclenche le callback de l'observer le plus récent comme s'il intersectait. */
+function fireIntersect() {
+  const obs = observers.at(-1);
+  if (!obs) throw new Error("no observer registered");
+  obs.callback(
+    [{ isIntersecting: true } as IntersectionObserverEntry],
+    obs as unknown as IntersectionObserver,
+  );
+}
+
+const originalIO = globalThis.IntersectionObserver;
+
+beforeEach(() => {
+  observers = [];
+  Object.defineProperty(globalThis, "IntersectionObserver", {
+    writable: true,
+    configurable: true,
+    value: ControllableIO,
+  });
+});
+
+afterEach(() => {
+  Object.defineProperty(globalThis, "IntersectionObserver", {
+    writable: true,
+    configurable: true,
+    value: originalIO,
+  });
+});
+
+describe("useInfiniteScroll", () => {
+  it("appelle onIntersect quand le sentinel intersecte et enabled=true", () => {
+    const onIntersect = vi.fn();
+    const { result } = renderHook(() => useInfiniteScroll(onIntersect, { enabled: true }));
+    act(() => {
+      result.current(document.createElement("div"));
+    });
+    fireIntersect();
+    expect(onIntersect).toHaveBeenCalledTimes(1);
+  });
+
+  it("n'appelle pas onIntersect tant que enabled=false", () => {
+    const onIntersect = vi.fn();
+    const { result } = renderHook(() => useInfiniteScroll(onIntersect, { enabled: false }));
+    act(() => {
+      result.current(document.createElement("div"));
+    });
+    fireIntersect();
+    expect(onIntersect).not.toHaveBeenCalled();
+  });
+
+  it("ne recrée pas l'observer quand enabled passe true→false→true (pas de cascade)", () => {
+    // Scénario BUG-M8 : le sentinel reste dans le viewport (page courte).
+    // 1) enabled=true → 1 intersection → 1 onIntersect (déclenche le fetch).
+    // 2) le fetch met enabled=false ; une intersection résiduelle ne fait rien.
+    // 3) le fetch finit, enabled repasse à true SANS recréer l'observer ;
+    //    sans nouvelle intersection, aucun appel supplémentaire.
+    const onIntersect = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useInfiniteScroll(onIntersect, { enabled }),
+      { initialProps: { enabled: true } },
+    );
+    act(() => {
+      result.current(document.createElement("div"));
+    });
+    expect(observers.length).toBe(1);
+
+    fireIntersect();
+    expect(onIntersect).toHaveBeenCalledTimes(1);
+
+    // Fetch en cours : enabled=false. Une intersection résiduelle est ignorée.
+    rerender({ enabled: false });
+    fireIntersect();
+    expect(onIntersect).toHaveBeenCalledTimes(1);
+
+    // Fetch terminé : enabled=true. L'observer ne doit PAS avoir été recréé,
+    // et sans nouvelle intersection aucun appel supplémentaire ne survient.
+    rerender({ enabled: true });
+    expect(observers.length).toBe(1);
+    expect(onIntersect).toHaveBeenCalledTimes(1);
+  });
+
+  it("disconnecte l'observer quand le node passe à null", () => {
+    const onIntersect = vi.fn();
+    const { result } = renderHook(() => useInfiniteScroll(onIntersect, { enabled: true }));
+    act(() => {
+      result.current(document.createElement("div"));
+    });
+    const obs = observers.at(-1);
+    act(() => {
+      result.current(null);
+    });
+    expect(obs?.disconnect).toHaveBeenCalled();
+  });
+});
