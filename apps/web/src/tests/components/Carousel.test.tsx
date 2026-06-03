@@ -197,8 +197,15 @@ describe("getLoopSnapOffset (helper triple-buffer)", () => {
     expect(getLoopSnapOffset(220, 100)).toBe(120); // 220 - 100
   });
 
-  it("snap au début du 2e bloc quand on remonte à 0", () => {
-    expect(getLoopSnapOffset(0, 100)).toBe(100);
+  it("snap vers le 2e bloc quand on remonte à 0", () => {
+    expect(getLoopSnapOffset(0, 100)).toBe(100); // 0 + 100
+  });
+
+  it("snap vers le 2e bloc lors d'un drag lent dans le 1er bloc tampon", () => {
+    // Régression : un offset dans (0, blockWidth) retournait null → carrousel
+    // coincé. Doit téléporter vers la position équivalente du 2e bloc.
+    expect(getLoopSnapOffset(30, 100)).toBe(130); // 30 + 100
+    expect(getLoopSnapOffset(99, 100)).toBe(199); // 99 + 100
   });
 
   it("retourne null si blockWidth invalide", () => {

@@ -40,12 +40,16 @@ export function useTripleBuffer<T>(items: T[], isLooping: boolean): TripleBuffer
  *
  * - Si on dépasse le 2e bloc à droite (`offset >= 2 * blockWidth`), on snap
  *   un bloc en arrière → même rendu visuel mais offset shifté.
- * - Si on est avant le 2e bloc (`offset <= 0`), on snap un bloc en avant.
+ * - Si on est encore dans le 1er bloc (`offset < blockWidth`, ce qui inclut
+ *   `offset <= 0`), on snap un bloc en avant vers la position équivalente du
+ *   2e bloc. Le test `< blockWidth` (et non `<= 0`) couvre le drag lent qui
+ *   s'arrête à l'intérieur du 1er bloc tampon — sans quoi le carrousel reste
+ *   coincé sans téléportation.
  *
  * Partagé entre web (DOM `scrollLeft = X`) et mobile (`FlatList.scrollToOffset`). */
 export function getLoopSnapOffset(offset: number, blockWidth: number): number | null {
   if (blockWidth <= 0) return null;
   if (offset >= 2 * blockWidth) return offset - blockWidth;
-  if (offset <= 0) return blockWidth;
+  if (offset < blockWidth) return offset + blockWidth;
   return null;
 }
