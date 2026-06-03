@@ -197,15 +197,18 @@ describe("getLoopSnapOffset (helper triple-buffer)", () => {
     expect(getLoopSnapOffset(220, 100)).toBe(120); // 220 - 100
   });
 
-  it("snap vers le 2e bloc quand on remonte à 0", () => {
-    expect(getLoopSnapOffset(0, 100)).toBe(100); // 0 + 100
+  it("snap vers le 2e bloc quand on revient au tout début (offset <= 0)", () => {
+    expect(getLoopSnapOffset(0, 100)).toBe(100); // cible fixe = blockWidth
+    expect(getLoopSnapOffset(-20, 100)).toBe(100);
   });
 
-  it("snap vers le 2e bloc lors d'un drag lent dans le 1er bloc tampon", () => {
-    // Régression : un offset dans (0, blockWidth) retournait null → carrousel
-    // coincé. Doit téléporter vers la position équivalente du 2e bloc.
-    expect(getLoopSnapOffset(30, 100)).toBe(130); // 30 + 100
-    expect(getLoopSnapOffset(99, 100)).toBe(199); // 99 + 100
+  it("ne snap PAS dans l'intérieur du 1er bloc (0 < offset < blockWidth)", () => {
+    // `offset + blockWidth` dépasserait le scroll max quand un bloc est plus
+    // étroit que le viewport → clamp navigateur → boucle bloquée. On laisse donc
+    // null ici (le drag lent est géré côté Carousel en désactivant le loop si le
+    // contenu tient dans le viewport).
+    expect(getLoopSnapOffset(30, 100)).toBeNull();
+    expect(getLoopSnapOffset(99, 100)).toBeNull();
   });
 
   it("retourne null si blockWidth invalide", () => {
