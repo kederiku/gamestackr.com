@@ -120,6 +120,28 @@ describe("useInfiniteScroll", () => {
     expect(onIntersect).toHaveBeenCalledTimes(1);
   });
 
+  it("reflète enabled au render courant sans dépendre d'un effet post-peinture (L14)", () => {
+    // `enabledRef` est synchronisé dans le corps du hook : dès qu'un render
+    // change `enabled`, l'observer voit la nouvelle valeur — pas de fenêtre
+    // stale entre le render et un useEffect.
+    const onIntersect = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useInfiniteScroll(onIntersect, { enabled }),
+      { initialProps: { enabled: false } },
+    );
+    act(() => {
+      result.current(document.createElement("div"));
+    });
+    // Désactivé : une intersection est ignorée.
+    fireIntersect();
+    expect(onIntersect).not.toHaveBeenCalled();
+
+    // Réactivé au render → la ref doit immédiatement refléter true.
+    rerender({ enabled: true });
+    fireIntersect();
+    expect(onIntersect).toHaveBeenCalledTimes(1);
+  });
+
   it("disconnecte l'observer quand le node passe à null", () => {
     const onIntersect = vi.fn();
     const { result } = renderHook(() => useInfiniteScroll(onIntersect, { enabled: true }));

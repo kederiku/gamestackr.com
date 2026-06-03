@@ -32,16 +32,21 @@ export function useInfiniteScroll(onIntersect: () => void, options?: InfiniteScr
   const onIntersectRef = useRef(onIntersect);
   const enabledRef = useRef(options?.enabled ?? true);
 
-  // Garde les refs à jour sans recréer l'observer (l'observer est attaché à
-  // un DOM node spécifique ; le recréer ferait perdre l'observation jusqu'au
-  // prochain mount/unmount du node).
+  // Sync `enabledRef` dans le corps du hook (pas dans un useEffect) : le
+  // callback de l'observer peut lire la ref entre un render qui désactive
+  // l'infinite scroll et l'exécution d'un effet post-peinture. Une mise à jour
+  // synchrone au render élimine cette fenêtre stale (même pattern que
+  // `onProgressRef` dans useYouTubePlayer).
+  enabledRef.current = options?.enabled ?? true;
+
+  // `onIntersect` change de référence à chaque render mais ne doit PAS recréer
+  // l'observer (attaché à un DOM node précis ; le recréer perdrait
+  // l'observation jusqu'au prochain mount/unmount). On garde la ref à jour
+  // via effet — sa valeur n'est lue que de façon asynchrone (callback
+  // d'intersection), donc le timing post-peinture est sans risque ici.
   useEffect(() => {
     onIntersectRef.current = onIntersect;
   }, [onIntersect]);
-
-  useEffect(() => {
-    enabledRef.current = options?.enabled ?? true;
-  }, [options?.enabled]);
 
   const rootMargin = options?.rootMargin ?? "300px";
 
