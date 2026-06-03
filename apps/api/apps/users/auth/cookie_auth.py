@@ -6,6 +6,7 @@ Cohabite avec l'authentification Bearer header utilisée par le mobile :
 """
 
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
@@ -19,5 +20,18 @@ class JWTCookieAuthentication(JWTAuthentication):
         if raw_token is None:
             return super().authenticate(request)
 
-        validated_token = self.get_validated_token(raw_token)
+        try:
+            validated_token = self.get_validated_token(raw_token)
+        except (InvalidToken, TokenError):
+            # Le cookie access est expiré/invalide. Il est envoyé PASSIVEMENT par
+            # le navigateur (httpOnly → le front ne peut pas l'effacer lui-même),
+            # donc le traiter comme une erreur dure ferait remonter un 401 AVANT
+            # l'évaluation des permissions — y compris sur les endpoints publics
+            # (AllowAny), cassant l'affichage du catalogue pour un visiteur dont
+            # la session a expiré. On retombe sur le comportement standard : un
+            # Bearer header valide est toujours honoré, sinon la requête est
+            # anonyme (AllowAny passe, les endpoints protégés renvoient 401 via la
+            # permission, et le client déclenche /v1/auth/web/refresh/).
+            return super().authenticate(request)
+
         return self.get_user(validated_token), validated_token
