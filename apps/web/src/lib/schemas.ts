@@ -37,6 +37,17 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
     .filter(Boolean)
     .join(", ");
 
+  // sameAs : références d'autorité d'entité (Wikipedia, IGDB, site officiel).
+  // C'est l'un des signaux les plus forts pour la reconnaissance/citation de
+  // l'entité par les moteurs et les LLM (knowledge graph). Réutilise les
+  // external_links déjà saisis (aucune migration). NB : on se limite aux `kind`
+  // réellement présents dans `GameExternalLinkKindEnum` — MOBYGAMES/GIANTBOMB
+  // n'existent que sur les Company (CompanyExternalLinkKindEnum), pas sur les
+  // jeux : les inclure ici serait du code mort.
+  const sameAs = (game.external_links ?? [])
+    .filter((l) => ["WIKIPEDIA", "IGDB", "OFFICIAL"].includes(l.kind))
+    .map((l) => l.url);
+
   return {
     "@context": "https://schema.org",
     "@type": "VideoGame",
@@ -54,6 +65,7 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
           gamePlatform: Array.from(new Set(game.releases.map((r) => r.platform.name))),
         }
       : {}),
+    ...(sameAs.length > 0 && { sameAs }),
   };
 }
 
@@ -120,27 +132,52 @@ export function buildVideoObjectSchema(video: Video, playlist: Playlist, canonic
   };
 }
 
-/** schema.org/WebSite + SearchAction pour la page d'accueil. Permet à Google
- * d'afficher une SearchBox directement dans les SERP pour les requêtes du
- * type "gamestackr <terme>". L'URL `{search_term_string}` est interprétée
- * comme un placeholder côté Google. */
+/** schema.org/WebSite — nœud d'entité du site (nom, URL, langue, description)
+ * pour la compréhension par les moteurs et les LLM.
+ *
+ * NB : le bloc `potentialAction`/`SearchAction` (Sitelinks Search Box) a été
+ * RETIRÉ. Google a déprécié la Sitelinks Search Box le 21/11/2024 : l'élément
+ * ne s'affiche plus dans les SERP, le Rich Results Test ne le met plus en
+ * avant et le rapport Search Console a été supprimé. Le markup ne produisait
+ * plus rien (dead weight) et son ancien JSDoc était trompeur. */
 export function buildWebSiteSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Gamestackr",
     url: SITE_URL,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        // Le browse écoute `?search=` (pas `?q=`) — c'est le param que
-        // `useBrowseFilters` hydrate au mount. Aligner ici pour que Google
-        // route les recherches SERP vers la bonne URL.
-        urlTemplate: `${SITE_URL}/browse?search={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    description: "Catalogue de jeux vidéo relié aux Let's Play / walkthroughs de creators YouTube.",
+    inLanguage: "fr-FR",
+  };
+}
+
+/** schema.org/Organization — l'entité éditrice Gamestackr (nom, URL, logo).
+ * Renforce la reconnaissance d'entité dans le knowledge graph (Google + LLM)
+ * et sert de `publisher` implicite du site. Émis sur la home à côté de
+ * `buildWebSiteSchema`. */
+export function buildOrganizationSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Gamestackr",
+    url: SITE_URL,
+    logo: `${SITE_URL}/favicon.svg`,
+  };
+}
+
+/** schema.org/FAQPage — bloc Q/R factuel d'une page (cf. `buildGameFAQ`).
+ * Parmi les signaux les plus forts pour la citation par les LLM (« answer
+ * engine »). Doit refléter une FAQ RÉELLEMENT visible sur la page (cohérence
+ * exigée par Google + utile à l'IA). */
+export function buildFAQPageSchema(items: Array<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((it) => ({
+      "@type": "Question",
+      name: it.question,
+      acceptedAnswer: { "@type": "Answer", text: it.answer },
+    })),
   };
 }
 

@@ -19,7 +19,7 @@ import CreatorRoute from "@/routes/creators.$slug";
 import FranchisesIndexRoute from "@/routes/franchises";
 import FranchiseHubRoute from "@/routes/franchises.$slug";
 import GenreHubRoute from "@/routes/genres.$slug";
-import HomeRoute from "@/routes/home";
+import HomeRoute, { meta as homeMeta } from "@/routes/home";
 import NotFoundRoute from "@/routes/not-found";
 import PlatformsIndexRoute from "@/routes/platforms";
 import PlatformHubRoute from "@/routes/platforms.$slug";
@@ -32,12 +32,14 @@ import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
 describe("Route home", () => {
-  it("rend la page d'accueil avec hero featured", async () => {
+  it("rend la page d'accueil (montage + meta titre)", async () => {
     renderRoute([{ path: "/", Component: HomeRoute }]);
-    // Le HomeHero finit par afficher au moins un jeu featured ou un skeleton
-    await waitFor(() => {
-      expect(document.title).toMatch(/Accueil/);
-    });
+    // Le titre vient désormais du `meta` export (rendu par le framework via
+    // <Meta/>), plus d'un effet client → on le valide sur la fonction `meta`,
+    // et on vérifie que la route se monte (skeleton/hero) sans crash.
+    const titleDesc = homeMeta().find((d) => "title" in d) as { title?: string } | undefined;
+    expect(titleDesc?.title).toMatch(/Accueil/);
+    await waitFor(() => expect(document.body.querySelector("div")).toBeTruthy());
   });
 });
 

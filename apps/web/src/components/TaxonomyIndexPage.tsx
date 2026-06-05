@@ -1,11 +1,9 @@
-import { SITE_URL } from "@gamestackr/constants";
 import { PackageX } from "lucide-react";
 import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { KIND_INDEX_DESCRIPTIONS, KIND_INDEX_LABELS } from "@/lib/taxonomyHub";
 
 interface TaxonomyEntry {
   id: number;
@@ -21,20 +19,6 @@ interface TaxonomyIndexPageProps {
   isLoading: boolean;
   isError: boolean;
 }
-
-const KIND_PLURAL_LABELS: Record<TaxonomyIndexPageProps["taxonomyKind"], string> = {
-  genres: "Genres",
-  franchises: "Franchises",
-  tags: "Tags",
-  studios: "Studios",
-};
-
-const KIND_DESCRIPTIONS: Record<TaxonomyIndexPageProps["taxonomyKind"], string> = {
-  genres: "Tous les genres de jeux disponibles sur Gamestackr.",
-  franchises: "Toutes les franchises de jeux référencées sur Gamestackr.",
-  tags: "Tous les tags utilisés pour classer les jeux du catalogue.",
-  studios: "Tous les studios et éditeurs ayant au moins un jeu sur Gamestackr.",
-};
 
 /**
  * Page d'index générique pour une taxonomie — wrapper pills alpha plat.
@@ -71,15 +55,10 @@ export function TaxonomyIndexPage({
   isLoading,
   isError,
 }: TaxonomyIndexPageProps) {
-  const pluralLabel = KIND_PLURAL_LABELS[taxonomyKind];
-  const description = KIND_DESCRIPTIONS[taxonomyKind];
-  const canonicalUrl = `${SITE_URL}/${taxonomyKind}`;
-
-  useDocumentMeta({
-    title: pluralLabel,
-    description,
-    canonicalUrl,
-  });
+  const pluralLabel = KIND_INDEX_LABELS[taxonomyKind];
+  const description = KIND_INDEX_DESCRIPTIONS[taxonomyKind];
+  // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) émis AU BUILD via
+  // le `meta` export de chaque route index (cf. `taxonomyIndexMeta`).
 
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: pluralLabel }];
 
@@ -105,40 +84,10 @@ export function TaxonomyIndexPage({
     .filter((it): it is TaxonomyEntry & { slug: string } => Boolean(it.slug))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
-  // ItemList JSON-LD : signale aux moteurs qu'on liste un ensemble structuré.
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: pluralLabel,
-    description,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: sorted.length,
-      itemListElement: sorted.slice(0, 100).map((it, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/${taxonomyKind}/${it.slug}`,
-        name: it.name,
-      })),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   return (
     <div className="pb-12">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
+      {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
+          `meta` export de chaque route index (cf. `taxonomyIndexMeta`). */}
       <Breadcrumbs items={breadcrumbs} />
 
       <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">

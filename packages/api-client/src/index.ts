@@ -60,4 +60,11 @@ export {
   useGroupedReleasesByPlatform,
 } from "./useGroupedReleases";
 export { getLoopSnapOffset, type TripleBuffer, useTripleBuffer } from "./useTripleBuffer";
-export { countryFlagEmoji, extractRelativePath, hasSlug, requireSlug, useTabs } from "./utils";
+export {
+  countryFlagEmoji,
+  extractRelativePath,
+  fetchAllPages,
+  hasSlug,
+  requireSlug,
+  useTabs,
+} from "./utils";

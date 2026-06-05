@@ -1,5 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
-import { SITE_URL } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -7,8 +7,9 @@ import { usePlatforms } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { prefetchList } from "@/lib/routeData";
+import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/platforms";
 
 interface ManufacturerGroup {
   /** Pseudo-id : pk Company quand connu, sentinel `0` pour les "sans constructeur" (ex: PC). */
@@ -19,6 +20,16 @@ interface ManufacturerGroup {
   platforms: Platform[];
 }
 
+/** Loader — liste complète des plateformes, déshydratée pour le SSR (même
+ *  queryKey/URL que `usePlatforms` → hydratation synchrone). */
+export const loader = () =>
+  prefetchList<Platform>(["platforms", "all"], "/v1/platforms/?ordering=name");
+
+/** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
+export function meta({ data }: Route.MetaArgs) {
+  return taxonomyIndexMeta({ taxonomyKind: "platforms", items: data?.items ?? [] });
+}
+
 /**
  * Page d'index des plateformes — groupées par constructeur.
  *
@@ -27,13 +38,14 @@ interface ManufacturerGroup {
  *   bucket par fabricant, et chaque bucket trié release_year DESC.
  *   Bucket "Autres" (PC, mobiles génériques sans manufacturer) en fin.
  * STRUCTURE :
- *   - StructuredData : CollectionPage + ItemList + BreadcrumbList JSON-LD
  *   - Header (h1 + count + nb constructeurs)
  *   - Sections par groupe constructeur (titre clickable si Company connue,
  *     maillage SEO vers `/studios/<slug>`) + grille de PlatformCard
+ *   - Le head (title/canonical/JSON-LD CollectionPage+Breadcrumb) est rendu
+ *     côté serveur par le `meta` export ci-dessus.
  * DEPS : `usePlatforms()` (TanStack Query, cache long).
  */
-export default function PlatformsIndexRoute() {
+function PlatformsIndexContent() {
   const { data: platforms, isLoading, isError } = usePlatforms();
 
   const groups = useMemo<ManufacturerGroup[]>(() => {
@@ -77,13 +89,6 @@ export default function PlatformsIndexRoute() {
 
   const total = platforms?.length ?? 0;
   const description = "Toutes les plateformes de jeu, regroupées par constructeur.";
-  const canonicalUrl = `${SITE_URL}/platforms`;
-
-  useDocumentMeta({
-    title: "Plateformes",
-    description,
-    canonicalUrl,
-  });
 
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Plateformes" }];
 
@@ -102,42 +107,8 @@ export default function PlatformsIndexRoute() {
     );
   }
 
-  // CollectionPage + ItemList JSON-LD : on liste les groupes comme premiers
-  // éléments structurés, plus chaque plateforme dans son groupe.
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Plateformes",
-    description,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: total,
-      itemListElement: groups.flatMap((group) =>
-        group.platforms.map((p) => ({
-          "@type": "ListItem",
-          name: p.name,
-          url: `${SITE_URL}/platforms/${p.slug}`,
-        })),
-      ),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   return (
     <div className="pb-12">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
       <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
@@ -165,6 +136,14 @@ export default function PlatformsIndexRoute() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function PlatformsIndexRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <PlatformsIndexContent />
+    </HydrationBoundary>
   );
 }
 

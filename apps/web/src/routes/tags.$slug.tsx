@@ -1,23 +1,36 @@
+import type { components } from "@gamestackr/api-types";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useGamesByTag, useTag } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { prefetchTaxonomyHub } from "@/lib/routeData";
+import { taxonomyHubMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/tags.$slug";
+
+type TagDetail = components["schemas"]["TagDetail"];
+
+/** Loader — détail tag + ses jeux (cascade), déshydratés pour le prerender. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchTaxonomyHub<TagDetail>("tags", "by-tag", "tag", params.slug);
+
+/** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
+export function meta({ data, params }: Route.MetaArgs) {
+  const t = data?.taxonomy;
+  return taxonomyHubMeta({
+    taxonomyKind: "tags",
+    slug: params.slug,
+    name: t?.name,
+    description: t?.description,
+    gamesCount: t?.games_count,
+    games: data?.games ?? [],
+  });
+}
 
 /**
- * Page hub d'un tag `/tags/:slug` — fiche tag + jeux associés.
- *
- * WHY : page indexable par slug pour capturer le trafic long-tail. Les tags
- *   étant transversaux et descriptifs (Co-op, Souls-like, Roguelike,
- *   Open World, Multiplayer…), ces pages répondent à des requêtes
- *   spécifiques type "jeux souls-like 2024" ou "meilleurs co-op". Le SEO
- *   sur les tags est généralement plus accessible que sur les noms de
- *   jeux populaires (concurrence faible vs articles de presse).
- * STRUCTURE :
- *   - Cascade `useTag(slug)` → `useGamesByTag(tag.id)`
- *   - Délégation à `TaxonomyHubPage` avec `taxonomyKind="tags"`
- * DEPS : `useTag`, `useGamesByTag` (TanStack), composant générique
- *   `TaxonomyHubPage`.
+ * Page hub d'un tag `/tags/:slug` — fiche tag + jeux associés (long-tail SEO).
+ * Prérendue au build via loader/meta ; wrapper data autour de `TaxonomyHubPage`.
  */
-export default function TagHubRoute() {
+function TagHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: tag, isLoading: isTagLoading, isError } = useTag(slug);
   const {
@@ -38,5 +51,13 @@ export default function TagHubRoute() {
       isError={isError}
       gamesError={isGamesError}
     />
+  );
+}
+
+export default function TagHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <TagHubContent />
+    </HydrationBoundary>
   );
 }

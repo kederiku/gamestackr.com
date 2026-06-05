@@ -1,6 +1,18 @@
 # Gamestackr — robots.txt
 # Routes publiques : home, browse, fiches jeu/créateur, video player.
 # Routes auth-only exclues pour ne pas gaspiller le crawl budget.
+#
+# Politique crawlers IA — décision produit : AUTORISÉS (on veut un maximum de
+# visibilité et de citations dans les réponses IA). Le groupe « User-agent: * »
+# ci-dessous les couvre tous par héritage :
+#   - Citation / recherche live (= apparaître dans les réponses, avec source) :
+#     OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User,
+#     PerplexityBot, Perplexity-User.
+#   - Entraînement de modèles : GPTBot, ClaudeBot, Google-Extended, CCBot,
+#     Applebot-Extended.
+# ⚠️ NE PAS créer de groupe « User-agent: <bot> » dédié sans y recopier les
+# Disallow auth ci-dessous : un groupe spécifique fait IGNORER le groupe « * »
+# à ce bot (précédence robots.txt) → exposerait /profile, /login, etc.
 
 User-agent: *
 Allow: /
@@ -8,5 +20,9 @@ Disallow: /login
 Disallow: /register
 Disallow: /verifier-email
 Disallow: /profile
+# Combinaisons de filtres facettes du catalogue : espace d'URL quasi infini
+# pour une valeur SEO nulle (le contenu canonique est /browse sans query). On
+# bloque le CRAWL (plutôt que noindex, qui dépenserait quand même le budget).
+Disallow: /browse?
 
 Sitemap: https://gamestackr.com/sitemap.xml

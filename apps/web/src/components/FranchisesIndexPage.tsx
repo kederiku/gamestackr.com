@@ -1,5 +1,4 @@
 import type { components } from "@gamestackr/api-types";
-import { SITE_URL } from "@gamestackr/constants";
 import { Layers, PackageX, SearchX, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -7,10 +6,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { FranchisesIndexLetterSection } from "@/components/franchise/FranchisesIndexLetterSection";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
 import { TaxonomyLetterNav } from "@/components/TaxonomyLetterNav";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useFranchisesFilter } from "@/lib/useFranchisesFilter";
 
 type Franchise = components["schemas"]["Franchise"];
@@ -52,14 +49,6 @@ const DESCRIPTION =
  *   - Sous-composants : `FranchisesIndexTopCard`, `FranchisesIndexLetterSection`
  */
 export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesIndexPageProps) {
-  const canonicalUrl = `${SITE_URL}/franchises`;
-
-  useDocumentMeta({
-    title: "Franchises",
-    description: DESCRIPTION,
-    canonicalUrl,
-  });
-
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Franchises" }];
 
   const {
@@ -101,35 +90,6 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
     );
   }
 
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Franchises",
-    description: DESCRIPTION,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: sorted.length,
-      itemListElement: sorted.slice(0, 100).map((it, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/franchises/${it.slug}`,
-        name: it.name,
-      })),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   // Stats hero : nb de franchises + total de jeux + amplitude années couvertes
   // (max(last_release_year) - min(first_release_year), affichage gracieux).
   const totalGames = sorted.reduce((a, f) => a + (f.games_count ?? 0), 0);
@@ -141,8 +101,6 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
 
   return (
     <div className="pb-16">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
       {/* Hero éditorial — refonte design : eyebrow "Univers" + titre

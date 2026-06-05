@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { server } from "./msw/server";
 
@@ -11,17 +11,35 @@ interface RenderRouteOptions {
 }
 
 /**
+ * Forme de route permissive pour les tests. En framework mode, les composants
+ * de route ont des props typées (`loaderData`/`params`) que le `Component` de
+ * `RouteObject` (ComponentType<{}>) rejette. On les accepte ici et on caste
+ * vers le type React Router à l'appel de `createMemoryRouter`.
+ */
+type TestRoute = {
+  path?: string;
+  index?: boolean;
+  // biome-ignore lint/suspicious/noExplicitAny: composant de route framework, props typées variables
+  Component?: ComponentType<any>;
+  element?: ReactNode;
+  errorElement?: ReactNode;
+  children?: TestRoute[];
+};
+
+/**
  * Render un Router en mémoire avec un QueryClient frais. Utilisé par les tests
  * d'intégration : on peut naviguer entre routes et observer les requêtes via MSW.
  */
 export function renderRoute(
-  routes: Parameters<typeof createMemoryRouter>[0],
+  routes: TestRoute[],
   { initialEntries = ["/"] }: RenderRouteOptions = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const router = createMemoryRouter(routes, { initialEntries });
+  const router = createMemoryRouter(routes as Parameters<typeof createMemoryRouter>[0], {
+    initialEntries,
+  });
   return {
     ...render(
       <QueryClientProvider client={queryClient}>

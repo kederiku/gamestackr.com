@@ -47,6 +47,11 @@ lerna-debug.log*
 **/.vite/
 **/*.tsbuildinfo
 *.local
+# React Router framework mode (apps/web) : sortie de build + types générés +
+# bundle Node de déploiement (pnpm deploy).
+apps/web/build/
+apps/web/.react-router/
+apps/web/.deploy-bundle/
 
 # ---- Vitest / Jest coverage ----
 coverage/

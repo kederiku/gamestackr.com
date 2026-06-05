@@ -111,28 +111,6 @@ body,
   text-rendering: optimizeLegibility;
 }
 
-/* Texture noise très subtile sur le body : casse l'aplat du dark mode en
-   ajoutant un grain monochrome ~3% opacité. Identique au pattern utilisé
-   par Linear, Vercel, Spotify pour donner de la profondeur à un fond uni
-   sans détourner du contenu. SVG inline (pas de fichier) + fixed pour
-   suivre le viewport au scroll. `pointer-events: none` impératif sinon
-   le pseudo-élément intercepte les clics. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-/* `#root` doit créer son propre stacking context au-dessus du grain pour
-   que le contenu app reçoive bien les clics et passe par-dessus visuellement. */
-#root {
-  position: relative;
-  z-index: 1;
-}
-
 /* Smooth-scroll quand on saute à une ancre (clic sur la nav scroll-spy de la
    fiche jeu notamment). `scroll-padding-top` réserve la hauteur du header (56px)
    + sticky nav (env. 48px) + un peu d'air, pour que le titre de section ciblé

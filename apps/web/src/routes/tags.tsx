@@ -1,24 +1,34 @@
+import type { Tag } from "@gamestackr/api-client";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useTags } from "@/api/queries";
 import { TaxonomyIndexPage } from "@/components/TaxonomyIndexPage";
+import { prefetchList } from "@/lib/routeData";
+import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/tags";
+
+/** Loader — liste complète des tags (toutes pages), déshydratée pour le build. */
+export const loader = () => prefetchList<Tag>(["tags", "all"], "/v1/tags/?ordering=name");
+
+/** Head au build : CollectionPage + ItemList (liens vers les hubs) + Breadcrumb. */
+export function meta({ data }: Route.MetaArgs) {
+  return taxonomyIndexMeta({ taxonomyKind: "tags", items: data?.items ?? [] });
+}
 
 /**
- * Page d'index des tags `/tags` — wrapper data + délégation générique.
- *
- * WHY : layout générique pills (alpha plat). Les tags sont des labels
- *   transversaux (Co-op, Souls-like, Roguelike, Open World, Multiplayer,
- *   Indie…) qui s'appliquent à de multiples genres. Contrairement aux
- *   genres qui sont mutuellement exclusifs en gros (un jeu est RPG OU
- *   Action), les tags se cumulent (un jeu peut être Open World + RPG +
- *   Multiplayer). L'alpha plat reste lisible même avec 50+ tags car la
- *   structure UX est familière (steam tags / itch.io tags).
- * STRUCTURE : route minimale → fetch via `useTags()` → délégation à
- *   `TaxonomyIndexPage` avec `taxonomyKind="tags"`.
- * DEPS : `useTags()` (TanStack Query, cache long catalog), composant
- *   générique `TaxonomyIndexPage`.
+ * Page d'index des tags `/tags` — wrapper data + délégation au composant
+ * générique `TaxonomyIndexPage`. Prérendue au build (head + ItemList + pills).
  */
-export default function TagsIndexRoute() {
+function TagsIndexContent() {
   const { data, isLoading, isError } = useTags();
   return (
     <TaxonomyIndexPage taxonomyKind="tags" items={data} isLoading={isLoading} isError={isError} />
+  );
+}
+
+export default function TagsIndexRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <TagsIndexContent />
+    </HydrationBoundary>
   );
 }

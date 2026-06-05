@@ -1,4 +1,5 @@
 import { hasSlug } from "@gamestackr/api-client";
+import { canonicalUrl } from "@gamestackr/constants";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGamesInfinite } from "@/api/queries";
@@ -16,9 +17,9 @@ import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
+import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
@@ -46,12 +47,20 @@ const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
  *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
  *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
  */
-export default function BrowseRoute() {
-  useDocumentMeta({
+/**
+ * Head au build. Canonique figée sur /browse sans query : toutes les variantes
+ * filtrées (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
+ * duplicate content (le crawl des combinaisons est aussi bloqué via robots.txt).
+ */
+export function meta() {
+  return pageMeta({
     title: "Catalogue",
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
+    canonical: canonicalUrl("/browse"),
   });
+}
 
+export default function BrowseRoute() {
   const filters = useBrowseFilters();
   const [sheetOpen, setSheetOpen] = useState(false);
 

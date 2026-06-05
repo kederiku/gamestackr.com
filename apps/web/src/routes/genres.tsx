@@ -1,24 +1,34 @@
+import type { Genre } from "@gamestackr/api-client";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useGenres } from "@/api/queries";
 import { TaxonomyIndexPage } from "@/components/TaxonomyIndexPage";
+import { prefetchList } from "@/lib/routeData";
+import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/genres";
+
+/** Loader — liste complète des genres (toutes pages), déshydratée pour le build. */
+export const loader = () => prefetchList<Genre>(["genres", "all"], "/v1/genres/?ordering=name");
+
+/** Head au build : CollectionPage + ItemList (liens vers les hubs) + Breadcrumb. */
+export function meta({ data }: Route.MetaArgs) {
+  return taxonomyIndexMeta({ taxonomyKind: "genres", items: data?.items ?? [] });
+}
 
 /**
- * Page d'index des genres `/genres` — wrapper data + délégation au composant générique.
- *
- * WHY : layout générique pills (alpha plat, vue dense). Pas de groupement
- *   custom pour les genres (Action, RPG, Strategy, Adventure… — l'alpha
- *   plat marche bien car les genres sont peu nombreux ~20-30 et leur nom
- *   est court). Différence avec `/studios` (vue riche A-Z + logos), avec
- *   `/platforms` (groupage par constructeur), avec `/age-ratings`
- *   (groupage par organisme).
- * STRUCTURE : route minimale → fetch via `useGenres()` → délégation à
- *   `TaxonomyIndexPage` avec `taxonomyKind="genres"` qui gère le rendu,
- *   les Structured Data, les Breadcrumbs, le loading/error state.
- * DEPS : `useGenres()` (TanStack Query, cache long catalog), composant
- *   `TaxonomyIndexPage` (génériques /genres + /franchises + /tags).
+ * Page d'index des genres `/genres` — wrapper data + délégation au composant
+ * générique `TaxonomyIndexPage`. Prérendue au build (head + ItemList + pills).
  */
-export default function GenresIndexRoute() {
+function GenresIndexContent() {
   const { data, isLoading, isError } = useGenres();
   return (
     <TaxonomyIndexPage taxonomyKind="genres" items={data} isLoading={isLoading} isError={isError} />
+  );
+}
+
+export default function GenresIndexRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <GenresIndexContent />
+    </HydrationBoundary>
   );
 }

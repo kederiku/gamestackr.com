@@ -1,12 +1,14 @@
 /**
  * Tests schemas — builders JSON-LD (VideoGame, Organization, Person,
- * VideoObject, WebSite, BreadcrumbList).
+ * VideoObject, WebSite, BreadcrumbList, FAQPage).
  */
 
 import { describe, expect, it } from "vitest";
 import {
   buildBreadcrumbList,
+  buildFAQPageSchema,
   buildOrganizationSchema,
+  buildOrganizationSiteSchema,
   buildPersonSchema,
   buildVideoGameSchema,
   buildVideoObjectSchema,
@@ -30,6 +32,11 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
       ],
       first_release_year: 2017,
       age_ratings: [{ age_rating: { label: "PEGI 12" } }],
+      external_links: [
+        { kind: "WIKIPEDIA", url: "https://wiki/hk" },
+        { kind: "IGDB", url: "https://igdb/hk" },
+        { kind: "TWITTER", url: "https://x/hk" },
+      ],
     };
     const schema = buildVideoGameSchema(game as never, "https://example.com/games/hk");
     expect(schema["@type"]).toBe("VideoGame");
@@ -39,6 +46,8 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(schema.datePublished).toBe("2017-02-24");
     expect(schema.contentRating).toBe("PEGI 12");
     expect(schema.gamePlatform).toHaveLength(2);
+    // sameAs : sources d'autorité (Wikipedia, IGDB) ; TWITTER filtré.
+    expect(schema.sameAs).toEqual(["https://wiki/hk", "https://igdb/hk"]);
   });
 
   it("buildVideoGameSchema avec données minimales (branches fallback)", () => {
@@ -143,10 +152,22 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(s2.publisher.image).toBeUndefined();
   });
 
-  it("buildWebSiteSchema", () => {
+  it("buildWebSiteSchema — WebSite sans SearchAction déprécié", () => {
     const schema = buildWebSiteSchema();
     expect(schema["@type"]).toBe("WebSite");
-    expect(schema.potentialAction).toBeTruthy();
+    expect(schema.name).toBe("Gamestackr");
+    expect(schema.inLanguage).toBe("fr-FR");
+    // SearchAction (Sitelinks Search Box) déprécié par Google le 21/11/2024 :
+    // ne doit plus être émis.
+    expect((schema as Record<string, unknown>).potentialAction).toBeUndefined();
+  });
+
+  it("buildOrganizationSiteSchema — entité éditrice du site", () => {
+    const schema = buildOrganizationSiteSchema();
+    expect(schema["@type"]).toBe("Organization");
+    expect(schema.name).toBe("Gamestackr");
+    expect(schema.url).toContain("gamestackr.com");
+    expect(schema.logo).toContain("favicon.svg");
   });
 
   it("buildBreadcrumbList avec multiple items", () => {
@@ -158,5 +179,100 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(schema["@type"]).toBe("BreadcrumbList");
     expect(schema.itemListElement).toHaveLength(3);
     expect(schema.itemListElement[0]?.position).toBe(1);
+  });
+
+  // -------------------------------------------------------------------
+  // buildVideoGameSchema — filtre sameAs
+  // -------------------------------------------------------------------
+
+  it("buildVideoGameSchema sameAs — WIKIPEDIA/IGDB/OFFICIAL conservés, MOBYGAMES/GIANTBOMB/STEAM exclus", () => {
+    // MOBYGAMES et GIANTBOMB n'existent pas dans GameExternalLinkKindEnum
+    // (ils sont dans CompanyExternalLinkKindEnum uniquement). Les inclure
+    // serait du code mort ; le filtre doit les écarter silencieusement.
+    const game = {
+      name: "Elden Ring",
+      description: null,
+      assets: [],
+      genres: [],
+      companies: [],
+      releases: [],
+      first_release_year: 2022,
+      age_ratings: [],
+      external_links: [
+        { kind: "WIKIPEDIA", url: "https://en.wikipedia.org/wiki/Elden_Ring" },
+        { kind: "IGDB", url: "https://www.igdb.com/games/elden-ring" },
+        { kind: "OFFICIAL", url: "https://eldenring.com" },
+        { kind: "STEAM", url: "https://store.steampowered.com/app/1245620" },
+        { kind: "OTHER", url: "https://other.example" },
+        // Ces deux ne sont pas des kinds valides côté jeux — simulés tels quels
+        // pour vérifier que le filtre ne les laisse pas passer.
+        { kind: "MOBYGAMES", url: "https://www.mobygames.com/game/elden-ring" },
+        { kind: "GIANTBOMB", url: "https://www.giantbomb.com/elden-ring" },
+      ],
+    };
+
+    const schema = buildVideoGameSchema(game as never, "https://gamestackr.com/games/elden-ring");
+
+    // Seuls les 3 kinds d'autorité doivent apparaître dans sameAs.
+    expect(schema.sameAs).toEqual([
+      "https://en.wikipedia.org/wiki/Elden_Ring",
+      "https://www.igdb.com/games/elden-ring",
+      "https://eldenring.com",
+    ]);
+    // STEAM, OTHER, MOBYGAMES, GIANTBOMB exclus.
+    const sameAsStr = JSON.stringify(schema.sameAs ?? []);
+    expect(sameAsStr).not.toContain("steampowered");
+    expect(sameAsStr).not.toContain("other.example");
+    expect(sameAsStr).not.toContain("mobygames");
+    expect(sameAsStr).not.toContain("giantbomb");
+  });
+
+  it("buildVideoGameSchema sameAs absent si aucun lien d'autorité", () => {
+    const game = {
+      name: "Indie Game",
+      description: null,
+      assets: [],
+      genres: [],
+      companies: [],
+      releases: [],
+      first_release_year: null,
+      age_ratings: [],
+      external_links: [
+        { kind: "STEAM", url: "https://store.steampowered.com/app/9999" },
+        { kind: "GOG", url: "https://gog.com/game/indie" },
+      ],
+    };
+
+    const schema = buildVideoGameSchema(game as never, "https://gamestackr.com/games/indie");
+    // Aucun WIKIPEDIA/IGDB/OFFICIAL → sameAs doit être absent (pas []).
+    expect(schema.sameAs).toBeUndefined();
+  });
+
+  // -------------------------------------------------------------------
+  // buildFAQPageSchema
+  // -------------------------------------------------------------------
+
+  it("buildFAQPageSchema — émet FAQPage avec mainEntity Question/Answer", () => {
+    const items = [
+      { question: "Qu'est-ce que Gamestackr ?", answer: "Un catalogue de jeux vidéo." },
+      { question: "Comment trouver une playlist ?", answer: "Via la fiche jeu ou le créateur." },
+    ];
+    const schema = buildFAQPageSchema(items);
+
+    expect(schema["@context"]).toBe("https://schema.org");
+    expect(schema["@type"]).toBe("FAQPage");
+    expect(schema.mainEntity).toHaveLength(2);
+
+    const first = schema.mainEntity[0];
+    expect(first?.["@type"]).toBe("Question");
+    expect(first?.name).toBe("Qu'est-ce que Gamestackr ?");
+    expect(first?.acceptedAnswer["@type"]).toBe("Answer");
+    expect(first?.acceptedAnswer.text).toBe("Un catalogue de jeux vidéo.");
+  });
+
+  it("buildFAQPageSchema — liste vide produit mainEntity vide (pas d'erreur)", () => {
+    const schema = buildFAQPageSchema([]);
+    expect(schema["@type"]).toBe("FAQPage");
+    expect(schema.mainEntity).toHaveLength(0);
   });
 });

@@ -1,9 +1,16 @@
 import path from "node:path";
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { reactRouter } from "@react-router/dev/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
 
+// Config de build/dev (framework React Router). Tailwind 4 via le plugin Vite
+// (`@tailwindcss/vite`) — intègre `@import "tailwindcss"` nativement dans tous
+// les environnements (client ET ssr/prerender), contrairement au plugin PostCSS
+// qui faisait échouer le build SSR sur la résolution de l'@import.
+// La config des TESTS vit dans `vitest.config.ts` (plugin @vitejs/plugin-react,
+// incompatible avec reactRouter dans le même fichier) — Vitest la charge en 1er.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tailwindcss(), reactRouter()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -12,6 +19,25 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime"],
+  },
+  // Tailwind passe par le plugin Vite ci-dessus. On fige un postcss inline vide
+  // pour que le BUILD n'aille PAS aussi charger `postcss.config.js`
+  // (@tailwindcss/postcss) → évite le double traitement. `postcss.config.js`
+  // reste utilisé par Vitest (config séparée, sans override css.postcss).
+  css: { postcss: {} },
+  // Bundle SSR : on INLINE les packages workspace `@gamestackr/*` dans
+  // build/server (ils ne sont pas sur npm). Ainsi le `package.json` de prod ne
+  // contient que des deps installables par npm → o2switch/cPanel gère
+  // `node_modules` via son nodevenv (« Run NPM Install »), on ne ship plus de
+  // node_modules (qui casserait le symlink du nodevenv). Les autres deps (react,
+  // react-router, etc.) restent externes (npm) pour éviter les double-instances.
+  ssr: {
+    noExternal: [
+      "@gamestackr/api-client",
+      "@gamestackr/api-types",
+      "@gamestackr/constants",
+      "@gamestackr/utils",
+    ],
   },
   server: {
     port: 5173,
@@ -25,43 +51,6 @@ export default defineConfig({
         target: "http://localhost:8000",
         changeOrigin: true,
         secure: false,
-      },
-    },
-  },
-  test: {
-    globals: true,
-    environment: "jsdom",
-    setupFiles: ["./src/tests/setup.ts"],
-    css: true,
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
-    deps: {
-      optimizer: {
-        web: {
-          include: ["@gamestackr/api-client"],
-        },
-      },
-    },
-    coverage: {
-      provider: "v8",
-      reporter: ["text", "html", "json-summary"],
-      include: ["src/**/*.{ts,tsx}"],
-      // Exclus du calcul de coverage : tests eux-mêmes, points d'entrée
-      // trivials (main, router), helpers de mock, fichiers de types purs.
-      exclude: ["src/tests/**", "src/main.tsx", "src/router.tsx", "**/*.d.ts", "**/*.types.ts"],
-      // Seuils unifiés à 85% sur les 4 métriques (lines/statements/branches/
-      // functions) après les batches de durcissement (StudioHero variants,
-      // BlurhashBackground catch, hooks de filtrage A-Z, autocomplete
-      // CreatorPlaylistsSection, CheckboxList pagination, MobileMetaAccordion
-      // persist, api-client retry 401, Breadcrumbs/Chip variants, index
-      // cards Studios/Franchises). 85% sur les 4 = garde-fou ferme contre
-      // régressions de couverture sur PRs futures.
-      thresholds: {
-        lines: 85,
-        statements: 85,
-        branches: 85,
-        functions: 85,
       },
     },
   },

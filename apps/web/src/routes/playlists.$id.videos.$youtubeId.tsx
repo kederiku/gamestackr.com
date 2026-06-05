@@ -1,6 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -9,15 +10,66 @@ import { useMe, usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { makeLoaderClient, ssrFetch } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
 import { buildVideoObjectSchema } from "@/lib/schemas";
 import { useContinueWatching } from "@/lib/useContinueWatching";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
+import type { Route } from "./+types/playlists.$id.videos.$youtubeId";
 
 type Video = components["schemas"]["Video"];
+type Playlist = components["schemas"]["Playlist"];
+
+/**
+ * Loader — prefetch la playlist par id NUMÉRIQUE puis déshydrate. La queryKey
+ * `["playlists","detail",playlistId]` est alignée sur `usePlaylist(id)` →
+ * hydratation synchrone côté SSR. Loader sur-mesure (et non `prefetchDetail`)
+ * car la clé est un nombre, pas un slug. `id` non numérique → playlist:null
+ * (le composant rend son EmptyState).
+ */
+export async function loader({ params }: Route.LoaderArgs) {
+  const playlistId = Number.parseInt(params.id ?? "", 10);
+  const qc = makeLoaderClient();
+  let playlist: Playlist | null = null;
+  if (Number.isFinite(playlistId)) {
+    try {
+      playlist = await qc.fetchQuery({
+        queryKey: ["playlists", "detail", playlistId],
+        queryFn: () => ssrFetch<Playlist>(`/v1/playlists/${playlistId}/`),
+      });
+    } catch {
+      playlist = null;
+    }
+  }
+  return { playlist, dehydratedState: dehydrate(qc) };
+}
+
+/**
+ * Head SSR : title/description/OG vidéo + JSON-LD VideoObject (rich result
+ * vidéo Google). Dépend du `youtubeId` (param) pour cibler la vidéo courante
+ * dans la playlist déshydratée.
+ */
+export function meta({ data, params }: Route.MetaArgs) {
+  const playlist = data?.playlist;
+  const currentVideo = playlist?.videos.find((v) => v.youtube_id === params.youtubeId);
+  if (!playlist || !currentVideo) {
+    return pageMeta({
+      title: "Vidéo introuvable",
+      description: "Cette vidéo n'existe pas ou n'est plus disponible.",
+    });
+  }
+  const canonical = canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`);
+  return pageMeta({
+    title: `${currentVideo.title} — ${playlist.game.name}`,
+    description: `${playlist.creator.name} · ${playlist.game.name}`,
+    canonical,
+    ogType: "video.other",
+    ogImage: currentVideo.thumbnail_url ?? undefined,
+    jsonLd: [buildVideoObjectSchema(currentVideo, playlist, canonical)],
+  });
+}
 
 /**
  * Page lecteur vidéo — embed YouTube + playlist sidebar (refonte design).
@@ -35,7 +87,7 @@ type Video = components["schemas"]["Video"];
  *   - Container wide 1680px aligné avec le reste du site
  * DEPS : `usePlaylist(id)` (TanStack Query) + `useNavigate`.
  */
-export default function VideoPlayerRoute() {
+function VideoPlayerContent() {
   const { id, youtubeId } = useParams<{ id: string; youtubeId: string }>();
   const navigate = useNavigate();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
@@ -45,13 +97,9 @@ export default function VideoPlayerRoute() {
   // bascule local/remote de son côté.
   const me = useMe();
 
+  // Vidéo courante (peut être indéfinie tant que la playlist charge) — sert au
+  // tracking de progression ci-dessous. Le head est géré par le `meta` export.
   const currentVideoMeta = playlist?.videos.find((v) => v.youtube_id === youtubeId);
-  useDocumentMeta({
-    title: currentVideoMeta?.title ?? playlist?.game.name,
-    description: playlist ? `${playlist.creator.name} · ${playlist.game.name}` : undefined,
-    ogImage: currentVideoMeta?.thumbnail_url,
-    ogType: "video.other",
-  });
 
   // Tracking "Continue à regarder" : on N'OUVRE PAS de session au mount —
   // la première propagation de `VideoEmbed.onProgress` arrive uniquement
@@ -122,11 +170,6 @@ export default function VideoPlayerRoute() {
     return <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" fullHeight />;
   }
 
-  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
-  const canonicalVideoUrl = canonicalUrl(
-    `/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`,
-  );
-
   // Index 1-based de la vidéo courante dans la playlist — utilisé dans
   // l'eyebrow "Épisode X sur N". Plus parlant que le titre brut (qui peut
   // déjà contenir "EP 04 : ...") et donne l'info de progression dans la série.
@@ -149,8 +192,6 @@ export default function VideoPlayerRoute() {
 
   return (
     <div className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
-      <StructuredData data={buildVideoObjectSchema(currentVideo, playlist, canonicalVideoUrl)} />
-
       {/* Bouton "Retour à la fiche" — cible la fiche jeu de la playlist
        *  (vs `navigate(-1)` qui dépend de l'historique navigateur, peu
        *  fiable au refresh / deep-link). Pattern cohérent avec le design. */}
@@ -306,5 +347,13 @@ export default function VideoPlayerRoute() {
         </aside>
       </div>
     </div>
+  );
+}
+
+export default function VideoPlayerRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <VideoPlayerContent />
+    </HydrationBoundary>
   );
 }

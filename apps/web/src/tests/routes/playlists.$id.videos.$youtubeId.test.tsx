@@ -2,12 +2,17 @@
  * Tests route VideoPlayer — loading, isError, vidéo inconnue, rendu nominal,
  * switch de vidéo (navigate replace), beacon connecté/anon, et handleProgress
  * (add initial puis updateProgress) via un VideoEmbed mocké.
+ *
+ * Inclut également les tests du `meta` export (fonction pure SSR) :
+ * title/ogType/JSON-LD VideoObject avec playlist mock, et fallback "Vidéo introuvable".
  */
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import VideoPlayerRoute from "@/routes/playlists.$id.videos.$youtubeId";
+import VideoPlayerRoute, {
+  meta as videoPlayerMeta,
+} from "@/routes/playlists.$id.videos.$youtubeId";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
@@ -148,5 +153,91 @@ describe("VideoPlayerRoute — branches", () => {
     fireEvent.click(trigger);
     // La vidéo reste rendue (aucune exception dans le callback).
     expect(screen.getByRole("heading", { name: "Épisode 1" })).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// meta export — fonction pure SSR (pas de rendu, pas de réseau)
+// ---------------------------------------------------------------------------
+
+describe("VideoPlayerRoute — meta export (SSR, fonction pure)", () => {
+  it("avec playlist + vidéo correspondante → titre « titre vidéo — nom du jeu »", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: PLAYLIST, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const titleDescriptor = descriptors.find((d) => "title" in d) as { title?: string } | undefined;
+    expect(titleDescriptor?.title).toBe("Épisode 1 — Hades — Gamestackr");
+  });
+
+  it("avec playlist + vidéo correspondante → ogType video.other", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: PLAYLIST, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const ogType = descriptors.find((d) => (d as { property?: string }).property === "og:type") as
+      | { content?: string }
+      | undefined;
+    expect(ogType?.content).toBe("video.other");
+  });
+
+  it("avec playlist + vidéo correspondante → JSON-LD VideoObject présent", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: PLAYLIST, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const ldJson = descriptors
+      .filter((d) => "script:ld+json" in d)
+      .map((d) => (d as Record<string, unknown>)["script:ld+json"] as Record<string, unknown>);
+
+    const videoObject = ldJson.find((ld) => ld["@type"] === "VideoObject");
+    expect(videoObject).toBeDefined();
+    expect(videoObject?.name).toBe("Épisode 1");
+    expect(videoObject?.embedUrl).toContain("vid-one");
+  });
+
+  it("sans playlist (data null) → fallback 'Vidéo introuvable — Gamestackr'", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: null, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const titleDescriptor = descriptors.find((d) => "title" in d) as { title?: string } | undefined;
+    expect(titleDescriptor?.title).toBe("Vidéo introuvable — Gamestackr");
+  });
+
+  it("youtubeId absent de la playlist → fallback 'Vidéo introuvable — Gamestackr'", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: PLAYLIST, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "does-not-exist" },
+    } as never);
+
+    const titleDescriptor = descriptors.find((d) => "title" in d) as { title?: string } | undefined;
+    expect(titleDescriptor?.title).toBe("Vidéo introuvable — Gamestackr");
+  });
+
+  it("vidéo avec thumbnail_url → ogImage = thumbnail (pas l'image de marque)", () => {
+    const playlistWithThumb = {
+      ...PLAYLIST,
+      videos: [
+        {
+          ...PLAYLIST.videos[0],
+          thumbnail_url: "https://img.youtube.com/vi/vid-one/maxresdefault.jpg",
+        },
+        PLAYLIST.videos[1],
+      ],
+    };
+    const descriptors = videoPlayerMeta({
+      data: { playlist: playlistWithThumb, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const ogImage = descriptors.find((d) => (d as { property?: string }).property === "og:image") as
+      | { content?: string }
+      | undefined;
+    expect(ogImage?.content).toBe("https://img.youtube.com/vi/vid-one/maxresdefault.jpg");
   });
 });

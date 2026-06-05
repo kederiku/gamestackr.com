@@ -1,0 +1,20 @@
+# Gamestackr
+
+> Gamestackr est un catalogue de jeux vidéo relié aux walkthroughs / Let's Play
+> vidéo : on explore les jeux par genre, franchise, studio et plateforme, et
+> chaque fiche regroupe les playlists de creators YouTube qui y jouent.
+> (English: Gamestackr is a French video-game catalog that links each game to
+> the YouTube creators' Let's Play playlists covering it.)
+
+## Pages principales
+
+- [Catalogue](https://gamestackr.com/browse): tout le catalogue, filtrable par genre, plateforme, franchise et studio.
+- [Genres](https://gamestackr.com/genres): hubs par genre de jeu.
+- [Franchises](https://gamestackr.com/franchises): hubs par franchise.
+- [Studios](https://gamestackr.com/studios): hubs par studio (développeur / éditeur).
+- [Plateformes](https://gamestackr.com/platforms): hubs par plateforme.
+- [Classifications d'âge](https://gamestackr.com/age-ratings): hubs par classification (PEGI, ESRB, USK…).
+
+## Découverte
+
+- [Sitemap](https://gamestackr.com/sitemap.xml): liste complète et à jour des URLs publiques (jeux, créateurs, hubs taxonomies).

@@ -1,5 +1,4 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
-import { SITE_URL } from "@gamestackr/constants";
 import { PackageX, ServerCrash } from "lucide-react";
 import type { ReactNode } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -7,13 +6,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
-
-type TaxonomyKind = "genres" | "franchises" | "tags" | "studios" | "platforms" | "age-ratings";
+import { KIND_INDEX_LABELS, KIND_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
 
 interface TaxonomyHubPageProps {
-  /** Slug courant (sert juste pour la canonical URL côté useDocumentMeta). */
+  /** Slug courant (utilisé pour le rendu ; head/canonical gérés par le `meta` de route). */
   slug: string;
   /** Type d'entité — utilisé pour le path de breadcrumb intermédiaire et le label. */
   taxonomyKind: TaxonomyKind;
@@ -36,24 +32,6 @@ interface TaxonomyHubPageProps {
   /** Slot pour ajouter un bloc custom (ex: avatar studio, drapeau plateforme). */
   headerExtra?: ReactNode;
 }
-
-const KIND_LABELS: Record<TaxonomyKind, string> = {
-  genres: "Genre",
-  franchises: "Franchise",
-  tags: "Tag",
-  studios: "Studio",
-  platforms: "Plateforme",
-  "age-ratings": "Classification",
-};
-
-const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
-  genres: "Genres",
-  franchises: "Franchises",
-  tags: "Tags",
-  studios: "Studios",
-  platforms: "Plateformes",
-  "age-ratings": "Classifications",
-};
 
 /**
  * Page hub réutilisable — wrapper visuel partagé par tous les hubs taxonomies.
@@ -79,7 +57,6 @@ const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
  * Google découvre les fiches via cette page.
  */
 export function TaxonomyHubPage({
-  slug,
   taxonomyKind,
   name,
   description,
@@ -93,25 +70,8 @@ export function TaxonomyHubPage({
 }: TaxonomyHubPageProps) {
   const kindLabel = KIND_LABELS[taxonomyKind];
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
-  const canonicalPath = `/${taxonomyKind}/${slug}`;
-  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
-
-  // Description à exposer aux moteurs : si la description du modèle est vide,
-  // on fabrique une copie générique à partir du nom + count. Évite les
-  // duplicates content "Description vide" dans les SERP.
-  const seoDescription =
-    description && description.trim().length > 0
-      ? description
-      : gamesCount && gamesCount > 0
-        ? `Tous les jeux ${kindLabel.toLowerCase()} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
-        : `Découvrez les jeux ${kindLabel.toLowerCase()} ${name} sur Gamestackr.`;
-
-  useDocumentMeta({
-    title: name ? `${name} — ${kindLabel}` : undefined,
-    description: name ? seoDescription : undefined,
-    canonicalUrl,
-    ogType: "website",
-  });
+  // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) sont émis AU BUILD
+  // via le `meta` export de chaque route hub (cf. `taxonomyHubMeta`).
 
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;
@@ -140,41 +100,10 @@ export function TaxonomyHubPage({
   // du JSON-LD / de la grille si l'invariant backend est violé.
   const gamesWithSlug = games.filter(hasSlug);
 
-  // CollectionPage JSON-LD : signale aux moteurs qu'on liste un ensemble de
-  // VideoGame liés à cette taxonomy. Combine bien avec BreadcrumbList.
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name,
-    description: seoDescription,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: gamesWithSlug.length,
-      itemListElement: gamesWithSlug.slice(0, 20).map((g, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/games/${g.slug}`,
-        name: g.name,
-      })),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   return (
     <div className="pb-12">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
+      {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis AU BUILD via le
+          `meta` export de chaque route hub (cf. `taxonomyHubMeta`). */}
       <Breadcrumbs items={breadcrumbs} />
 
       <header className="mx-auto max-w-[1680px] px-4 pt-10 pb-8 sm:px-6 lg:px-8 lg:pt-14">

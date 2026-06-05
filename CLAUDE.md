@@ -132,7 +132,7 @@ make lint / make format   # Biome (TS) + ruff (Python)
 - **Émulateur Android** : `http://10.0.2.2:8000` (pas localhost).
 - **Métro ne relit pas .env à chaud** : redémarrer Expo après changement.
 - **TS server périmé** après `make gen-types` : redémarrer celui de l'IDE.
-- **Routes web 404 en prod** : le `.htaccess` SPA doit être présent dans `dist/` (géré par `make deploy-web`).
+- **Web en prod = app Node SSR** (Passenger o2switch), pas des fichiers statiques. `ssr: true` → chaque page rendue serveur via `apps/web/server.mjs`. Si 404/500 : vérifier l'app Node cPanel (startup `server.mjs`, env `RENDER_BYPASS_TOKEN` = même valeur que côté API, restart Passenger). Cf. `deploy/o2switch/README-web-ssr.md`.
 
 ## Ce qu'il ne faut pas faire sans demander
 

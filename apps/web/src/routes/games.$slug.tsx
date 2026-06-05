@@ -1,4 +1,6 @@
+import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -8,6 +10,7 @@ import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
 import { GameDetailSkeleton } from "@/components/game-detail/GameDetailSkeleton";
+import { GameFAQ } from "@/components/game-detail/GameFAQ";
 import { GameHero } from "@/components/game-detail/GameHero";
 import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
 import { type GameSection, GameSectionNav } from "@/components/game-detail/GameSectionNav";
@@ -16,10 +19,66 @@ import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
-import { StructuredData } from "@/components/StructuredData";
-import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { buildGameFAQ } from "@/lib/gameFaq";
+import { prefetchDetail } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
+import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@/lib/schemas";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
+import type { Route } from "./+types/games.$slug";
+
+type GameDetail = components["schemas"]["GameDetail"];
+
+/**
+ * Loader — prefetch la fiche jeu PAR REQUÊTE (SSR) puis déshydrate le cache
+ * React Query. Passe par `prefetchDetail`/`ssrFetch` comme tous les autres
+ * loaders : côté serveur, la requête joint `X-Render-Token` (exemption du
+ * throttle anon 60/min) et bénéficie du cache mémoire SSR (TTL 5 min) — crucial
+ * sur la page jeu, la plus crawlée. Le composant hydrate via <HydrationBoundary>
+ * → `useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
+ * (lisible des crawlers IA non-JS). Slug inconnu → game:null → EmptyState.
+ */
+export async function loader({ params }: Route.LoaderArgs) {
+  const { data, dehydratedState } = await prefetchDetail<GameDetail>("games", "games", params.slug);
+  return { game: data, dehydratedState };
+}
+
+/** Head au build : title/description/canonical/OG + JSON-LD VideoGame + fil. */
+export function meta({ data }: Route.MetaArgs) {
+  const game = data?.game;
+  if (!game) {
+    return pageMeta({
+      title: "Jeu introuvable",
+      description: "Ce jeu n'existe pas ou a été retiré du catalogue.",
+    });
+  }
+  const canonical = canonicalUrl(`/games/${game.slug}`);
+  const heroImage =
+    game.assets?.find((a) => a.type === "HERO")?.image ?? game.assets?.[0]?.image ?? undefined;
+  const primaryFranchise = game.franchises?.[0];
+  const breadcrumbItems = [
+    { name: "Accueil", path: "/" },
+    { name: "Catalogue", path: "/browse" },
+    ...(primaryFranchise
+      ? [{ name: primaryFranchise.name, path: `/franchises/${primaryFranchise.slug}` }]
+      : []),
+    { name: game.name, path: `/games/${game.slug}` },
+  ];
+  const faq = buildGameFAQ(game);
+  return pageMeta({
+    title: game.name,
+    description:
+      game.description ?? `${game.name} — fiche, plateformes et Let's Play sur Gamestackr.`,
+    canonical,
+    ogImage: heroImage,
+    ogType: "article",
+    jsonLd: [
+      buildVideoGameSchema(game, canonical),
+      buildBreadcrumbList(breadcrumbItems),
+      // FAQPage uniquement si on a des Q/R (cohérent avec le bloc visible).
+      ...(faq.length > 0 ? [buildFAQPageSchema(faq)] : []),
+    ],
+  });
+}
 
 /**
  * Page détail d'un jeu — fiche complète : hero, méta, Let's Play, versions, détails.
@@ -40,22 +99,14 @@ import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
  * DEPS :
  *   - `useGame(slug)` + `useGamesByFranchise(franchiseId)`
  *   - `useRecentlyViewed.add` (tracking auto sur load)
- *   - `useDocumentMeta` (title/description/og)
+ *   - head + JSON-LD via les exports `meta`/`loader` (rendus au build)
  */
-export default function GameDetailRoute() {
+function GameDetailContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: game, isLoading, isError } = useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
   const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
-
-  const heroAsset = game?.assets?.find((a) => a.type === "HERO") ?? game?.assets?.[0];
-  useDocumentMeta({
-    title: game?.name,
-    description: game?.description ?? undefined,
-    ogImage: heroAsset?.image,
-    ogType: "article",
-  });
 
   // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
   // dès que les données sont chargées. Lecture côté Browse pour afficher
@@ -131,8 +182,9 @@ export default function GameDetailRoute() {
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
-  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
-  const canonicalGameUrl = canonicalUrl(`/games/${game.slug}`);
+  // FAQ factuelle (date/plateformes/studio/genre/classif) — reflète le FAQPage
+  // JSON-LD émis par le `meta`. Fort signal de citation IA.
+  const faq = buildGameFAQ(game);
 
   // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
   // quand elle existe : maille mieux le SEO (les bots suivent le chemin
@@ -168,15 +220,8 @@ export default function GameDetailRoute() {
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildVideoGameSchema(game, canonicalGameUrl)} />
-      <StructuredData
-        data={buildBreadcrumbList(
-          breadcrumbs.map((b) => ({
-            name: b.name,
-            path: b.path ?? `/games/${game.slug}`,
-          })),
-        )}
-      />
+      {/* Head + JSON-LD (VideoGame + BreadcrumbList) sont émis AU BUILD via le
+          `meta` export ci-dessus — plus de StructuredData/useDocumentMeta client. */}
       <Breadcrumbs items={breadcrumbs} />
       <GameHero game={game} />
 
@@ -228,6 +273,9 @@ export default function GameDetailRoute() {
               </section>
             ))}
           </div>
+
+          {/* FAQ factuelle — contenu « answer-engine » prérendu (cf. FAQPage JSON-LD). */}
+          <GameFAQ items={faq} />
         </main>
 
         {/* Sidebar desktop : sticky sous Header (z-50, h-14) + nav (z-40, ~h-12)
@@ -260,5 +308,20 @@ export default function GameDetailRoute() {
         </motion.section>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Route fiche jeu — enveloppe le contenu dans <HydrationBoundary> avec l'état
+ * déshydraté du loader, pour que `useGame(slug)` lise le cache au build (rendu
+ * du corps en HTML statique) et hydrate sans refetch côté client.
+ */
+export default function GameDetailRoute({ loaderData }: Route.ComponentProps) {
+  // `loaderData?` : au build/nav le loader a tourné (cache hydraté) ; en test
+  // monté sans loader, undefined → HydrationBoundary no-op et useGame fetche.
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <GameDetailContent />
+    </HydrationBoundary>
   );
 }

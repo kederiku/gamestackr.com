@@ -1,27 +1,37 @@
+import type { components } from "@gamestackr/api-types";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useAgeRating, useGamesByAgeRating } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { prefetchTaxonomyHub } from "@/lib/routeData";
+import { taxonomyHubMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/age-ratings.$slug";
+
+type AgeRatingDetail = components["schemas"]["AgeRatingDetail"];
+
+/** Loader — détail classification + ses jeux (cascade), déshydratés pour le build. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchTaxonomyHub<AgeRatingDetail>("age-ratings", "by-age-rating", "age_rating", params.slug);
+
+/** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
+export function meta({ data, params }: Route.MetaArgs) {
+  const r = data?.taxonomy;
+  return taxonomyHubMeta({
+    taxonomyKind: "age-ratings",
+    slug: params.slug,
+    // Nom = `label` complet (ex. "PEGI 18"), pas un champ `name`.
+    name: r?.label,
+    description: r?.description,
+    gamesCount: r?.games_count,
+    games: data?.games ?? [],
+  });
+}
 
 /**
- * Page hub d'une classification d'âge `/age-ratings/:slug` — fiche rating + jeux.
- *
- * WHY : page indexable par slug (ex: `/age-ratings/pegi-18`,
- *   `/age-ratings/esrb-mature`). Utile pour les parents qui filtrent par
- *   classification (recherches type "jeux PEGI 7 pour enfant" ou "jeux
- *   ESRB Mature") et pour le SEO maillage interne. Particularité du UX :
- *   le `label` du rating contient déjà le code (ex: "PEGI 18", "Mature 17+"),
- *   donc on n'ajoute PAS l'organisme dans le H1 (sinon "PEGI · PEGI 18"
- *   duplique). On met l'organisme + count en subtitle ("PEGI · 52 jeux").
- * STRUCTURE :
- *   - Cascade `useAgeRating(slug)` → `useGamesByAgeRating(rating.id)`
- *   - Synthèse `subtitleParts[]` : `organization.code` (PEGI/ESRB/USK/CERO)
- *     + count jeux pluralisé
- *   - Délégation à `TaxonomyHubPage` avec `name = rating.label` (label
- *     complet) et subtitle synthétisé
- * DEPS : `useAgeRating`, `useGamesByAgeRating` (TanStack), composant
- *   générique `TaxonomyHubPage`.
+ * Page hub d'une classification d'âge `/age-ratings/:slug`. Prérendue au build
+ * via loader/meta. H1 = label complet ; subtitle = organisme + compteur.
  */
-export default function AgeRatingHubRoute() {
+function AgeRatingHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug);
   const {
@@ -30,10 +40,6 @@ export default function AgeRatingHubRoute() {
     isError: isGamesError,
   } = useGamesByAgeRating(rating?.id);
 
-  // H1 = label complet (ex: "PEGI 18", "Mature 17+"), subtitle = organisme
-  // + compteur ("PEGI · 52 jeux"). L'organisme préfixe le label dans certains
-  // affichages backend mais le label DRF le contient déjà ; on évite la
-  // duplication en mettant l'organisme uniquement en sous-titre.
   const subtitleParts: string[] = [];
   if (rating?.organization) subtitleParts.push(rating.organization.code);
   if (rating?.games_count !== undefined) {
@@ -53,5 +59,13 @@ export default function AgeRatingHubRoute() {
       isError={isError}
       gamesError={isGamesError}
     />
+  );
+}
+
+export default function AgeRatingHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <AgeRatingHubContent />
+    </HydrationBoundary>
   );
 }

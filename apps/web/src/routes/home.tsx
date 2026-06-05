@@ -1,3 +1,4 @@
+import { canonicalUrl } from "@gamestackr/constants";
 import { PackageOpen, ServerCrash } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
@@ -7,10 +8,9 @@ import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { HomeHero } from "@/components/home/HomeHero";
 import { SkeletonCard } from "@/components/Skeleton";
-import { StructuredData } from "@/components/StructuredData";
 import { useHomeStore } from "@/home/store";
-import { buildWebSiteSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { pageMeta } from "@/lib/routeMeta";
+import { buildOrganizationSiteSchema, buildWebSiteSchema } from "@/lib/schemas";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 /**
@@ -21,7 +21,7 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
  *   chargées progressivement au scroll infini. Pas de greeting personnalisé
  *   (l'app reste consultable sans login).
  * STRUCTURE :
- *   - StructuredData (WebSite + SearchAction → searchbox SERP Google)
+ *   - StructuredData (WebSite + Organization → entités knowledge graph)
  *   - HomeHero (cover featured rotatif)
  *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
  *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
@@ -33,12 +33,18 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
  *   - `useInfiniteScroll(loadMore)` (sentinel ref)
  *   - `useDocumentMeta` (title/description SEO)
  */
-export default function HomeRoute() {
-  useDocumentMeta({
+/** Head au build : meta + WebSite/Organization JSON-LD (entités knowledge graph). */
+export function meta() {
+  return pageMeta({
     title: "Accueil",
     description:
       "Découvre les Let's Play de creators YouTube sur des centaines de jeux : RPG, action, indé, classiques...",
+    canonical: canonicalUrl("/"),
+    jsonLd: [buildWebSiteSchema(), buildOrganizationSiteSchema()],
   });
+}
+
+export default function HomeRoute() {
   // 3 sources pour diversifier les rows : tags + genres + franchises.
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
@@ -76,9 +82,7 @@ export default function HomeRoute() {
 
   return (
     <div className="pb-8">
-      {/* WebSite + SearchAction JSON-LD : permet à Google d'afficher une
-       *  searchbox dans les SERP pour les requêtes "gamestackr <terme>". */}
-      <StructuredData data={buildWebSiteSchema()} />
+      {/* WebSite + Organization JSON-LD émis AU BUILD via le `meta` export. */}
       {/* Hero featured fullscreen : full-bleed (sort de tout container)
        *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
        *  Pas de padding wrapper ici — le hero internalise son propre

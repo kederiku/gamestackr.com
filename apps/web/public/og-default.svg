@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Gamestackr — catalogue de jeux et walkthroughs vidéo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0a0a"/>
+      <stop offset="1" stop-color="#141019"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#ec4899"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.82" cy="0.18" r="0.7">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect x="96" y="250" width="64" height="8" rx="4" fill="url(#accent)"/>
+  <text x="96" y="232" font-family="Geist, Inter, Arial, sans-serif" font-size="30" letter-spacing="6" fill="#a1a1aa" font-weight="600">CATALOGUE DE JEUX · WALKTHROUGHS</text>
+  <text x="92" y="360" font-family="Geist, Inter, Arial, sans-serif" font-size="132" font-weight="800" fill="#fafafa" letter-spacing="-3">Gamestackr</text>
+  <text x="96" y="438" font-family="Geist, Inter, Arial, sans-serif" font-size="38" fill="#d4d4d8" font-weight="500">Explore les jeux par genre, franchise et studio —</text>
+  <text x="96" y="490" font-family="Geist, Inter, Arial, sans-serif" font-size="38" fill="#d4d4d8" font-weight="500">chaque fiche réunit les Let's Play des creators YouTube.</text>
+  <rect x="0" y="618" width="1200" height="12" fill="url(#accent)"/>
+</svg>

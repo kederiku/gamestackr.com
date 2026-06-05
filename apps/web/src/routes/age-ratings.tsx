@@ -1,5 +1,5 @@
 import type { AgeRating } from "@gamestackr/api-client";
-import { SITE_URL } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX, ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -7,12 +7,23 @@ import { useAgeRatings } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { prefetchList } from "@/lib/routeData";
+import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/age-ratings";
 
 interface OrganizationGroup {
   organization: string;
   ratings: AgeRating[];
+}
+
+/** Loader — liste complète des classifications, déshydratée pour le SSR (même
+ *  queryKey/URL que `useAgeRatings` → hydratation synchrone). */
+export const loader = () =>
+  prefetchList<AgeRating>(["age-ratings", "all"], "/v1/age-ratings/?ordering=organization,code");
+
+/** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
+export function meta({ data }: Route.MetaArgs) {
+  return taxonomyIndexMeta({ taxonomyKind: "age-ratings", items: data?.items ?? [] });
 }
 
 /**
@@ -23,13 +34,14 @@ interface OrganizationGroup {
  *   entre un ESRB E10+ et un USK 6. Tri intra-bucket : numérique quand
  *   possible (PEGI 3 → 7 → 12 → 16 → 18), sinon alpha (ESRB E, E10+, T, M, AO).
  * STRUCTURE :
- *   - StructuredData : CollectionPage + ItemList + BreadcrumbList JSON-LD
  *   - Header (h1 + count + nb organismes)
  *   - Sections par organisme + grille de RatingCard (avec image PEGI/ESRB
  *     officielle quand disponible)
+ *   - Le head (title/canonical/JSON-LD CollectionPage+Breadcrumb) est rendu
+ *     côté serveur par le `meta` export ci-dessus.
  * DEPS : `useAgeRatings()` (TanStack Query, cache long).
  */
-export default function AgeRatingsIndexRoute() {
+function AgeRatingsIndexContent() {
   const { data: ratings, isLoading, isError } = useAgeRatings();
 
   const groups = useMemo<OrganizationGroup[]>(() => {
@@ -66,13 +78,6 @@ export default function AgeRatingsIndexRoute() {
 
   const total = ratings?.length ?? 0;
   const description = "Toutes les classifications d'âge des jeux, regroupées par organisme.";
-  const canonicalUrl = `${SITE_URL}/age-ratings`;
-
-  useDocumentMeta({
-    title: "Classifications",
-    description,
-    canonicalUrl,
-  });
 
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
@@ -94,40 +99,8 @@ export default function AgeRatingsIndexRoute() {
     );
   }
 
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Classifications",
-    description,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: total,
-      itemListElement: groups.flatMap((g) =>
-        g.ratings.map((r) => ({
-          "@type": "ListItem",
-          name: r.label,
-          url: `${SITE_URL}/age-ratings/${r.slug}`,
-        })),
-      ),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   return (
     <div className="pb-12">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
       <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
@@ -155,6 +128,14 @@ export default function AgeRatingsIndexRoute() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function AgeRatingsIndexRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <AgeRatingsIndexContent />
+    </HydrationBoundary>
   );
 }
 

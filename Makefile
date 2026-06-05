@@ -116,7 +116,7 @@ api-requirements: ## Exporte requirements.txt depuis uv.lock (pour o2switch)
 deploy-api: ## Déploie apps/api sur o2switch (cf. deploy/o2switch/.env.deploy)
 	@bash deploy/o2switch/deploy.sh $(ARGS)
 
-deploy-web: ## Déploie apps/web (SPA Vite) sur o2switch
+deploy-web: ## Déploie apps/web (SSR Node) sur o2switch
 	@bash deploy/o2switch/deploy-web.sh $(ARGS)
 
 # ---------- mobile Expo ----------
@@ -160,7 +160,7 @@ mobile-builds: ## Liste les derniers builds EAS (preview + production)
 web-start: ## Démarre Vite dev server (http://localhost:5173)
 	$(PNPM) --filter web dev
 
-web-build: ## Build production (apps/web/dist/)
+web-build: ## Build SSR (apps/web/build/{server,client}/)
 	$(PNPM) --filter web build
 
 web-preview: ## Preview du build production
@@ -169,8 +169,8 @@ web-preview: ## Preview du build production
 web-test: ## Tests Vitest + RTL
 	$(PNPM) --filter web test
 
-web-typecheck: ## tsc -b --noEmit
-	cd apps/web && pnpm exec tsc -b --noEmit
+web-typecheck: ## react-router typegen + tsc -b --noEmit
+	cd apps/web && pnpm exec react-router typegen && pnpm exec tsc -b --noEmit
 
 # ---------- qualité & types ----------
 
