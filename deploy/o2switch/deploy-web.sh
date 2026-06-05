@@ -204,15 +204,26 @@ rm -rf "$BUNDLE_DIR"
 mkdir -p "$BUNDLE_DIR"
 cp -R "$WEB_DIR/build" "$BUNDLE_DIR/build"
 cp "$WEB_DIR/server.mjs" "$BUNDLE_DIR/server.mjs"
+# Versions PINNÉES (exactes, lues depuis node_modules) et non les ranges `^` :
+# le bundle build/server est compilé contre des versions précises ; un `npm
+# install` qui résoudrait des versions plus récentes incompatibles → 500 au
+# rendu SSR. On fige donc les versions installées (= celles du build).
 node -e '
+const fs = require("fs"), path = require("path");
 const p = require(process.argv[1]);
-const deps = { ...p.dependencies };
-for (const k of Object.keys(deps)) if (k.startsWith("@gamestackr/")) delete deps[k];
-require("fs").writeFileSync(
+const repoRoot = process.argv[3];
+const deps = {};
+for (const [k, v] of Object.entries(p.dependencies || {})) {
+  if (k.startsWith("@gamestackr/")) continue;
+  let ver = v;
+  try { ver = require(path.join(repoRoot, "node_modules", k, "package.json")).version; } catch {}
+  deps[k] = ver;
+}
+fs.writeFileSync(
   process.argv[2],
   JSON.stringify({ name: p.name, version: p.version, private: true, type: "module", dependencies: deps }, null, 2) + "\n",
 );
-' "$WEB_DIR/package.json" "$BUNDLE_DIR/package.json"
+' "$WEB_DIR/package.json" "$BUNDLE_DIR/package.json" "$REPO_ROOT"
 if [[ ! -f "$BUNDLE_DIR/server.mjs" || ! -f "$BUNDLE_DIR/build/server/index.js" || ! -f "$BUNDLE_DIR/package.json" ]]; then
     err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / build/server / package.json manquant."
     exit 1
