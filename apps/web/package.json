@@ -3,6 +3,10 @@
   "version": "0.7.1",
   "private": true,
   "type": "module",
+  "files": [
+    "server.mjs",
+    "build"
+  ],
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
