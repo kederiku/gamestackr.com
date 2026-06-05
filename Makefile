@@ -116,7 +116,7 @@ api-requirements: ## Exporte requirements.txt depuis uv.lock (pour o2switch)
 deploy-api: ## Déploie apps/api sur o2switch (cf. deploy/o2switch/.env.deploy)
 	@bash deploy/o2switch/deploy.sh $(ARGS)
 
-deploy-web: ## Déploie apps/web (SPA Vite) sur o2switch
+deploy-web: ## Déploie apps/web (SSR Node) sur o2switch
 	@bash deploy/o2switch/deploy-web.sh $(ARGS)
 
 # ---------- mobile Expo ----------
