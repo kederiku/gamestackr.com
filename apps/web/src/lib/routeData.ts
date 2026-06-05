@@ -1,4 +1,4 @@
-import type { Game } from "@gamestackr/api-client";
+import { fetchAllPages, type Game } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/api/client";
@@ -78,6 +78,26 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
     taxonomy = null;
   }
   return { taxonomy, games, dehydratedState: dehydrate(qc) };
+}
+
+/**
+ * Loader « liste complète » (pages index taxonomies) : prefetch toutes les
+ * pages de `url` via `fetchAllPages` dans `queryKey` (alignée sur
+ * useGenres/useTags/… → ex. `["genres","all"]`). Renvoie `{ items,
+ * dehydratedState }` (items pour l'ItemList du `meta`).
+ */
+export async function prefetchList<T>(queryKey: unknown[], url: string) {
+  const qc = makeLoaderClient();
+  let items: T[] = [];
+  try {
+    items = await qc.fetchQuery({
+      queryKey,
+      queryFn: () => fetchAllPages<T>(apiFetch, url),
+    });
+  } catch {
+    items = [];
+  }
+  return { items, dehydratedState: dehydrate(qc) };
 }
 
 /** Ré-exporté pour les loaders (état à passer à `<HydrationBoundary state=…>`). */

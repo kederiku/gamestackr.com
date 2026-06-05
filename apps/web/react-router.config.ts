@@ -31,8 +31,8 @@ const PRERENDER_PREFIXES = [
   "/platforms/",
   "/age-ratings/",
 ];
-// Routes statiques converties (meta au build, corps hydraté client).
-const STATIC_PRERENDER = ["/", "/browse"];
+// Routes à chemin exact converties (meta + loader au build).
+const STATIC_PRERENDER = ["/", "/browse", "/genres", "/tags"];
 
 export default {
   appDirectory: "src",

@@ -30,6 +30,15 @@ export const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
   "age-ratings": "Classifications",
 };
 
+export const KIND_INDEX_DESCRIPTIONS: Record<TaxonomyKind, string> = {
+  genres: "Tous les genres de jeux disponibles sur Gamestackr.",
+  franchises: "Toutes les franchises de jeux référencées sur Gamestackr.",
+  tags: "Tous les tags utilisés pour classer les jeux du catalogue.",
+  studios: "Tous les studios et éditeurs ayant au moins un jeu sur Gamestackr.",
+  platforms: "Toutes les plateformes de jeu référencées sur Gamestackr.",
+  "age-ratings": "Toutes les classifications d'âge (PEGI, ESRB, USK…) du catalogue.",
+};
+
 /**
  * Description SEO d'un hub taxonomy : la description du modèle si présente,
  * sinon une copie générique à partir du nom + count (évite les duplicates
@@ -111,6 +120,56 @@ export function taxonomyHubMeta({
         { name: "Catalogue", path: "/browse" },
         { name: indexLabel, path: `/${taxonomyKind}` },
         { name, path: `/${taxonomyKind}/${slug}` },
+      ]),
+    ],
+  });
+}
+
+/**
+ * Head au build d'une page INDEX de taxonomy (`/genres`, `/franchises`, … ) :
+ * title/description/canonical + JSON-LD CollectionPage(+ItemList des entrées) +
+ * BreadcrumbList. Les entrées portent `name` (ou `label` pour age-ratings).
+ */
+export function taxonomyIndexMeta({
+  taxonomyKind,
+  items,
+}: {
+  taxonomyKind: TaxonomyKind;
+  items: Array<{ name?: string; label?: string; slug?: string }>;
+}): MetaDescriptor[] {
+  const title = KIND_INDEX_LABELS[taxonomyKind];
+  const description = KIND_INDEX_DESCRIPTIONS[taxonomyKind];
+  const canonical = `${SITE_URL}/${taxonomyKind}`;
+  const withSlug = items.filter((i) => i.slug);
+
+  const collectionSchema = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: title,
+    description,
+    url: canonical,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: withSlug.length,
+      itemListElement: withSlug.slice(0, 100).map((it, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: `${SITE_URL}/${taxonomyKind}/${it.slug}`,
+        name: it.name ?? it.label ?? "",
+      })),
+    },
+  };
+
+  return pageMeta({
+    title,
+    description,
+    canonical,
+    ogType: "website",
+    jsonLd: [
+      collectionSchema,
+      buildBreadcrumbList([
+        { name: "Accueil", path: "/" },
+        { name: title, path: `/${taxonomyKind}` },
       ]),
     ],
   });
