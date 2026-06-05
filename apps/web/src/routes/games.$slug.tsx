@@ -1,8 +1,11 @@
+import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
+import { apiFetch } from "@/api/client";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
@@ -16,10 +19,67 @@ import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
-import { StructuredData } from "@/components/StructuredData";
+import { makeLoaderClient } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
+import type { Route } from "./+types/games.$slug";
+
+type GameDetail = components["schemas"]["GameDetail"];
+
+/**
+ * Loader — prefetch la fiche jeu AU BUILD (prerender) puis déshydrate le cache
+ * React Query. Le composant l'hydrate via <HydrationBoundary> → `useGame(slug)`
+ * lit le cache synchronement et le corps est rendu en HTML statique (lisible
+ * des crawlers IA non-JS). Un slug inconnu (nav client) renvoie game:null → le
+ * composant affiche son EmptyState produit-spécifique.
+ */
+export async function loader({ params }: Route.LoaderArgs) {
+  const { slug } = params;
+  const qc = makeLoaderClient();
+  let game: GameDetail | null = null;
+  try {
+    game = await qc.fetchQuery({
+      queryKey: ["games", "detail", slug],
+      queryFn: () => apiFetch<GameDetail>(`/v1/games/${encodeURIComponent(slug)}/`),
+    });
+  } catch {
+    game = null;
+  }
+  return { game, dehydratedState: dehydrate(qc) };
+}
+
+/** Head au build : title/description/canonical/OG + JSON-LD VideoGame + fil. */
+export function meta({ data }: Route.MetaArgs) {
+  const game = data?.game;
+  if (!game) {
+    return pageMeta({
+      title: "Jeu introuvable",
+      description: "Ce jeu n'existe pas ou a été retiré du catalogue.",
+    });
+  }
+  const canonical = canonicalUrl(`/games/${game.slug}`);
+  const heroImage =
+    game.assets?.find((a) => a.type === "HERO")?.image ?? game.assets?.[0]?.image ?? undefined;
+  const primaryFranchise = game.franchises?.[0];
+  const breadcrumbItems = [
+    { name: "Accueil", path: "/" },
+    { name: "Catalogue", path: "/browse" },
+    ...(primaryFranchise
+      ? [{ name: primaryFranchise.name, path: `/franchises/${primaryFranchise.slug}` }]
+      : []),
+    { name: game.name, path: `/games/${game.slug}` },
+  ];
+  return pageMeta({
+    title: game.name,
+    description:
+      game.description ?? `${game.name} — fiche, plateformes et Let's Play sur Gamestackr.`,
+    canonical,
+    ogImage: heroImage,
+    ogType: "article",
+    jsonLd: [buildVideoGameSchema(game, canonical), buildBreadcrumbList(breadcrumbItems)],
+  });
+}
 
 /**
  * Page détail d'un jeu — fiche complète : hero, méta, Let's Play, versions, détails.
@@ -40,22 +100,14 @@ import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
  * DEPS :
  *   - `useGame(slug)` + `useGamesByFranchise(franchiseId)`
  *   - `useRecentlyViewed.add` (tracking auto sur load)
- *   - `useDocumentMeta` (title/description/og)
+ *   - head + JSON-LD via les exports `meta`/`loader` (rendus au build)
  */
-export default function GameDetailRoute() {
+function GameDetailContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: game, isLoading, isError } = useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
   const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
-
-  const heroAsset = game?.assets?.find((a) => a.type === "HERO") ?? game?.assets?.[0];
-  useDocumentMeta({
-    title: game?.name,
-    description: game?.description ?? undefined,
-    ogImage: heroAsset?.image,
-    ogType: "article",
-  });
 
   // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
   // dès que les données sont chargées. Lecture côté Browse pour afficher
@@ -131,8 +183,6 @@ export default function GameDetailRoute() {
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
-  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
-  const canonicalGameUrl = canonicalUrl(`/games/${game.slug}`);
 
   // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
   // quand elle existe : maille mieux le SEO (les bots suivent le chemin
@@ -168,15 +218,8 @@ export default function GameDetailRoute() {
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildVideoGameSchema(game, canonicalGameUrl)} />
-      <StructuredData
-        data={buildBreadcrumbList(
-          breadcrumbs.map((b) => ({
-            name: b.name,
-            path: b.path ?? `/games/${game.slug}`,
-          })),
-        )}
-      />
+      {/* Head + JSON-LD (VideoGame + BreadcrumbList) sont émis AU BUILD via le
+          `meta` export ci-dessus — plus de StructuredData/useDocumentMeta client. */}
       <Breadcrumbs items={breadcrumbs} />
       <GameHero game={game} />
 
@@ -260,5 +303,20 @@ export default function GameDetailRoute() {
         </motion.section>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Route fiche jeu — enveloppe le contenu dans <HydrationBoundary> avec l'état
+ * déshydraté du loader, pour que `useGame(slug)` lise le cache au build (rendu
+ * du corps en HTML statique) et hydrate sans refetch côté client.
+ */
+export default function GameDetailRoute({ loaderData }: Route.ComponentProps) {
+  // `loaderData?` : au build/nav le loader a tourné (cache hydraté) ; en test
+  // monté sans loader, undefined → HydrationBoundary no-op et useGame fetche.
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <GameDetailContent />
+    </HydrationBoundary>
   );
 }

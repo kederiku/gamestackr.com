@@ -10,9 +10,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import { RouteError } from "@/components/RouteError";
+import { pageMeta } from "@/lib/routeMeta";
 
-const OG_DEFAULT = "https://gamestackr.com/og-default.png";
-const OG_ALT = "Gamestackr — catalogue de jeux et Let's play";
+/**
+ * `meta` racine — defaults appliqués aux routes SANS `meta` export propre
+ * (title "Gamestackr" + description + image OG par défaut + Twitter). Chaque
+ * route publique fournit son propre `meta` (via `pageMeta`) qui REMPLACE ceci.
+ */
+export function meta() {
+  return pageMeta({
+    description:
+      "Gamestackr — catalogue de jeux et Let's play. Découvre les sorties récentes, explore par genre/franchise, accède aux playlists des creators.",
+  });
+}
 
 /**
  * Document HTML racine (remplace l'ancien index.html).
@@ -36,28 +46,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="preconnect" href="https://api.gamestackr.com" crossOrigin="" />
         <link rel="dns-prefetch" href="https://i.ytimg.com" />
 
-        {/* Defaults SEO/OG — surchargés par route via `meta`/`useDocumentMeta`. */}
-        <title>Gamestackr</title>
-        <meta
-          name="description"
-          content="Gamestackr — catalogue de jeux et Let's play. Découvre les sorties récentes, explore par genre/franchise, accède aux playlists des creators."
-        />
-
+        {/* Invariants du document (non route-variants). Le head route-variant
+            (title, description, canonical, OG/Twitter, JSON-LD) provient des
+            exports `meta` des routes, rendus via <Meta/> AU BUILD (prerender)
+            → visibles des crawlers non-JS. */}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
         <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
 
         <meta property="og:site_name" content="Gamestackr" />
-        <meta property="og:type" content="website" />
         <meta property="og:locale" content="fr_FR" />
-        <meta property="og:image" content={OG_DEFAULT} />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={OG_ALT} />
-
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:image" content={OG_DEFAULT} />
-        <meta name="twitter:image:alt" content={OG_ALT} />
 
         <Meta />
         <Links />

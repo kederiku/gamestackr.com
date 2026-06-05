@@ -1,3 +1,4 @@
+import { canonicalUrl } from "@gamestackr/constants";
 import { PackageOpen, ServerCrash } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
@@ -7,10 +8,9 @@ import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { HomeHero } from "@/components/home/HomeHero";
 import { SkeletonCard } from "@/components/Skeleton";
-import { StructuredData } from "@/components/StructuredData";
 import { useHomeStore } from "@/home/store";
+import { pageMeta } from "@/lib/routeMeta";
 import { buildOrganizationSiteSchema, buildWebSiteSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 /**
@@ -33,12 +33,18 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
  *   - `useInfiniteScroll(loadMore)` (sentinel ref)
  *   - `useDocumentMeta` (title/description SEO)
  */
-export default function HomeRoute() {
-  useDocumentMeta({
+/** Head au build : meta + WebSite/Organization JSON-LD (entités knowledge graph). */
+export function meta() {
+  return pageMeta({
     title: "Accueil",
     description:
       "Découvre les Let's Play de creators YouTube sur des centaines de jeux : RPG, action, indé, classiques...",
+    canonical: canonicalUrl("/"),
+    jsonLd: [buildWebSiteSchema(), buildOrganizationSiteSchema()],
   });
+}
+
+export default function HomeRoute() {
   // 3 sources pour diversifier les rows : tags + genres + franchises.
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
@@ -76,10 +82,7 @@ export default function HomeRoute() {
 
   return (
     <div className="pb-8">
-      {/* WebSite + Organization JSON-LD : nœuds d'entité du site pour la
-       *  reconnaissance par les moteurs et les LLM (knowledge graph). */}
-      <StructuredData data={buildWebSiteSchema()} />
-      <StructuredData data={buildOrganizationSiteSchema()} />
+      {/* WebSite + Organization JSON-LD émis AU BUILD via le `meta` export. */}
       {/* Hero featured fullscreen : full-bleed (sort de tout container)
        *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
        *  Pas de padding wrapper ici — le hero internalise son propre

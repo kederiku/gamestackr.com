@@ -160,9 +160,9 @@ step 1 "Build SPA (apps/web)"
 step_start
 
 if [[ $SKIP_BUILD -eq 1 ]]; then
-    sub "Skip build (--skip-build) — utilise le dist/ existant"
-    if [[ ! -d "$WEB_DIR/dist" ]]; then
-        err "apps/web/dist/ absent. Lance sans --skip-build pour rebuild."
+    sub "Skip build (--skip-build) — utilise le build/client/ existant"
+    if [[ ! -d "$WEB_DIR/build/client" ]]; then
+        err "apps/web/build/client/ absent. Lance sans --skip-build pour rebuild."
         exit 1
     fi
 else
@@ -170,24 +170,41 @@ else
     sub "pnpm install --frozen-lockfile"
     (cd "$REPO_ROOT" && pnpm install --frozen-lockfile) 2>&1 | indent_output
 
-    sub "pnpm --filter web build"
+    # `pnpm --filter web build` = `react-router build` : build client +
+    # prerender des routes publiques (le prerender fetch VITE_API_URL au build).
+    sub "pnpm --filter web build (react-router build + prerender)"
     (
         cd "$REPO_ROOT"
         VITE_API_URL="$O2SWITCH_WEB_API_URL" pnpm --filter web build
     ) 2>&1 | indent_output
 fi
 
-if [[ ! -f "$WEB_DIR/dist/index.html" ]]; then
-    err "Build a apparemment échoué : $WEB_DIR/dist/index.html absent."
+if [[ ! -f "$WEB_DIR/build/client/index.html" ]]; then
+    err "Build a apparemment échoué : $WEB_DIR/build/client/index.html absent."
     exit 1
 fi
-DIST_SIZE=$(du -sh "$WEB_DIR/dist" | cut -f1)
-DIST_FILES=$(find "$WEB_DIR/dist" -type f | wc -l | tr -d ' ')
+DIST_SIZE=$(du -sh "$WEB_DIR/build/client" | cut -f1)
+DIST_FILES=$(find "$WEB_DIR/build/client" -type f | wc -l | tr -d ' ')
 ok "Build OK ($DIST_FILES fichiers, $DIST_SIZE)"
 
-# Place le .htaccess dans dist/ pour qu'il parte avec le rsync.
-sub "Copie deploy/o2switch/htaccess-web → apps/web/dist/.htaccess"
-cp "$SCRIPT_DIR/htaccess-web" "$WEB_DIR/dist/.htaccess"
+# Gate anti-coquille-vide : les fiches jeu DOIVENT être prérendues (head +
+# JSON-LD dans le HTML statique). Si absentes, l'API était injoignable au build
+# → on n'aurait que le fallback SPA (régression SEO/IA invisible). On échoue.
+PRERENDERED_GAMES=$(find "$WEB_DIR/build/client/games" -name index.html 2>/dev/null | wc -l | tr -d ' ')
+if [[ "${PRERENDERED_GAMES:-0}" -eq 0 ]]; then
+    err "Aucune fiche jeu prérendue (build/client/games/*/index.html) — VITE_API_URL joignable au build ? Refus de déployer un SPA nu."
+    exit 1
+fi
+SAMPLE_GAME=$(find "$WEB_DIR/build/client/games" -name index.html | head -1)
+if ! grep -q 'application/ld+json' "$SAMPLE_GAME"; then
+    err "Page prérendue sans JSON-LD ($SAMPLE_GAME) — head SSG cassé."
+    exit 1
+fi
+ok "Prerender OK ($PRERENDERED_GAMES fiches jeu, head/JSON-LD vérifiés)"
+
+# Place le .htaccess dans build/client/ pour qu'il parte avec le rsync.
+sub "Copie deploy/o2switch/htaccess-web → apps/web/build/client/.htaccess"
+cp "$SCRIPT_DIR/htaccess-web" "$WEB_DIR/build/client/.htaccess"
 
 step_end
 
@@ -216,7 +233,7 @@ step_end
 # Étape 3 — rsync apps/web/dist/ → cible
 # =============================================================================
 CURRENT_STEP="rsync"
-step 3 "rsync apps/web/dist/ → $SSH_TARGET:$O2SWITCH_WEB_PATH/"
+step 3 "rsync apps/web/build/client/ → $SSH_TARGET:$O2SWITCH_WEB_PATH/"
 step_start
 
 RSYNC_OPTS=(
@@ -232,7 +249,7 @@ fi
 
 rsync "${RSYNC_OPTS[@]}" \
     -e "${SSH_BASE[*]}" \
-    "$WEB_DIR/dist/" \
+    "$WEB_DIR/build/client/" \
     "$SSH_TARGET:$O2SWITCH_WEB_PATH/" 2>&1 | indent_output
 
 step_end

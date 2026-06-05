@@ -17,9 +17,9 @@ import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
+import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
@@ -47,17 +47,20 @@ const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
  *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
  *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
  */
-export default function BrowseRoute() {
-  useDocumentMeta({
+/**
+ * Head au build. Canonique figée sur /browse sans query : toutes les variantes
+ * filtrées (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
+ * duplicate content (le crawl des combinaisons est aussi bloqué via robots.txt).
+ */
+export function meta() {
+  return pageMeta({
     title: "Catalogue",
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
-    // Canonique figée sur /browse sans query : toutes les variantes filtrées
-    // (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
-    // duplicate content. Le crawl des combinaisons est en plus bloqué via
-    // robots.txt (Disallow: /browse?).
-    canonicalUrl: canonicalUrl("/browse"),
+    canonical: canonicalUrl("/browse"),
   });
+}
 
+export default function BrowseRoute() {
   const filters = useBrowseFilters();
   const [sheetOpen, setSheetOpen] = useState(false);
 

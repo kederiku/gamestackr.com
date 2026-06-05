@@ -132,7 +132,7 @@ make lint / make format   # Biome (TS) + ruff (Python)
 - **Émulateur Android** : `http://10.0.2.2:8000` (pas localhost).
 - **Métro ne relit pas .env à chaud** : redémarrer Expo après changement.
 - **TS server périmé** après `make gen-types` : redémarrer celui de l'IDE.
-- **Routes web 404 en prod** : le `.htaccess` SPA doit être présent dans `dist/` (géré par `make deploy-web`).
+- **Routes web 404 en prod** : le `.htaccess` doit être présent dans `build/client/` (géré par `make deploy-web` ; sert les pages prérendues `<route>/index.html` puis `__spa-fallback.html`).
 
 ## Ce qu'il ne faut pas faire sans demander
 
