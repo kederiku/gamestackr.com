@@ -1,7 +1,52 @@
 import { fetchAllPages, type Game } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@/api/client";
+import { API_URL } from "@/api/client";
+
+// Cache serveur des réponses API (en SSR uniquement) : le serveur Node est
+// long-vécu, donc cette Map persiste entre requêtes. Un crawler qui parcourt
+// tout le catalogue ne refrappe pas l'API à chaque page → chaque chemin est
+// fetché au plus 1×/TTL. Borne la charge sur l'API (en complément du token
+// d'exemption ci-dessous + des `Cache-Control` des routes). Côté client, pas de
+// cache (requête unique par navigation).
+const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
+const ssrCache = new Map<string, { data: unknown; expiry: number }>();
+
+/**
+ * Fetch des `loader` — JSON via `API_URL`. En SSR : cache mémoire (TTL) + token
+ * first-party (l'API exempte le serveur SSR du throttle anon 60/min ; lu via
+ * `process.env` SOUS le garde `import.meta.env.SSR` → éliminé du bundle client,
+ * le secret n'y est jamais) + retry léger sur 429. Endpoints publics du catalogue
+ * → pas besoin des cookies/refresh d'`apiFetch`. Signature compatible avec le
+ * `Fetcher` de `fetchAllPages`.
+ */
+async function ssrFetch<T>(path: string): Promise<T> {
+  const onServer = import.meta.env.SSR;
+  if (onServer) {
+    const hit = ssrCache.get(path);
+    if (hit && hit.expiry > Date.now()) return hit.data as T;
+  }
+
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (onServer && typeof process !== "undefined" && process.env.GAMESTACKR_RENDER_TOKEN) {
+    headers["X-Render-Token"] = process.env.GAMESTACKR_RENDER_TOKEN;
+  }
+
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${API_URL}${path}`, { headers });
+    if (res.status === 429 && onServer && attempt < 3) {
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const waitMs =
+        (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 2 ** attempt) * 1000;
+      await new Promise((r) => setTimeout(r, waitMs));
+      continue;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} pour ${path}`);
+    const data = (await res.json()) as T;
+    if (onServer) ssrCache.set(path, { data, expiry: Date.now() + SSR_CACHE_TTL_MS });
+    return data;
+  }
+}
 
 /**
  * QueryClient jetable pour un `loader` de route.
@@ -36,7 +81,7 @@ export async function prefetchDetail<T>(queryKeyRoot: string, urlBase: string, s
   try {
     data = await qc.fetchQuery({
       queryKey: [queryKeyRoot, "detail", slug],
-      queryFn: () => apiFetch<T>(`/v1/${urlBase}/${encodeURIComponent(slug)}/`),
+      queryFn: () => ssrFetch<T>(`/v1/${urlBase}/${encodeURIComponent(slug)}/`),
     });
   } catch {
     data = null;
@@ -63,14 +108,14 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
   try {
     taxonomy = await qc.fetchQuery({
       queryKey: [entity, "detail", slug],
-      queryFn: () => apiFetch<T>(`/v1/${entity}/${encodeURIComponent(slug)}/`),
+      queryFn: () => ssrFetch<T>(`/v1/${entity}/${encodeURIComponent(slug)}/`),
     });
     const id = taxonomy?.id;
     if (id != null) {
       const paginated = await qc.fetchQuery({
         queryKey: ["games", gamesKeyRoot, id],
         queryFn: () =>
-          apiFetch<{ results: Game[] }>(`/v1/games/?${gamesParam}=${id}&ordering=-created_at`),
+          ssrFetch<{ results: Game[] }>(`/v1/games/?${gamesParam}=${id}&ordering=-created_at`),
       });
       games = paginated.results ?? [];
     }
@@ -92,7 +137,7 @@ export async function prefetchList<T>(queryKey: unknown[], url: string) {
   try {
     items = await qc.fetchQuery({
       queryKey,
-      queryFn: () => fetchAllPages<T>(apiFetch, url),
+      queryFn: () => fetchAllPages<T>(ssrFetch, url),
     });
   } catch {
     items = [];
