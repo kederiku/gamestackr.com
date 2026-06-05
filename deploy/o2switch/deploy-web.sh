@@ -199,7 +199,9 @@ ok "Build SSR OK ($(du -sh "$WEB_DIR/build" | cut -f1))"
 # pas dépendre des règles de sélection de fichiers de pnpm deploy).
 sub "pnpm --filter web deploy → bundle Node autonome"
 rm -rf "$BUNDLE_DIR"
-(cd "$REPO_ROOT" && pnpm --filter web deploy --prod "$BUNDLE_DIR") 2>&1 | indent_output
+# --legacy : requis depuis pnpm v10 pour déployer un workspace sans
+# inject-workspace-packages (dé-hoiste quand même les deps dans le bundle).
+(cd "$REPO_ROOT" && pnpm --filter web deploy --legacy --prod "$BUNDLE_DIR") 2>&1 | indent_output
 rm -rf "$BUNDLE_DIR/build"
 cp -R "$WEB_DIR/build" "$BUNDLE_DIR/build"
 cp "$WEB_DIR/server.mjs" "$BUNDLE_DIR/server.mjs"
