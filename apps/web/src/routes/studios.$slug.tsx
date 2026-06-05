@@ -1,4 +1,6 @@
+import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
@@ -6,7 +8,6 @@ import { useCompany } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
-import { StructuredData } from "@/components/StructuredData";
 import { StudioExternalLinks } from "@/components/studio/StudioExternalLinks";
 import { StudioFamily } from "@/components/studio/StudioFamily";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
@@ -14,8 +15,43 @@ import { StudioHero } from "@/components/studio/StudioHero";
 import { StudioLogoEvolution } from "@/components/studio/StudioLogoEvolution";
 import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { StudioTimeline } from "@/components/studio/StudioTimeline";
+import { prefetchDetail } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import type { Route } from "./+types/studios.$slug";
+
+type CompanyDetail = components["schemas"]["CompanyDetail"];
+
+/** Loader — prefetch le studio au build + déshydrate. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchDetail<CompanyDetail>("companies", "companies", params.slug);
+
+/** Head au build : Organization + BreadcrumbList JSON-LD. */
+export function meta({ data }: Route.MetaArgs) {
+  const company = data?.data;
+  if (!company) {
+    return pageMeta({
+      title: "Studio introuvable",
+      description: "Ce studio n'existe pas ou a été retiré.",
+    });
+  }
+  const canonical = canonicalUrl(`/studios/${company.slug}`);
+  return pageMeta({
+    title: company.name,
+    description: company.description || `${company.name} — fiche studio sur Gamestackr.`,
+    canonical,
+    ogImage: company.logo_url ?? undefined,
+    ogType: "article",
+    jsonLd: [
+      buildOrganizationSchema(company, canonical),
+      buildBreadcrumbList([
+        { name: "Accueil", path: "/" },
+        { name: "Studios", path: "/studios" },
+        { name: company.name, path: `/studios/${company.slug}` },
+      ]),
+    ],
+  });
+}
 
 /**
  * Page studio (hub par slug) — fiche éditoriale d'un développeur/éditeur.
@@ -37,19 +73,10 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
  *   - StudioExternalLinks (si présents)
  * DEPS : `useCompany(slug)` + `useReducedMotion`.
  */
-export default function StudioHubRoute() {
+function StudioContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: company, isLoading, isError } = useCompany(slug);
   const reduceMotion = useReducedMotion();
-
-  useDocumentMeta({
-    title: company?.name,
-    description: company
-      ? company.description || `${company.name} — fiche studio sur gamestackr.`
-      : undefined,
-    ogImage: company?.logo_url ?? undefined,
-    ogType: "article",
-  });
 
   if (isLoading) {
     return <StudioSkeleton />;
@@ -66,9 +93,6 @@ export default function StudioHubRoute() {
     );
   }
 
-  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
-  const canonicalStudioUrl = canonicalUrl(`/studios/${company.slug}`);
-
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
     // Niveau intermédiaire "Studios" — cohérent avec Game (Explorer >
@@ -79,15 +103,7 @@ export default function StudioHubRoute() {
 
   return (
     <main className="pb-12">
-      <StructuredData data={buildOrganizationSchema(company, canonicalStudioUrl)} />
-      <StructuredData
-        data={buildBreadcrumbList(
-          breadcrumbs.map((b) => ({
-            name: b.name,
-            path: b.path ?? `/studios/${company.slug}`,
-          })),
-        )}
-      />
+      {/* Head + JSON-LD (Organization + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
 
       <motion.div
@@ -173,6 +189,15 @@ export default function StudioHubRoute() {
         ) : null}
       </motion.div>
     </main>
+  );
+}
+
+/** Route studio — hydrate le cache du loader puis rend le contenu. */
+export default function StudioHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <StudioContent />
+    </HydrationBoundary>
   );
 }
 

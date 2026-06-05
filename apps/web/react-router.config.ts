@@ -21,7 +21,7 @@ const API = process.env.VITE_API_URL || "http://localhost:8000";
 // Préfixes des types de routes CONVERTIS (loader + meta au build). On ne
 // prérend QUE ceux-ci : les autres routes restent en SPA (rendu client) tant
 // qu'elles ne sont pas converties — pas de régression, pas de coquille vide.
-const PRERENDER_PREFIXES = ["/games/"];
+const PRERENDER_PREFIXES = ["/games/", "/creators/", "/studios/"];
 // Routes statiques converties (meta au build, corps hydraté client).
 const STATIC_PRERENDER = ["/", "/browse"];
 

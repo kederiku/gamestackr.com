@@ -1,4 +1,6 @@
+import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -13,9 +15,42 @@ import {
 import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
-import { StructuredData } from "@/components/StructuredData";
+import { prefetchDetail } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildPersonSchema } from "@/lib/schemas";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import type { Route } from "./+types/creators.$slug";
+
+type Creator = components["schemas"]["Creator"];
+
+/** Loader — prefetch le créateur au build + déshydrate (cf. games.$slug). */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchDetail<Creator>("creators", "creators", params.slug);
+
+/** Head au build : Person + BreadcrumbList JSON-LD. */
+export function meta({ data }: Route.MetaArgs) {
+  const creator = data?.data;
+  if (!creator) {
+    return pageMeta({
+      title: "Créateur introuvable",
+      description: "Ce créateur n'existe pas ou a été retiré.",
+    });
+  }
+  const canonical = canonicalUrl(`/creators/${creator.slug}`);
+  return pageMeta({
+    title: creator.name,
+    description: `Les Let's Play de ${creator.name} sur Gamestackr.`,
+    canonical,
+    ogImage: creator.avatar_url ?? undefined,
+    ogType: "article",
+    jsonLd: [
+      buildPersonSchema(creator, canonical),
+      buildBreadcrumbList([
+        { name: "Accueil", path: "/" },
+        { name: creator.name, path: `/creators/${creator.slug}` },
+      ]),
+    ],
+  });
+}
 
 /** Mapping SortKey UI → string `?ordering=` du PlaylistViewSet.
  *  - "recent"   : tri default backend, on n'envoie rien (le default = -created_at)
@@ -50,7 +85,7 @@ function sortToOrdering(sort: SortKey): string | undefined {
  *   - `useCreator(slug)` + `useCreatorGames(slug)` (index complet pour autocomplete)
  *   - `usePlaylistsByCreatorInfinite(creatorId, { ordering, gameId })`
  */
-export default function CreatorRoute() {
+function CreatorContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: creator, isLoading, isError } = useCreator(slug);
   // Respecte `prefers-reduced-motion` : on neutralise l'animation d'entrée.
@@ -87,13 +122,6 @@ export default function CreatorRoute() {
     [creatorGames],
   );
 
-  useDocumentMeta({
-    title: creator?.name,
-    description: creator ? `Les Let's Play de ${creator.name} sur gamestackr.` : undefined,
-    ogImage: creator?.avatar_url,
-    ogType: "article",
-  });
-
   const playlists = useMemo(
     () => playlistsData?.pages.flatMap((p) => p.results) ?? [],
     [playlistsData],
@@ -124,22 +152,11 @@ export default function CreatorRoute() {
     );
   }
 
-  // Canonical = domaine de prod (jamais window.location.origin, faux en staging).
-  const canonicalCreatorUrl = canonicalUrl(`/creators/${creator.slug}`);
-
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
     <div className="pb-12">
-      <StructuredData data={buildPersonSchema(creator, canonicalCreatorUrl)} />
-      <StructuredData
-        data={buildBreadcrumbList(
-          breadcrumbs.map((b) => ({
-            name: b.name,
-            path: b.path ?? `/creators/${creator.slug}`,
-          })),
-        )}
-      />
+      {/* Head + JSON-LD (Person + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
 
       <motion.div
@@ -231,5 +248,14 @@ function CreatorSkeleton() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Route créateur — hydrate le cache du loader puis rend le contenu. */
+export default function CreatorRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <CreatorContent />
+    </HydrationBoundary>
   );
 }
