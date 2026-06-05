@@ -28,8 +28,8 @@ async function ssrFetch<T>(path: string): Promise<T> {
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (onServer && typeof process !== "undefined" && process.env.GAMESTACKR_RENDER_TOKEN) {
-    headers["X-Render-Token"] = process.env.GAMESTACKR_RENDER_TOKEN;
+  if (onServer && typeof process !== "undefined" && process.env.RENDER_BYPASS_TOKEN) {
+    headers["X-Render-Token"] = process.env.RENDER_BYPASS_TOKEN;
   }
 
   for (let attempt = 0; ; attempt++) {

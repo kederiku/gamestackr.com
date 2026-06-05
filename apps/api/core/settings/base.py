@@ -33,6 +33,11 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # en preview/staging.
 FRONTEND_URL = env("FRONTEND_URL")
 
+# Secret partagé serveur SSR (web) ↔ API : le serveur de rendu first-party joint
+# `X-Render-Token: <ce token>` → exempté du throttle (cf. core/throttling.py).
+# Vide par défaut = exemption inactive (le public n'est jamais exempté).
+RENDER_BYPASS_TOKEN = env("RENDER_BYPASS_TOKEN", default="")
+
 # E-mail — backend SMTP par défaut (dev override en console, test en locmem).
 # Config transactionnelle (vérification d'adresse à l'inscription) via env
 # (cPanel/o2switch). Pas de secret en dur.
@@ -358,10 +363,13 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": ("django_filters.rest_framework.DjangoFilterBackend",),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # Variantes "Exempt*" : throttle normal pour le public, mais exemption du
+    # serveur SSR first-party (header X-Render-Token == RENDER_BYPASS_TOKEN).
+    # Cf. core/throttling.py.
     "DEFAULT_THROTTLE_CLASSES": (
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-        "rest_framework.throttling.ScopedRateThrottle",
+        "core.throttling.ExemptAnonRateThrottle",
+        "core.throttling.ExemptUserRateThrottle",
+        "core.throttling.ExemptScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
