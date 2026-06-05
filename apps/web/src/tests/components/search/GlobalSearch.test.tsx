@@ -179,7 +179,10 @@ describe("GlobalSearch — focus management (P1)", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
     );
-    expect(document.body.style.overflow).not.toBe("hidden");
+    // La restauration de l'overflow se fait dans le cleanup d'un useEffect au
+    // démontage du modal, qui peut se flusher un tick APRÈS le retrait du dialog
+    // du DOM → assertion en waitFor (sinon flaky en CI, plus lente).
+    await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
   });
 
   it("focus trap garde le focus dans le dialog au Tab", async () => {
