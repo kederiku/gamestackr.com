@@ -15,7 +15,7 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 from rest_framework.throttling import SimpleRateThrottle
 
-from core.throttling import ExemptAnonRateThrottle
+from core.throttling import ExemptAnonRateThrottle, _is_trusted_renderer
 
 
 @pytest.fixture
@@ -75,3 +75,28 @@ def test_empty_token_setting_disables_bypass(api_client, _force_anon_throttle):
     """Token non configuré → header ignoré, throttle normal (défaut sûr)."""
     statuses = [api_client.get("/v1/games/", HTTP_X_RENDER_TOKEN="").status_code for _ in range(3)]
     assert statuses[2] == 429
+
+
+class _FakeRequest:
+    """Requête minimale pour tester `_is_trusted_renderer` (méthode + headers)."""
+
+    def __init__(self, method: str, token: str | None):
+        self.method = method
+        self.headers = {"X-Render-Token": token} if token is not None else {}
+
+
+@override_settings(RENDER_BYPASS_TOKEN="test-secret")
+def test_render_token_exempts_only_safe_methods():
+    """Le bon token n'exempte QUE les méthodes sûres (lecture catalogue SSR).
+
+    Même avec le bon token, une méthode d'écriture (POST/PUT/DELETE) n'est jamais
+    exemptée → si le token fuite, pas de contournement du throttle sur les
+    endpoints sensibles (register, login, suppression de compte…).
+    """
+    assert _is_trusted_renderer(_FakeRequest("GET", "test-secret")) is True
+    assert _is_trusted_renderer(_FakeRequest("HEAD", "test-secret")) is True
+    assert _is_trusted_renderer(_FakeRequest("POST", "test-secret")) is False
+    assert _is_trusted_renderer(_FakeRequest("PUT", "test-secret")) is False
+    assert _is_trusted_renderer(_FakeRequest("DELETE", "test-secret")) is False
+    # Mauvais token sur méthode sûre : toujours pas d'exemption.
+    assert _is_trusted_renderer(_FakeRequest("GET", "wrong")) is False

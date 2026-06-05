@@ -11,9 +11,16 @@ la requête des throttles anon/user/scoped — SANS rien changer pour le public
 Sécurité : le secret n'est jamais exposé côté navigateur (le client web ne
 l'envoie pas — cf. garde ``import.meta.env.SSR`` côté web). S'il n'est pas
 configuré (``RENDER_BYPASS_TOKEN`` vide), l'exemption est inactive (défaut sûr).
+
+L'exemption est en outre limitée aux **méthodes sûres** (GET/HEAD/OPTIONS) : le
+serveur SSR ne fait que lire le catalogue. Ainsi, même si le token venait à
+fuiter, il ne permettrait PAS de contourner les throttles des endpoints
+sensibles en écriture (``register``, ``auth`` login/refresh, ``account_deletion``,
+``data_export``…) qui passent tous par POST/DELETE.
 """
 
 from django.conf import settings
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
@@ -23,7 +30,9 @@ from rest_framework.throttling import (
 
 def _is_trusted_renderer(request) -> bool:
     token = getattr(settings, "RENDER_BYPASS_TOKEN", "")
-    return bool(token) and request.headers.get("X-Render-Token") == token
+    if not token or request.method not in SAFE_METHODS:
+        return False
+    return request.headers.get("X-Render-Token") == token
 
 
 class ExemptAnonRateThrottle(AnonRateThrottle):
