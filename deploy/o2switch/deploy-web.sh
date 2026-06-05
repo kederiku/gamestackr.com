@@ -241,11 +241,18 @@ CURRENT_STEP="rsync"
 step 3 "rsync bundle Node → $SSH_TARGET:$O2SWITCH_WEB_PATH/ + restart Passenger"
 step_start
 
-# --delete : nettoie l'ancien contenu. ⚠️ O2SWITCH_WEB_PATH doit être
-# l'Application root de l'app Node cPanel (cf. README-web-ssr.md), PAS un docroot
-# statique partagé.
+# --delete : nettoie l'ancien contenu, MAIS on EXCLUT les fichiers gérés par
+# cPanel/Passenger (sinon on casserait l'app Node) : `.htaccess` (config
+# Passenger générée par cPanel), `tmp/` (restart.txt), `.well-known/` (AutoSSL),
+# et les fichiers d'env cPanel. ⚠️ O2SWITCH_WEB_PATH doit être l'Application root
+# de l'app Node cPanel (cf. README-web-ssr.md), PAS un docroot statique partagé.
 RSYNC_OPTS=(
     -av --delete --human-readable --stats
+    --exclude='.htaccess'
+    --exclude='tmp/'
+    --exclude='.well-known/'
+    --exclude='.env'
+    --exclude='.cpanel/'
 )
 [[ $DRY_RUN -eq 1 ]] && RSYNC_OPTS+=( -n )
 
