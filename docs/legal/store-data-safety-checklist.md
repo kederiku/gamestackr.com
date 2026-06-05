@@ -76,6 +76,6 @@ Cette URL pointe vers la section « Vos droits » de la politique de confidentia
 ## Points de vérification transversaux
 
 - [ ] La [Politique de confidentialité](https://gamestackr.com/confidentialite) est publiée et accessible publiquement.
-- [ ] Les déclarations stores sont cohérentes avec `apps/web/src/content/legal/privacy.ts`.
+- [ ] Les déclarations stores sont cohérentes avec le contenu de `legal.LegalDocument` (admin Django / seed `apps/api/apps/legal/`).
 - [ ] Les déclarations stores sont cohérentes avec le [registre des traitements](./registre-traitements.md).
 - [ ] En cas de nouveau traitement ou sous-traitant, mettre à jour les deux consoles.

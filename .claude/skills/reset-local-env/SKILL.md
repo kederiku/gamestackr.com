@@ -126,7 +126,7 @@ make api-seed
 # Tout : caches + node_modules + volumes Docker + builds
 make clean                                                    # caches + Docker volumes
 find . -name node_modules -type d -prune -exec rm -rf {} +
-rm -rf apps/web/dist apps/web/.vite apps/mobile/.expo
+rm -rf apps/web/build apps/web/.react-router apps/web/.vite apps/mobile/.expo
 find . -name '*.tsbuildinfo' -delete
 
 # Re-bootstrap complet
@@ -169,7 +169,7 @@ make api-logs                         # voir l'erreur exacte
 ### `make web-build` fail avec erreurs étranges
 
 ```bash
-rm -rf apps/web/dist apps/web/.vite apps/web/node_modules/.vite
+rm -rf apps/web/build apps/web/.react-router apps/web/.vite apps/web/node_modules/.vite
 make web-build
 # Si encore : pnpm install + rebuild
 ```

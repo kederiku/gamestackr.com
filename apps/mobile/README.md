@@ -1,19 +1,19 @@
 # apps/mobile — application mobile Expo
 
-App React Native (Expo SDK 54, Expo Router 6) qui consomme l'API Django. Auth JWT persistée dans le keychain, types partagés via `@gamestackr/api-types`.
+App React Native (Expo SDK 55, Expo Router 6) qui consomme l'API Django. Auth JWT persistée dans le keychain, types partagés via `@gamestackr/api-types`.
 
 ## Démarrer
 
 ```bash
 # depuis la racine du monorepo
 make api-up           # le backend doit tourner
-make api-superuser    # crée admin/admin12345 si pas encore fait
+make api-superuser    # lance createsuperuser (interactif), saisir ses propres identifiants
 make mobile-start     # ouvre l'UI Expo (QR + commandes)
 ```
 
 Dans le terminal Expo : `i` (iOS), `a` (Android), `w` (web), ou scanner le QR avec **Expo Go** sur ton téléphone.
 
-Login dans l'app avec les credentials du superuser.
+Login dans l'app avec les credentials saisis à l'étape précédente.
 
 ## Configuration de l'URL API
 
@@ -40,21 +40,35 @@ make gen-types                 # après modification de l'API
 ## Stack & structure
 
 ```
-app/                  # Expo Router (file-based)
-├── _layout.tsx       # providers : QueryClient, hydratation auth
-├── index.tsx         # redirige login ↔ home
+app/                        # Expo Router (file-based)
+├── _layout.tsx             # providers : QueryClient, hydratation auth
+├── index.tsx               # attend hydratation stores → /onboarding ou /(app)/(tabs)
+├── onboarding.tsx
 ├── login.tsx
-└── (app)/            # routes protégées
-    ├── _layout.tsx   # garde d'auth
-    └── index.tsx     # appel /v1/me/
+├── register.tsx
+└── (app)/                  # navigation libre, login optionnel
+    ├── _layout.tsx         # Stack simple (pas de garde d'auth)
+    ├── (tabs)/
+    │   ├── index.tsx       # Home
+    │   ├── browse.tsx      # Catalogue
+    │   └── profile.tsx     # Profil (auth lu ici, pas bloquant)
+    ├── games/[slug].tsx
+    ├── genres/{index,[slug]}.tsx
+    ├── franchises/{index,[slug]}.tsx
+    ├── platforms/{index,[slug]}.tsx
+    ├── tags/[slug].tsx
+    ├── studios/{index,[slug]}.tsx
+    ├── creators/[slug].tsx
+    ├── age-ratings/{index,[slug]}.tsx
+    └── playlists/[id]/videos/[youtubeId].tsx
 
 src/
 ├── api/{client,queries}.ts     # apiFetch + hooks TanStack Query
 ├── auth/{store,storage}.ts     # Zustand + expo-secure-store
-└── components/Button.tsx       # NativeWind
+└── components/                 # NativeWind
 ```
 
-Auth flow : login → tokens persistés en secure-store → `/v1/me/` → store Zustand. Sur 401, `apiFetch` retry après refresh JWT auto.
+Auth flow : login → tokens persistés en secure-store → store Zustand. Sur 401, `apiFetch` retry après refresh JWT auto. La navigation est libre : les routes `(app)/` sont accessibles sans être connecté.
 
 ## Build preview EAS (lien de téléchargement)
 
@@ -110,7 +124,7 @@ Ou via le dashboard : <https://expo.dev/accounts/kederiku/projects/gamestackr-mo
 ## Pièges connus
 
 - **Device physique → `localhost` ne marche pas** : utiliser l'IP LAN du Mac.
-- **Tests cassent avec `react-test-renderer 19.2`** : `pnpm.overrides` à la racine force `19.1.0`. Si erreur persiste : `rm -rf node_modules && pnpm install`.
+- **Version React dans les tests** : `pnpm.overrides` à la racine épingle `react`, `react-dom` et `react-test-renderer` à `19.2.0` (aligné sur la version React utilisée). Si erreur de peer dep après un `pnpm install` : `rm -rf node_modules && pnpm install`.
 - **Expo Go fige** : shake → Reload, ou tuer l'app et relancer.
 - **`make mobile-preview` échoue avec "Project not configured"** : exécuter `cd apps/mobile && pnpm dlx eas-cli@latest init` une fois — devrait juste vérifier que le `projectId` du `app.json` est bon.
 

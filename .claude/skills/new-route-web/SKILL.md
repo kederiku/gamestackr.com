@@ -1,120 +1,149 @@
 ---
 name: new-route-web
-description: Ajoute une nouvelle route React Router 7 dans apps/web (router centralisé dans src/router.tsx avec lazy loading), avec layout adéquat (protégée ou publique), data loading via TanStack Query, et test miroir. À utiliser quand l'utilisateur dit "ajoute une page", "nouvelle route", "écran /<chemin>", ou décrit un nouvel URL à exposer côté web.
+description: Ajoute une nouvelle route React Router 7 dans apps/web (framework mode SSR, routes déclarées dans src/routes.ts), avec layout adéquat (protégée ou publique), data loading via loader SSR + TanStack Query, et test miroir. À utiliser quand l'utilisateur dit "ajoute une page", "nouvelle route", "écran /<chemin>", ou décrit un nouvel URL à exposer côté web.
 ---
 
-# Ajouter une route web (React Router 7)
+# Ajouter une route web (React Router 7 framework mode)
 
-`apps/web` utilise React Router 7 **avec un router centralisé dans `src/router.tsx`** (`createBrowserRouter`), **pas en mode file-based**. Les composants vivent dans `src/routes/`, mais leur câblage est explicite dans `router.tsx` avec un helper `lazyDefault` pour le code-splitting.
+`apps/web` utilise React Router 7 en **framework mode** (`ssr: true`) — SSR à la demande. Les routes sont déclarées dans `src/routes.ts` via `route()`/`index()`/`layout()`. Le document racine est `src/root.tsx`. Il n'existe plus de `src/router.tsx` ni de `src/main.tsx`.
 
-## Architecture du router
+## Architecture
 
-```ts
-// apps/web/src/router.tsx (extrait)
-const lazyDefault = (loader: () => Promise<{ default: React.ComponentType }>) => async () => ({
-  Component: (await loader()).default,
-});
-
-export const router = createBrowserRouter([
-  {
-    path: "/login",
-    lazy: lazyDefault(() => import("@/routes/login")),
-    errorElement: <RouteError />,
-  },
-  {
-    Component: AppLayout,                            // shell global : Header + Outlet + Footer + Toaster
-    errorElement: <RouteError />,                    // capture les erreurs au render et le fail des chunks lazy
-    children: [
-      { index: true, lazy: lazyDefault(() => import("@/routes/home")) },
-      { path: "games/:slug", lazy: lazyDefault(() => import("@/routes/games.$slug")) },
-      // ... routes publiques
-      {
-        Component: ProtectedRoute,                   // garde d'auth
-        children: [
-          { path: "profile", lazy: lazyDefault(() => import("@/routes/profile")) },
-          // ... routes protégées
-        ],
-      },
-    ],
-  },
-]);
+```
+src/routes.ts        → déclaration de toutes les routes (route/index/layout)
+src/root.tsx         → document HTML racine (Layout + QueryClientProvider + meta defaults)
+src/routes/          → fichiers de route (export default + loader/meta optionnels)
 ```
 
-**Conventions de naming des fichiers `src/routes/`** (uniquement pour la lisibilité — ce sont des noms de fichiers, pas une convention de routing) :
+Extrait de `src/routes.ts` :
 
-| Pattern de fichier | Câblé dans le router à… |
+```ts
+import { index, layout, route, type RouteConfig } from "@react-router/dev/routes";
+
+export default [
+  route("login", "routes/login.tsx"),
+  layout("routes/_layout.tsx", [
+    index("routes/home.tsx"),
+    route("games/:slug", "routes/games.$slug.tsx"),
+    layout("routes/_protected.tsx", [
+      route("profile", "routes/profile.tsx"),
+    ]),
+    route("*", "routes/not-found.tsx"),
+  ]),
+] satisfies RouteConfig;
+```
+
+**Conventions de naming des fichiers `src/routes/`** :
+
+| Pattern de fichier | Pattern de route déclaré dans `routes.ts` |
 |---|---|
-| `home.tsx`, `browse.tsx`, `login.tsx`, `not-found.tsx` | route correspondante |
-| `games.$slug.tsx` | `path: "games/:slug"` |
-| `playlists.$id.videos.$youtubeId.tsx` | `path: "playlists/:id/videos/:youtubeId"` |
-| `_layout.tsx` | `Component: AppLayout` (shell) |
-| `_protected.tsx` | `Component: ProtectedRoute` (garde d'auth) |
+| `home.tsx`, `browse.tsx`, `login.tsx`, `not-found.tsx` | `index(...)` ou `route("segment", ...)` |
+| `games.$slug.tsx` | `route("games/:slug", ...)` |
+| `playlists.$id.videos.$youtubeId.tsx` | `route("playlists/:id/videos/:youtubeId", ...)` |
+| `_layout.tsx` | `layout(...)` shell global (Header/Footer/Toaster) |
+| `_protected.tsx` | `layout(...)` garde d'auth |
 
-Toujours **lire `apps/web/src/router.tsx` en entier** avant d'ajouter une route — pour caler le pattern (lazy, errorElement, groupement protégé) et choisir le bon endroit dans l'arbre.
+Toujours **lire `apps/web/src/routes.ts` en entier** avant d'ajouter une route — pour choisir le bon endroit dans l'arbre (layout, protected, racine).
 
 ## Étapes
 
 ### 1. Cadrer
 
 - **URL** : pattern exact, avec params si dynamique.
-- **Protégée ou publique ?** (auth requise → enfant de `_protected.tsx`).
-- **Données** : quel(s) endpoint(s) appelés, via quels hooks (`useGames`, `useMe`…) ?
-- **Layout** : header sticky du site ou layout custom (lightbox, plein écran…) ?
-- **Meta** : titre de la page (`useDocumentMeta` dans `src/lib/`).
+- **Protégée ou publique ?** (auth requise → enfant du layout `_protected.tsx`).
+- **Données** : quel(s) endpoint(s) ? SSR via `loader` si la page doit être indexable ; sinon hooks seuls.
+- **Layout** : shell global ou layout custom (ex. `/login` est hors `_layout.tsx`).
+- **Head** : export `meta` + `pageMeta` pour toute route indexable.
 
 ### 2. Créer le fichier route
 
+**Route publique indexable** (avec loader SSR + meta) :
+
 ```tsx
-// src/routes/<pattern>.tsx
+// src/routes/games.$slug.tsx
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useGame } from "@/api/queries";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
-import { cn } from "@/lib/cn";
+import { prefetchDetail } from "@/lib/routeData";
+import { pageMeta } from "@/lib/routeMeta";
+import type { Route } from "./+types/games.$slug";
 
-export default function GameDetailRoute() {
+export async function loader({ params }: Route.LoaderArgs) {
+  const { data, dehydratedState } = await prefetchDetail("games", "games", params.slug);
+  return { game: data, dehydratedState };
+}
+
+export function meta({ data }: Route.MetaArgs) {
+  return pageMeta({
+    title: data?.game?.name ?? "Jeu",
+    description: data?.game?.summary ?? "",
+    canonical: `https://gamestackr.com/games/${data?.game?.slug ?? ""}`,
+  });
+}
+
+export default function GameDetailRoute({ loaderData }: Route.ComponentProps) {
   const { slug } = useParams<{ slug: string }>();
-  const { data, isLoading, error } = useGame(slug!);
-
-  useDocumentMeta({ title: data?.title ?? "Jeu" });
+  const { data, isLoading } = useGame(slug!);
 
   if (isLoading) return <LoadingState />;
-  if (error) return <ErrorState error={error} />;
   if (!data) return <NotFound />;
 
   return (
-    <main className={cn("mx-auto max-w-6xl px-4 py-8")}>
-      {/* ... */}
-    </main>
+    <HydrationBoundary state={loaderData.dehydratedState}>
+      <main className="mx-auto max-w-6xl px-4 py-8">
+        {/* ... */}
+      </main>
+    </HydrationBoundary>
   );
 }
 ```
 
-Points clés :
-- **Default export** d'un composant React (convention file-based).
-- **`useParams`** typé avec un generic, et `!` après si tu sais que le param existe (vérifié par le routing).
-- **Hooks de `@gamestackr/api-client`** via `@/api/queries`, jamais `fetch` direct.
-- **États loading / error / empty** explicites — pas de page blanche.
-- **`useDocumentMeta`** pour le `<title>` et meta OG (cf. `src/lib/useDocumentMeta.ts`).
-- **`cn()`** pour merger les classes.
+**Route publique simple** (sans loader, meta optionnel) :
 
-### 3. Câbler dans le router — étape obligatoire
+```tsx
+// src/routes/browse.tsx
+import { pageMeta } from "@/lib/routeMeta";
 
-Le fichier composant ne suffit PAS. Il faut ajouter une entrée explicite dans `apps/web/src/router.tsx` :
+export function meta() {
+  return pageMeta({ title: "Catalogue", description: "Explorez..." });
+}
 
-```ts
-// Route publique
-{ path: "<segment>", lazy: lazyDefault(() => import("@/routes/<fichier>")) },
-
-// Route protégée → ajouter dans le sous-arbre `Component: ProtectedRoute`
-{ path: "<segment>", lazy: lazyDefault(() => import("@/routes/<fichier>")) },
-
-// Nested params (cf. playlists.$id.videos.$youtubeId.tsx)
-{ path: "<parent>/:id/<child>/:slug", lazy: lazyDefault(() => import("@/routes/<fichier>")) },
+export default function BrowseRoute() {
+  // données via hooks TanStack Query côté client
+  return <main>...</main>;
+}
 ```
 
-**Default export obligatoire** dans le fichier route — `lazyDefault` extrait `.default` du module dynamiquement importé.
+Points clés :
+- **Default export** obligatoire (le framework monte ce composant).
+- **`export loader`** pour les routes indexables — fournit des données SSR aux crawlers.
+- **`export meta`** pour le head (title/description/OG/canonical/JSON-LD) — rendu serveur, visible sans JS. Construire via `pageMeta` (`src/lib/routeMeta.ts`).
+- **Hooks de `@gamestackr/api-client`** via `@/api/queries`, jamais `fetch` direct.
+- **États loading / error / empty** explicites — pas de page blanche.
+- **`cn()`** pour merger les classes Tailwind.
 
-Si la route a un layout spécifique (lightbox plein écran sans Header), ne pas la mettre comme enfant de `AppLayout` — la déclarer à côté (cf. `/login` qui n'a pas de Header).
+### 3. Déclarer dans `src/routes.ts` — étape obligatoire
+
+Le fichier composant ne suffit pas. Il faut ajouter une ligne dans `src/routes.ts` :
+
+```ts
+// Route publique dans le layout global
+route("mon-segment", "routes/mon-segment.tsx"),
+
+// Route publique hors layout (ex. auth)
+route("verify", "routes/verify.tsx"),   // au niveau racine du tableau
+
+// Route protégée → l'imbriquer dans le layout("routes/_protected.tsx", [...])
+route("settings", "routes/settings.tsx"),
+
+// Paramètre dynamique
+route("creators/:slug", "routes/creators.$slug.tsx"),
+
+// Index (route "/" du layout parent)
+index("routes/home.tsx"),
+```
+
+Si la route a un layout custom (plein écran sans Header), la déclarer hors du `layout("routes/_layout.tsx", [...])` — comme `/login`.
 
 ### 4. Designer la page (cf. agent `designer`)
 
@@ -134,7 +163,7 @@ Si la route a un layout spécifique (lightbox plein écran sans Header), ne pas 
 ```tsx
 // src/tests/routes/games.$slug.test.tsx
 import { screen } from "@testing-library/react";
-import { renderWithProviders } from "@/tests/utils";   // helper si présent — sinon copier le pattern d'un test voisin
+import { renderWithProviders } from "@/tests/utils";
 import GameDetailRoute from "@/routes/games.$slug";
 
 describe("/games/:slug", () => {
@@ -172,5 +201,6 @@ Naviguer vers la nouvelle URL, vérifier loading → success → error (forcer u
 
 - **Param non décodé** : `useParams` renvoie les segments URL-décodés, mais à toi de gérer le cas où le param contient des caractères qui cassent l'API.
 - **Redirect après login** : si la route est protégée, `_protected.tsx` gère déjà la redirection vers `/login?from=<path>`. Ne pas réimplémenter.
-- **SSR / 404 sur refresh prod** : géré par le `.htaccess` SPA copié par `make deploy-web`. Si tu testes en `make web-preview`, le serveur Vite preview gère déjà ça.
-- **Title `<title>` non mis à jour** : `useDocumentMeta` doit être appelé inconditionnellement (pas dans une branche du render).
+- **Prod = app Node SSR/Passenger** : le routing est géré par `server.mjs` + Passenger (plus de `.htaccess` SPA). Si la route répond 404 en prod, vérifier l'app Node cPanel (startup file `server.mjs`, env `RENDER_BYPASS_TOKEN`, restart Passenger). Cf. `deploy/o2switch/README-web-ssr.md`.
+- **`meta` export REMPLACE le parent** (pas de merge) — `pageMeta` émet toujours l'ensemble complet (title + description + OG + Twitter). Ne pas retourner un tableau partiel.
+- **`loaderData` uniquement côté serveur** : ne pas accéder à `loaderData` depuis un hook client — passer via `HydrationBoundary` + `useQuery`.

@@ -91,11 +91,11 @@ Gradient chaud orange→rouge du placeholder de logo studio (`StudioHero` sans `
 
 ### Polices
 
-| Token | Famille | Usage |
+| Token | Famille CSS | Usage |
 |---|---|---|
-| `font-sans` | Geist (Google Fonts) | Body, UI |
-| `font-display` | Geist | Gros titres (alias sémantique) |
-| `font-mono` | Geist Mono | Métadonnées, counts tabular, eyebrow |
+| `font-sans` | `"Geist Variable"` (self-hosted via `@fontsource-variable/geist`) | Body, UI |
+| `font-display` | `"Geist Variable"` (alias sémantique) | Gros titres |
+| `font-mono` | `"Geist Mono Variable"` (self-hosted via `@fontsource-variable/geist-mono`) | Métadonnées, counts tabular, eyebrow |
 
 OpenType features actives : `ss01`, `ss03`, `cv11` (variantes Geist design system).
 
@@ -152,12 +152,10 @@ L'app utilise l'échelle native Tailwind (`p-1 = 4px`, `p-2 = 8px`, …). Base 8
 
 Source : [`src/lib/dimensions.ts`](src/lib/dimensions.ts).
 
-| Constante | Usage |
-|---|---|
-| `HERO_HEIGHT` | Hauteur du hero home + fiche jeu |
-| `CARD_WIDTH` | Largeur standard des game cards |
-| `CAROUSEL_SCROLL_AMOUNT` | Pas de défilement des carousels horizontaux |
-| `BACK_TO_TOP_THRESHOLD` | Seuil d'apparition du FAB BackToTop |
+| Constante | Valeur | Usage |
+|---|---|---|
+| `HERO_HEIGHT` | `280` | Hauteur du hero parallax (fiche jeu) |
+| `BACK_TO_TOP_THRESHOLD` | `800` | Seuil de scroll (px) d'apparition du FAB BackToTop |
 
 ### Container max-width
 

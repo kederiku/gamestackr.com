@@ -1,6 +1,6 @@
 # @gamestackr/api-types
 
-Types TypeScript générés depuis le schéma OpenAPI de l'API Django (drf-spectacular). Sert de contrat partagé entre `apps/api` et `apps/mobile`.
+Types TypeScript générés depuis le schéma OpenAPI de l'API Django (drf-spectacular). Sert de contrat partagé entre `apps/api` (source du schéma) et les clients TS `apps/web` + `apps/mobile` (et `packages/api-client`).
 
 ## Régénérer
 

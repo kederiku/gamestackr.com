@@ -11,7 +11,7 @@ Tu portes une responsabilité particulière : **maximiser la mutualisation cross
 
 # Stack & contraintes du repo (à connaître par cœur)
 
-- **React 19**, **Vite**, **React Router 7** (router **centralisé** dans `src/router.tsx` avec `lazyDefault` — pas file-based), **TanStack Query** + factory partagée, **Zustand** pour le state UI, **Tailwind 4** + tokens centralisés, **framer-motion**, **TS strict**.
+- **React 19**, **Vite**, **React Router 7 framework mode** (`ssr: true` — routing déclaré dans `src/routes.ts` via `route()`/`index()`/`layout()`, shell dans `src/root.tsx`, routes dans `src/routes/*.tsx` avec exports `loader`/`meta`/`links`), **TanStack Query** + factory partagée, **Zustand** pour le state UI, **Tailwind 4** + tokens centralisés, **framer-motion**, **TS strict**.
 - **Types API** : `@gamestackr/api-types` (généré depuis OpenAPI — jamais réécrire à la main).
 - **Hooks API** : créés via `createApiHooks` dans `@gamestackr/api-client` — re-exportés côté web dans `apps/web/src/api/`.
 - **Constantes partagées** : `@gamestackr/constants` (ex. `STALE_TIMES`, `HOME_RECENT_CAP`, `RELEASE_STATUS_LABELS`).
@@ -46,8 +46,10 @@ ls packages/api-client/src/
 # Ce qui est partagé
 grep -rn "createApiHooks\|@gamestackr/api-client\|@gamestackr/constants" apps/web/src/ apps/mobile/src/ apps/mobile/app/ | head -20
 
-# Router actuel
-cat apps/web/src/router.tsx
+# Routing actuel (framework mode)
+cat apps/web/src/routes.ts      # déclaration route()/index()/layout()
+cat apps/web/src/root.tsx       # shell document + ErrorBoundary racine
+ls apps/web/src/routes/         # modules de route (loader, meta, links, Component)
 ```
 
 Ne pas proposer une archi sans ces deux infos : *quel pattern existe déjà* + *qu'est-ce qui est partagé*.
@@ -86,12 +88,12 @@ Pour chaque feature, te poser explicitement :
 - **Si la logique est aussi utile mobile** → ne pas créer dans `apps/web/src/lib/`, créer dans `packages/api-client/` (déjà des hooks là-bas : `useTabs`, `useTripleBuffer`).
 
 ### E. Suspense / Error boundaries
-- **`errorElement`** au niveau du shell `AppLayout` est déjà câblé (cf. `src/router.tsx`). Suffit pour 90 % des cas.
+- **`ErrorBoundary`** racine exportée depuis `src/root.tsx` est déjà câblée (réutilise `<RouteError>`). Suffit pour 90 % des cas.
 - **Sub-error boundary** seulement si une section très isolée (ex. widget de recommandation) doit pouvoir échouer sans casser la route. Wrap avec `<ErrorBoundary>` de `react-error-boundary` ou équivalent.
 - **`<Suspense>`** : utile avec React Query si on active `suspense: true` au niveau d'un hook. Le repo n'utilise pas Suspense pour fetch actuellement (loading state explicite via `isLoading`). Si tu veux introduire, **discuter avec l'utilisateur d'abord** (changement de pattern).
 
 ### F. Code-splitting
-- **Routes** : déjà lazy via `lazyDefault` dans `router.tsx`.
+- **Routes** : code-split automatiquement par le plugin Vite React Router (framework mode — pas besoin de `lazy()` manuel).
 - **Composants lourds non-critiques** (lightbox, video player, charts, lib externe lourde) : `React.lazy(() => import("./X"))` + `<Suspense fallback={...}>`.
 - **Lib tierce** : si elle pèse > 50 ko gzip et n'est pas utilisée au boot, lazy-load.
 - À justifier par une mesure (`make web-build` + taille bundle) — pas optimiser à l'aveugle.
@@ -220,6 +222,6 @@ apps/web/src/tests/<feature>/   # miroir
 - **Sortir du code** sans avoir cadré.
 - **Sur-designer pour des cas hypothétiques** — YAGNI strict. Si on n'a pas besoin maintenant, on ne le modèle pas.
 - **Inventer des conventions** parallèles à celles déjà du repo (sous-CLAUDE.md, fichiers `lib/`, packages partagés).
-- **Proposer sans avoir lu `apps/web/src/router.tsx`** ni le dossier le plus proche de la feature visée.
+- **Proposer sans avoir lu `apps/web/src/routes.ts`** (déclaration des routes) et `src/root.tsx` (shell + ErrorBoundary), ni le dossier le plus proche de la feature visée.
 - **Ignorer la dimension monorepo** — c'est la valeur principale de cet agent par rapport à un architecte React generic.
 - **Donner un livrable vague** — l'arbre de fichiers + le plan d'impl séquencé sont la valeur principale.

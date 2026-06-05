@@ -1,6 +1,6 @@
 # apps/web — application web React
 
-App SPA Vite + React 19 + Tailwind 4 + React Router 7 + TanStack Query. Consomme `api.gamestackr.com/v1/...` avec auth par cookie httpOnly. Types partagés via `@gamestackr/api-types`, hooks via `@gamestackr/api-client`.
+React Router 7 framework mode (`ssr: true`) — **SSR à la demande** : chaque page est rendue côté serveur à la requête par `server.mjs` (express + `@react-router/express`) servi via Passenger sur o2switch. React 19 + Tailwind 4 + TanStack Query + Zustand. Auth par cookies httpOnly. Types partagés via `@gamestackr/api-types`, hooks via `@gamestackr/api-client`.
 
 ## Démarrer
 
@@ -28,10 +28,10 @@ Login dans l'app avec les credentials du superuser.
 
 ```bash
 make web-start       # dev server (port 5173)
-make web-build       # build statique vers apps/web/dist/
-make web-preview     # serveur statique sur le build
+make web-build       # react-router build (SSR) → apps/web/build/{server,client}/
+make web-preview     # preview du build SSR en local
 make web-test        # Vitest + Testing Library + MSW
-make web-typecheck   # tsc -b --noEmit
+make web-typecheck   # react-router typegen + tsc -b --noEmit
 make gen-types       # après modification de l'API
 ```
 
@@ -39,15 +39,17 @@ make gen-types       # après modification de l'API
 
 ```
 src/
+├── routes.ts                       # config de routes (route()/index()/layout()) — framework mode
+├── root.tsx                        # document racine (<Layout> + providers + meta defaults)
 ├── api/{auth,client,queries}.ts    # apiFetch + AuthAdapter + hooks (api-client)
-├── routes/                         # React Router 7 file-based
+├── routes/                         # composants de route React Router 7
 │   ├── home.tsx · browse.tsx
 │   ├── games.$slug.tsx · creators.$slug.tsx
 │   ├── login.tsx · _protected.tsx
 │   └── playlists.$id.videos.$youtubeId.tsx
 ├── components/                     # Carousel, Chip, GameImage, *FilterChips...
 ├── home/store.ts                   # Zustand pour l'ordre des rows home
-├── lib/                            # hooks utilitaires (useDocumentMeta, etc.)
+├── lib/                            # hooks utilitaires, routeMeta, routeData…
 └── tests/                          # vitest + msw handlers
 ```
 
@@ -55,23 +57,32 @@ Auth flow : `useLogin` → POST `/v1/auth/web/login/` → cookies `access_token`
 
 ## Build & déploiement
 
-Build statique (`apps/web/dist/`) déployé sur o2switch via :
+`make web-build` = `react-router build` (`ssr: true`) → `apps/web/build/server/` (handler SSR) + `apps/web/build/client/` (assets).
+
+Déploiement sur o2switch (app Node Passenger) :
 
 ```bash
-make deploy-web                 # full build + rsync vers $O2SWITCH_WEB_PATH
+make deploy-web                     # full build SSR + bundle Node + rsync + restart Passenger
 make deploy-web ARGS=--skip-build   # rsync seul (itération rapide)
 ```
 
-Le script ([`deploy/o2switch/deploy-web.sh`](../../deploy/o2switch/deploy-web.sh)) injecte `VITE_API_URL=$O2SWITCH_WEB_API_URL` au build et copie [`htaccess-web`](../../deploy/o2switch/htaccess-web) (force HTTPS, fallback SPA, cache long sur assets fingerprintés).
+Le script ([`deploy/o2switch/deploy-web.sh`](../../deploy/o2switch/deploy-web.sh)) :
+
+1. build SSR avec `VITE_API_URL` figée dans le bundle
+2. construit un bundle Node autonome : `build/` + `server.mjs` + `package.json` épuré + `node_modules` embarqué via `npm install --omit=dev` (pas de dépendance au « Run NPM Install » cPanel)
+3. rsync vers l'Application root de l'app Node cPanel (`.htaccess` et `tmp/` exclus du rsync)
+4. restart Passenger (`touch tmp/restart.txt`)
+
+Mise en place initiale et détails : [`deploy/o2switch/README-web-ssr.md`](../../deploy/o2switch/README-web-ssr.md).
 
 ## Pièges connus
 
 - **`Module not found: @gamestackr/api-types`** : `pnpm install` à la racine pour relier les workspaces.
 - **CORS / cookies non envoyés** : vérifier que `CORS_ALLOWED_ORIGINS` côté API liste bien l'origine (pas de `*` possible avec `credentials: include`).
-- **Routes qui refresh en 404 en prod** : le `.htaccess` SPA doit être présent (`make deploy-web` le copie dans `dist/`).
+- **404/500 en prod** : le routing est géré par Passenger + `server.mjs` (pas de `.htaccess` SPA). Vérifier l'app Node dans cPanel : startup file `server.mjs`, variable `RENDER_BYPASS_TOKEN` présente, puis restart Passenger. Cf. [`deploy/o2switch/README-web-ssr.md`](../../deploy/o2switch/README-web-ssr.md).
 - **Types périmés après changement API** : `make gen-types` puis redémarrer le TS server de l'IDE.
 
 ## Plus loin
 
 - [`packages/api-client`](../../packages/api-client/) — factory de hooks partagé web/mobile
-- [`deploy/o2switch/README.md`](../../deploy/o2switch/README.md) — détails du déploiement
+- [`deploy/o2switch/README-web-ssr.md`](../../deploy/o2switch/README-web-ssr.md) — mise en place et détails du déploiement SSR Node

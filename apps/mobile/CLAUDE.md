@@ -25,7 +25,7 @@ Test ciblé : `pnpm --filter mobile test path/to/file.test.tsx`.
 ## Conventions
 
 - **Workflow managed** Expo : `apps/mobile/android/` et `apps/mobile/ios/` sont gitignorés (régénérés par `expo prebuild` à chaque EAS build). **Ne JAMAIS éditer ces dossiers** — utiliser `app.json` + plugins Expo + `expo-build-properties`.
-- **Routing** : Expo Router file-based dans `app/`. `(app)/_layout.tsx` = garde d'auth, `app/_layout.tsx` = providers (QueryClient, hydratation auth).
+- **Routing** : Expo Router file-based dans `app/`. `(app)/_layout.tsx` = Stack simple, navigation libre (pas de garde d'auth — le login est optionnel). `app/_layout.tsx` = providers (QueryClient, hydratation auth, `OnboardingGate`).
 - **Data fetching** : hooks de `@gamestackr/api-client`. AuthAdapter mobile branche `expo-secure-store`.
 - **Styling** : NativeWind (Tailwind RN). Tokens dans `tailwind.config.js`. Pas de `StyleSheet.create` sauf cas justifié.
 - **Tests** : Jest + RNTL. Setup dans `jest.setup.ts`. Configuration `jest.config.js`.
@@ -44,12 +44,16 @@ Test ciblé : `pnpm --filter mobile test path/to/file.test.tsx`.
 
 ```
 app/                       # Expo Router (file-based)
-├── _layout.tsx            # providers : QueryClient, hydratation auth
-├── index.tsx              # redirige login ↔ home
+├── _layout.tsx            # providers : QueryClient, hydratation auth, OnboardingGate
+├── index.tsx              # attend hydratation → /onboarding ou /(app)/(tabs)
+├── onboarding.tsx
 ├── login.tsx
-└── (app)/                 # routes protégées
-    ├── _layout.tsx        # garde d'auth
-    └── ...
+├── register.tsx
+└── (app)/                 # navigation libre, login optionnel
+    ├── _layout.tsx        # Stack simple (pas de garde d'auth)
+    ├── (tabs)/            # index / browse / profile
+    └── <taxonomies>/      # games, genres, franchises, platforms, tags, studios,
+                           # creators, age-ratings, playlists
 src/                       # composants, hooks, lib
 __tests__/                 # Jest + RNTL
 .maestro/                  # tests E2E Maestro
