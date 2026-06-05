@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Déploiement automatisé apps/web (SPA Vite/React) → o2switch.
+# Déploiement automatisé apps/web (React Router SSR, app Node) → o2switch.
+#
+# La web app est en `ssr: true` : on déploie une APP NODE (Passenger), pas des
+# fichiers statiques. Mise en place cPanel (une fois) : cf. README-web-ssr.md.
 #
 # Usage :
-#   bash deploy/o2switch/deploy-web.sh              # build + deploy
+#   bash deploy/o2switch/deploy-web.sh              # build SSR + bundle + deploy
 #   bash deploy/o2switch/deploy-web.sh --skip-build # deploy sans rebuild
 #   bash deploy/o2switch/deploy-web.sh --dry-run    # rsync -n, no upload
 #
-# Config : deploy/o2switch/.env.deploy (cf. .env.deploy.example),
-#          spécifiquement les vars O2SWITCH_WEB_PATH et O2SWITCH_WEB_API_URL.
+# Config : deploy/o2switch/.env.deploy (cf. .env.deploy.example) — O2SWITCH_WEB_PATH
+#          doit être l'Application root de l'app Node cPanel, et O2SWITCH_WEB_API_URL
+#          l'URL de l'API (figée dans le bundle au build).
+# ⚠️ Le flow app Node (bundle pnpm deploy + restart Passenger) n'a pas pu être
+#    validé automatiquement — valide une 1re fois à la main (cf. README-web-ssr.md).
 # =============================================================================
 
 set -euo pipefail
@@ -93,7 +99,7 @@ for arg in "$@"; do
     esac
 done
 
-banner "Déploiement o2switch — gamestackr web (SPA Vite)"
+banner "Déploiement o2switch — gamestackr web (SSR Node)"
 
 # ----- Charger .env.deploy ---------------------------------------------------
 ENV_FILE="$SCRIPT_DIR/.env.deploy"
@@ -153,16 +159,18 @@ printf '  %sWeb path  :%s %s\n'  "$BOLD" "$RESET" "$O2SWITCH_WEB_PATH"
 printf '  %sAPI URL   :%s %s\n'  "$BOLD" "$RESET" "$O2SWITCH_WEB_API_URL"
 
 # =============================================================================
-# Étape 1 — Build SPA (Vite)
+# Étape 1 — Build SSR + bundle Node autonome
 # =============================================================================
 CURRENT_STEP="build"
-step 1 "Build SPA (apps/web)"
+step 1 "Build SSR + bundle Node (apps/web)"
 step_start
 
+BUNDLE_DIR="$WEB_DIR/.deploy-bundle"
+
 if [[ $SKIP_BUILD -eq 1 ]]; then
-    sub "Skip build (--skip-build) — utilise le build/client/ existant"
-    if [[ ! -d "$WEB_DIR/build/client" ]]; then
-        err "apps/web/build/client/ absent. Lance sans --skip-build pour rebuild."
+    sub "Skip build (--skip-build) — utilise le build/ existant"
+    if [[ ! -f "$WEB_DIR/build/server/index.js" ]]; then
+        err "apps/web/build/server/index.js absent. Lance sans --skip-build pour rebuild."
         exit 1
     fi
 else
@@ -170,41 +178,36 @@ else
     sub "pnpm install --frozen-lockfile"
     (cd "$REPO_ROOT" && pnpm install --frozen-lockfile) 2>&1 | indent_output
 
-    # `pnpm --filter web build` = `react-router build` : build client +
-    # prerender des routes publiques (le prerender fetch VITE_API_URL au build).
-    sub "pnpm --filter web build (react-router build + prerender)"
+    # `pnpm --filter web build` = `react-router build` (ssr:true) → build/server/
+    # (handler SSR) + build/client/ (assets + statiques). VITE_API_URL est figée
+    # dans le bundle ; l'API est fetchée par le serveur SSR À L'EXÉCUTION.
+    sub "pnpm --filter web build (react-router build, SSR)"
     (
         cd "$REPO_ROOT"
         VITE_API_URL="$O2SWITCH_WEB_API_URL" pnpm --filter web build
     ) 2>&1 | indent_output
 fi
 
-if [[ ! -f "$WEB_DIR/build/client/index.html" ]]; then
-    err "Build a apparemment échoué : $WEB_DIR/build/client/index.html absent."
+if [[ ! -f "$WEB_DIR/build/server/index.js" || ! -d "$WEB_DIR/build/client" ]]; then
+    err "Build SSR a échoué : build/server/index.js ou build/client/ absent."
     exit 1
 fi
-DIST_SIZE=$(du -sh "$WEB_DIR/build/client" | cut -f1)
-DIST_FILES=$(find "$WEB_DIR/build/client" -type f | wc -l | tr -d ' ')
-ok "Build OK ($DIST_FILES fichiers, $DIST_SIZE)"
+ok "Build SSR OK ($(du -sh "$WEB_DIR/build" | cut -f1))"
 
-# Gate anti-coquille-vide : les fiches jeu DOIVENT être prérendues (head +
-# JSON-LD dans le HTML statique). Si absentes, l'API était injoignable au build
-# → on n'aurait que le fallback SPA (régression SEO/IA invisible). On échoue.
-PRERENDERED_GAMES=$(find "$WEB_DIR/build/client/games" -name index.html 2>/dev/null | wc -l | tr -d ' ')
-if [[ "${PRERENDERED_GAMES:-0}" -eq 0 ]]; then
-    err "Aucune fiche jeu prérendue (build/client/games/*/index.html) — VITE_API_URL joignable au build ? Refus de déployer un SPA nu."
+# Bundle Node AUTONOME : `pnpm deploy` dé-hoiste les node_modules du monorepo
+# pnpm dans un dossier self-contained. On y ajoute build/ + server.mjs (pour ne
+# pas dépendre des règles de sélection de fichiers de pnpm deploy).
+sub "pnpm --filter web deploy → bundle Node autonome"
+rm -rf "$BUNDLE_DIR"
+(cd "$REPO_ROOT" && pnpm --filter web deploy --prod "$BUNDLE_DIR") 2>&1 | indent_output
+rm -rf "$BUNDLE_DIR/build"
+cp -R "$WEB_DIR/build" "$BUNDLE_DIR/build"
+cp "$WEB_DIR/server.mjs" "$BUNDLE_DIR/server.mjs"
+if [[ ! -f "$BUNDLE_DIR/server.mjs" || ! -f "$BUNDLE_DIR/build/server/index.js" || ! -d "$BUNDLE_DIR/node_modules" ]]; then
+    err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / build/server / node_modules manquant."
     exit 1
 fi
-SAMPLE_GAME=$(find "$WEB_DIR/build/client/games" -name index.html | head -1)
-if ! grep -q 'application/ld+json' "$SAMPLE_GAME"; then
-    err "Page prérendue sans JSON-LD ($SAMPLE_GAME) — head SSG cassé."
-    exit 1
-fi
-ok "Prerender OK ($PRERENDERED_GAMES fiches jeu, head/JSON-LD vérifiés)"
-
-# Place le .htaccess dans build/client/ pour qu'il parte avec le rsync.
-sub "Copie deploy/o2switch/htaccess-web → apps/web/build/client/.htaccess"
-cp "$SCRIPT_DIR/htaccess-web" "$WEB_DIR/build/client/.htaccess"
+ok "Bundle Node prêt ($(du -sh "$BUNDLE_DIR" | cut -f1))"
 
 step_end
 
@@ -230,12 +233,15 @@ fi
 step_end
 
 # =============================================================================
-# Étape 3 — rsync apps/web/dist/ → cible
+# Étape 3 — rsync bundle Node → app root + restart Passenger
 # =============================================================================
 CURRENT_STEP="rsync"
-step 3 "rsync apps/web/build/client/ → $SSH_TARGET:$O2SWITCH_WEB_PATH/"
+step 3 "rsync bundle Node → $SSH_TARGET:$O2SWITCH_WEB_PATH/ + restart Passenger"
 step_start
 
+# --delete : nettoie l'ancien contenu. ⚠️ O2SWITCH_WEB_PATH doit être
+# l'Application root de l'app Node cPanel (cf. README-web-ssr.md), PAS un docroot
+# statique partagé.
 RSYNC_OPTS=(
     -av --delete --human-readable --stats
 )
@@ -244,13 +250,24 @@ RSYNC_OPTS=(
 if [[ $DRY_RUN -eq 1 ]]; then
     sub "rsync ${BOLD}--dry-run${RESET}"
 else
-    sub "Synchronisation des assets statiques"
+    sub "Synchronisation du bundle Node (build/ + server.mjs + node_modules)"
 fi
 
 rsync "${RSYNC_OPTS[@]}" \
     -e "${SSH_BASE[*]}" \
-    "$WEB_DIR/build/client/" \
+    "$BUNDLE_DIR/" \
     "$SSH_TARGET:$O2SWITCH_WEB_PATH/" 2>&1 | indent_output
+
+# Restart Passenger : `touch tmp/restart.txt` dans l'app root (cPanel Node app).
+if [[ $DRY_RUN -eq 0 ]]; then
+    sub "Restart Passenger (touch tmp/restart.txt)"
+    "${SSH_BASE[@]}" "$SSH_TARGET" \
+        "mkdir -p '$O2SWITCH_WEB_PATH/tmp' && touch '$O2SWITCH_WEB_PATH/tmp/restart.txt'" \
+        2>&1 | indent_output
+    ok "Passenger redémarré"
+else
+    sub "[dry-run] skip restart Passenger"
+fi
 
 step_end
 
@@ -261,7 +278,7 @@ CURRENT_STEP="smoke-test"
 step 4 "Smoke test HTTP"
 step_start
 
-# URL de la SPA : on déduit le domaine de l'API URL en virant le
+# URL du site : on déduit le domaine de l'API URL en virant le
 # sous-domaine "api." (heuristique : ça matche notre cas, sinon override
 # via la var O2SWITCH_WEB_SMOKE_URL dans .env.deploy).
 SMOKE_URL="${O2SWITCH_WEB_SMOKE_URL:-}"
