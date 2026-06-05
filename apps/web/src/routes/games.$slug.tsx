@@ -11,6 +11,7 @@ import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
 import { GameDetailSkeleton } from "@/components/game-detail/GameDetailSkeleton";
+import { GameFAQ } from "@/components/game-detail/GameFAQ";
 import { GameHero } from "@/components/game-detail/GameHero";
 import { GameMetaSidebar } from "@/components/game-detail/GameMetaSidebar";
 import { type GameSection, GameSectionNav } from "@/components/game-detail/GameSectionNav";
@@ -19,9 +20,10 @@ import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
+import { buildGameFAQ } from "@/lib/gameFaq";
 import { makeLoaderClient } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
-import { buildBreadcrumbList, buildVideoGameSchema } from "@/lib/schemas";
+import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@/lib/schemas";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import type { Route } from "./+types/games.$slug";
 
@@ -70,6 +72,7 @@ export function meta({ data }: Route.MetaArgs) {
       : []),
     { name: game.name, path: `/games/${game.slug}` },
   ];
+  const faq = buildGameFAQ(game);
   return pageMeta({
     title: game.name,
     description:
@@ -77,7 +80,12 @@ export function meta({ data }: Route.MetaArgs) {
     canonical,
     ogImage: heroImage,
     ogType: "article",
-    jsonLd: [buildVideoGameSchema(game, canonical), buildBreadcrumbList(breadcrumbItems)],
+    jsonLd: [
+      buildVideoGameSchema(game, canonical),
+      buildBreadcrumbList(breadcrumbItems),
+      // FAQPage uniquement si on a des Q/R (cohérent avec le bloc visible).
+      ...(faq.length > 0 ? [buildFAQPageSchema(faq)] : []),
+    ],
   });
 }
 
@@ -183,6 +191,9 @@ function GameDetailContent() {
   }
 
   const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
+  // FAQ factuelle (date/plateformes/studio/genre/classif) — reflète le FAQPage
+  // JSON-LD émis par le `meta`. Fort signal de citation IA.
+  const faq = buildGameFAQ(game);
 
   // Breadcrumbs — on insère la franchise principale entre Explorer et le jeu
   // quand elle existe : maille mieux le SEO (les bots suivent le chemin
@@ -271,6 +282,9 @@ function GameDetailContent() {
               </section>
             ))}
           </div>
+
+          {/* FAQ factuelle — contenu « answer-engine » prérendu (cf. FAQPage JSON-LD). */}
+          <GameFAQ items={faq} />
         </main>
 
         {/* Sidebar desktop : sticky sous Header (z-50, h-14) + nav (z-40, ~h-12)

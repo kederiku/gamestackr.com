@@ -153,6 +153,22 @@ export function buildOrganizationSiteSchema() {
   };
 }
 
+/** schema.org/FAQPage — bloc Q/R factuel d'une page (cf. `buildGameFAQ`).
+ * Parmi les signaux les plus forts pour la citation par les LLM (« answer
+ * engine »). Doit refléter une FAQ RÉELLEMENT visible sur la page (cohérence
+ * exigée par Google + utile à l'IA). */
+export function buildFAQPageSchema(items: Array<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((it) => ({
+      "@type": "Question",
+      name: it.question,
+      acceptedAnswer: { "@type": "Answer", text: it.answer },
+    })),
+  };
+}
+
 /** schema.org/BreadcrumbList — donne aux bots la hiérarchie de navigation
  * (Accueil > Explorer > Cyberpunk 2077). Améliore l'affichage en SERP. */
 export function buildBreadcrumbList(items: Array<{ name: string; path: string }>) {
