@@ -169,8 +169,8 @@ web-preview: ## Preview du build production
 web-test: ## Tests Vitest + RTL
 	$(PNPM) --filter web test
 
-web-typecheck: ## tsc -b --noEmit
-	cd apps/web && pnpm exec tsc -b --noEmit
+web-typecheck: ## react-router typegen + tsc -b --noEmit
+	cd apps/web && pnpm exec react-router typegen && pnpm exec tsc -b --noEmit
 
 # ---------- qualité & types ----------
 
