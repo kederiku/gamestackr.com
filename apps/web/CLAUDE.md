@@ -1,9 +1,10 @@
 # apps/web — instructions Claude (React Router 7 framework mode + React 19 + Tailwind 4)
 
-Web app en **React Router 7 framework mode** (`@react-router/dev`, `ssr: false`) : SPA hydraté + **prerender SSG** des routes publiques converties (head + JSON-LD + contenu dans le HTML statique, pour crawlers IA/Google/scrapers sociaux). React 19 + TanStack Query + Zustand + Tailwind 4 (plugin `@tailwindcss/vite`). Auth par cookies httpOnly. Types partagés via `@gamestackr/api-types`, hooks via `@gamestackr/api-client`.
+Web app en **React Router 7 framework mode** (`@react-router/dev`, **`ssr: true`**) : **SSR à la demande** — chaque page rendue côté serveur à la requête (head + JSON-LD + contenu réel pour crawlers IA/Google/scrapers sociaux), toujours frais. React 19 + TanStack Query + Zustand + Tailwind 4 (plugin `@tailwindcss/vite`). Auth par cookies httpOnly. Types partagés via `@gamestackr/api-types`, hooks via `@gamestackr/api-client`.
 
-- **Routing** : config dans `src/routes.ts` (`route()/index()/layout()`), document racine `src/root.tsx` (`<Layout>` + providers + `meta` defaults). Head d'une route = export `meta` (helper `src/lib/routeMeta.ts` → `pageMeta`). Contenu prérendu = export `loader` (`src/lib/routeData.ts` → `makeLoaderClient` + `dehydrate`) lu via `<HydrationBoundary>`.
-- **Prerender** : liste dans `react-router.config.ts#prerender` (énumère le sitemap, filtrée aux préfixes convertis). Le build fetch `VITE_API_URL` → l'API doit être joignable au build.
+- **Routing** : config dans `src/routes.ts` (`route()/index()/layout()`), document racine `src/root.tsx` (`<Layout>` + providers + `meta` defaults). Head d'une route = export `meta` (`src/lib/routeMeta.ts` → `pageMeta`). Données rendues côté serveur = export `loader` (`src/lib/routeData.ts` : `prefetchDetail`/`prefetchTaxonomyHub`/`prefetchList` → `dehydrate`) lu via `<HydrationBoundary>`. Les loaders tournent **par requête** (serveur) + **client** (navigation).
+- **Fetch des loaders** : `ssrFetch` (routeData.ts) — en SSR : cache mémoire (TTL 5 min, borne la charge API) + header `X-Render-Token` (exemption throttle, cf. `apps/api/core/throttling.py`). Le secret n'est jamais dans le bundle client (garde `import.meta.env.SSR`).
+- **Prod** : serveur Node `apps/web/server.mjs` (express + `@react-router/express`) servi par Passenger sur o2switch. Déploiement : `deploy/o2switch/README-web-ssr.md`.
 - **Tests** : config séparée `vitest.config.ts` (le plugin reactRouter est incompatible avec Vitest dans le même fichier). Tailwind tests via `postcss.config.js`.
 
 ## Commandes (depuis la racine, jamais `cd apps/web`)
@@ -12,7 +13,7 @@ Web app en **React Router 7 framework mode** (`@react-router/dev`, `ssr: false`)
 make web-start             # react-router dev (http://localhost:5173, proxy /v1 → :8000)
 make web-test              # vitest + RTL + MSW
 make web-typecheck         # react-router typegen + tsc -b --noEmit
-make web-build             # react-router build + prerender → apps/web/build/client/
+make web-build             # react-router build (SSR) → apps/web/build/{server,client}/
 make web-preview           # serveur statique sur le build
 make gen-types             # après modif côté API
 ```
@@ -36,7 +37,7 @@ Tests ciblés : `pnpm --filter web test path/to/file.test.tsx`. Watch : `pnpm --
 - **`VITE_*` est exposé au build client** — ne JAMAIS y mettre de secret.
 - **Dev = proxy Vite `/v1` → `localhost:8000`**, donc `VITE_API_URL` vide en dev. En prod, injecté par `make deploy-web`.
 - **CORS / cookies absents** : vérifier `CORS_ALLOWED_ORIGINS` côté API liste bien l'origine (pas de `*` avec credentials).
-- **404 sur refresh d'une route en prod** : `.htaccess` absent dans `build/client/` (le script de deploy le copie depuis `deploy/o2switch/htaccess-web` ; il sert les pages prérendues `<route>/index.html` puis fallback `__spa-fallback.html`).
+- **Prod = app Node SSR** (Passenger), pas des fichiers statiques. Le routing est géré par Passenger + `server.mjs` (plus de `.htaccess` SPA ; `htaccess-web` est obsolète). Si le site répond 404/500 en prod : vérifier l'app Node cPanel (startup file `server.mjs`, env `RENDER_BYPASS_TOKEN`, restart Passenger). Cf. `deploy/o2switch/README-web-ssr.md`.
 - **Types périmés après `make gen-types`** : redémarrer le TS server de l'IDE.
 - **`@gamestackr/*` workspace introuvable** : `pnpm install` à la racine.
 
@@ -59,4 +60,4 @@ make deploy-web                       # full build + rsync
 make deploy-web ARGS=--skip-build     # rsync seul (itération rapide)
 ```
 
-Le script (`deploy/o2switch/deploy-web.sh`) injecte `VITE_API_URL=$O2SWITCH_WEB_API_URL` au build (utilisé aussi par le prerender pour fetch l'API), vérifie que les fiches jeu sont bien prérendues (gate anti-coquille-vide), rsync `build/client/`, copie le `.htaccess`.
+Le script (`deploy/o2switch/deploy-web.sh`) build en SSR (`VITE_API_URL` figée dans le bundle), crée un bundle Node autonome (`pnpm deploy` + `build/` + `server.mjs`), rsync vers l'**Application root** de l'app Node cPanel, puis restart Passenger (`touch tmp/restart.txt`). Mise en place initiale + détails : `deploy/o2switch/README-web-ssr.md`.

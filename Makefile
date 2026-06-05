@@ -160,7 +160,7 @@ mobile-builds: ## Liste les derniers builds EAS (preview + production)
 web-start: ## Démarre Vite dev server (http://localhost:5173)
 	$(PNPM) --filter web dev
 
-web-build: ## Build production + prerender (apps/web/build/client/)
+web-build: ## Build SSR (apps/web/build/{server,client}/)
 	$(PNPM) --filter web build
 
 web-preview: ## Preview du build production
