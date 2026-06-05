@@ -31,6 +31,11 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
       ],
       first_release_year: 2017,
       age_ratings: [{ age_rating: { label: "PEGI 12" } }],
+      external_links: [
+        { kind: "WIKIPEDIA", url: "https://wiki/hk" },
+        { kind: "IGDB", url: "https://igdb/hk" },
+        { kind: "TWITTER", url: "https://x/hk" },
+      ],
     };
     const schema = buildVideoGameSchema(game as never, "https://example.com/games/hk");
     expect(schema["@type"]).toBe("VideoGame");
@@ -40,6 +45,8 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(schema.datePublished).toBe("2017-02-24");
     expect(schema.contentRating).toBe("PEGI 12");
     expect(schema.gamePlatform).toHaveLength(2);
+    // sameAs : sources d'autorité (Wikipedia, IGDB) ; TWITTER filtré.
+    expect(schema.sameAs).toEqual(["https://wiki/hk", "https://igdb/hk"]);
   });
 
   it("buildVideoGameSchema avec données minimales (branches fallback)", () => {

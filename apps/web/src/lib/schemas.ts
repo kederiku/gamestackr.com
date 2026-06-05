@@ -37,6 +37,14 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
     .filter(Boolean)
     .join(", ");
 
+  // sameAs : références d'autorité d'entité (Wikipedia, MobyGames, IGDB,
+  // GiantBomb, site officiel). C'est l'un des signaux les plus forts pour la
+  // reconnaissance/citation de l'entité par les moteurs et les LLM (knowledge
+  // graph). Réutilise les external_links déjà saisis (aucune migration).
+  const sameAs = (game.external_links ?? [])
+    .filter((l) => ["WIKIPEDIA", "MOBYGAMES", "IGDB", "GIANTBOMB", "OFFICIAL"].includes(l.kind))
+    .map((l) => l.url);
+
   return {
     "@context": "https://schema.org",
     "@type": "VideoGame",
@@ -54,6 +62,7 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
           gamePlatform: Array.from(new Set(game.releases.map((r) => r.platform.name))),
         }
       : {}),
+    ...(sameAs.length > 0 && { sameAs }),
   };
 }
 
