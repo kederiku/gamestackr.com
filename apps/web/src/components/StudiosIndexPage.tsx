@@ -1,16 +1,13 @@
 import type { components } from "@gamestackr/api-types";
-import { SITE_URL } from "@gamestackr/constants";
 import { Building2, PackageX, SearchX, Trophy } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
 import { StudiosIndexLetterSection } from "@/components/studio/StudiosIndexLetterSection";
 import { StudiosIndexTopCard } from "@/components/studio/StudiosIndexTopCard";
 import { TaxonomyLetterNav } from "@/components/TaxonomyLetterNav";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useStudiosFilter } from "@/lib/useStudiosFilter";
 
 type Company = components["schemas"]["Company"];
@@ -51,14 +48,6 @@ const DESCRIPTION =
  *   - Sous-composants : `StudiosIndexTopCard`, `StudiosIndexLetterSection`
  */
 export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPageProps) {
-  const canonicalUrl = `${SITE_URL}/studios`;
-
-  useDocumentMeta({
-    title: "Studios",
-    description: DESCRIPTION,
-    canonicalUrl,
-  });
-
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Studios" }];
 
   const {
@@ -102,35 +91,6 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
     );
   }
 
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: "Studios",
-    description: DESCRIPTION,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: sorted.length,
-      itemListElement: sorted.slice(0, 100).map((it, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/studios/${it.slug}`,
-        name: it.name,
-      })),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   // Stats hero : nombre de studios + total de jeux (somme games_count) +
   // nombre de pays uniques. Affichage gracieux (skip si stat = 0).
   const totalGames = sorted.reduce((a, s) => a + (s.games_count ?? 0), 0);
@@ -140,8 +100,6 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
 
   return (
     <div className="pb-16">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
       <Breadcrumbs items={breadcrumbs} />
 
       {/* Hero éditorial — refonte design : eyebrow "Création" + titre

@@ -12,15 +12,32 @@ import { API_URL } from "@/api/client";
 const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
 const ssrCache = new Map<string, { data: unknown; expiry: number }>();
 
+// Purge périodique des entrées expirées. Le TTL n'évince qu'à la LECTURE d'une
+// clé : une URL fetchée une fois puis jamais re-sollicitée resterait en mémoire
+// indéfiniment. Sur un serveur SSR long-vécu (crawl complet du catalogue → des
+// milliers de clés), on balaie donc les entrées périmées toutes les ~5 min. En
+// SSR uniquement ; `unref()` pour que ce timer ne maintienne pas le process en vie.
+if (import.meta.env.SSR && typeof setInterval !== "undefined") {
+  const purge = setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of ssrCache) {
+      if (entry.expiry <= now) ssrCache.delete(key);
+    }
+  }, SSR_CACHE_TTL_MS);
+  (purge as { unref?: () => void }).unref?.();
+}
+
 /**
  * Fetch des `loader` — JSON via `API_URL`. En SSR : cache mémoire (TTL) + token
  * first-party (l'API exempte le serveur SSR du throttle anon 60/min ; lu via
  * `process.env` SOUS le garde `import.meta.env.SSR` → éliminé du bundle client,
  * le secret n'y est jamais) + retry léger sur 429. Endpoints publics du catalogue
  * → pas besoin des cookies/refresh d'`apiFetch`. Signature compatible avec le
- * `Fetcher` de `fetchAllPages`.
+ * `Fetcher` de `fetchAllPages`. Exporté pour les loaders « sur-mesure » dont la
+ * queryKey ne suit pas le pattern slug de `prefetchDetail` (ex. détail par id
+ * numérique côté playlists).
  */
-async function ssrFetch<T>(path: string): Promise<T> {
+export async function ssrFetch<T>(path: string): Promise<T> {
   const onServer = import.meta.env.SSR;
   if (onServer) {
     const hit = ssrCache.get(path);
