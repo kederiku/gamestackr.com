@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildBreadcrumbList,
   buildOrganizationSchema,
+  buildOrganizationSiteSchema,
   buildPersonSchema,
   buildVideoGameSchema,
   buildVideoObjectSchema,
@@ -143,10 +144,22 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     expect(s2.publisher.image).toBeUndefined();
   });
 
-  it("buildWebSiteSchema", () => {
+  it("buildWebSiteSchema — WebSite sans SearchAction déprécié", () => {
     const schema = buildWebSiteSchema();
     expect(schema["@type"]).toBe("WebSite");
-    expect(schema.potentialAction).toBeTruthy();
+    expect(schema.name).toBe("Gamestackr");
+    expect(schema.inLanguage).toBe("fr-FR");
+    // SearchAction (Sitelinks Search Box) déprécié par Google le 21/11/2024 :
+    // ne doit plus être émis.
+    expect((schema as Record<string, unknown>).potentialAction).toBeUndefined();
+  });
+
+  it("buildOrganizationSiteSchema — entité éditrice du site", () => {
+    const schema = buildOrganizationSiteSchema();
+    expect(schema["@type"]).toBe("Organization");
+    expect(schema.name).toBe("Gamestackr");
+    expect(schema.url).toContain("gamestackr.com");
+    expect(schema.logo).toContain("favicon.svg");
   });
 
   it("buildBreadcrumbList avec multiple items", () => {

@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0a0a0a" />
 
+    <!-- Resource hints : ouvre tôt la connexion à l'API (prod, cross-origin
+         credentialé) et résout le DNS du CDN de vignettes YouTube avant les
+         premières requêtes. Sans effet en dev (API proxyée same-origin). -->
+    <link rel="preconnect" href="https://api.gamestackr.com" crossorigin />
+    <link rel="dns-prefetch" href="https://i.ytimg.com" />
+
     <!-- Description fallback : surchargée par route via useDocumentMeta. -->
     <title>Gamestackr</title>
     <meta
@@ -19,13 +25,29 @@
     <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
 
     <!-- Open Graph defaults. Routes spécifiques surchargent via
-         useDocumentMeta (og:title, og:description, og:image, og:url). -->
+         useDocumentMeta (og:title, og:description, og:image, og:url).
+         og:image par défaut = asset de marque 1200×630 servi à la racine :
+         garantit un aperçu social visible même sans exécution du JS (les
+         scrapers Discord/Slack/Facebook/X ne rendent pas le JS). URL absolue
+         obligatoire pour les scrapers. -->
     <meta property="og:site_name" content="Gamestackr" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="fr_FR" />
+    <meta property="og:image" content="https://gamestackr.com/og-default.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Gamestackr — catalogue de jeux et walkthroughs vidéo"
+    />
 
     <!-- Twitter Card defaults. -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://gamestackr.com/og-default.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Gamestackr — catalogue de jeux et walkthroughs vidéo"
+    />
 
     <!-- Fonts Geist (sans/mono) auto-hébergées via @fontsource-variable,
          importées dans src/main.tsx (servies en same-origin par Vite). Plus

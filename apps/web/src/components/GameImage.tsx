@@ -37,6 +37,17 @@ const ASPECT_CLASSES: Record<AspectRatio, string> = {
   square: "aspect-square",
 };
 
+/** Dimensions intrinsèques par ratio, posées en attributs `width`/`height` sur
+ *  le `<img>`. La taille rendue reste pilotée par le CSS (`size-full` dans un
+ *  wrapper `aspect-*`) : ces attributs ne servent qu'à donner au navigateur le
+ *  ratio avant le chargement → renfort anti-CLS (en plus de l'aspect-ratio du
+ *  wrapper). Valeurs cohérentes avec ASPECT_CLASSES (2:3 / 16:9 / 1:1). */
+const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> = {
+  portrait: { width: 400, height: 600 },
+  landscape: { width: 640, height: 360 },
+  square: { width: 400, height: 400 },
+};
+
 /**
  * Image de jeu responsive — `<picture>` AVIF/WebP + srcset + blurhash.
  *
@@ -92,6 +103,7 @@ export function GameImage({
   const avifSrcset = buildVariantSrcset(asset, "avif");
   const webpSrcset = buildVariantSrcset(asset, "webp");
   const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
+  const dimensions = ASPECT_DIMENSIONS[aspectRatio];
 
   return (
     <div
@@ -116,6 +128,8 @@ export function GameImage({
         <img
           src={asset.image}
           alt={asset.alt_text || name}
+          width={dimensions.width}
+          height={dimensions.height}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"

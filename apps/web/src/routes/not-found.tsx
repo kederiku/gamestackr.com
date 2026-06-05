@@ -2,6 +2,7 @@ import { Compass } from "lucide-react";
 import { useNavigate } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
+import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 /**
  * Page 404 `*` — catch-all des routes inconnues (typos URL).
@@ -26,6 +27,14 @@ import { GradientButton } from "@/components/GradientButton";
  */
 export default function NotFoundRoute() {
   const navigate = useNavigate();
+
+  // Titre/description explicites pour cette route catch-all. Le vrai statut
+  // HTTP 404 reste hors de portée d'un SPA statique (o2switch sert index.html
+  // en 200 pour toute route inconnue) — au moins le titre signale l'erreur.
+  useDocumentMeta({
+    title: "Page introuvable",
+    description: "Cette page n'existe pas ou a été déplacée.",
+  });
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">

@@ -120,27 +120,36 @@ export function buildVideoObjectSchema(video: Video, playlist: Playlist, canonic
   };
 }
 
-/** schema.org/WebSite + SearchAction pour la page d'accueil. Permet à Google
- * d'afficher une SearchBox directement dans les SERP pour les requêtes du
- * type "gamestackr <terme>". L'URL `{search_term_string}` est interprétée
- * comme un placeholder côté Google. */
+/** schema.org/WebSite — nœud d'entité du site (nom, URL, langue, description)
+ * pour la compréhension par les moteurs et les LLM.
+ *
+ * NB : le bloc `potentialAction`/`SearchAction` (Sitelinks Search Box) a été
+ * RETIRÉ. Google a déprécié la Sitelinks Search Box le 21/11/2024 : l'élément
+ * ne s'affiche plus dans les SERP, le Rich Results Test ne le met plus en
+ * avant et le rapport Search Console a été supprimé. Le markup ne produisait
+ * plus rien (dead weight) et son ancien JSDoc était trompeur. */
 export function buildWebSiteSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Gamestackr",
     url: SITE_URL,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        // Le browse écoute `?search=` (pas `?q=`) — c'est le param que
-        // `useBrowseFilters` hydrate au mount. Aligner ici pour que Google
-        // route les recherches SERP vers la bonne URL.
-        urlTemplate: `${SITE_URL}/browse?search={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    description: "Catalogue de jeux vidéo relié aux Let's Play / walkthroughs de creators YouTube.",
+    inLanguage: "fr-FR",
+  };
+}
+
+/** schema.org/Organization — l'entité éditrice Gamestackr (nom, URL, logo).
+ * Renforce la reconnaissance d'entité dans le knowledge graph (Google + LLM)
+ * et sert de `publisher` implicite du site. Émis sur la home à côté de
+ * `buildWebSiteSchema`. */
+export function buildOrganizationSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Gamestackr",
+    url: SITE_URL,
+    logo: `${SITE_URL}/favicon.svg`,
   };
 }
 

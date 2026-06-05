@@ -9,7 +9,7 @@ import { HomeHero } from "@/components/home/HomeHero";
 import { SkeletonCard } from "@/components/Skeleton";
 import { StructuredData } from "@/components/StructuredData";
 import { useHomeStore } from "@/home/store";
-import { buildWebSiteSchema } from "@/lib/schemas";
+import { buildOrganizationSiteSchema, buildWebSiteSchema } from "@/lib/schemas";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
@@ -21,7 +21,7 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
  *   chargées progressivement au scroll infini. Pas de greeting personnalisé
  *   (l'app reste consultable sans login).
  * STRUCTURE :
- *   - StructuredData (WebSite + SearchAction → searchbox SERP Google)
+ *   - StructuredData (WebSite + Organization → entités knowledge graph)
  *   - HomeHero (cover featured rotatif)
  *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
  *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
@@ -76,9 +76,10 @@ export default function HomeRoute() {
 
   return (
     <div className="pb-8">
-      {/* WebSite + SearchAction JSON-LD : permet à Google d'afficher une
-       *  searchbox dans les SERP pour les requêtes "gamestackr <terme>". */}
+      {/* WebSite + Organization JSON-LD : nœuds d'entité du site pour la
+       *  reconnaissance par les moteurs et les LLM (knowledge graph). */}
       <StructuredData data={buildWebSiteSchema()} />
+      <StructuredData data={buildOrganizationSiteSchema()} />
       {/* Hero featured fullscreen : full-bleed (sort de tout container)
        *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
        *  Pas de padding wrapper ici — le hero internalise son propre

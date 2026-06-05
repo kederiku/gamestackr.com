@@ -1,4 +1,5 @@
 import { hasSlug } from "@gamestackr/api-client";
+import { canonicalUrl } from "@gamestackr/constants";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useGamesInfinite } from "@/api/queries";
@@ -50,6 +51,11 @@ export default function BrowseRoute() {
   useDocumentMeta({
     title: "Catalogue",
     description: "Parcourez tout le catalogue : recherche, genres, franchises.",
+    // Canonique figée sur /browse sans query : toutes les variantes filtrées
+    // (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
+    // duplicate content. Le crawl des combinaisons est en plus bloqué via
+    // robots.txt (Disallow: /browse?).
+    canonicalUrl: canonicalUrl("/browse"),
   });
 
   const filters = useBrowseFilters();
