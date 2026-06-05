@@ -60,4 +60,4 @@ make deploy-web                       # full build + rsync
 make deploy-web ARGS=--skip-build     # rsync seul (itération rapide)
 ```
 
-Le script (`deploy/o2switch/deploy-web.sh`) build en SSR (`VITE_API_URL` figée dans le bundle), crée un bundle Node autonome (`pnpm deploy` + `build/` + `server.mjs`), rsync vers l'**Application root** de l'app Node cPanel, puis restart Passenger (`touch tmp/restart.txt`). Mise en place initiale + détails : `deploy/o2switch/README-web-ssr.md`.
+Le script (`deploy/o2switch/deploy-web.sh`) build en SSR (`VITE_API_URL` figée dans le bundle), crée un bundle Node autonome (`build/` + `server.mjs` + `package.json` épuré aux versions pinnées + un **`node_modules` embarqué** via `npm install --omit=dev`), rsync vers l'**Application root** de l'app Node cPanel, puis restart Passenger (`touch tmp/restart.txt`). On embarque `node_modules` (deps web 100% pur JS → portable) pour **ne pas dépendre du « Run NPM Install » cPanel** (non fiable). Mise en place initiale + détails : `deploy/o2switch/README-web-ssr.md`.

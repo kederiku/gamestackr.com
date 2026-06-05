@@ -52,21 +52,30 @@ Le script `deploy/o2switch/deploy-web.sh` :
    `build/server/` + `build/client/`. Les packages workspace `@gamestackr/*`
    sont **bundlés** dans `build/server` (`ssr.noExternal` de `vite.config.ts`).
 2. Bundle de prod = `build/` + `server.mjs` + un `package.json` **épuré** (deps
-   npm seulement, sans `@gamestackr/*` ni devDeps). **PAS de `node_modules`**.
-3. `rsync` → `Application root` de l'app Node (exclut `node_modules/`,
-   `.htaccess`, `tmp/` — gérés par cPanel).
+   npm seulement, versions **pinnées** = celles du build) + un **`node_modules`
+   autonome** (`npm install --omit=dev`, arbre à plat donc rsyncable).
+3. `rsync` → `Application root` de l'app Node (synchronise `node_modules` ;
+   exclut seulement `.htaccess`, `tmp/`, `.well-known/`, `.env` — gérés par
+   cPanel). Si un `node_modules` distant est un symlink nodevenv, il est retiré
+   avant le rsync (sans toucher sa cible).
 4. Restart Passenger : `touch <app root>/tmp/restart.txt`.
 
-### ⚠️ Au 1er déploiement (et quand `package.json` change)
+### Pourquoi on embarque `node_modules` (et pas « Run NPM Install »)
 
-`node_modules` est géré par cPanel dans son **nodevenv** (pas rsync, sinon on
-casse le symlink → erreur Passenger « No such application »). Après le rsync :
-- cPanel → l'app Node → **« Exécuter NPM Install »** (installe les deps dans le
-  nodevenv depuis le `package.json` déployé),
-- puis **Redémarrer**.
+Le « Exécuter NPM Install » de cPanel s'est révélé **non fiable** (échecs
+récurrents → l'app Passenger démarrait sans deps → `ERR_MODULE_NOT_FOUND:
+@react-router/express`). On **embarque donc le `node_modules`** dans le bundle :
+c'est **sûr** car toutes les deps de prod web sont du **pur JS** (aucun binaire
+natif) → un `node_modules` installé sur la machine de build tourne tel quel sur
+le Linux o2switch. Le `package.json` pinne les versions exactes du build.
 
-Les déploiements suivants (deps inchangées) = juste `make deploy-web` (le
-`node_modules` du nodevenv est déjà là).
+**Conséquence : il n'y a PLUS de « Run NPM Install » à faire.** Chaque
+`make deploy-web` rsync le `node_modules` à jour, puis restart Passenger. C'est
+tout — même au 1er déploiement.
+
+> ⚠️ Si on ajoute un jour une dépendance web avec un **binaire natif** (rare),
+> ce schéma ne suffira plus (le binaire macOS ne tournera pas sur Linux) : il
+> faudrait alors installer côté serveur. Vérifier avant d'ajouter une telle dep.
 
 ## 3. Vérification post-deploy
 
