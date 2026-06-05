@@ -1,11 +1,10 @@
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
-import { apiFetch } from "@/api/client";
 import { useGame, useGamesByFranchise } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
@@ -21,7 +20,7 @@ import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
 import { buildGameFAQ } from "@/lib/gameFaq";
-import { makeLoaderClient } from "@/lib/routeData";
+import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@/lib/schemas";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
@@ -30,25 +29,17 @@ import type { Route } from "./+types/games.$slug";
 type GameDetail = components["schemas"]["GameDetail"];
 
 /**
- * Loader — prefetch la fiche jeu AU BUILD (prerender) puis déshydrate le cache
- * React Query. Le composant l'hydrate via <HydrationBoundary> → `useGame(slug)`
- * lit le cache synchronement et le corps est rendu en HTML statique (lisible
- * des crawlers IA non-JS). Un slug inconnu (nav client) renvoie game:null → le
- * composant affiche son EmptyState produit-spécifique.
+ * Loader — prefetch la fiche jeu PAR REQUÊTE (SSR) puis déshydrate le cache
+ * React Query. Passe par `prefetchDetail`/`ssrFetch` comme tous les autres
+ * loaders : côté serveur, la requête joint `X-Render-Token` (exemption du
+ * throttle anon 60/min) et bénéficie du cache mémoire SSR (TTL 5 min) — crucial
+ * sur la page jeu, la plus crawlée. Le composant hydrate via <HydrationBoundary>
+ * → `useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
+ * (lisible des crawlers IA non-JS). Slug inconnu → game:null → EmptyState.
  */
 export async function loader({ params }: Route.LoaderArgs) {
-  const { slug } = params;
-  const qc = makeLoaderClient();
-  let game: GameDetail | null = null;
-  try {
-    game = await qc.fetchQuery({
-      queryKey: ["games", "detail", slug],
-      queryFn: () => apiFetch<GameDetail>(`/v1/games/${encodeURIComponent(slug)}/`),
-    });
-  } catch {
-    game = null;
-  }
-  return { game, dehydratedState: dehydrate(qc) };
+  const { data, dehydratedState } = await prefetchDetail<GameDetail>("games", "games", params.slug);
+  return { game: data, dehydratedState };
 }
 
 /** Head au build : title/description/canonical/OG + JSON-LD VideoGame + fil. */
