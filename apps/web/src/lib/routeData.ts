@@ -1,3 +1,4 @@
+import type { Game } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/api/client";
@@ -41,6 +42,42 @@ export async function prefetchDetail<T>(queryKeyRoot: string, urlBase: string, s
     data = null;
   }
   return { data, dehydratedState: dehydrate(qc) };
+}
+
+/**
+ * Loader d'un hub taxonomy : cascade détail → jeux. Prefetch
+ * `/v1/{entity}/{slug}/` (queryKey `[entity,"detail",slug]`) puis, si l'entité
+ * a un id, `/v1/games/?{gamesParam}={id}&ordering=-created_at` (queryKey
+ * `["games", gamesKeyRoot, id]`) — alignés sur useGenre/useGamesByGenre, etc.
+ * Renvoie `{ taxonomy, games, dehydratedState }` (games pour l'ItemList du `meta`).
+ */
+export async function prefetchTaxonomyHub<T extends { id?: number }>(
+  entity: string,
+  gamesKeyRoot: string,
+  gamesParam: string,
+  slug: string,
+) {
+  const qc = makeLoaderClient();
+  let taxonomy: T | null = null;
+  let games: Game[] = [];
+  try {
+    taxonomy = await qc.fetchQuery({
+      queryKey: [entity, "detail", slug],
+      queryFn: () => apiFetch<T>(`/v1/${entity}/${encodeURIComponent(slug)}/`),
+    });
+    const id = taxonomy?.id;
+    if (id != null) {
+      const paginated = await qc.fetchQuery({
+        queryKey: ["games", gamesKeyRoot, id],
+        queryFn: () =>
+          apiFetch<{ results: Game[] }>(`/v1/games/?${gamesParam}=${id}&ordering=-created_at`),
+      });
+      games = paginated.results ?? [];
+    }
+  } catch {
+    taxonomy = null;
+  }
+  return { taxonomy, games, dehydratedState: dehydrate(qc) };
 }
 
 /** Ré-exporté pour les loaders (état à passer à `<HydrationBoundary state=…>`). */

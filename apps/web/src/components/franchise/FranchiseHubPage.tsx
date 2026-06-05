@@ -7,8 +7,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StructuredData } from "@/components/StructuredData";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
@@ -45,37 +43,19 @@ interface FranchiseHubPageProps {
  *   `Breadcrumbs`, `EmptyState`, `GameCardGrid`, `StructuredData`.
  */
 export function FranchiseHubPage({
-  slug,
   franchise,
   games,
   isLoading,
   isError,
   gamesError = false,
 }: FranchiseHubPageProps) {
-  const canonicalPath = `/franchises/${slug}`;
-  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
-
   const name = franchise?.name;
   const description = franchise?.description;
   const gamesCount = franchise?.games_count ?? 0;
   const firstYear = franchise?.first_release_year ?? null;
   const lastYear = franchise?.last_release_year ?? null;
-
-  // Description SEO : description du modèle, ou fallback construit pour
-  // éviter les "Description vide" dans les SERP.
-  const seoDescription =
-    description && description.trim().length > 0
-      ? description
-      : gamesCount > 0
-        ? `Tous les jeux de la franchise ${name} sur GameStackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
-        : `Découvrez la franchise ${name} sur GameStackr.`;
-
-  useDocumentMeta({
-    title: name ? `${name} — Franchise` : undefined,
-    description: name ? seoDescription : undefined,
-    canonicalUrl,
-    ogType: "website",
-  });
+  // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) émis AU BUILD via
+  // le `meta` export de la route franchises.$slug (cf. `taxonomyHubMeta`).
 
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;
@@ -108,43 +88,13 @@ export function FranchiseHubPage({
   // Jeux exploitables (slug présent) — filtre défensif pour ne jamais throw au
   // rendu du JSON-LD / de la grille si un slug manque (invariant backend).
   const gamesWithSlug = games.filter(hasSlug);
-
-  const collectionSchema = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name,
-    description: seoDescription,
-    url: canonicalUrl,
-    mainEntity: {
-      "@type": "ItemList",
-      numberOfItems: gamesWithSlug.length,
-      itemListElement: gamesWithSlug.slice(0, 20).map((g, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        url: `${SITE_URL}/games/${g.slug}`,
-        name: g.name,
-      })),
-    },
-  };
-
-  const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbs.map((b, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: b.name,
-      item: b.path ? `${SITE_URL}${b.path}` : canonicalUrl,
-    })),
-  };
-
   const initial = name.charAt(0).toUpperCase();
   const yearRangeLabel = formatYearRange(firstYear, lastYear);
 
   return (
     <div className="pb-12">
-      <StructuredData data={collectionSchema} />
-      <StructuredData data={breadcrumbSchema} />
+      {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
+          `meta` export de la route franchises.$slug. */}
       <Breadcrumbs items={breadcrumbs} />
 
       {/* Hero éditorial 2-col : badge gradient brand à gauche (signature

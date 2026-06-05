@@ -11,7 +11,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import GenreHubRoute from "@/routes/genres.$slug";
+import GenreHubRoute, { meta as genreMeta } from "@/routes/genres.$slug";
 import { server } from "../msw/server";
 import { mockApiError, renderRoute } from "../utils";
 
@@ -127,22 +127,19 @@ describe("Genre hub page", () => {
     });
   });
 
-  it("met à jour document.title et meta description", async () => {
-    server.use(
-      http.get("*/v1/genres/rpg/", () => HttpResponse.json(fakeRpgGenre)),
-      http.get("*/v1/games/", () => HttpResponse.json(fakeGamesByGenre)),
-    );
-
-    renderRoute([{ path: "/genres/:slug", Component: GenreHubRoute }], {
-      initialEntries: ["/genres/rpg"],
-    });
-
-    await waitFor(() => {
-      expect(document.title).toContain("RPG");
-      expect(document.title).toContain("Gamestackr");
-    });
-
-    const metaDesc = document.querySelector('meta[name="description"]');
-    expect(metaDesc?.getAttribute("content")).toContain("Role-playing");
+  it("expose le head via le `meta` export (title + description)", () => {
+    // Le head est désormais émis AU BUILD via le `meta` export (rendu par
+    // <Meta/>), plus par un effet client → on teste la fonction directement.
+    const descriptors = genreMeta({
+      data: { taxonomy: fakeRpgGenre, games: fakeGamesByGenre.results, dehydratedState: undefined },
+      params: { slug: "rpg" },
+    } as never);
+    const title = descriptors.find((d) => "title" in d) as { title?: string } | undefined;
+    expect(title?.title).toContain("RPG");
+    expect(title?.title).toContain("Gamestackr");
+    const desc = descriptors.find((d) => (d as { name?: string }).name === "description") as
+      | { content?: string }
+      | undefined;
+    expect(desc?.content).toContain("Role-playing");
   });
 });

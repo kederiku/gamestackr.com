@@ -1,29 +1,36 @@
+import type { components } from "@gamestackr/api-types";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useFranchise, useGamesByFranchise } from "@/api/queries";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
+import { prefetchTaxonomyHub } from "@/lib/routeData";
+import { taxonomyHubMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/franchises.$slug";
+
+type FranchiseDetail = components["schemas"]["FranchiseDetail"];
+
+/** Loader — détail franchise + ses jeux (cascade), déshydratés pour le build. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchTaxonomyHub<FranchiseDetail>("franchises", "by-franchise", "franchise", params.slug);
+
+/** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
+export function meta({ data, params }: Route.MetaArgs) {
+  const f = data?.taxonomy;
+  return taxonomyHubMeta({
+    taxonomyKind: "franchises",
+    slug: params.slug,
+    name: f?.name,
+    description: f?.description,
+    gamesCount: f?.games_count,
+    games: data?.games ?? [],
+  });
+}
 
 /**
- * Page hub d'une franchise `/franchises/:slug` — fiche franchise + jeux associés.
- *
- * WHY : page indexable par slug pour le maillage SEO interne (ex:
- *   `/franchises/the-witcher`, `/franchises/final-fantasy`,
- *   `/franchises/dark-souls`). Linké aussi depuis :
- *   - Le breadcrumb des pages jeu (`games.$slug` insère la franchise
- *     entre `/browse` et le jeu pour le maillage SEO)
- *   - Le CTA "Découvrir la franchise" du hero des pages jeu
- *   - L'index `/franchises`
- *   Cette triangulation interne renforce le SEO local + facilite la
- *   navigation utilisateur.
- * STRUCTURE :
- *   - Cascade `useFranchise(slug)` → `useGamesByFranchise(franchise.id)`
- *   - Délégation à `FranchiseHubPage` (layout dédié, vs TaxonomyHubPage
- *     générique partagé avec genres/tags) — la franchise a une signature
- *     visuelle propre (badge gradient brand + frise temporelle) qui mérite
- *     un layout sur-mesure.
- * DEPS : `useFranchise`, `useGamesByFranchise` (TanStack), composant
- *   dédié `FranchiseHubPage`.
+ * Page hub d'une franchise `/franchises/:slug`. Prérendue au build via
+ * loader/meta ; layout dédié `FranchiseHubPage` (badge gradient + frise).
  */
-export default function FranchiseHubRoute() {
+function FranchiseHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: franchise, isLoading: isFranchiseLoading, isError } = useFranchise(slug);
   const {
@@ -41,5 +48,13 @@ export default function FranchiseHubRoute() {
       isError={isError}
       gamesError={isGamesError}
     />
+  );
+}
+
+export default function FranchiseHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <FranchiseHubContent />
+    </HydrationBoundary>
   );
 }

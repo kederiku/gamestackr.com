@@ -1,26 +1,40 @@
+import type { components } from "@gamestackr/api-types";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useGamesByGenre, useGenre } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { prefetchTaxonomyHub } from "@/lib/routeData";
+import { taxonomyHubMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/genres.$slug";
+
+type GenreDetail = components["schemas"]["GenreDetail"];
+
+/** Loader — détail genre + ses jeux (cascade), déshydratés pour le prerender. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchTaxonomyHub<GenreDetail>("genres", "by-genre", "genre", params.slug);
+
+/** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
+export function meta({ data, params }: Route.MetaArgs) {
+  const g = data?.taxonomy;
+  return taxonomyHubMeta({
+    taxonomyKind: "genres",
+    slug: params.slug,
+    name: g?.name,
+    description: g?.description,
+    gamesCount: g?.games_count,
+    games: data?.games ?? [],
+  });
+}
 
 /**
  * Page hub d'un genre `/genres/:slug` — fiche genre + jeux associés.
  *
- * WHY : page indexable par slug pour le maillage SEO interne (1 page par
- *   genre : `/genres/rpg`, `/genres/action`, `/genres/strategy`, etc.).
- *   Permet aux bots Google de trouver tous les jeux d'un genre depuis
- *   1 URL canonique. Wrapper data autour de `TaxonomyHubPage` (composant
- *   générique partagé par /genres, /franchises, /tags, /platforms,
- *   /age-ratings).
- * STRUCTURE :
- *   - `useParams<{ slug: string }>()` extrait le slug de l'URL
- *   - `useGenre(slug)` fetch le genre (nom + description + count)
- *   - `useGamesByGenre(genre?.id)` fetch les jeux (cascade, déclenche après
- *     que le genre soit résolu — id depuis le genre)
- *   - Délégation à `TaxonomyHubPage` avec `taxonomyKind="genres"`
- * DEPS : `useGenre`, `useGamesByGenre` (TanStack), composant générique
- *   `TaxonomyHubPage`, `useParams` react-router.
+ * WHY : page indexable par slug pour le maillage SEO interne (1 page par genre).
+ *   Prérendue au build (head + JSON-LD + grille) via loader/meta ci-dessus ;
+ *   wrapper data autour de `TaxonomyHubPage` (composant générique partagé).
+ * DEPS : `useGenre`, `useGamesByGenre` (lisent le cache hydraté), `TaxonomyHubPage`.
  */
-export default function GenreHubRoute() {
+function GenreHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: genre, isLoading: isGenreLoading, isError } = useGenre(slug);
   const {
@@ -41,5 +55,13 @@ export default function GenreHubRoute() {
       isError={isError}
       gamesError={isGamesError}
     />
+  );
+}
+
+export default function GenreHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <GenreHubContent />
+    </HydrationBoundary>
   );
 }

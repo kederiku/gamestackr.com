@@ -1,29 +1,37 @@
+import type { components } from "@gamestackr/api-types";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useGamesByPlatform, usePlatform } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { prefetchTaxonomyHub } from "@/lib/routeData";
+import { taxonomyHubMeta } from "@/lib/taxonomyHub";
+import type { Route } from "./+types/platforms.$slug";
+
+type PlatformDetail = components["schemas"]["PlatformDetail"];
+
+/** Loader — détail plateforme + ses jeux (cascade), déshydratés pour le build. */
+export const loader = ({ params }: Route.LoaderArgs) =>
+  prefetchTaxonomyHub<PlatformDetail>("platforms", "by-platform", "platform", params.slug);
+
+/** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
+export function meta({ data, params }: Route.MetaArgs) {
+  const p = data?.taxonomy;
+  return taxonomyHubMeta({
+    taxonomyKind: "platforms",
+    slug: params.slug,
+    name: p?.name,
+    // Pas de champ description sur Platform → fallback générique géré par le helper.
+    gamesCount: p?.games_count,
+    games: data?.games ?? [],
+  });
+}
 
 /**
- * Page hub d'une plateforme `/platforms/:slug` — fiche plateforme + jeux associés.
- *
- * WHY : page indexable par slug pour le maillage SEO (ex:
- *   `/platforms/playstation-5`, `/platforms/nintendo-switch`,
- *   `/platforms/pc`). Particularité par rapport aux autres hubs taxonomies :
- *   pas de champ `description` sur le modèle `Platform` backend (les
- *   plateformes n'ont pas de bio comme un studio ou une franchise — ce sont
- *   des objets factuels). On synthétise donc un `subtitle` factuel à partir
- *   des méta : constructeur (Sony, Microsoft, Nintendo…) · année de sortie
- *   · nombre de jeux. Permet à l'utilisateur de situer la plateforme dans
- *   son contexte sans description textuelle.
- * STRUCTURE :
- *   - Cascade `usePlatform(slug)` → `useGamesByPlatform(platform.id)`
- *   - Synthèse `subtitleParts[]` : manufacturer.name (si présent) + release_year
- *     + count jeux pluralisé
- *   - Délégation à `TaxonomyHubPage` avec subtitle synthétisé (override le
- *     comportement default qui aurait construit "N jeux" uniquement)
- * DEPS : `usePlatform`, `useGamesByPlatform` (TanStack), composant générique
- *   `TaxonomyHubPage`.
+ * Page hub d'une plateforme `/platforms/:slug`. Prérendue au build via
+ * loader/meta. Particularité : pas de `description` sur Platform → on synthétise
+ * un `subtitle` factuel (constructeur · année · nb de jeux) pour l'affichage.
  */
-export default function PlatformHubRoute() {
+function PlatformHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug);
   const {
@@ -46,8 +54,6 @@ export default function PlatformHubRoute() {
       slug={slug ?? ""}
       taxonomyKind="platforms"
       name={platform?.name}
-      // Pas de description sur Platform (pas de champ TextField). Subtitle
-      // se charge des metadata factuelles.
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}
       gamesCount={platform?.games_count}
       games={gamesData?.results ?? []}
@@ -55,5 +61,13 @@ export default function PlatformHubRoute() {
       isError={isError}
       gamesError={isGamesError}
     />
+  );
+}
+
+export default function PlatformHubRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <PlatformHubContent />
+    </HydrationBoundary>
   );
 }
