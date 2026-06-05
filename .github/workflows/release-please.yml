@@ -14,6 +14,55 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v4
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # release-please bumpe apps/api/pyproject.toml (version) mais PAS
+      # apps/api/uv.lock : le package local `gamestackr-core` y est une entrée
+      # `source = { virtual = "." }` qui recopie la version du pyproject → elle
+      # reste périmée → drift (uv lock --check / uv sync --frozen divergent).
+      # On régénère donc le lock sur la branche de la PR de release pour éviter
+      # le commit manuel « chore(api): sync uv.lock » à chaque release.
+      #
+      # `prs_created == 'true'` : une PR de release a été ouverte ou mise à jour
+      # par le step ci-dessus. Le step "Commit" est idempotent (no-op si le lock
+      # est déjà à jour) → sans danger même s'il tourne sur une PR sans bump api.
+      - name: Checkout release branch
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          ref: release-please--branches--main
+
+      - name: Setup uv
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        uses: astral-sh/setup-uv@v4
+
+      - name: Setup Python
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # `uv lock` (sans --upgrade) préserve les versions déjà épinglées et ne
+      # met à jour que ce qui doit l'être (ici : la version du package local).
+      # On évite `--offline` : le cache uv est froid sur un runner neuf, ce qui
+      # ferait échouer la résolution offline.
+      - name: Sync uv.lock to bumped version
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        working-directory: apps/api
+        run: uv lock
+
+      - name: Commit uv.lock if changed
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        run: |
+          if git diff --quiet apps/api/uv.lock; then
+            echo "uv.lock déjà à jour — rien à committer."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/api/uv.lock
+          git commit -m "chore(api): sync uv.lock to released version [skip ci]"
+          git push origin HEAD:release-please--branches--main
