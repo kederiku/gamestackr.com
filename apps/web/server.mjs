@@ -31,8 +31,11 @@ import express from "express";
 const root = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.url));
 
 // Build importé UNE fois au chargement, en tâche de fond (pas de top-level await).
-// `() => buildPromise` est ré-évalué à chaque requête par createRequestHandler,
-// mais la promise est déjà résolue (module ESM mis en cache par Node) → coût nul.
+// `() => buildPromise` est ré-évalué par createRequestHandler à chaque requête :
+// la promise est déjà résolue (module ESM caché par Node), mais RR re-dérive son
+// arbre de routes à chaque appel — coût faible (quelques µs sur ~30 routes), pas
+// strictement nul. Acceptable, et c'est le pattern attendu pour Passenger (cf.
+// l'en-tête : listen() doit rester synchrone, donc pas d'await ici).
 const buildPromise = import("./build/server/index.js");
 
 const app = express();

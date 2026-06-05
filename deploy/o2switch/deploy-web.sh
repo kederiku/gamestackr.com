@@ -329,36 +329,42 @@ CURRENT_STEP="smoke-test"
 step 4 "Smoke test HTTP"
 step_start
 
-# URL du site : on déduit le domaine de l'API URL en virant le
-# sous-domaine "api." (heuristique : ça matche notre cas, sinon override
-# via la var O2SWITCH_WEB_SMOKE_URL dans .env.deploy).
-SMOKE_URL="${O2SWITCH_WEB_SMOKE_URL:-}"
-if [[ -z "$SMOKE_URL" ]]; then
-    SMOKE_URL=$(echo "$O2SWITCH_WEB_API_URL" | sed 's|//api\.|//|')
-    SMOKE_URL="$SMOKE_URL/"
-fi
-sub "URL testée : $SMOKE_URL"
+# En --dry-run, rien n'a été déployé : on NE frappe PAS la prod (sinon le
+# résultat reflète le déploiement PRÉCÉDENT → signal trompeur).
+if [[ $DRY_RUN -eq 1 ]]; then
+    sub "[dry-run] skip smoke test (aucune requête vers la prod)"
+else
+    # URL du site : on déduit le domaine de l'API URL en virant le
+    # sous-domaine "api." (heuristique : ça matche notre cas, sinon override
+    # via la var O2SWITCH_WEB_SMOKE_URL dans .env.deploy).
+    SMOKE_URL="${O2SWITCH_WEB_SMOKE_URL:-}"
+    if [[ -z "$SMOKE_URL" ]]; then
+        SMOKE_URL=$(echo "$O2SWITCH_WEB_API_URL" | sed 's|//api\.|//|')
+        SMOKE_URL="$SMOKE_URL/"
+    fi
+    sub "URL testée : $SMOKE_URL"
 
-CURL_OUT=$(curl -fsS -L -m 15 \
-    -o /dev/null \
-    -w 'http_code=%{http_code}\nlatency_ms=%{time_total}\nsize_bytes=%{size_download}\ncontent_type=%{content_type}\nfinal_url=%{url_effective}\n' \
-    "$SMOKE_URL" 2>&1) || CURL_OUT="http_code=fail
+    CURL_OUT=$(curl -fsS -L -m 15 \
+        -o /dev/null \
+        -w 'http_code=%{http_code}\nlatency_ms=%{time_total}\nsize_bytes=%{size_download}\ncontent_type=%{content_type}\nfinal_url=%{url_effective}\n' \
+        "$SMOKE_URL" 2>&1) || CURL_OUT="http_code=fail
 latency_ms=0
 size_bytes=0
 content_type=
 final_url=$SMOKE_URL"
 
-printf '%s\n' "$CURL_OUT" | indent_output
+    printf '%s\n' "$CURL_OUT" | indent_output
 
-HTTP_CODE=$(printf '%s' "$CURL_OUT" | grep -E '^http_code=' | head -1 | cut -d= -f2)
+    HTTP_CODE=$(printf '%s' "$CURL_OUT" | grep -E '^http_code=' | head -1 | cut -d= -f2)
 
-case "$HTTP_CODE" in
-    200|301|302) ok "Smoke test : HTTP $HTTP_CODE" ;;
-    *)
-        warn "Smoke test : HTTP ${HTTP_CODE:-?} (attendu 200/301/302)"
-        warn "Vérifier : DNS gamestackr.com, document root cPanel, AutoSSL"
-        ;;
-esac
+    case "$HTTP_CODE" in
+        200|301|302) ok "Smoke test : HTTP $HTTP_CODE" ;;
+        *)
+            warn "Smoke test : HTTP ${HTTP_CODE:-?} (attendu 200/301/302)"
+            warn "Vérifier : DNS gamestackr.com, document root cPanel, AutoSSL"
+            ;;
+    esac
+fi
 
 step_end
 
