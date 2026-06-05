@@ -40,6 +40,20 @@ export const KIND_INDEX_DESCRIPTIONS: Record<TaxonomyKind, string> = {
 };
 
 /**
+ * Préposition par kind pour les descriptions de hub : « Tous les jeux <prep>
+ * <name> ». Évite les formulations bancales ("Tous les jeux genre Action-RPG")
+ * en injectant la préposition idiomatique française attendue.
+ */
+const KIND_HUB_PREPOSITION: Record<TaxonomyKind, string> = {
+  genres: "du genre",
+  franchises: "de la franchise",
+  tags: "de type",
+  studios: "du studio",
+  platforms: "sur",
+  "age-ratings": "classés",
+};
+
+/**
  * Description SEO d'un hub taxonomy : la description du modèle si présente,
  * sinon une copie générique à partir du nom + count (évite les duplicates
  * "description vide" dans les SERP).
@@ -51,10 +65,10 @@ export function taxonomyHubDescription(
   gamesCount: number | undefined,
 ): string {
   if (description && description.trim().length > 0) return description;
-  const kindLabel = KIND_LABELS[kind].toLowerCase();
+  const prep = KIND_HUB_PREPOSITION[kind];
   return gamesCount && gamesCount > 0
-    ? `Tous les jeux ${kindLabel} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
-    : `Découvrez les jeux ${kindLabel} ${name} sur Gamestackr.`;
+    ? `Tous les jeux ${prep} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
+    : `Découvrez les jeux ${prep} ${name} sur Gamestackr.`;
 }
 
 /**

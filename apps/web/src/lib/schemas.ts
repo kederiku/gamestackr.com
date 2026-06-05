@@ -37,12 +37,15 @@ export function buildVideoGameSchema(game: GameDetail, canonicalUrl: string) {
     .filter(Boolean)
     .join(", ");
 
-  // sameAs : références d'autorité d'entité (Wikipedia, MobyGames, IGDB,
-  // GiantBomb, site officiel). C'est l'un des signaux les plus forts pour la
-  // reconnaissance/citation de l'entité par les moteurs et les LLM (knowledge
-  // graph). Réutilise les external_links déjà saisis (aucune migration).
+  // sameAs : références d'autorité d'entité (Wikipedia, IGDB, site officiel).
+  // C'est l'un des signaux les plus forts pour la reconnaissance/citation de
+  // l'entité par les moteurs et les LLM (knowledge graph). Réutilise les
+  // external_links déjà saisis (aucune migration). NB : on se limite aux `kind`
+  // réellement présents dans `GameExternalLinkKindEnum` — MOBYGAMES/GIANTBOMB
+  // n'existent que sur les Company (CompanyExternalLinkKindEnum), pas sur les
+  // jeux : les inclure ici serait du code mort.
   const sameAs = (game.external_links ?? [])
-    .filter((l) => ["WIKIPEDIA", "MOBYGAMES", "IGDB", "GIANTBOMB", "OFFICIAL"].includes(l.kind))
+    .filter((l) => ["WIKIPEDIA", "IGDB", "OFFICIAL"].includes(l.kind))
     .map((l) => l.url);
 
   return {

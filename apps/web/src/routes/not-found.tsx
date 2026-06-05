@@ -2,14 +2,27 @@ import { Compass } from "lucide-react";
 import { useNavigate } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { pageMeta } from "@/lib/routeMeta";
+
+/**
+ * Head SSR de la 404 : titre/description explicites rendus côté serveur (un
+ * `meta` export, pas `useDocumentMeta` client-only) → un crawler reçoit bien
+ * « Page introuvable » dans le HTML. Le vrai statut HTTP 404 reste hors portée
+ * (React Router/Passenger sert ces routes en 200), mais le head est cohérent.
+ */
+export function meta() {
+  return pageMeta({
+    title: "Page introuvable",
+    description: "Cette page n'existe pas ou a été déplacée.",
+  });
+}
 
 /**
  * Page 404 `*` — catch-all des routes inconnues (typos URL).
  *
- * WHY : fallback rendu via le pattern `path: "*"` dans le router (cf.
- *   `apps/web/src/router.tsx` — dernière entrée du children array). UX
- *   simple et pas culpabilisante : empty state + CTA retour à l'accueil.
+ * WHY : fallback rendu via le pattern `route("*", …)` dans `src/routes.ts`
+ *   (dernière entrée). UX simple et pas culpabilisante : empty state + CTA
+ *   retour à l'accueil.
  *   Pas de log côté client car le routing est purement client-side : un
  *   404 = typo URL utilisateur, pas une erreur backend à monitorer. Si
  *   le backend renvoyait un 404 pour une fiche jeu/studio/etc., c'est
@@ -27,14 +40,6 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
  */
 export default function NotFoundRoute() {
   const navigate = useNavigate();
-
-  // Titre/description explicites pour cette route catch-all. Le vrai statut
-  // HTTP 404 reste hors de portée d'un SPA statique (o2switch sert index.html
-  // en 200 pour toute route inconnue) — au moins le titre signale l'erreur.
-  useDocumentMeta({
-    title: "Page introuvable",
-    description: "Cette page n'existe pas ou a été déplacée.",
-  });
 
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">

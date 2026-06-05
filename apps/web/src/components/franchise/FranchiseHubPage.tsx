@@ -1,6 +1,5 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { SITE_URL } from "@gamestackr/constants";
 import { PackageX, ServerCrash } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
