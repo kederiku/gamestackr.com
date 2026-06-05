@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.7.1...web-v0.8.0) (2026-06-05)
+
+
+### Features
+
+* **web:** SEO & IA — migration SSR à la demande + answer-engine + déploiement o2switch ([#39](https://github.com/kederiku/gamestackr.com/issues/39)) ([f980f47](https://github.com/kederiku/gamestackr.com/commit/f980f479ed8f3eb4b34298e978de354e6fb20991))
+
 ## [0.7.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.7.0...web-v0.7.1) (2026-06-03)
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "gamestackr-core"
-version = "0.7.1"
+version = "0.8.0"
 description = "Backend Django + DRF pour gamestackr.com"
 requires-python = ">=3.11,<3.12"
 dependencies = [
