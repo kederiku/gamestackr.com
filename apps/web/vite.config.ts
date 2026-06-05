@@ -25,6 +25,20 @@ export default defineConfig({
   // (@tailwindcss/postcss) → évite le double traitement. `postcss.config.js`
   // reste utilisé par Vitest (config séparée, sans override css.postcss).
   css: { postcss: {} },
+  // Bundle SSR : on INLINE les packages workspace `@gamestackr/*` dans
+  // build/server (ils ne sont pas sur npm). Ainsi le `package.json` de prod ne
+  // contient que des deps installables par npm → o2switch/cPanel gère
+  // `node_modules` via son nodevenv (« Run NPM Install »), on ne ship plus de
+  // node_modules (qui casserait le symlink du nodevenv). Les autres deps (react,
+  // react-router, etc.) restent externes (npm) pour éviter les double-instances.
+  ssr: {
+    noExternal: [
+      "@gamestackr/api-client",
+      "@gamestackr/api-types",
+      "@gamestackr/constants",
+      "@gamestackr/utils",
+    ],
+  },
   server: {
     port: 5173,
     proxy: {

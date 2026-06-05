@@ -49,11 +49,24 @@ make deploy-web ARGS=--dry-run
 
 Le script `deploy/o2switch/deploy-web.sh` :
 1. `pnpm --filter web build` (avec `VITE_API_URL=$O2SWITCH_WEB_API_URL`) →
-   `build/server/` + `build/client/`.
-2. `pnpm --filter web deploy --prod` → bundle Node autonome (node_modules
-   dé-hoistés) ; on y ajoute `build/` + `server.mjs` + `package.json`.
-3. `rsync` du bundle → `Application root` de l'app Node.
+   `build/server/` + `build/client/`. Les packages workspace `@gamestackr/*`
+   sont **bundlés** dans `build/server` (`ssr.noExternal` de `vite.config.ts`).
+2. Bundle de prod = `build/` + `server.mjs` + un `package.json` **épuré** (deps
+   npm seulement, sans `@gamestackr/*` ni devDeps). **PAS de `node_modules`**.
+3. `rsync` → `Application root` de l'app Node (exclut `node_modules/`,
+   `.htaccess`, `tmp/` — gérés par cPanel).
 4. Restart Passenger : `touch <app root>/tmp/restart.txt`.
+
+### ⚠️ Au 1er déploiement (et quand `package.json` change)
+
+`node_modules` est géré par cPanel dans son **nodevenv** (pas rsync, sinon on
+casse le symlink → erreur Passenger « No such application »). Après le rsync :
+- cPanel → l'app Node → **« Exécuter NPM Install »** (installe les deps dans le
+  nodevenv depuis le `package.json` déployé),
+- puis **Redémarrer**.
+
+Les déploiements suivants (deps inchangées) = juste `make deploy-web` (le
+`node_modules` du nodevenv est déjà là).
 
 ## 3. Vérification post-deploy
 
@@ -70,6 +83,8 @@ le contenu dans le HTML. Google Rich Results Test sur une URL jeu pour confirmer
 
 ## Notes
 
+- **Startup file** : dans l'app Node cPanel, « Fichier de démarrage » doit être
+  **`server.mjs`** (cPanel met `app.js` par défaut → à corriger).
 - **`htaccess-web`** (ancien `.htaccess` SPA) est **obsolète** pour le web SSR :
   c'est cPanel/Passenger qui gère le routing de l'app Node. Conservé dans le repo
   pour référence/historique uniquement.

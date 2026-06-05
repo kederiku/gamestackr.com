@@ -194,22 +194,30 @@ if [[ ! -f "$WEB_DIR/build/server/index.js" || ! -d "$WEB_DIR/build/client" ]]; 
 fi
 ok "Build SSR OK ($(du -sh "$WEB_DIR/build" | cut -f1))"
 
-# Bundle Node AUTONOME : `pnpm deploy` dé-hoiste les node_modules du monorepo
-# pnpm dans un dossier self-contained. On y ajoute build/ + server.mjs (pour ne
-# pas dépendre des règles de sélection de fichiers de pnpm deploy).
-sub "pnpm --filter web deploy → bundle Node autonome"
+# Bundle de prod : build/ + server.mjs + package.json ÉPURÉ. On NE ship PAS
+# node_modules : c'est cPanel/Passenger qui le gère dans son nodevenv (« Run NPM
+# Install »). Les packages workspace `@gamestackr/*` sont bundlés dans
+# build/server (ssr.noExternal de vite.config) → le package.json ne contient que
+# des deps installables par npm.
+sub "Bundle de prod (build/ + server.mjs + package.json épuré)"
 rm -rf "$BUNDLE_DIR"
-# --legacy : requis depuis pnpm v10 pour déployer un workspace sans
-# inject-workspace-packages (dé-hoiste quand même les deps dans le bundle).
-(cd "$REPO_ROOT" && pnpm --filter web deploy --legacy --prod "$BUNDLE_DIR") 2>&1 | indent_output
-rm -rf "$BUNDLE_DIR/build"
+mkdir -p "$BUNDLE_DIR"
 cp -R "$WEB_DIR/build" "$BUNDLE_DIR/build"
 cp "$WEB_DIR/server.mjs" "$BUNDLE_DIR/server.mjs"
-if [[ ! -f "$BUNDLE_DIR/server.mjs" || ! -f "$BUNDLE_DIR/build/server/index.js" || ! -d "$BUNDLE_DIR/node_modules" ]]; then
-    err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / build/server / node_modules manquant."
+node -e '
+const p = require(process.argv[1]);
+const deps = { ...p.dependencies };
+for (const k of Object.keys(deps)) if (k.startsWith("@gamestackr/")) delete deps[k];
+require("fs").writeFileSync(
+  process.argv[2],
+  JSON.stringify({ name: p.name, version: p.version, private: true, type: "module", dependencies: deps }, null, 2) + "\n",
+);
+' "$WEB_DIR/package.json" "$BUNDLE_DIR/package.json"
+if [[ ! -f "$BUNDLE_DIR/server.mjs" || ! -f "$BUNDLE_DIR/build/server/index.js" || ! -f "$BUNDLE_DIR/package.json" ]]; then
+    err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / build/server / package.json manquant."
     exit 1
 fi
-ok "Bundle Node prêt ($(du -sh "$BUNDLE_DIR" | cut -f1))"
+ok "Bundle prêt ($(du -sh "$BUNDLE_DIR" | cut -f1)), sans node_modules (géré par cPanel)"
 
 step_end
 
@@ -248,6 +256,7 @@ step_start
 # de l'app Node cPanel (cf. README-web-ssr.md), PAS un docroot statique partagé.
 RSYNC_OPTS=(
     -av --delete --human-readable --stats
+    --exclude='node_modules/'
     --exclude='.htaccess'
     --exclude='tmp/'
     --exclude='.well-known/'
@@ -259,7 +268,7 @@ RSYNC_OPTS=(
 if [[ $DRY_RUN -eq 1 ]]; then
     sub "rsync ${BOLD}--dry-run${RESET}"
 else
-    sub "Synchronisation du bundle Node (build/ + server.mjs + node_modules)"
+    sub "Synchronisation du bundle (build/ + server.mjs + package.json, SANS node_modules)"
 fi
 
 rsync "${RSYNC_OPTS[@]}" \
@@ -274,6 +283,8 @@ if [[ $DRY_RUN -eq 0 ]]; then
         "mkdir -p '$O2SWITCH_WEB_PATH/tmp' && touch '$O2SWITCH_WEB_PATH/tmp/restart.txt'" \
         2>&1 | indent_output
     ok "Passenger redémarré"
+    warn "Si 1er deploy OU package.json modifié : cPanel → app Node →"
+    warn "  « Exécuter NPM Install » (peuple node_modules dans le nodevenv), puis Redémarrer."
 else
     sub "[dry-run] skip restart Passenger"
 fi

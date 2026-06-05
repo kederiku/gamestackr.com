@@ -1,6 +1,6 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Config dédiée aux TESTS — séparée de `vite.config.ts` car le plugin
 // reactRouter (build/dev) est incompatible avec l'exécution Vitest. Vitest
@@ -20,6 +20,9 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/tests/setup.ts"],
     css: true,
+    // Exclut la sortie de build SSR + le bundle de deploy (qui peuvent contenir
+    // des copies de fichiers `*.test.tsx` → faux échecs « Transform failed »).
+    exclude: [...configDefaults.exclude, "**/build/**", "**/.deploy-bundle/**"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
