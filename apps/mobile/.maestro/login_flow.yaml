@@ -12,7 +12,8 @@ name: Login flow
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
-- assertVisible:
-    id: "home-username"
+- extendedWaitUntil:
+    visible:
+      id: "home-username"
     timeout: 10000
 - assertVisible: "admin"

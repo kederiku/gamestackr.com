@@ -11,17 +11,20 @@ name: Logout flow (login + tab Profil + Se déconnecter + retour Login)
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
     timeout: 10000
 - tapOn:
     text: "Profil"
-- assertVisible:
-    text: "Profil"
+- extendedWaitUntil:
+    visible:
+      text: "Profil"
     timeout: 5000
 - assertVisible: "admin"
 - tapOn:
     id: "logout-button"
-- assertVisible:
-    text: "Connexion"
+- extendedWaitUntil:
+    visible:
+      text: "Connexion"
     timeout: 5000

@@ -13,7 +13,8 @@ name: Home smoke (login + Home loads + sections visibles)
 - tapOn:
     id: "login-submit"
 # Home Greeting + premier titre de row "À découvrir" doivent apparaître.
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
     timeout: 10000
 - assertVisible: "Récemment ajoutés"

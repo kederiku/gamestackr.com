@@ -11,20 +11,23 @@ name: Browse search flow (login + tab Explorer + recherche + filtre actif)
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
     timeout: 10000
 - tapOn:
     text: "Explorer"
-- assertVisible:
-    text: "Explorer"
+- extendedWaitUntil:
+    visible:
+      text: "Explorer"
     timeout: 5000
 - tapOn:
     id: "search-input"
 - inputText: "the"
 # La grille doit refléter la recherche (debounce 500ms — on attend un peu).
-- assertVisible:
-    text: "Effacer tous les filtres"
+- extendedWaitUntil:
+    visible:
+      text: "Effacer tous les filtres"
     timeout: 5000
 - tapOn:
     text: "Effacer tous les filtres"

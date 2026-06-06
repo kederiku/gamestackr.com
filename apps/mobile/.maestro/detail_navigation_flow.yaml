@@ -11,8 +11,9 @@ name: Detail navigation flow (login + tap card Home + retour)
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
     timeout: 10000
 # La 1re row "Récemment ajoutés" affiche au moins une card. On tap sur la 1re card
 # en utilisant l'index sur les éléments cliquables.
@@ -32,11 +33,13 @@ name: Detail navigation flow (login + tap card Home + retour)
           start: 50%, 30%
           end: 50%, 50%
 # Sur Detail, on doit voir au minimum la section Genres ou Franchise (texte fr).
-- assertVisible:
-    text: "Genres"
+- extendedWaitUntil:
+    visible:
+      text: "Genres"
     timeout: 8000
     optional: true
 - back
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
     timeout: 5000
