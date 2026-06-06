@@ -1,8 +1,27 @@
 appId: com.gamestackr.mobile
-name: Logout flow (login + tab Profil + Se déconnecter + retour Login)
+name: Logout flow (login via Profil + Se déconnecter + retour anonyme)
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      text: "Passer"
+    timeout: 10000
+- tapOn: "Passer"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
+    timeout: 10000
+- tapOn: "Profil"
+- extendedWaitUntil:
+    visible:
+      text: "Se connecter"
+    timeout: 5000
+- tapOn: "Se connecter"
+- extendedWaitUntil:
+    visible:
+      id: "login-username"
+    timeout: 5000
 - tapOn:
     id: "login-username"
 - inputText: "admin"
@@ -11,20 +30,22 @@ name: Logout flow (login + tab Profil + Se déconnecter + retour Login)
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
+# Connecté : on déclenche la déconnexion par le bouton (id unique, pas par texte
+# — son accessibilityLabel "Se déconnecter" entrerait en conflit avec l'Alert).
 - extendedWaitUntil:
     visible:
-      text: "À découvrir"
+      id: "logout-button"
     timeout: 10000
 - tapOn:
-    text: "Profil"
-- extendedWaitUntil:
-    visible:
-      text: "Profil"
-    timeout: 5000
-- assertVisible: "admin"
-- tapOn:
     id: "logout-button"
+# Alert système de confirmation (message unique) → bouton "Se déconnecter".
 - extendedWaitUntil:
     visible:
-      text: "Connexion"
+      text: "Voulez-vous vraiment vous déconnecter ?"
+    timeout: 5000
+- tapOn: "Se déconnecter"
+# Le Profil repasse en vue anonyme → "Se connecter" réapparaît.
+- extendedWaitUntil:
+    visible:
+      text: "Se connecter"
     timeout: 5000

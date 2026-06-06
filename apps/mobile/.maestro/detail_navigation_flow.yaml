@@ -1,38 +1,27 @@
 appId: com.gamestackr.mobile
-name: Detail navigation flow (login + tap card Home + retour)
+name: Detail navigation flow (skip onboarding + tap card Accueil + retour)
 ---
 - launchApp:
     clearState: true
-- tapOn:
-    id: "login-username"
-- inputText: "admin"
-- tapOn:
-    id: "login-password"
-- inputText: "admin12345"
-- tapOn:
-    id: "login-submit"
+- extendedWaitUntil:
+    visible:
+      text: "Passer"
+    timeout: 10000
+- tapOn: "Passer"
 - extendedWaitUntil:
     visible:
       text: "À découvrir"
     timeout: 10000
-# La 1re row "Récemment ajoutés" affiche au moins une card. On tap sur la 1re card
-# en utilisant l'index sur les éléments cliquables.
+# La 1re row "Récemment ajoutés" affiche au moins une card (catalogue seedé).
+# On tap sur la 1re card cliquable sous le titre (optional : le hit-test par
+# index/childOf reste indicatif).
 - tapOn:
     index: 0
     enabled: true
     childOf:
       text: "Récemment ajoutés"
     optional: true
-# Fallback : si Maestro ne trouve pas, on tap sur la 1re Pressable visible sous le titre.
-- runFlow:
-    when:
-      notVisible: "Plus de"
-    commands:
-      - swipe:
-          direction: DOWN
-          start: 50%, 30%
-          end: 50%, 50%
-# Sur Detail, on doit voir au minimum la section Genres ou Franchise (texte fr).
+# Sur la fiche, on doit voir au minimum la section Genres (texte fr).
 - extendedWaitUntil:
     visible:
       text: "Genres"

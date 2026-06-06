@@ -1,9 +1,28 @@
 appId: com.gamestackr.mobile
-name: Login flow
+name: Login flow (skip onboarding + Profil + Se connecter + creds)
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Connexion"
+- extendedWaitUntil:
+    visible:
+      text: "Passer"
+    timeout: 10000
+- tapOn: "Passer"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
+    timeout: 10000
+# Login = optionnel, atteint depuis le tab Profil → bouton "Se connecter".
+- tapOn: "Profil"
+- extendedWaitUntil:
+    visible:
+      text: "Se connecter"
+    timeout: 5000
+- tapOn: "Se connecter"
+- extendedWaitUntil:
+    visible:
+      id: "login-username"
+    timeout: 5000
 - tapOn:
     id: "login-username"
 - inputText: "admin"
@@ -12,8 +31,10 @@ name: Login flow
 - inputText: "admin12345"
 - tapOn:
     id: "login-submit"
+# Post-login : retour au Profil connecté → le bouton de déconnexion (id) et le
+# username "admin" apparaissent.
 - extendedWaitUntil:
     visible:
-      id: "home-username"
+      id: "logout-button"
     timeout: 10000
 - assertVisible: "admin"
