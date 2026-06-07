@@ -144,7 +144,7 @@ jobs:
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             # Émulateur CI lent → le driver Maestro (dadb) met du temps à démarrer.
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
-            # 1 retry : le 1er démarrage du driver Maestro flake régulièrement sur
-            # émulateur GitHub Actions (AndroidDriverTimeoutException).
-            maestro test apps/mobile/.maestro/ \
-              || { echo "::warning::Maestro KO — retry après flake driver"; sleep 15; maestro test apps/mobile/.maestro/; }
+            # 1 retry sur UNE seule ligne : la continuation `\` multi-ligne était
+            # mal gérée par le runner (le backslash se collait au chemin →
+            # "Flow path does not exist: .../\"). Couvre un éventuel flake driver.
+            maestro test apps/mobile/.maestro/ || { echo "::warning::retry Maestro après flake driver"; sleep 15; maestro test apps/mobile/.maestro/; }
