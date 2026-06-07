@@ -115,6 +115,15 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
+      # Accélération matérielle KVM : sans elle l'émulateur boote en software
+      # (lent ~6-10 min, instable → dépasse parfois emulator-boot-timeout). Avec
+      # KVM le boot est ~1-2 min et fiable. Recommandé par android-emulator-runner.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run Maestro on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
