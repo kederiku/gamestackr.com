@@ -121,6 +121,21 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
+          # Plus de RAM/cores → émulateur + driver Maestro plus stables sur CI.
+          ram-size: 4096M
+          cores: 2
+          disable-animations: true
+          emulator-boot-timeout: 600
           script: |
+            # Attendre le boot RÉELLEMENT complet avant de lancer Maestro (le
+            # driver dadb échoue si le système n'est pas prêt).
+            adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+            sleep 5
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test apps/mobile/.maestro/
+            # Émulateur CI lent → le driver Maestro (dadb) met du temps à démarrer.
+            export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+            # 1 retry : le 1er démarrage du driver Maestro flake régulièrement sur
+            # émulateur GitHub Actions (AndroidDriverTimeoutException).
+            maestro test apps/mobile/.maestro/ \
+              || { echo "::warning::Maestro KO — retry après flake driver"; sleep 15; maestro test apps/mobile/.maestro/; }
