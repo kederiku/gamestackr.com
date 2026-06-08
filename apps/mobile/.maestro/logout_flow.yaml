@@ -28,6 +28,8 @@ name: Logout flow (login via Profil + Se déconnecter + retour anonyme)
 - tapOn:
     id: "login-password"
 - inputText: "admin12345"
+# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme avant.
+- hideKeyboard
 - tapOn:
     id: "login-submit"
 # Connecté : on déclenche la déconnexion par le bouton (id unique, pas par texte

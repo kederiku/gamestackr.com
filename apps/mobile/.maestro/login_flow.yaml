@@ -29,6 +29,8 @@ name: Login flow (skip onboarding + Profil + Se connecter + creds)
 - tapOn:
     id: "login-password"
 - inputText: "admin12345"
+# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme avant.
+- hideKeyboard
 - tapOn:
     id: "login-submit"
 # Post-login : retour au Profil connecté → le bouton de déconnexion (id) et le

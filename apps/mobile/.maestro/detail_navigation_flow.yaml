@@ -12,23 +12,20 @@ name: Detail navigation flow (skip onboarding + tap card Accueil + retour)
     visible:
       text: "À découvrir"
     timeout: 10000
-# La 1re row "Récemment ajoutés" affiche au moins une card (catalogue seedé).
-# On tap sur la 1re card cliquable sous le titre (optional : le hit-test par
-# index/childOf reste indicatif).
+# 1re card de la home : chaque GameCard porte accessibilityLabel "Ouvrir <jeu>"
+# (regex → matche la 1re carte du catalogue seedé, peu importe le titre).
 - tapOn:
+    text: "Ouvrir .*"
     index: 0
-    enabled: true
-    childOf:
-      text: "Récemment ajoutés"
-    optional: true
-# Sur la fiche, on doit voir au minimum la section Genres (texte fr).
+# On a quitté la home (le titre "À découvrir" disparaît) → navigation vers la
+# fiche jeu confirmée.
 - extendedWaitUntil:
-    visible:
-      text: "Genres"
+    notVisible:
+      text: "À découvrir"
     timeout: 8000
-    optional: true
+# Retour → on doit retrouver la home.
 - back
 - extendedWaitUntil:
     visible:
       text: "À découvrir"
-    timeout: 5000
+    timeout: 10000
