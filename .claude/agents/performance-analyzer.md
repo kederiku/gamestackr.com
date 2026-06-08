@@ -63,13 +63,13 @@ MyModel.objects.filter(...).query        # SQL généré
 **Bundle size** :
 ```bash
 make web-build
-ls -lh apps/web/dist/assets/*.js                    # taille brute
-gzip -c apps/web/dist/assets/index-*.js | wc -c    # taille gzip (ce qui compte)
+ls -lh apps/web/build/client/assets/*.js                        # taille brute
+gzip -c apps/web/build/client/assets/entry.client-*.js | wc -c # chunk d'entrée gzip (ce qui compte)
 ```
 
 Vite a un mode `--mode analyze` ou plugin visualiseur (à vérifier dans `vite.config.ts`). Sinon :
 ```bash
-pnpm dlx source-map-explorer apps/web/dist/assets/index-*.js
+pnpm dlx source-map-explorer apps/web/build/client/assets/entry.client-*.js
 ```
 
 **Re-renders** :

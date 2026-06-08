@@ -1,63 +1,104 @@
 ---
 name: seo
-description: SEO côté web (apps/web SPA Vite) et API (sitemap dynamique côté Django) — meta tags + OpenGraph + canonical via useDocumentMeta, JSON-LD structured data, sitemap (apps/api/apps/catalogs/sitemap.py), robots.txt, slugs SEO-friendly, hubs taxonomies (maillage interne). À utiliser quand l'utilisateur dit "améliore le SEO", "ajoute des meta", "OpenGraph", "Twitter Card", "JSON-LD / schema.org", "sitemap", "canonical", "robots.txt", "audit SEO", "Lighthouse SEO score", "indexation Google".
+description: SEO côté web (apps/web SSR à la demande, framework mode) et API (sitemap dynamique côté Django) — meta tags + OpenGraph + canonical via export meta + pageMeta, JSON-LD structured data, sitemap (apps/api/apps/catalogs/sitemap.py), robots.txt, slugs SEO-friendly, hubs taxonomies (maillage interne). À utiliser quand l'utilisateur dit "améliore le SEO", "ajoute des meta", "OpenGraph", "Twitter Card", "JSON-LD / schema.org", "sitemap", "canonical", "robots.txt", "audit SEO", "Lighthouse SEO score", "indexation Google".
 ---
 
 # SEO du repo — web + API
 
-Le projet est une SPA Vite **sans SSR**. Les bots modernes (Googlebot, Bingbot) exécutent du JS donc le client-side rendering est lisible, mais il faut **soigner les meta** (qui doivent exister dès le render), **les slugs**, et **côté API** un sitemap + maillage interne fort (les pages hubs `/genres/`, `/franchises/`, etc. existent pour ça).
+`apps/web` est une app **SSR à la demande** (React Router 7 framework mode, `ssr: true`). Le HTML complet — titre, description, canonical, OG, JSON-LD — est servi par le serveur Node à chaque requête, visible des crawlers IA/Google/scrapers sociaux **sans exécution de JS**. Côté API, un sitemap dynamique Django + un maillage interne fort via pages hubs complètent le dispositif.
 
 ## Sources à connaître
 
 | Fichier | Rôle |
 |---|---|
-| `apps/web/src/lib/useDocumentMeta.ts` | Hook qui set title + meta description + OG + canonical par route |
-| `apps/web/index.html` | Title + meta par défaut au boot (avant React hydrate) |
+| `apps/web/src/lib/routeMeta.ts` | `pageMeta()` — construit les `MetaDescriptor[]` React Router (title + OG + canonical + JSON-LD) |
+| `apps/web/src/root.tsx` | `meta()` export racine (defaults), `<html lang="fr">`, `<Meta />` / `<Links />` |
+| `apps/web/src/routes.ts` | Routes hubs (`/genres`, `/franchises`, `/tags`, `/studios`, `/platforms`, `/age-ratings`) qui boostent le maillage |
 | `apps/web/public/` | `robots.txt`, `favicon`, manifest |
 | `apps/api/apps/catalogs/sitemap.py` | Sitemap dynamique Django (jeux, genres, franchises, etc.) |
 | `apps/api/apps/catalogs/tests/test_sitemap.py` | Tests du sitemap — modèle de couverture |
-| `apps/web/src/router.tsx` | Routes hubs (`/genres`, `/franchises`, `/tags`, `/studios`, `/platforms`, `/age-ratings`) qui boostent le maillage |
 
-## `useDocumentMeta` — meta côté client
+## `pageMeta` — head d'une route
 
-Hook centralisé. Toute route éditoriale **doit l'appeler**.
+Toute route indexable doit exporter une fonction `meta` qui retourne `pageMeta(...)`.
 
 ```tsx
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+// src/routes/games.$slug.tsx
+import { pageMeta } from "@/lib/routeMeta";
+import type { Route } from "./+types/games.$slug";
 
-useDocumentMeta({
-  title: game?.name ? `${game.name} — Gamestackr` : "Gamestackr",
-  description: game?.summary ?? "Catalogue de jeux et walkthroughs vidéo.",
-  ogImage: game?.cover_url,
-  ogType: "article",                              // "website" | "article" | "video.other"
-  canonicalUrl: `https://gamestackr.com/games/${slug}`,
-});
+export function meta({ data }: Route.MetaArgs) {
+  const game = data?.game;
+  if (!game) {
+    return pageMeta({ title: "Jeu introuvable" });
+  }
+  return pageMeta({
+    title: game.name,
+    description: game.summary ?? "Catalogue de jeux et walkthroughs vidéo.",
+    ogImage: game.cover_url,
+    ogType: "article",                   // "website" | "article" | "video.other"
+    canonical: `https://gamestackr.com/games/${game.slug}`,
+  });
+}
 ```
 
-Le hook strippe automatiquement les params de tracking (`utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid`) de la canonical URL.
+`pageMeta` émet le tableau complet : title, description, og:title/description/image/type, twitter:card/title/description/image, canonical (`<link rel="canonical">`), `og:url`. Le `meta` export **remplace** entièrement le parent (pas de merge partiel) — `pageMeta` émet donc toujours l'ensemble.
+
+Les defaults (si une route n'a pas de `meta` export) viennent du `meta()` dans `root.tsx`.
+
+`<html lang="fr">` est défini dans `Layout` de `root.tsx` — ne pas redéfinir par route.
 
 ### Règles d'écriture des meta
 
 | Champ | Longueur cible | Règle |
 |---|---|---|
 | `<title>` | 50-60 chars | Pattern `<Sujet> — Gamestackr`. Unique par page indexable. |
-| `<meta name="description">` | 140-160 chars | Une phrase active, contient le mot-clé principal. Pas de keyword stuffing. |
-| `og:image` | 1200×630 px idéal | Cover du jeu en priorité. Fallback : OG par défaut de l'app. |
-| `og:type` | enum | `article` pour fiches éditoriales (jeu, créateur), `video.other` pour player, `website` ailleurs. |
-| `canonical` | URL absolue | **Une seule URL canonique par contenu** — sinon Google duplique. Pour les pages avec filtres `?q=…`, canonical = URL sans params. |
+| `<meta name="description">` | 140-160 chars | Phrase active, contient le mot-clé principal. Pas de keyword stuffing. |
+| `og:image` | 1200×630 px idéal | Cover du jeu en priorité. Fallback : OG par défaut (`/og-default.png`). |
+| `og:type` | enum | `article` pour fiches éditoriales, `video.other` pour player, `website` ailleurs. |
+| `canonical` | URL absolue | Une seule URL canonique par contenu. Pour les pages avec filtres `?q=…`, canonical = URL sans params. |
 
-**Appel inconditionnel** : le hook doit être appelé à chaque render, jamais derrière un `if`. Si la donnée n'est pas chargée, fallback :
+## JSON-LD — structured data
+
+`pageMeta` accepte un tableau `jsonLd` d'objets schema.org, émis en `<script type="application/ld+json">` dans le HTML SSR :
 
 ```tsx
-useDocumentMeta({
-  title: data?.name ? `${data.name} — Gamestackr` : "Gamestackr",
+import { buildVideoGameSchema, buildBreadcrumbList } from "@/lib/schemas";
+
+return pageMeta({
+  title: game.name,
   // ...
+  jsonLd: [
+    buildVideoGameSchema(game),
+    buildBreadcrumbList(breadcrumbItems),
+  ],
 });
 ```
 
+Les helpers de construction sont dans `apps/web/src/lib/schemas.ts`. Ajouter un helper là-bas plutôt qu'inline dans la route.
+
+Si un composant client doit émettre du JSON-LD dynamique (ex. contenu non disponible au loader), utiliser le composant `StructuredData` :
+
+```tsx
+import { StructuredData } from "@/components/StructuredData";
+
+<StructuredData schema={{ "@context": "https://schema.org", "@type": "VideoObject", ... }} />
+```
+
+Schémas courants dans le repo :
+- `VideoGame` — fiche jeu.
+- `Person` — fiche créateur.
+- `VideoObject` — player de playlist vidéo.
+- `BreadcrumbList` — sur toutes les pages avec breadcrumbs.
+- `WebSite` + `SearchAction` — sur la home (sitelinks search box Google).
+- `Organization` — home.
+- `FAQPage` — fiches jeu avec FAQ answer-engine.
+
+**Tester** : https://search.google.com/test/rich-results (test officiel).
+
 ## Maillage interne — hubs taxonomies
 
-Le router expose une page index + une page détail pour chaque taxonomy :
+`routes.ts` expose une page index + une page détail pour chaque taxonomy :
 
 ```
 /genres       → liste tous les genres (1 lien par genre)
@@ -72,7 +113,6 @@ Le router expose une page index + une page détail pour chaque taxonomy :
 `apps/api/apps/catalogs/sitemap.py` génère le XML servi à `/sitemap.xml`. Le pattern :
 
 ```python
-# Pattern attendu (cf. fichier réel)
 from django.contrib.sitemaps import Sitemap
 
 class GameSitemap(Sitemap):
@@ -100,41 +140,7 @@ Vérifier en local : `curl http://localhost:8000/sitemap.xml | head -50`.
 
 Vit dans `apps/web/public/robots.txt`. À garder synchro avec :
 - `Sitemap: https://gamestackr.com/sitemap.xml` (URL absolue).
-- `Disallow:` pour les routes privées (`/profile`, `/login`, `/admin`) — bien que la SPA ne les indexe pas en pratique, le bloc explicite signale l'intention.
-
-## JSON-LD — structured data
-
-Pour les pages éditoriales lourdes (fiches jeu, créateur), un script JSON-LD `application/ld+json` enrichit le snippet Google.
-
-Pattern à câbler dans un composant (ou ajouter au `useDocumentMeta` si on l'étend) :
-
-```tsx
-useEffect(() => {
-  const script = document.createElement("script");
-  script.type = "application/ld+json";
-  script.text = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "VideoGame",
-    "name": game.name,
-    "description": game.summary,
-    "image": game.cover_url,
-    "genre": game.genres?.map(g => g.name),
-    "datePublished": game.released_at,
-    "publisher": game.publishers?.[0]?.name,
-  });
-  document.head.appendChild(script);
-  return () => script.remove();
-}, [game]);
-```
-
-Schémas utiles selon le type de page :
-- `VideoGame` — fiche jeu.
-- `Person` — fiche créateur.
-- `VideoObject` — player de playlist vidéo.
-- `BreadcrumbList` — sur toutes les pages avec breadcrumbs (le repo a un composant `Breadcrumbs`).
-- `WebSite` + `SearchAction` — sur la home, pour activer la sitelinks search box Google.
-
-**Tester** : copier le JSON dans https://search.google.com/test/rich-results (test officiel).
+- `Disallow:` pour les routes privées (`/profile`, `/login`) — le bloc explicite signale l'intention.
 
 ## Slugs SEO-friendly
 
@@ -155,9 +161,9 @@ make web-build && make web-preview
 Cibles SEO :
 - **Score ≥ 95** sur la section "SEO".
 - **LCP < 2.5s**, **CLS < 0.1**, **INP < 200ms** (Core Web Vitals — facteur de ranking).
-- `<html lang="fr">` correct (vérifier dans `index.html`).
+- `<html lang="fr">` correct (défini dans `root.tsx`).
 - Pas d'images sans `alt` (sauf décoratives `alt=""`).
-- Liens lisibles (pas "cliquez ici", privilégier le texte d'ancre descriptif).
+- Liens lisibles (texte d'ancre descriptif, pas "cliquez ici").
 
 Pour la perf qui impacte le SEO → agent `performance-analyzer`.
 
@@ -172,13 +178,12 @@ Pour la perf qui impacte le SEO → agent `performance-analyzer`.
 - **Slug en bas-de-casse vs majuscules** : Google considère URL case-sensitive sur le path. Garder kebab-case lowercase.
 - **`<img>` lazy en plein écran initial** → LCP catastrophique. `loading="eager"` sur le hero image, `lazy` pour le reste.
 - **Sitemap qui linke des URLs `404`** → décrédibilise tout le sitemap. Tester régulièrement.
-- **`fetch` qui set un title async sans valeur par défaut** : le bot voit "Gamestackr" pendant le crawl, pas le titre du jeu. `useDocumentMeta` gère le fallback dès le premier render.
 
 ## Tests
 
 Côté API : `apps/api/apps/catalogs/tests/test_sitemap.py` couvre le sitemap. Calquer ce style si tu ajoutes une nouvelle sitemap section.
 
-Côté web : tester `useDocumentMeta` (hook) + tester qu'une page éditoriale set bien le bon title :
+Côté web : tester qu'une page éditoriale set bien le bon title après hydration :
 
 ```tsx
 // src/tests/routes/games.$slug.test.tsx
@@ -191,7 +196,7 @@ it("sets the document title from the game name", async () => {
 
 ## Enchaînement typique
 
-1. `seo` (cette skill) — meta + canonical + JSON-LD pour une nouvelle route éditoriale.
+1. `seo` (cette skill) — export meta + canonical + JSON-LD pour une nouvelle route éditoriale.
 2. Agent `performance-analyzer` si Lighthouse score bas.
 3. `add-design-token` si on a besoin de tokens pour les OG images générées (rare).
 4. Côté API, si nouvelle ressource indexable : ajouter au sitemap + tests (skill `new-endpoint` puis modifier `apps/api/apps/catalogs/sitemap.py`).

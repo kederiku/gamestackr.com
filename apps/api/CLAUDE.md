@@ -35,6 +35,17 @@ Pour les commandes Django ad-hoc : `make api-bash` puis `python manage.py <cmd>`
 - Fixtures dans `conftest.py` au niveau approprié.
 - Cible un test isolé : `docker compose exec web pytest path/to/test.py::test_name -xvs` (one-shot). Pour plusieurs runs : `make api-bash` puis `pytest …` à la main (le shell est interactif, ne pas chaîner avec `&&`).
 
+## Exemption de throttle SSR first-party
+
+Le serveur SSR envoie le header `X-Render-Token: <secret>`. Si ce secret correspond à `settings.RENDER_BYPASS_TOKEN`, la requête est exemptée des throttles `AnonRateThrottle` / `UserRateThrottle` / `ScopedRateThrottle` (via `core/throttling.py`, `Exempt*RateThrottle` branchés dans `DEFAULT_THROTTLE_CLASSES`).
+
+Contraintes :
+- **Méthodes sûres uniquement** (GET / HEAD / OPTIONS) — un token fuité ne contourne pas les throttles des endpoints en écriture.
+- **Inactif si `RENDER_BYPASS_TOKEN` est vide** (défaut sûr — pas de bypass accidentel en dev sans config).
+- Le secret est partagé SSR ↔ API via la variable d'env `RENDER_BYPASS_TOKEN` ; ne jamais l'exposer côté navigateur.
+
+Tests de non-régression : `apps/catalogs/tests/test_render_bypass.py`.
+
 ## Pièges
 
 - **`make api-test` lance pytest dans le conteneur** — ne pas tenter `pytest` en local (pas de venv synchronisé hors conteneur sauf `uv sync`).

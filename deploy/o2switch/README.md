@@ -2,7 +2,7 @@
 
 Scripts de déploiement automatisés vers o2switch (hébergement mutualisé cPanel) :
 - **`deploy.sh`** — API Django (`apps/api/`) → `api.gamestackr.com`
-- **`deploy-web.sh`** — SPA Vite/React (`apps/web/`) → `gamestackr.com`
+- **`deploy-web.sh`** — app web SSR (React Router 7 framework mode, `ssr:true`) servie par une app Node Passenger (`server.mjs`) → `gamestackr.com`
 
 > Branche prod : `deploy/o2switch`. Tout part de là.
 
@@ -20,12 +20,12 @@ $EDITOR deploy/o2switch/.env.deploy        # remplir user / host / paths
 make api-requirements                       # exporte requirements.txt depuis uv.lock
 make deploy-api                             # rsync + ssh + migrate + collectstatic + restart
 
-# Web SPA (gamestackr.com)
-make deploy-web                             # pnpm build + rsync vers $O2SWITCH_WEB_PATH
+# Web SSR (app Node) (gamestackr.com)
+make deploy-web                             # build SSR (react-router build) + bundle Node autonome (node_modules embarqué) + rsync + restart Passenger
 
 # Validations à blanc :
 make deploy-api ARGS=--dry-run
-make deploy-web ARGS=--dry-run              # ou --skip-build pour skip pnpm build
+make deploy-web ARGS=--dry-run              # ou --skip-build pour réutiliser le build SSR existant
 ```
 
 Les scripts ne touchent **pas** aux secrets (`DJANGO_SECRET_KEY`,
@@ -198,18 +198,27 @@ make deploy-web
 
 Le script (`deploy/o2switch/deploy-web.sh`) fait :
 
-1. **`pnpm install --frozen-lockfile`** + **`pnpm --filter web build`** avec
-   `VITE_API_URL=$O2SWITCH_WEB_API_URL` injecté au build (par défaut
-   `https://api.gamestackr.com`).
-2. **copie `htaccess-web` → `apps/web/dist/.htaccess`** (force HTTPS, SPA
-   fallback, cache long sur assets fingerprintés).
-3. **rsync** `apps/web/dist/` → `$O2SWITCH_WEB_PATH/`.
-4. **smoke test** : `curl https://gamestackr.com/`.
+1. **Build SSR** : `pnpm --filter web build` (`react-router build`, `ssr:true`) →
+   `build/server/index.js` (handler SSR) + `build/client/` (assets). `VITE_API_URL`
+   figée dans le bundle.
+2. **Bundle Node autonome** : `build/` + `server.mjs` + `package.json` épuré (deps
+   npm seules, versions pinnées) + **`node_modules` embarqué** (`npm install
+   --omit=dev`). Les packages `@gamestackr/*` sont bundlés dans `build/server` — pas
+   dans `node_modules`.
+3. **rsync** du bundle → `Application root` de l'app Node cPanel. Sont **exclus** :
+   `.htaccess`, `tmp/`, `.well-known/`, `.env` (gérés par cPanel/Passenger). Aucune
+   copie de `htaccess-web` (obsolète en SSR — le routing est assuré par
+   `server.mjs`/Passenger).
+4. **Restart Passenger** : `touch <app root>/tmp/restart.txt`.
+5. **Smoke test** : `curl https://gamestackr.com/`.
+
+> Cf. [`README-web-ssr.md`](README-web-ssr.md) pour la mise en place cPanel (Setup
+> Node.js App, `RENDER_BYPASS_TOKEN`) et les vérifications post-deploy.
 
 Pour itérer plus vite sans rebuild :
 
 ```bash
-make deploy-web ARGS=--skip-build
+make deploy-web ARGS=--skip-build   # réutilise build/ existant, re-bundle + rsync + restart
 ```
 
 ---
@@ -249,8 +258,8 @@ plus vieux que `--days` jours — cf. `docs/legal/retention-policy.md`.)
 
 ## Phase 6 — Checklist finale
 
-- [ ] `https://gamestackr.com` → SPA charge.
-- [ ] Refresh sur route profonde → SPA, pas 404.
+- [ ] `https://gamestackr.com` → HTML SSR rendu (title + JSON-LD présents sans JS).
+- [ ] Refresh sur route profonde → page rendue serveur, pas 404 (routing géré par `server.mjs`/Passenger).
 - [ ] `https://api.gamestackr.com/v1/docs/` → Swagger.
 - [ ] `https://api.gamestackr.com/static/admin/css/base.css` → 200.
 - [ ] Login web → cookie posé → `/v1/me/` 200.

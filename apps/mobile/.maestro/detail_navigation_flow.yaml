@@ -1,42 +1,31 @@
 appId: com.gamestackr.mobile
-name: Detail navigation flow (login + tap card Home + retour)
+name: Detail navigation flow (skip onboarding + tap card Accueil + retour)
 ---
 - launchApp:
     clearState: true
-- tapOn:
-    id: "login-username"
-- inputText: "admin"
-- tapOn:
-    id: "login-password"
-- inputText: "admin12345"
-- tapOn:
-    id: "login-submit"
-- assertVisible:
-    text: "À découvrir"
+- extendedWaitUntil:
+    visible:
+      text: "Passer"
     timeout: 10000
-# La 1re row "Récemment ajoutés" affiche au moins une card. On tap sur la 1re card
-# en utilisant l'index sur les éléments cliquables.
+- tapOn: "Passer"
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
+    timeout: 10000
+# 1re card de la home : chaque GameCard porte accessibilityLabel "Ouvrir <jeu>"
+# (regex → matche la 1re carte du catalogue seedé, peu importe le titre).
 - tapOn:
+    text: "Ouvrir .*"
     index: 0
-    enabled: true
-    childOf:
-      text: "Récemment ajoutés"
-    optional: true
-# Fallback : si Maestro ne trouve pas, on tap sur la 1re Pressable visible sous le titre.
-- runFlow:
-    when:
-      notVisible: "Plus de"
-    commands:
-      - swipe:
-          direction: DOWN
-          start: 50%, 30%
-          end: 50%, 50%
-# Sur Detail, on doit voir au minimum la section Genres ou Franchise (texte fr).
-- assertVisible:
-    text: "Genres"
+# On a quitté la home (le titre "À découvrir" disparaît) → navigation vers la
+# fiche jeu confirmée.
+- extendedWaitUntil:
+    notVisible:
+      text: "À découvrir"
     timeout: 8000
-    optional: true
+# Retour → on doit retrouver la home.
 - back
-- assertVisible:
-    text: "À découvrir"
-    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      text: "À découvrir"
+    timeout: 10000

@@ -83,7 +83,7 @@ Ces données ne transitent pas sur les serveurs Gamestackr. Elles sont sous le c
 
 Avant toute mise en ligne ou modification des durées :
 
-- [ ] Les durées `[À COMPLÉTER]` sont renseignées et cohérentes avec `apps/web/src/content/legal/privacy.ts`.
+- [ ] Les durées `[À COMPLÉTER]` sont renseignées et cohérentes avec le contenu de `legal.LegalDocument` (admin Django / seed `apps/api/apps/legal/`).
 - [ ] Les crons `flushexpiredtokens` et `clearsessions` sont configurés sur o2switch.
 - [ ] La rotation des logs est configurée sur le serveur.
 - [ ] La durée de rétention Sentry est configurée dans l'interface projet.

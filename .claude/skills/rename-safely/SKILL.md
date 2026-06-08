@@ -139,15 +139,24 @@ rg -n "ancien_champ" apps/web/ apps/mobile/ packages/api-client/
 ### E. Route web
 
 ```bash
-# 1. Renommer le fichier (file-based routing)
+# 1. Renommer le fichier de route
 git mv apps/web/src/routes/ancien.tsx apps/web/src/routes/nouveau.tsx
 git mv apps/web/src/tests/routes/ancien.test.tsx apps/web/src/tests/routes/nouveau.test.tsx
 
-# 2. Update tous les liens internes (Link, navigate, useNavigate('/ancien'))
+# 2. Mettre à jour la déclaration dans src/routes.ts — obligatoire
+#    Un git mv seul casse la route : le framework ne trouve plus le fichier.
+#    Exemple : route("mon-segment", "routes/ancien.tsx") → route("mon-segment", "routes/nouveau.tsx")
+#    Lire routes.ts et corriger la/les ligne(s) qui référencent l'ancien chemin.
+rg -n "ancien" apps/web/src/routes.ts
+
+# 3. Update tous les liens internes (Link, navigate, useNavigate('/ancien-url'))
 rg -n "['\"\\/]ancien['\"\\/]" apps/web/src/
 
-# 3. Pas de redirect côté code SPA — si on veut garder l'ancienne URL fonctionnelle,
-#    ajouter une route catch-all qui redirect, ou un .htaccess Rewrite côté o2switch.
+# 4. Si on veut garder l'ancienne URL fonctionnelle → ajouter une route dédiée
+#    dans src/routes.ts qui retourne un redirect côté serveur Node (pas de .htaccess SPA,
+#    la prod est Passenger + server.mjs). Exemple :
+#    route("ancienne-url", "routes/redirect-ancienne-url.tsx")
+#    avec un loader qui fait `return redirect("/nouvelle-url", 301)`.
 ```
 
 ### F. Variable d'env

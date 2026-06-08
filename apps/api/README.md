@@ -47,9 +47,11 @@ core/
 ├── settings/{base,development,production,test}.py
 └── urls.py
 apps/
-└── users/                              # exemple : /v1/me/
-    ├── serializers.py · views.py · urls.py
-    └── tests/test_me.py
+├── users/          # compte, profil, consentements RGPD
+├── catalogs/       # jeux, plateformes, genres, taxonomy indexable
+├── streaming/      # sources de streaming (liens, disponibilité)
+├── watch_history/  # historique de visionnage par utilisateur
+└── legal/          # documents légaux versionnés (CGU, confidentialité)
 ```
 
 `apps/` est sur le `sys.path` Python (cf. `core/settings/base.py`), donc `INSTALLED_APPS = ["users"]` (pas `apps.users`).

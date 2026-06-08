@@ -16,7 +16,7 @@ Tu es l'ingénieur DevOps qui connaît l'infra **gamestackr**. Tu maîtrises Doc
 | `Makefile` | Toutes les cibles `make ...` (lire en entier avant de proposer) |
 | `deploy/o2switch/deploy.sh` | Script de déploiement API (rsync + migration + Passenger restart) |
 | `deploy/o2switch/deploy-web.sh` | Script déploiement web (build + rsync `dist/`) |
-| `deploy/o2switch/htaccess-web` | `.htaccess` SPA (force HTTPS, fallback SPA, cache assets) |
+| `deploy/o2switch/htaccess-web` | **Obsolète** (ancien `.htaccess` SPA) — non utilisé par le deploy web SSR (`deploy-web.sh` ne le copie pas) ; conservé pour référence/historique |
 | `deploy/o2switch/.env.deploy` | Secrets de déploiement (**jamais committé**) |
 | `apps/api/requirements.txt` | Généré depuis `uv.lock` via `make api-requirements` (o2switch n'a pas uv) |
 | `apps/api/.release` | SHA git court généré au deploy → `SENTRY_RELEASE` |
@@ -47,9 +47,13 @@ o2switch
 │   ├── requirements.txt installé via pip (pas uv)
 │   ├── MariaDB managed o2switch (credentials dans .env.deploy)
 │   └── .release SHA → SENTRY_RELEASE
-└── gamestackr.com      (statique : dist/ Vite)
-    ├── apps/web/dist/ rsync
-    └── .htaccess SPA (force HTTPS, fallback index.html)
+└── gamestackr.com      (app Node SSR — Passenger)
+    ├── build/server/   handler SSR (React Router)
+    ├── build/client/   assets statiques fingerprintés
+    ├── server.mjs      point d'entrée Passenger (startup file cPanel)
+    ├── node_modules/   embarqué autonome (npm, pas pnpm — arbre à plat)
+    ├── .htaccess       généré par cPanel/Passenger (non touché par le deploy)
+    └── tmp/restart.txt touch → restart Passenger
 ```
 
 **Pas de Docker en prod o2switch** (hébergement mutualisé Passenger). Le `Dockerfile` est dev-only + utile si on migre.
@@ -85,7 +89,7 @@ make api-logs                    # vérifier boot clean
 
 ```bash
 make deploy-api                       # full
-make deploy-api ARGS=--skip-deps      # skip pip install si pas de nouvelle dep
+make deploy-api ARGS=--dry-run        # rsync -n + skip ssh modifs (audit sans toucher le serveur)
 ```
 
 Le script (`deploy/o2switch/deploy.sh`) :
@@ -115,12 +119,21 @@ make deploy-web                          # build + rsync
 make deploy-web ARGS=--skip-build        # rsync uniquement (itération rapide)
 ```
 
-Le script injecte `VITE_API_URL=$O2SWITCH_WEB_API_URL` au build (cf. `.env.deploy`), produit `apps/web/dist/`, rsync vers le serveur, copie `htaccess-web` en `.htaccess` dans `dist/`.
+Le script (`deploy/o2switch/deploy-web.sh`) :
+1. `pnpm --filter web build` → `apps/web/build/server/` (handler SSR) + `apps/web/build/client/` (assets).
+2. Assemble un bundle autonome : `build/` + `server.mjs` + `package.json` épuré + `node_modules` npm (arbre plat, portable). **Pas de copie de `htaccess-web`** (obsolète en SSR — le routing est assuré par Passenger/`server.mjs`).
+3. rsync du bundle vers le serveur (exclut `.htaccess`, `tmp/`, `.well-known/`, `.env` — gérés par cPanel/Passenger).
+4. SSH : `touch tmp/restart.txt` → Passenger recharge.
 
-**Si la SPA 404 sur refresh d'une route** : `.htaccess` manquant ou pas pris en compte. Vérifier :
+**Si 404 / 500 en prod** : le routing est géré par Passenger + `server.mjs`, pas par `.htaccess`. Vérifier dans cPanel :
+- App Node active, startup file = `server.mjs`.
+- Variable `RENDER_BYPASS_TOKEN` présente (même valeur que côté API Django).
+- Restart Passenger après tout changement d'env.
+
 ```bash
 ssh <user>@<o2switch>
-cat <web-path>/.htaccess           # doit contenir le fallback SPA
+tail -100 ~/logs/nodejs.log           # logs Passenger Node
+tail -100 ~/logs/error_log            # erreurs Apache / Passenger
 ```
 
 ## E. CI GitHub Actions

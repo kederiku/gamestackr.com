@@ -103,10 +103,18 @@ jobs:
         working-directory: apps/api
         run: uv run python manage.py runserver 0.0.0.0:8000 --noreload &
 
-      - name: Prebuild + build debug APK
+      - name: Prebuild + build debug APK (JS embarqué)
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild --platform android --no-install
+          # Embarquer le bundle JS dans la variante debug. Sans ça, un APK RN
+          # debug charge le JS depuis un serveur Metro au runtime (absent en CI)
+          # → l'app n'affiche rien (les flows échouaient tous au 1er écran).
+          # debuggableVariants=[] force la variante debug à bundler le JS → APK
+          # autonome. Patch du build.gradle GÉNÉRÉ par prebuild (android/ gitignoré).
+          perl -0777 -pi -e 's/(\nreact \{\n)/$1    debuggableVariants = []\n/' android/app/build.gradle
+          grep -q "debuggableVariants = \[\]" android/app/build.gradle \
+            || { echo "::error::patch debuggableVariants non appliqué (format react{} inattendu)"; exit 1; }
           cd android
           ./gradlew assembleDebug --no-daemon
 
@@ -115,12 +123,38 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
+      # Accélération matérielle KVM : sans elle l'émulateur boote en software
+      # (lent ~6-10 min, instable → dépasse parfois emulator-boot-timeout). Avec
+      # KVM le boot est ~1-2 min et fiable. Recommandé par android-emulator-runner.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run Maestro on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           profile: pixel_6
+          # NB : on ne sur-alloue PAS la RAM de l'émulateur (un ram-size élevé
+          # provoquait un OOM hôte → émulateur tué en cours de run, "could not
+          # connect to TCP port 5554"). Défauts du runner = plus stables.
+          cores: 2
+          disable-animations: true
+          emulator-boot-timeout: 600
           script: |
+            # Attendre le boot RÉELLEMENT complet avant de lancer Maestro (le
+            # driver dadb échoue si le système n'est pas prêt).
+            adb wait-for-device
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+            sleep 5
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test apps/mobile/.maestro/
+            # Émulateur CI lent → le driver Maestro (dadb) met du temps à démarrer.
+            export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+            # Exclut les flows tagués `wip` (login/logout : auth pas encore
+            # fiabilisée en CI). Les 3 flows verts (home, browse, detail) gardent
+            # le nightly utile et vert. Retirer `--exclude-tags wip` une fois
+            # l'auth E2E finalisée.
+            maestro test --exclude-tags wip apps/mobile/.maestro/

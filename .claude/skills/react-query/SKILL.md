@@ -1,21 +1,27 @@
 ---
 name: react-query
-description: Patterns TanStack Query dans le repo — hooks centralisés dans packages/api-client/src/hooks.ts (useQuery, useMutation, useInfiniteQuery), queryKeys tuple-style (`["games", "by-genre", id]`), cache manipulation via useQueryClient (invalidate, cancel, remove, setQueryData), optimistic updates, infinite queries (useGamesInfinite avec queryString sérialisé en queryKey). À utiliser quand l'utilisateur dit "ajoute un hook de query", "mutation pour…", "invalidate ce cache", "optimistic update", "infinite scroll", "prefetch", "stale time", "polling", "synchronise X après Y".
+description: Patterns TanStack Query dans le repo — hooks centralisés dans packages/api-client/src/hooks/ (factory createApiHooks par domaine), instanciés dans apps/web/src/api/queries.ts, QueryClient dans apps/web/src/root.tsx. queryKeys tuple-style, cache manipulation via useQueryClient (invalidate, cancel, remove, setQueryData), optimistic updates, infinite queries (useGamesInfinite avec queryString sérialisé en queryKey). À utiliser quand l'utilisateur dit "ajoute un hook de query", "mutation pour…", "invalidate ce cache", "optimistic update", "infinite scroll", "prefetch", "stale time", "polling", "synchronise X après Y".
 ---
 
 # TanStack Query — patterns du repo
 
-`apps/web` + `apps/mobile` consomment l'API via des hooks centralisés dans **`packages/api-client/src/hooks.ts`** (factory partagée). Les composants utilisent ces hooks, **ne créent jamais leur propre `useQuery`** ad-hoc.
+`apps/web` + `apps/mobile` consomment l'API via des hooks centralisés dans **`packages/api-client/src/hooks/`** (factory `createApiHooks` + sous-fichiers par domaine). Les composants utilisent ces hooks, **ne créent jamais leur propre `useQuery`** ad-hoc.
 
 ## Sources à connaître
 
 | Fichier | Rôle |
 |---|---|
-| `packages/api-client/src/hooks.ts` | Tous les hooks API (`useMe`, `useGames`, `useGamesByGenre`, `useGamesInfinite`, mutations, etc.) |
-| `packages/api-client/src/client.ts` | `apiFetch` (gère 401 + refresh auto) |
-| `packages/api-client/src/auth.ts` | AuthAdapter (web cookies / mobile SecureStore) |
-| `apps/web/src/api/queries.ts` | Re-export ciblé pour le web |
-| `apps/web/src/main.tsx` | Setup `QueryClient` + `QueryClientProvider` |
+| `packages/api-client/src/hooks/index.ts` | Factory `createApiHooks(deps)` — agrège les sous-factories par domaine |
+| `packages/api-client/src/hooks/catalogs.ts` | Hooks jeux, browse infini, year-range |
+| `packages/api-client/src/hooks/taxonomies.ts` | Genres, franchises, tags, platforms, age-ratings |
+| `packages/api-client/src/hooks/auth.ts` | `useMe`, `useLogin`, `useLogout`, `useRegister`… |
+| `packages/api-client/src/hooks/companies.ts` | Studios, publishers, `useCompany`… |
+| `packages/api-client/src/hooks/streaming.ts` | Playlists, creators, videos |
+| `packages/api-client/src/hooks/watchSessions.ts` | Historique, upsert, delete |
+| `packages/api-client/src/hooks/account.ts` | Profil, export RGPD, suppression de compte |
+| `packages/api-client/src/hooks/legal.ts` | Documents légaux, consentement |
+| `apps/web/src/api/queries.ts` | Instancie `createApiHooks` + expose les hooks via destructuring nommé |
+| `apps/web/src/root.tsx` | `useState(() => new QueryClient(...))` + `<QueryClientProvider>` |
 
 ## Convention queryKey — tuple-style
 
@@ -37,7 +43,7 @@ qc.invalidateQueries({ queryKey: ["games"] });           // invalide TOUT ce qui
 qc.invalidateQueries({ queryKey: ["games", "by-genre", 42] }); // ciblé
 ```
 
-**Cas particulier — `useGamesInfinite`** : le repo sérialise les params en `queryString` qui devient le 2e segment de queryKey (vu dans `37fc50a refactor(api-client): use serialized queryString as useGamesInfinite queryKey`) :
+**Cas particulier — `useGamesInfinite`** : les params sont sérialisés en `queryString` qui devient le 2e segment de queryKey :
 
 ```ts
 const queryString = new URLSearchParams(params).toString();
@@ -51,43 +57,62 @@ return useInfiniteQuery({
 
 ## Ajouter un nouveau hook query
 
-Dans `packages/api-client/src/hooks.ts` :
+**1. Ajouter dans le bon fichier de `packages/api-client/src/hooks/`** (selon le domaine) :
 
 ```ts
+// packages/api-client/src/hooks/catalogs.ts (extrait)
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@gamestackr/api-types";
-
-import { apiFetch } from "./client";
+import type { ApiHooksDeps } from "./deps";
 
 type MyResource = components["schemas"]["MyResource"];
 
-export function useMyResource(id: string) {
-  return useQuery<MyResource>({
-    queryKey: ["my-resource", id],
-    queryFn: () => apiFetch<MyResource>(`/v1/my-resource/${id}/`),
-    enabled: Boolean(id),                  // garde : pas de fetch tant que id est falsy
-    staleTime: 5 * 60 * 1000,              // 5 min : la donnée ne change pas souvent
-  });
+export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
+  // ...hooks existants...
+
+  function useMyResource(id: string) {
+    return useQuery<MyResource>({
+      queryKey: ["my-resource", id],
+      queryFn: () => fetcher<MyResource>(`/v1/my-resource/${id}/`),
+      enabled: Boolean(id),
+      staleTime: 5 * 60 * 1000,
+    });
+  }
+
+  return {
+    // ...hooks existants...
+    useMyResource,
+  };
 }
 ```
 
-Puis re-export depuis `apps/web/src/api/queries.ts` si on veut un alias court côté web. Côté mobile, importer directement depuis `@gamestackr/api-client`.
+**2. Exposer dans le destructuring de `apps/web/src/api/queries.ts`** :
+
+```ts
+export const {
+  // ...hooks existants...
+  useMyResource,
+} = createApiHooks({ fetcher: apiFetch, auth });
+```
+
+Si tu oublies cette ligne, TypeScript ne râle pas (le hook existe dans la factory mais n'est pas ré-exporté). Côté mobile, importer directement depuis `@gamestackr/api-client`.
 
 ## Ajouter une mutation
 
 ```ts
+// Dans le fichier hooks/xxx.ts approprié
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-export function useUpdateMe() {
+function useUpdateMe({ fetcher }: ApiHooksDeps) {
   const qc = useQueryClient();
 
   return useMutation({
     mutationFn: (input: UpdateMePayload) =>
-      apiFetch<Me>("/v1/me/", { method: "PATCH", body: JSON.stringify(input) }),
+      fetcher<Me>("/v1/me/", { method: "PATCH", body: JSON.stringify(input) }),
 
     onSuccess: (updated) => {
-      qc.setQueryData(["me"], updated);                  // optimistic post-success
-      qc.invalidateQueries({ queryKey: ["games"] });     // si la mutation impacte d'autres caches
+      qc.setQueryData(["me"], updated);
+      qc.invalidateQueries({ queryKey: ["games"] });
     },
   });
 }
@@ -99,28 +124,28 @@ export function useUpdateMe() {
 |---|---|
 | `qc.invalidateQueries({ queryKey: [...] })` | Cas par défaut. Marque stale + refetch si monté. **Le plus sûr.** |
 | `qc.setQueryData([...], data)` | On connaît la nouvelle valeur exacte (mutation a renvoyé l'objet) → évite un round-trip. |
-| `qc.removeQueries({ queryKey: [...] })` | Logout, suppression d'une ressource — purge totale. (Utilisé dans `useLogout` du repo.) |
+| `qc.removeQueries({ queryKey: [...] })` | Logout, suppression d'une ressource — purge totale. |
 | `qc.cancelQueries({ queryKey: [...] })` | Avant un optimistic update — éviter qu'un fetch en cours écrase le state optimistic. |
 
-**Pattern d'optimistic update** (cf. `useLogout` dans `hooks.ts` qui fait `cancelQueries` + `removeQueries`) :
+**Pattern d'optimistic update** :
 
 ```ts
 return useMutation({
-  mutationFn: () => apiFetch("/v1/logout/", { method: "POST" }),
+  mutationFn: () => fetcher("/v1/logout/", { method: "POST" }),
 
   onMutate: async () => {
     await qc.cancelQueries({ queryKey: ["me"] });
     const previous = qc.getQueryData<Me>(["me"]);
     qc.setQueryData(["me"], null);
-    return { previous };                  // rollback context
+    return { previous };
   },
 
   onError: (_err, _input, context) => {
-    qc.setQueryData(["me"], context?.previous);   // rollback si échec
+    qc.setQueryData(["me"], context?.previous);
   },
 
   onSettled: () => {
-    qc.invalidateQueries({ queryKey: ["me"] });   // ressync au final
+    qc.invalidateQueries({ queryKey: ["me"] });
   },
 });
 ```
@@ -130,13 +155,13 @@ return useMutation({
 ```ts
 import { useInfiniteQuery } from "@tanstack/react-query";
 
-export function useGamesInfinite(params: GamesParams) {
+function useGamesInfinite(params: GamesParams, { fetcher }: ApiHooksDeps) {
   const queryString = new URLSearchParams(params).toString();
 
   return useInfiniteQuery({
     queryKey: ["games-infinite", queryString],
     queryFn: ({ pageParam = 1 }) =>
-      apiFetch<Paginated<Game>>(`/v1/games/?page=${pageParam}&${queryString}`),
+      fetcher<Paginated<Game>>(`/v1/games/?page=${pageParam}&${queryString}`),
     getNextPageParam: (lastPage) => {
       if (!lastPage.next) return undefined;
       const url = new URL(lastPage.next);
@@ -154,28 +179,26 @@ const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useGamesInfinit
 const games = data?.pages.flatMap(p => p.results) ?? [];
 ```
 
-Pour le trigger viewport-bound : `useInfiniteScroll` (dans `src/lib/`) — déjà câblé pour ça. Ne pas réécrire.
+Pour le trigger viewport-bound : `useInfiniteScroll` dans `apps/web/src/lib/` — déjà câblé pour ça. Ne pas réécrire.
 
 ## staleTime — calibration
 
 | Donnée | `staleTime` conseillé |
 |---|---|
-| User courant (`useMe`) | `1-5 min` (peu de changements, mais token peut expirer) |
+| User courant (`useMe`) | `1-5 min` |
 | Catalogue jeu (read-mostly) | `5-30 min` |
 | Listes paginées | `1-5 min` |
 | Donnée en quasi temps réel (notifications) | `0` ou polling avec `refetchInterval` |
 | Donnée 100% immutable côté serveur | `Infinity` + invalidation manuelle aux events qui la modifient |
 
-**Default global** : `0` (toujours stale). À surclasser dans le hook si on veut éviter des re-fetches inutiles.
-
-**Évite `staleTime: Infinity`** sauf si tu sais où invalider. Sinon, ton user voit de la donnée obsolète sans recours.
+**Default global** : défini dans `root.tsx` (`staleTime: STALE_TIMES.user`). À surclasser dans le hook si nécessaire.
 
 ## Polling / refresh périodique
 
 ```ts
 useQuery({
   queryKey: ["job", id, "status"],
-  queryFn: () => apiFetch(`/v1/jobs/${id}/`),
+  queryFn: () => fetcher(`/v1/jobs/${id}/`),
   refetchInterval: (q) => q.state.data?.status === "done" ? false : 2000,
 });
 ```
@@ -184,8 +207,6 @@ useQuery({
 
 ## Prefetching
 
-Précharger une route au hover d'un lien :
-
 ```ts
 const qc = useQueryClient();
 
@@ -193,19 +214,14 @@ const qc = useQueryClient();
   to={`/games/${slug}`}
   onMouseEnter={() => qc.prefetchQuery({
     queryKey: ["game", slug],
-    queryFn: () => apiFetch(`/v1/games/${slug}/`),
+    queryFn: () => fetcher(`/v1/games/${slug}/`),
   })}
 >
 ```
 
-Couplé au lazy route + prefetch du chunk = UX très snappy. À doser pour ne pas générer du trafic excessif.
-
 ## Tests — MSW intercepte tout
 
-Les tests web utilisent MSW (handlers dans `src/tests/` / `src/tests/setup.ts`). **Pas de mock manuel** de `apiFetch` ou des hooks.
-
 ```tsx
-// src/tests/components/MyComponent.test.tsx
 import { server } from "@/tests/setup";
 import { http, HttpResponse } from "msw";
 
@@ -219,32 +235,32 @@ it("displays the game when API returns 200", async () => {
 ```
 
 Pour les tests d'erreur :
+
 ```ts
 server.use(http.get("/v1/games/zelda-totk/", () => new HttpResponse(null, { status: 500 })));
 ```
 
 ## Anti-patterns
 
-- **Créer un `useQuery` dans le composant** au lieu d'aller dans `packages/api-client/src/hooks.ts` → duplication, queryKeys inconsistants.
+- **Créer un `useQuery` dans le composant** au lieu d'aller dans `packages/api-client/src/hooks/` → duplication, queryKeys inconsistants.
 - **`fetch` direct** dans un composant → bypass de l'auth refresh + des types. Bloquant en review.
-- **queryKey non sérialisable** (`new Date()`, objet avec fonctions) → React Query ne peut pas l'identifier proprement. Utiliser des primitives ou objets simples.
+- **Ajouter un hook dans la factory sans l'exposer dans `queries.ts`** → le hook existe mais n'est pas accessible côté web. TypeScript ne râle pas.
+- **queryKey non sérialisable** (`new Date()`, objet avec fonctions) → React Query ne peut pas l'identifier proprement. Utiliser des primitives.
 - **Mutation sans `onSuccess` / `invalidate`** → le cache reste périmé, l'UI ment.
-- **`enabled: !!user`** dans un hook qui retourne `data: undefined` non géré côté composant → crash potentiel. Toujours guarder le rendering.
-- **`staleTime: Infinity` partout** : "pour éviter les fetches" → tu casseras la fraîcheur silencieusement, et un bug ultra-pénible à debug.
+- **`enabled: !!user`** dans un hook qui retourne `data: undefined` non géré côté composant → crash potentiel. Toujours garder le rendering.
+- **`staleTime: Infinity` partout** → donnée obsolète silencieuse, bug pénible à debug.
 - **Optimistic update sans rollback** (`onError`) → si l'API échoue, l'UI ment durablement.
-- **`refetchOnWindowFocus: false` globalement** → tu perds le "re-sync quand l'user revient" qui est très utile. Désactiver au cas-par-cas si vraiment problématique.
-- **`useQueries`** pour 50 ressources en parallèle → préférer un endpoint qui les renvoie en batch (cf. agent `api-architect` pour designer ça côté API).
 
 ## Réfléchir avant d'ajouter
 
 - "Le user veut voir la donnée fraîche après son action" → `invalidateQueries` derrière la mutation.
 - "Le user attend une réponse instantanée alors que c'est lent" → optimistic update avec rollback.
-- "Les données sont liées entre elles (l'une dépend de l'autre)" → cascader avec `enabled: !!firstQuery.data` et la 2e queryKey qui utilise le résultat de la 1ère.
+- "Les données sont liées entre elles" → cascader avec `enabled: !!firstQuery.data` et la 2e queryKey qui utilise le résultat de la 1ère.
 
 ## Enchaînement typique
 
 1. `new-endpoint` — créer l'endpoint API.
 2. `gen-types` — exposer les types.
-3. `react-query` (cette skill) — ajouter le hook dans `packages/api-client/`.
+3. `react-query` (cette skill) — ajouter le hook dans le bon fichier de `packages/api-client/src/hooks/`, l'exposer dans `apps/web/src/api/queries.ts`.
 4. `new-component-web` ou route — consommer le hook.
 5. `test-writer` — MSW + assertions sur les états (loading, success, error).

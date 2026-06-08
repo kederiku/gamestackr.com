@@ -23,8 +23,8 @@ L'API tourne sur <http://localhost:8000>. Vérifier avec <http://localhost:8000/
 ```
 apps/
 ├── api/              # Django 5.2 LTS + DRF + MariaDB 11 (Docker)
-├── mobile/           # Expo SDK 54 + Expo Router + NativeWind
-└── web/              # Vite + React 19 + Tailwind 4 + React Router 7
+├── mobile/           # Expo SDK 55 + Expo Router + NativeWind
+└── web/              # React Router 7 (framework mode, ssr:true) + React 19 + Tailwind 4 — serveur Node (express + @react-router/express) sous Passenger o2switch. Cf. [`deploy/o2switch/README-web-ssr.md`](deploy/o2switch/README-web-ssr.md).
 packages/
 └── api-types/        # types TS générés depuis l'OpenAPI
 ```
@@ -43,7 +43,7 @@ L'auth supporte deux mécanismes côté API :
 | `make api-seed` | seed du catalogue (175 jeux) |
 | `make mobile-start` | dev server Expo |
 | `make web-start` | dev server Vite (`http://localhost:5173`) |
-| `make web-build` | build production web (`apps/web/dist/`) |
+| `make web-build` | build SSR production (`apps/web/build/{server,client}/`) |
 | `make gen-types` | régénère `@gamestackr/api-types` depuis le backend |
 | `make lint` / `make format` | Biome (TS) + ruff (Python) |
 
@@ -63,14 +63,14 @@ L'auth supporte deux mécanismes côté API :
 
 ## Privacy & RGPD
 
-Les textes légaux sont des modules TypeScript dans `apps/web/src/content/legal/` rendus sur :
+Les textes légaux sont servis par l'API Django (`legal.LegalDocument`, éditables dans l'admin) et rendus côté web par `<LegalPage docKey=… />` :
 
-| Route | Fichier source |
+| Route | `docKey` |
 |---|---|
-| `/confidentialite` | `privacy.ts` |
-| `/mentions-legales` | `legalNotice.ts` |
-| `/cgu` | `terms.ts` |
-| `/cookies` | `cookies.ts` |
+| `/confidentialite` | `privacy` |
+| `/mentions-legales` | `legal_notice` |
+| `/cgu` | `terms` |
+| `/cookies` | `cookies` |
 
 **Endpoints droits utilisateur (API)**
 
