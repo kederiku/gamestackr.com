@@ -28,16 +28,22 @@ name: Logout flow (login via Profil + Se déconnecter + retour anonyme)
 - tapOn:
     id: "login-password"
 - inputText: "admin12345"
-# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme avant.
+# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme ET on
+# attend qu'il soit réellement visible avant de taper (hideKeyboard est async).
 - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "login-submit"
+    timeout: 5000
 - tapOn:
     id: "login-submit"
 # Connecté : on déclenche la déconnexion par le bouton (id unique, pas par texte
 # — son accessibilityLabel "Se déconnecter" entrerait en conflit avec l'Alert).
+# Timeout large : login API + fetch /v1/me/ avant que le bouton apparaisse.
 - extendedWaitUntil:
     visible:
       id: "logout-button"
-    timeout: 10000
+    timeout: 20000
 - tapOn:
     id: "logout-button"
 # Alert système de confirmation (message unique) → bouton "Se déconnecter".

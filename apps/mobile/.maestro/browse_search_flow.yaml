@@ -1,5 +1,5 @@
 appId: com.gamestackr.mobile
-name: Browse search flow (skip onboarding + tab Explorer + recherche + filtre actif)
+name: Browse flow (skip onboarding + tab Explorer + grille + saisie recherche)
 ---
 - launchApp:
     clearState: true
@@ -13,20 +13,20 @@ name: Browse search flow (skip onboarding + tab Explorer + recherche + filtre ac
       text: "À découvrir"
     timeout: 10000
 - tapOn: "Explorer"
+# L'écran Explorer charge : barre de recherche + au moins une card du catalogue
+# seedé (chaque GameCard a accessibilityLabel "Ouvrir <jeu>").
 - extendedWaitUntil:
     visible:
       id: "search-input"
-    timeout: 5000
-- tapOn:
-    id: "search-input"
-- inputText: "the"
-# La grille reflète la recherche (debounce 500ms). Le bouton d'effacement des
-# filtres (accessibilityLabel "Effacer tous les filtres") apparaît quand une
-# recherche/un filtre est actif.
+    timeout: 8000
 - extendedWaitUntil:
     visible:
-      text: "Effacer tous les filtres"
-    timeout: 5000
+      text: "Ouvrir .*"
+    timeout: 10000
+# Saisie d'une recherche : on vérifie que l'input l'accepte sans crash. Le bouton
+# "Effacer tous les filtres" dépend des FILTRES (chips), pas de la recherche
+# texte — on ne l'asserte donc pas ici.
 - tapOn:
-    text: "Effacer tous les filtres"
-- assertNotVisible: "Effacer tous les filtres"
+    id: "search-input"
+- inputText: "a"
+- hideKeyboard

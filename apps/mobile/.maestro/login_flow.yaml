@@ -29,14 +29,19 @@ name: Login flow (skip onboarding + Profil + Se connecter + creds)
 - tapOn:
     id: "login-password"
 - inputText: "admin12345"
-# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme avant.
+# Le clavier masque le bouton submit (KeyboardAvoidingView) → on le ferme ET on
+# attend qu'il soit réellement visible avant de taper (hideKeyboard est async).
 - hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "login-submit"
+    timeout: 5000
 - tapOn:
     id: "login-submit"
-# Post-login : retour au Profil connecté → le bouton de déconnexion (id) et le
-# username "admin" apparaissent.
+# Post-login : retour au Profil connecté (login API + fetch /v1/me/ → laisser du
+# temps avant que le bouton de déconnexion + le username "admin" apparaissent).
 - extendedWaitUntil:
     visible:
       id: "logout-button"
-    timeout: 10000
+    timeout: 20000
 - assertVisible: "admin"
