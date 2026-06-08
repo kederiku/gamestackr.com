@@ -138,8 +138,9 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
-          # Plus de RAM/cores → émulateur + driver Maestro plus stables sur CI.
-          ram-size: 4096M
+          # NB : on ne sur-alloue PAS la RAM de l'émulateur (un ram-size élevé
+          # provoquait un OOM hôte → émulateur tué en cours de run, "could not
+          # connect to TCP port 5554"). Défauts du runner = plus stables.
           cores: 2
           disable-animations: true
           emulator-boot-timeout: 600
