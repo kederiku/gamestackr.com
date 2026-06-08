@@ -103,10 +103,18 @@ jobs:
         working-directory: apps/api
         run: uv run python manage.py runserver 0.0.0.0:8000 --noreload &
 
-      - name: Prebuild + build debug APK
+      - name: Prebuild + build debug APK (JS embarqué)
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild --platform android --no-install
+          # Embarquer le bundle JS dans la variante debug. Sans ça, un APK RN
+          # debug charge le JS depuis un serveur Metro au runtime (absent en CI)
+          # → l'app n'affiche rien (les flows échouaient tous au 1er écran).
+          # debuggableVariants=[] force la variante debug à bundler le JS → APK
+          # autonome. Patch du build.gradle GÉNÉRÉ par prebuild (android/ gitignoré).
+          perl -0777 -pi -e 's/(\nreact \{\n)/$1    debuggableVariants = []\n/' android/app/build.gradle
+          grep -q "debuggableVariants = \[\]" android/app/build.gradle \
+            || { echo "::error::patch debuggableVariants non appliqué (format react{} inattendu)"; exit 1; }
           cd android
           ./gradlew assembleDebug --no-daemon
 
