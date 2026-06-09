@@ -137,7 +137,7 @@ class UserDataExportView(APIView):
         acceptances = TermsAcceptance.objects.filter(user=user)
         favorites = (
             Favorite.objects.filter(user=user)
-            .select_related("game", "playlist")
+            .select_related("game", "video")
             .order_by("-created_at")
         )
 

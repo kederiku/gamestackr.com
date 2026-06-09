@@ -808,18 +808,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Favoris de l'utilisateur courant — jeux ET playlists (modèle unifié).
+         * @description Favoris de l'utilisateur courant — jeux ET vidéos (modèle unifié).
          *
-         *     Toutes les routes sont scopées à `request.user` (pas d'accès inter-comptes) :
-         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|playlist)
+         *     Une « vidéo » = un épisode précis d'un Let's Play (`streaming.Video`), sauvé
+         *     depuis le lecteur (« Ajouter à ma file »). Toutes les routes sont scopées à
+         *     `request.user` (pas d'accès inter-comptes) :
+         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|video)
          *       - `POST   /v1/me/favorites/toggle/`   → toggle d'une cible {type, id} → {favorited}
          *       - `DELETE /v1/me/favorites/<id>/`     → supprime un favori (par pk, page favoris)
          *       - `DELETE /v1/me/favorites/clear/`    → purge (optionnel ?type=)
          *       - `POST   /v1/me/favorites/bulk/`     → migration localStorage anonyme au login
          *
-         *     Les boutons (lecteur/hero) utilisent `toggle` (pas besoin de connaître le pk).
-         *     La page favoris utilise `list` + `destroy`. `bulk` est tolérant : un item
-         *     devenu invalide (jeu dépublié / playlist masquée) est ignoré, pas d'échec global.
+         *     Les boutons (lecteur/hero) utilisent `toggle`. `bulk` est tolérant : un item
+         *     devenu invalide (jeu dépublié / vidéo masquée) est ignoré, pas d'échec global.
          */
         get: operations["me_favorites_list"];
         put?: never;
@@ -841,18 +842,19 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * @description Favoris de l'utilisateur courant — jeux ET playlists (modèle unifié).
+         * @description Favoris de l'utilisateur courant — jeux ET vidéos (modèle unifié).
          *
-         *     Toutes les routes sont scopées à `request.user` (pas d'accès inter-comptes) :
-         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|playlist)
+         *     Une « vidéo » = un épisode précis d'un Let's Play (`streaming.Video`), sauvé
+         *     depuis le lecteur (« Ajouter à ma file »). Toutes les routes sont scopées à
+         *     `request.user` (pas d'accès inter-comptes) :
+         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|video)
          *       - `POST   /v1/me/favorites/toggle/`   → toggle d'une cible {type, id} → {favorited}
          *       - `DELETE /v1/me/favorites/<id>/`     → supprime un favori (par pk, page favoris)
          *       - `DELETE /v1/me/favorites/clear/`    → purge (optionnel ?type=)
          *       - `POST   /v1/me/favorites/bulk/`     → migration localStorage anonyme au login
          *
-         *     Les boutons (lecteur/hero) utilisent `toggle` (pas besoin de connaître le pk).
-         *     La page favoris utilise `list` + `destroy`. `bulk` est tolérant : un item
-         *     devenu invalide (jeu dépublié / playlist masquée) est ignoré, pas d'échec global.
+         *     Les boutons (lecteur/hero) utilisent `toggle`. `bulk` est tolérant : un item
+         *     devenu invalide (jeu dépublié / vidéo masquée) est ignoré, pas d'échec global.
          */
         delete: operations["me_favorites_destroy"];
         options?: never;
@@ -869,7 +871,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Upsert en lot — migre les favoris localStorage du visiteur anonyme dans le compte au login. Tout-ou-rien atomique ; les items devenus invalides (jeu dépublié / playlist masquée) sont ignorés silencieusement. */
+        /** @description Upsert en lot — migre les favoris localStorage du visiteur anonyme dans le compte au login. Tout-ou-rien atomique ; les items devenus invalides (jeu dépublié / vidéo masquée) sont ignorés silencieusement. */
         post: operations["me_favorites_bulk_create"];
         delete?: never;
         options?: never;
@@ -903,7 +905,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Toggle d'un favori pour la cible `{type, id}`. Crée le favori s'il n'existe pas (→ `favorited: true`, `id`), le supprime sinon (→ `favorited: false`). Idempotent par appel. Utilisé par les boutons « Ajouter à ma file » (playlist) et « Sauvegarder » (jeu). */
+        /** @description Toggle d'un favori pour la cible `{type, id}`. Crée le favori s'il n'existe pas (→ `favorited: true`, `id`), le supprime sinon (→ `favorited: false`). Idempotent par appel. Utilisé par les boutons « Ajouter à ma file » (vidéo, lecteur) et « Sauvegarder » (jeu, hero). */
         post: operations["me_favorites_toggle_create"];
         delete?: never;
         options?: never;
@@ -1613,33 +1615,29 @@ export interface components {
         /**
          * @description Forme principale d'un favori — `type` + la cible nichée.
          *
-         *     Selon `type`, soit `game` (GameListSerializer), soit `playlist`
-         *     (PlaylistRowSerializer) est renseigné, l'autre est `null`. Les deux shapes
-         *     sont celles déjà utilisées pour les cards côté front → rendu direct sans
-         *     re-fetch (aligné avec `useFavorites`). Le ViewSet prefetch les relations
-         *     pour éviter le N+1.
+         *     Selon `type`, soit `game` (GameListSerializer), soit `video`
+         *     (FavoriteVideoSerializer) est renseigné, l'autre est `null`. Le ViewSet
+         *     prefetch les relations pour éviter le N+1.
          */
         Favorite: {
             readonly id: number;
             readonly type: string;
             readonly game: components["schemas"]["Game"] | null;
-            readonly playlist: components["schemas"]["PlaylistRow"] | null;
+            readonly video: components["schemas"]["FavoriteVideo"] | null;
             /** Format: date-time */
             readonly created_at: string;
         };
         /**
          * @description Serializer d'export RGPD (art. 15/20) — donnée brute possédée par l'user.
          *
-         *     Volontairement minimal (pas de rendu enrichi) : type + identifiant lisible
-         *     de la cible + date d'ajout, pour un export portable sans coût de requête
-         *     (`select_related` game/playlist suffit côté view).
+         *     Volontairement minimal : type + identifiant lisible de la cible + date.
          */
         FavoriteExport: {
             readonly type: string;
             readonly game_slug: string;
             readonly game_name: string;
-            readonly playlist_id: number;
-            readonly playlist_name: string;
+            readonly video_youtube_id: string;
+            readonly video_name: string | null;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1647,8 +1645,8 @@ export interface components {
          * @description Payload d'entrée d'un favori — `{type, id}`.
          *
          *     Utilisé par `toggle` (cible unique) et `bulk` (migration localStorage, en
-         *     `many=True`). La résolution en instance Game/Playlist (+ filtres de
-         *     visibilité) est faite côté view, pas ici — d'où un simple `IntegerField`.
+         *     `many=True`). La résolution en instance Game/Video (+ filtres de visibilité)
+         *     est faite côté view — d'où un simple `IntegerField`.
          */
         FavoriteTargetRequest: {
             type: components["schemas"]["FavoriteTargetTypeEnum"];
@@ -1656,14 +1654,30 @@ export interface components {
         };
         /**
          * @description * `game` - game
-         *     * `playlist` - playlist
+         *     * `video` - video
          * @enum {string}
          */
-        FavoriteTargetTypeEnum: "game" | "playlist";
+        FavoriteTargetTypeEnum: "game" | "video";
         /** @description Réponse de l'action `toggle` — nouvel état + id du favori créé (si ajout). */
         FavoriteToggleResponse: {
             favorited: boolean;
             id?: number | null;
+        };
+        /**
+         * @description Forme d'un favori VIDÉO — aplatie pour rendre la card sans re-fetch :
+         *     `name` = NOM DE LA VIDÉO (titre YouTube `subtitle`, fallback `title`),
+         *     `thumbnail_url` (miniature), `playlist_id` + `youtube_id` (URL lecteur),
+         *     `game_*` (contexte). Léger : `select_related video__playlist__game` suffit.
+         */
+        FavoriteVideo: {
+            readonly id: number;
+            readonly youtube_id: string;
+            readonly name: string;
+            /** Format: uri */
+            readonly thumbnail_url: string;
+            readonly playlist_id: number;
+            readonly game_name: string;
+            readonly game_slug: string;
         };
         /**
          * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
@@ -3470,8 +3484,8 @@ export interface operations {
                 page?: number;
                 /** @description Nombre de résultats à retourner par page. */
                 page_size?: number;
-                /** @description Filtre par type de favori (jeu ou playlist). */
-                type?: "game" | "playlist";
+                /** @description Filtre par type de favori (jeu ou vidéo). */
+                type?: "game" | "video";
             };
             header?: never;
             path?: never;
@@ -3544,7 +3558,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Restreint la purge à un type (sinon tous les favoris). */
-                type?: "game" | "playlist";
+                type?: "game" | "video";
             };
             header?: never;
             path?: never;
