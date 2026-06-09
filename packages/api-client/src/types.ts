@@ -29,6 +29,17 @@ export type GameReleaseNested = components["schemas"]["GameReleaseNested"];
 export type GameAgeRatingNested = components["schemas"]["GameAgeRatingNested"];
 export type WatchSession = components["schemas"]["WatchSession"];
 export type PaginatedWatchSessions = components["schemas"]["PaginatedWatchSessionList"];
+export type Favorite = components["schemas"]["Favorite"];
+export type PaginatedFavorites = components["schemas"]["PaginatedFavoriteList"];
+export type FavoriteToggleResponse = components["schemas"]["FavoriteToggleResponse"];
+/** Type de cible d'un favori — partagé write (toggle/bulk) + localStorage.
+ *  Aliasé sur l'enum généré : suit automatiquement le backend s'il évolue. */
+export type FavoriteType = components["schemas"]["FavoriteTargetTypeEnum"];
+/** Référence d'une cible de favori (`{type, id}`) — payload toggle/bulk. */
+export interface FavoriteTarget {
+  type: FavoriteType;
+  id: number;
+}
 
 export type PaginatedGames = components["schemas"]["PaginatedGameList"];
 export type PaginatedGenres = components["schemas"]["PaginatedGenreList"];

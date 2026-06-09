@@ -3,6 +3,7 @@ import { createAuthHooks } from "./auth";
 import { createCatalogHooks, type GameYearRange } from "./catalogs";
 import { createCompanyHooks } from "./companies";
 import type { ApiHooksDeps } from "./deps";
+import { createFavoriteHooks } from "./favorites";
 import { createLegalHooks } from "./legal";
 import { createStreamingHooks } from "./streaming";
 import { createTaxonomyHooks } from "./taxonomies";
@@ -33,5 +34,6 @@ export function createApiHooks(deps: CreateApiHooksOptions) {
     ...createCompanyHooks(deps),
     ...createStreamingHooks(deps),
     ...createWatchSessionHooks(deps),
+    ...createFavoriteHooks(deps),
   };
 }
