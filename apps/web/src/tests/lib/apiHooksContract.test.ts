@@ -68,10 +68,15 @@ const EXPECTED_HOOKS = [
   "useDeleteWatchSession",
   "useBulkUpsertWatchSessions",
   "useClearAllWatchSessions",
+  "useFavoritesList",
+  "useToggleFavorite",
+  "useDeleteFavorite",
+  "useClearFavorites",
+  "useBulkUpsertFavorites",
 ].sort();
 
 describe("createApiHooks — contrat de surface", () => {
-  it("expose exactement les 57 hooks attendus", () => {
+  it("expose exactement les 62 hooks attendus", () => {
     const hooks = createApiHooks({
       // Stubs minimaux : la factory définit les hooks sans les invoquer.
       fetcher: (async () => ({})) as never,

@@ -5,6 +5,7 @@ import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { SessionExpiredWatcher } from "@/components/SessionExpiredWatcher";
+import { useMigrateLocalFavoritesOnLogin } from "@/lib/useMigrateLocalFavoritesOnLogin";
 import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
 
 /**
@@ -28,6 +29,7 @@ export default function AppLayout() {
   // Migration localStorage → backend lors d'un (re)login. No-op si non
   // connecté ou si le storage est déjà vide. Tourne 1x par session.
   useMigrateLocalWatchOnLogin();
+  useMigrateLocalFavoritesOnLogin();
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       {/* Scroll-to-top sur nav forward + restauration sur back/forward.

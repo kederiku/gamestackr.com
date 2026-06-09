@@ -24,6 +24,10 @@ export default [
     route("games/:slug", "routes/games.$slug.tsx"),
     route("creators/:slug", "routes/creators.$slug.tsx"),
 
+    // Favoris (« Ma file ») — PUBLIQUE (les favoris anonymes vivent en
+    // localStorage), donc hors `_protected`. `noindex` côté meta.
+    route("favorites", "routes/favorites.tsx"),
+
     // Index taxonomies (pages-mères qui listent toutes les entrées).
     route("genres", "routes/genres.tsx"),
     route("franchises", "routes/franchises.tsx"),
