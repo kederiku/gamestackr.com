@@ -26,6 +26,10 @@ from .services import CreatorService, PlaylistService
 ROW_PLAYLISTS_DEFAULT_LIMIT = 15
 ROW_PLAYLISTS_MAX_LIMIT = 25
 
+# Nombre de playlists renvoyées par la row « Tendances » de la home. Fixe
+# (non paramétrable côté client) : c'est une rangée éditoriale, pas une liste.
+TRENDING_LIMIT = 12
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -172,6 +176,36 @@ class PlaylistViewSet(
 
     def get_queryset(self) -> QuerySet[Playlist]:
         return PlaylistService.visible_queryset()
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="timeframe",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                enum=["week", "month"],
+                description=(
+                    "Fenêtre d'engagement : 'week' (défaut, 7 jours) ou 'month' "
+                    "(30 jours). Toute autre valeur retombe sur 'week'."
+                ),
+                required=False,
+            ),
+        ],
+        responses={200: PlaylistRowSerializer(many=True)},
+    )
+    @action(detail=False, methods=["get"], url_path="trending", pagination_class=None)
+    def trending(self, request) -> Response:
+        """Playlists les plus regardées récemment (engagement watch-history).
+
+        Alimente la row « Tendances » de la home et donne aux answer-engines un
+        signal de popularité (le catalogue n'en exposait aucun). Forme slim
+        identique à `row-playlists` (PlaylistRowSerializer) : la card route vers
+        la 1ʳᵉ vidéo de la playlist. Non paginée, plafonnée à `TRENDING_LIMIT`.
+        """
+        timeframe = request.query_params.get("timeframe", "week")
+        playlists_qs = PlaylistService.trending_queryset(timeframe)[:TRENDING_LIMIT]
+        serializer = PlaylistRowSerializer(playlists_qs, many=True, context={"request": request})
+        return Response(serializer.data)
 
     @extend_schema(responses=VideoSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="videos")

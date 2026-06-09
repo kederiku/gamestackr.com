@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useCreator, useCreatorGames, usePlaylistsByCreatorInfinite } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
+import { CreatorFAQ } from "@/components/creator/CreatorFAQ";
 import { CreatorHero } from "@/components/creator/CreatorHero";
 import {
   CreatorPlaylistsSection,
@@ -15,9 +16,10 @@ import {
 import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
+import { buildCreatorFAQ } from "@/lib/creatorFaq";
 import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
-import { buildBreadcrumbList, buildPersonSchema } from "@/lib/schemas";
+import { buildBreadcrumbList, buildFAQPageSchema, buildPersonSchema } from "@/lib/schemas";
 import type { Route } from "./+types/creators.$slug";
 
 type Creator = components["schemas"]["Creator"];
@@ -36,6 +38,7 @@ export function meta({ data }: Route.MetaArgs) {
     });
   }
   const canonical = canonicalUrl(`/creators/${creator.slug}`);
+  const faq = buildCreatorFAQ(creator);
   return pageMeta({
     title: creator.name,
     description: `Les Let's Play de ${creator.name} sur Gamestackr.`,
@@ -48,6 +51,8 @@ export function meta({ data }: Route.MetaArgs) {
         { name: "Accueil", path: "/" },
         { name: creator.name, path: `/creators/${creator.slug}` },
       ]),
+      // FAQPage uniquement si on a des Q/R (cohérent avec le bloc visible).
+      ...(faq.length > 0 ? [buildFAQPageSchema(faq)] : []),
     ],
   });
 }
@@ -211,6 +216,10 @@ function CreatorContent() {
             />
           )}
         </div>
+
+        {/* FAQ factuelle (stats créateur) — doit refléter le FAQPage JSON-LD du
+         *  `meta`. `null` si le créateur n'a pas de stats (pas de FAQ vide). */}
+        <CreatorFAQ items={buildCreatorFAQ(creator)} />
       </motion.div>
     </div>
   );

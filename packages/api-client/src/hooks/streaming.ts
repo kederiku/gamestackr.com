@@ -105,6 +105,17 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
     });
   }
 
+  /** Playlists les plus regardées récemment (engagement watch-history) —
+   *  alimente la row « Tendances » de la home. Forme slim `PlaylistRow[]`
+   *  (non paginée, plafonnée serveur). `timeframe` = fenêtre d'agrégation. */
+  function useTrendingPlaylists(timeframe: "week" | "month" = "week") {
+    return useQuery({
+      queryKey: ["playlists", "trending", timeframe],
+      queryFn: () => fetcher<PlaylistRow[]>(`/v1/playlists/trending/?timeframe=${timeframe}`),
+      staleTime: STALE_TIMES.catalog,
+    });
+  }
+
   function usePlaylist(id: number | undefined) {
     return useQuery({
       queryKey: ["playlists", "detail", id],
@@ -122,6 +133,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
     useCreator,
     useEligibleCreators,
     useCreatorRowPlaylists,
+    useTrendingPlaylists,
     usePlaylist,
   };
 }

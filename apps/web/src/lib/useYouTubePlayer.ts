@@ -101,6 +101,9 @@ export interface UseYouTubePlayerOptions {
   beaconUrl?: string;
   /** ID Django de la `Video` — payload du beacon final. */
   beaconVideoId?: number;
+  /** Appelé quand la vidéo se termine (`YT_ENDED`). Utilisé pour l'auto-advance
+   *  vers l'épisode suivant. Lu via ref → pas de reconstruction du player. */
+  onEnded?: () => void;
 }
 
 /**
@@ -130,6 +133,7 @@ export function useYouTubePlayer({
   startSeconds,
   beaconUrl,
   beaconVideoId,
+  onEnded,
 }: UseYouTubePlayerOptions): void {
   // Refs sur les callbacks / props variables : évite de devoir reconstruire
   // le player à chaque changement (les closures de l'init sont longues à
@@ -142,6 +146,8 @@ export function useYouTubePlayer({
   beaconUrlRef.current = beaconUrl;
   const beaconVideoIdRef = useRef(beaconVideoId);
   beaconVideoIdRef.current = beaconVideoId;
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
 
   const playerRef = useRef<YTPlayer | null>(null);
   const hasSeekedRef = useRef(false);
@@ -166,7 +172,8 @@ export function useYouTubePlayer({
     const needsPlayer =
       Boolean(onProgressRef.current) ||
       (typeof startSecondsRef.current === "number" && startSecondsRef.current > 0) ||
-      Boolean(beaconUrlRef.current);
+      Boolean(beaconUrlRef.current) ||
+      Boolean(onEndedRef.current);
     if (!needsPlayer) return;
 
     let pollHandle: number | null = null;
@@ -276,6 +283,10 @@ export function useYouTubePlayer({
             } else if (event.data === YT_PAUSED || event.data === YT_ENDED) {
               stopPolling();
               flush({ force: true });
+              // Auto-advance : à la fin de la vidéo uniquement (pas au pause).
+              if (event.data === YT_ENDED) {
+                onEndedRef.current?.();
+              }
             }
           },
         },

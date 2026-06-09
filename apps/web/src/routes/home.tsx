@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { HomeHero } from "@/components/home/HomeHero";
+import { TrendingRow } from "@/components/home/TrendingRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { pageMeta } from "@/lib/routeMeta";
@@ -94,6 +95,13 @@ export default function HomeRoute() {
        *  laissé en plan ?" est la question prioritaire au retour de l'user. */}
       <div className="mx-auto mt-12 max-w-[1680px]">
         <ContinueWatching />
+      </div>
+
+      {/* Tendances — playlists les plus regardées cette semaine (social proof).
+       *  Se collapse toute seule si pas de watch-history récente. Placée après
+       *  « Continue à regarder » et avant les rows éditoriales taxonomiques. */}
+      <div className="mx-auto mt-12 max-w-[1680px]">
+        <TrendingRow />
       </div>
 
       <div className="mx-auto max-w-[1680px]">

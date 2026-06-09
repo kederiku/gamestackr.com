@@ -56,6 +56,7 @@ const EXPECTED_HOOKS = [
   "useCreator",
   "useEligibleCreators",
   "useCreatorRowPlaylists",
+  "useTrendingPlaylists",
   "usePlaylist",
   "useGamesInfinite",
   "useHomeRowQuery",
@@ -70,7 +71,7 @@ const EXPECTED_HOOKS = [
 ].sort();
 
 describe("createApiHooks — contrat de surface", () => {
-  it("expose exactement les 56 hooks attendus", () => {
+  it("expose exactement les 57 hooks attendus", () => {
     const hooks = createApiHooks({
       // Stubs minimaux : la factory définit les hooks sans les invoquer.
       fetcher: (async () => ({})) as never,

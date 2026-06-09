@@ -97,8 +97,22 @@ le contenu dans le HTML. Google Rich Results Test sur une URL jeu pour confirmer
 - **`htaccess-web`** (ancien `.htaccess` SPA) est **obsolète** pour le web SSR :
   c'est cPanel/Passenger qui gère le routing de l'app Node. Conservé dans le repo
   pour référence/historique uniquement.
-- **Sitemap / robots** : inchangés (sitemap dynamique servi par l'API, robots.txt
-  servi en statique par `server.mjs` depuis `build/client/`).
+- **Sitemap** : généré par l'API Django sous forme de **sitemap index**
+  (`/sitemap.xml`) + **enfants paginés** (`/sitemap-<section>-<page>.xml`, cf.
+  `apps/api/apps/catalogs/sitemap.py`, paginé pour rester < 50k URLs/fichier). Comme
+  tout passe par Passenger → `server.mjs`, c'est **`server.mjs` qui PROXIE**
+  `gamestackr.com/sitemap*.xml` vers l'API (`SITEMAP_API_ORIGIN`, défaut
+  `https://api.gamestackr.com`), en ajoutant `X-Render-Token` (exemption throttle).
+  Résultat : index, enfants ET URLs de pages partagent le host `gamestackr.com`
+  (zéro cross-host à vérifier en Search Console). robots.txt peut donc continuer à
+  pointer `gamestackr.com/sitemap.xml`. ⚠️ Avant ce proxy, `gamestackr.com/sitemap.xml`
+  renvoyait le HTML SSR (sitemap cassé) — vérifier après déploiement (cf. plus bas).
+  L'ancien artefact Apache `htaccess-web` (règle de redirection) n'est PAS le chemin
+  live ; conservé pour référence uniquement.
+- **`RENDER_BYPASS_TOKEN`** : déjà présent dans les env vars cPanel de l'app Node
+  (bloc `SetEnv` du `.htaccess` Passenger) — utilisé par le proxy sitemap ci-dessus
+  ET partagé avec l'API. `robots.txt` reste servi en statique par `server.mjs` depuis
+  `build/client/`.
 - **Cache** : `src/lib/routeData.ts` cache les réponses API en mémoire (TTL 5 min)
   côté serveur ; pour un cache HTTP partagé (CDN), ajouter un `Cache-Control`
   (`headers` export des routes) si un CDN est mis devant.

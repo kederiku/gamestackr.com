@@ -21,17 +21,18 @@ Options -MultiViews
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-# Sitemap.xml : généré dynamiquement par l'API Django (cf. apps/api/apps/
-# catalogs/sitemap.py). On redirige `gamestackr.com/sitemap.xml` →
-# `api.gamestackr.com/sitemap.xml` pour que :
+# Sitemap : généré dynamiquement par l'API Django (cf. apps/api/apps/
+# catalogs/sitemap.py). Depuis le passage au sitemap INDEX + enfants paginés,
+# on redirige NON SEULEMENT `/sitemap.xml` (l'index) mais AUSSI tous les enfants
+# `/sitemap-<section>-<page>.xml` vers l'API. On capture le nom de fichier ($1)
+# pour le préserver dans la redirection. Pour que :
 # - Le robots.txt puisse continuer à pointer sur `gamestackr.com/sitemap.xml`
 #   (cohérent avec les URLs `gamestackr.com/games/...` listées dans le sitemap).
-# - Les bots suivent le 301 et récupèrent le XML depuis l'API.
-# - Pas de cross-domain sitemap (qui aurait demandé une vérif additionnelle
-#   dans Google Search Console).
-# IMPORTANT : cette règle DOIT venir AVANT le fallback SPA, sinon
-# `/sitemap.xml` est intercepté et renvoie l'HTML React.
-RewriteRule ^sitemap\.xml$ https://api.gamestackr.com/sitemap.xml [R=301,L]
+# - L'index référence les enfants sur le MÊME host (gamestackr.com) → pas de
+#   cross-host dans l'index ; les bots suivent le 301 et récupèrent le XML depuis l'API.
+# IMPORTANT : cette règle DOIT venir AVANT le fallback SPA, sinon `/sitemap*.xml`
+# est intercepté et renvoie l'HTML React.
+RewriteRule ^(sitemap(?:-[a-z0-9-]+)?\.xml)$ https://api.gamestackr.com/$1 [R=301,L]
 
 # Routes prérendues (SSG) : si <REQUEST_URI>/index.html existe sur le disque,
 # on le sert directement — SANS redirection de slash (préserve la canonical
