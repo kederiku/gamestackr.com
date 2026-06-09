@@ -98,6 +98,25 @@ describe("Header — interactions user", () => {
     });
   });
 
+  it("anonyme : icône « Ma file » visible dans la barre", async () => {
+    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
+    render(withQueryClientAndRouter(<Header />));
+    await waitFor(() =>
+      expect(screen.getAllByRole("link", { name: "Ma file" }).length).toBeGreaterThan(0),
+    );
+  });
+
+  it("connecté : « Ma file » seulement dans le menu avatar (pas dans la barre)", async () => {
+    const user = userEvent.setup();
+    render(withQueryClientAndRouter(<Header />));
+    // Menus fermés → aucun lien « Ma file » visible (il vit dans le dropdown).
+    await screen.findByLabelText(/menu utilisateur/i);
+    expect(screen.queryByRole("link", { name: "Ma file" })).not.toBeInTheDocument();
+    // À l'ouverture du menu avatar, « Ma file » apparaît.
+    await user.click(screen.getByLabelText(/menu utilisateur/i));
+    expect(screen.getByRole("link", { name: "Ma file" })).toBeInTheDocument();
+  });
+
   it("burger menu mobile open via click", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<Header />));
