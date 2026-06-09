@@ -99,6 +99,7 @@ LOCAL_APPS: list[str] = [
     "catalogs",
     "streaming",
     "watch_history",
+    "favorites",
     "legal",
 ]
 

@@ -5,6 +5,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
 from drf_spectacular.utils import extend_schema
+from favorites.models import Favorite
+from favorites.serializers import FavoriteExportSerializer
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -105,6 +107,7 @@ class _UserDataExportResponseSerializer(serializers.Serializer):
     generated_at = serializers.DateTimeField()
     profile = UserExportSerializer()
     watch_sessions = WatchSessionExportSerializer(many=True)
+    favorites = FavoriteExportSerializer(many=True)
     terms_acceptances = TermsAcceptanceSerializer(many=True)
 
 
@@ -132,12 +135,18 @@ class UserDataExportView(APIView):
             .order_by("-updated_at")
         )
         acceptances = TermsAcceptance.objects.filter(user=user)
+        favorites = (
+            Favorite.objects.filter(user=user)
+            .select_related("game", "playlist")
+            .order_by("-created_at")
+        )
 
         payload = {
             "export_version": "1",
             "generated_at": timezone.now().isoformat(),
             "profile": UserExportSerializer(user).data,
             "watch_sessions": WatchSessionExportSerializer(sessions, many=True).data,
+            "favorites": FavoriteExportSerializer(favorites, many=True).data,
             "terms_acceptances": TermsAcceptanceSerializer(acceptances, many=True).data,
         }
 

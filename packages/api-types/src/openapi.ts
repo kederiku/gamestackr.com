@@ -800,6 +800,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/favorites/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Favoris de l'utilisateur courant — jeux ET playlists (modèle unifié).
+         *
+         *     Toutes les routes sont scopées à `request.user` (pas d'accès inter-comptes) :
+         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|playlist)
+         *       - `POST   /v1/me/favorites/toggle/`   → toggle d'une cible {type, id} → {favorited}
+         *       - `DELETE /v1/me/favorites/<id>/`     → supprime un favori (par pk, page favoris)
+         *       - `DELETE /v1/me/favorites/clear/`    → purge (optionnel ?type=)
+         *       - `POST   /v1/me/favorites/bulk/`     → migration localStorage anonyme au login
+         *
+         *     Les boutons (lecteur/hero) utilisent `toggle` (pas besoin de connaître le pk).
+         *     La page favoris utilise `list` + `destroy`. `bulk` est tolérant : un item
+         *     devenu invalide (jeu dépublié / playlist masquée) est ignoré, pas d'échec global.
+         */
+        get: operations["me_favorites_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favorites/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Favoris de l'utilisateur courant — jeux ET playlists (modèle unifié).
+         *
+         *     Toutes les routes sont scopées à `request.user` (pas d'accès inter-comptes) :
+         *       - `GET    /v1/me/favorites/`          → list (filterable ?type=game|playlist)
+         *       - `POST   /v1/me/favorites/toggle/`   → toggle d'une cible {type, id} → {favorited}
+         *       - `DELETE /v1/me/favorites/<id>/`     → supprime un favori (par pk, page favoris)
+         *       - `DELETE /v1/me/favorites/clear/`    → purge (optionnel ?type=)
+         *       - `POST   /v1/me/favorites/bulk/`     → migration localStorage anonyme au login
+         *
+         *     Les boutons (lecteur/hero) utilisent `toggle` (pas besoin de connaître le pk).
+         *     La page favoris utilise `list` + `destroy`. `bulk` est tolérant : un item
+         *     devenu invalide (jeu dépublié / playlist masquée) est ignoré, pas d'échec global.
+         */
+        delete: operations["me_favorites_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favorites/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Upsert en lot — migre les favoris localStorage du visiteur anonyme dans le compte au login. Tout-ou-rien atomique ; les items devenus invalides (jeu dépublié / playlist masquée) sont ignorés silencieusement. */
+        post: operations["me_favorites_bulk_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favorites/clear/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Supprime tous les favoris de l'utilisateur (optionnellement filtré par type). */
+        delete: operations["me_favorites_clear_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favorites/toggle/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Toggle d'un favori pour la cible `{type, id}`. Crée le favori s'il n'existe pas (→ `favorited: true`, `id`), le supprime sinon (→ `favorited: false`). Idempotent par appel. Utilisé par les boutons « Ajouter à ma file » (playlist) et « Sauvegarder » (jeu). */
+        post: operations["me_favorites_toggle_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/terms-acceptance/": {
         parameters: {
             query?: never;
@@ -1500,6 +1611,61 @@ export interface components {
             email: string;
         };
         /**
+         * @description Forme principale d'un favori — `type` + la cible nichée.
+         *
+         *     Selon `type`, soit `game` (GameListSerializer), soit `playlist`
+         *     (PlaylistRowSerializer) est renseigné, l'autre est `null`. Les deux shapes
+         *     sont celles déjà utilisées pour les cards côté front → rendu direct sans
+         *     re-fetch (aligné avec `useFavorites`). Le ViewSet prefetch les relations
+         *     pour éviter le N+1.
+         */
+        Favorite: {
+            readonly id: number;
+            readonly type: string;
+            readonly game: components["schemas"]["Game"] | null;
+            readonly playlist: components["schemas"]["PlaylistRow"] | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description Serializer d'export RGPD (art. 15/20) — donnée brute possédée par l'user.
+         *
+         *     Volontairement minimal (pas de rendu enrichi) : type + identifiant lisible
+         *     de la cible + date d'ajout, pour un export portable sans coût de requête
+         *     (`select_related` game/playlist suffit côté view).
+         */
+        FavoriteExport: {
+            readonly type: string;
+            readonly game_slug: string;
+            readonly game_name: string;
+            readonly playlist_id: number;
+            readonly playlist_name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description Payload d'entrée d'un favori — `{type, id}`.
+         *
+         *     Utilisé par `toggle` (cible unique) et `bulk` (migration localStorage, en
+         *     `many=True`). La résolution en instance Game/Playlist (+ filtres de
+         *     visibilité) est faite côté view, pas ici — d'où un simple `IntegerField`.
+         */
+        FavoriteTargetRequest: {
+            type: components["schemas"]["FavoriteTargetTypeEnum"];
+            id: number;
+        };
+        /**
+         * @description * `game` - game
+         *     * `playlist` - playlist
+         * @enum {string}
+         */
+        FavoriteTargetTypeEnum: "game" | "playlist";
+        /** @description Réponse de l'action `toggle` — nouvel état + id du favori créé (si ajout). */
+        FavoriteToggleResponse: {
+            favorited: boolean;
+            id?: number | null;
+        };
+        /**
          * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
          *
          *     `first_release_year` / `last_release_year` annotés côté viewset (Min/Max
@@ -1816,6 +1982,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Creator"][];
+        };
+        PaginatedFavoriteList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Favorite"][];
         };
         PaginatedFranchiseList: {
             /** @example 123 */
@@ -2382,6 +2563,7 @@ export interface components {
             generated_at: string;
             profile: components["schemas"]["UserExport"];
             watch_sessions: components["schemas"]["WatchSessionExport"][];
+            favorites: components["schemas"]["FavoriteExport"][];
             terms_acceptances: components["schemas"]["TermsAcceptance"][];
         };
     };
@@ -3277,6 +3459,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_UserDataExportResponse"];
+                };
+            };
+        };
+    };
+    me_favorites_list: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Nombre de résultats à retourner par page. */
+                page_size?: number;
+                /** @description Filtre par type de favori (jeu ou playlist). */
+                type?: "game" | "playlist";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFavoriteList"];
+                };
+            };
+        };
+    };
+    me_favorites_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un(une) valeur entière unique identifiant ce(cette) favorite. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_favorites_bulk_create: {
+        parameters: {
+            query?: {
+                /** @description Un numéro de page de l'ensemble des résultats. */
+                page?: number;
+                /** @description Nombre de résultats à retourner par page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteTargetRequest"][];
+                "application/x-www-form-urlencoded": components["schemas"]["FavoriteTargetRequest"][];
+                "multipart/form-data": components["schemas"]["FavoriteTargetRequest"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFavoriteList"];
+                };
+            };
+        };
+    };
+    me_favorites_clear_destroy: {
+        parameters: {
+            query?: {
+                /** @description Restreint la purge à un type (sinon tous les favoris). */
+                type?: "game" | "playlist";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_favorites_toggle_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteTargetRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FavoriteTargetRequest"];
+                "multipart/form-data": components["schemas"]["FavoriteTargetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteToggleResponse"];
                 };
             };
         };
