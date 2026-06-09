@@ -1,4 +1,4 @@
-import { Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
+import { Bookmark, Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
@@ -18,9 +18,6 @@ const NAV_LINKS = [
   // "Du studio · CD Projekt Red" qu'on met en avant dans le hero.
   { to: "/studios", label: "Studios" },
   { to: "/franchises", label: "Franchises" },
-  // « Ma file » : favoris (jeux + playlists). Publique (les favoris anonymes
-  // vivent en localStorage), donc visible aussi pour les visiteurs non connectés.
-  { to: "/favorites", label: "Ma file" },
 ];
 
 /**
@@ -175,9 +172,17 @@ export function Header() {
               {dropdownOpen ? (
                 <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 shadow-popover backdrop-blur-xl">
                   <NavLink
-                    to="/profile"
+                    to="/favorites"
                     onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-2 px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
+                  >
+                    <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
+                    Ma file
+                  </NavLink>
+                  <NavLink
+                    to="/profile"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-2 border-bg-divider border-t px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
                   >
                     <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
                     Profil
@@ -245,6 +250,21 @@ export function Header() {
             ))}
             {user ? (
               <>
+                <NavLink
+                  to="/favorites"
+                  onClick={() => setMenuOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
+                      isActive
+                        ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
+                        : "text-text-muted hover:bg-bg-elevated hover:text-text",
+                    )
+                  }
+                >
+                  <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
+                  Ma file
+                </NavLink>
                 <NavLink
                   to="/profile"
                   onClick={() => setMenuOpen(false)}
