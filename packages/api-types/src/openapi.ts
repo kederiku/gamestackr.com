@@ -1079,6 +1079,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/playlists/trending/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Playlists les plus regardées récemment (engagement watch-history).
+         *
+         *     Alimente la row « Tendances » de la home et donne aux answer-engines un
+         *     signal de popularité (le catalogue n'en exposait aucun). Forme slim
+         *     identique à `row-playlists` (PlaylistRowSerializer) : la card route vers
+         *     la 1ʳᵉ vidéo de la playlist. Non paginée, plafonnée à `TRENDING_LIMIT`.
+         */
+        get: operations["playlists_trending_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/region-groups/": {
         parameters: {
             query?: never;
@@ -3565,6 +3589,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedVideoList"];
+                };
+            };
+        };
+    };
+    playlists_trending_list: {
+        parameters: {
+            query?: {
+                creator?: number;
+                game?: number;
+                /** @description Quel champ utiliser pour classer les résultats. */
+                ordering?: string;
+                /** @description Fenêtre d'engagement : 'week' (défaut, 7 jours) ou 'month' (30 jours). Toute autre valeur retombe sur 'week'. */
+                timeframe?: "month" | "week";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistRow"][];
                 };
             };
         };

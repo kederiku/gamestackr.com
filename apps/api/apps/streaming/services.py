@@ -7,6 +7,8 @@ pour rester testable sans RequestFactory.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
+from typing import ClassVar
 
 import structlog
 from catalogs.models import Game
@@ -23,6 +25,7 @@ from django.db.models import (
     Sum,
 )
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from .models import Creator, Playlist, Video
 from .youtube import MissingAPIKeyError, fetch_playlist_videos
@@ -231,6 +234,42 @@ class CreatorService:
 
 class PlaylistService:
     """Querysets Playlist hors du ViewSet."""
+
+    # Fenêtres d'engagement supportées par `trending_queryset` → nombre de jours.
+    TRENDING_TIMEFRAMES: ClassVar[dict[str, int]] = {"week": 7, "month": 30}
+
+    @staticmethod
+    def trending_queryset(timeframe: str = "week") -> QuerySet[Playlist]:
+        """Playlists visibles classées par engagement récent.
+
+        Le score = nombre de `WatchSession` (distinctes) dont l'`updated_at`
+        tombe dans la fenêtre `timeframe` (week=7j, month=30j), agrégé sur
+        toutes les vidéos de la playlist. Seules les playlists avec ≥1 session
+        récente remontent (`session_count > 0`) — pas de bruit « 0 vue ».
+        Forme rendue par PlaylistRowSerializer : `game` (GameListSerializer) +
+        1ʳᵉ vidéo prefetchée (`ordered_videos`) pour router la card → lecteur,
+        sans N+1. Le slice (`[:N]`) est appliqué côté view.
+        """
+        days = PlaylistService.TRENDING_TIMEFRAMES.get(timeframe, 7)
+        cutoff = timezone.now() - timedelta(days=days)
+        ordered_videos_qs = Video.objects.order_by("order", "id")
+        return (
+            Playlist.objects.filter(is_visible=True)
+            .annotate(
+                session_count=Count(
+                    "videos__watch_sessions",
+                    filter=Q(videos__watch_sessions__updated_at__gte=cutoff),
+                    distinct=True,
+                )
+            )
+            .filter(session_count__gt=0)
+            .select_related("game")
+            .prefetch_related(
+                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
+            )
+            .order_by("-session_count", "-created_at")
+        )
 
     @staticmethod
     def visible_queryset() -> QuerySet[Playlist]:
