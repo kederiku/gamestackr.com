@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.10.0...web-v0.10.1) (2026-06-09)
+
+
+### Refactor
+
+* **web:** « Ma file » dans le menu compte + icône discrète pour anonymes ([#46](https://github.com/kederiku/gamestackr.com/issues/46)) ([b025ad5](https://github.com/kederiku/gamestackr.com/commit/b025ad587cce9b3b2e8a16eff3dc49f1b295263c))
+
 ## [0.10.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.9.0...web-v0.10.0) (2026-06-09)
 
 
