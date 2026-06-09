@@ -199,14 +199,31 @@ export function Header() {
               ) : null}
             </div>
           ) : (
-            // CTA "Se connecter" avec gradient subtil — plus de présence
-            // que la version "border + bg-elevated" précédente.
-            <NavLink
-              to={loginHref}
-              className="hidden h-9 items-center rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-4 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 md:inline-flex"
-            >
-              Se connecter
-            </NavLink>
+            // Anonyme : icône « Ma file » discrète (l'utilisateur connecté l'a
+            // déjà dans le menu avatar) + CTA "Se connecter" gradient.
+            <>
+              <NavLink
+                to="/favorites"
+                aria-label="Ma file"
+                title="Ma file"
+                className={({ isActive }) =>
+                  cn(
+                    "hidden size-9 items-center justify-center rounded-lg transition-colors md:inline-flex",
+                    isActive
+                      ? "bg-bg-elevated text-text"
+                      : "text-text-muted hover:bg-bg-elevated hover:text-text",
+                  )
+                }
+              >
+                <Bookmark size={ICON_SIZE.lg} strokeWidth={2} />
+              </NavLink>
+              <NavLink
+                to={loginHref}
+                className="hidden h-9 items-center rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-4 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 md:inline-flex"
+              >
+                Se connecter
+              </NavLink>
+            </>
           )}
 
           {/* Mobile burger — style aligné sur les autres CTAs */}
@@ -293,14 +310,33 @@ export function Header() {
                 </button>
               </>
             ) : (
-              <NavLink
-                to={loginHref}
-                onClick={() => setMenuOpen(false)}
-                className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-3 py-2.5 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90"
-              >
-                <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
-                Se connecter
-              </NavLink>
+              <>
+                {/* Anonyme : « Ma file » accessible aussi sur mobile (le
+                 *  connecté l'a dans sa section ci-dessus). */}
+                <NavLink
+                  to="/favorites"
+                  onClick={() => setMenuOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
+                      isActive
+                        ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
+                        : "text-text-muted hover:bg-bg-elevated hover:text-text",
+                    )
+                  }
+                >
+                  <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
+                  Ma file
+                </NavLink>
+                <NavLink
+                  to={loginHref}
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-3 py-2.5 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90"
+                >
+                  <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
+                  Se connecter
+                </NavLink>
+              </>
             )}
           </nav>
         </div>
