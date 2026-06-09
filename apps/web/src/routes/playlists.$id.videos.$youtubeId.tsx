@@ -2,14 +2,16 @@ import type { components } from "@gamestackr/api-types";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { Bookmark, ChevronLeft, ListVideo, PackageX, Share2, Youtube } from "lucide-react";
+import { ChevronLeft, ListVideo, PackageX, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { API_URL } from "@/api/client";
 import { useMe, usePlaylist } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { ShareButton } from "@/components/ShareButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { cn } from "@/lib/cn";
@@ -18,6 +20,7 @@ import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildVideoObjectSchema } from "@/lib/schemas";
 import { useAutoplayNext } from "@/lib/useAutoplayNext";
 import { useContinueWatching } from "@/lib/useContinueWatching";
+import type { FavoriteEntry } from "@/lib/useFavorites";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import type { Route } from "./+types/playlists.$id.videos.$youtubeId";
 
@@ -203,6 +206,22 @@ function VideoPlayerContent() {
   const videoIndex = playlist.videos.findIndex((v) => v.youtube_id === youtubeId) + 1;
   const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
 
+  // Snapshot favori (bouton « Ajouter à ma file ») — forme PlaylistRow pour que
+  // la card de la page favoris se rende sans re-fetch (path local anonyme).
+  const playlistFavorite: FavoriteEntry = {
+    type: "playlist",
+    targetId: playlist.id,
+    addedAt: "",
+    serverId: null,
+    game: null,
+    playlist: {
+      id: playlist.id,
+      name: playlist.name,
+      game: playlist.game,
+      first_video_youtube_id: playlist.videos[0]?.youtube_id ?? null,
+    },
+  };
+
   // URL YouTube de la vidéo — ouverture externe via le bouton "Voir sur
   // YouTube" pour les users qui préfèrent l'app YT native (mobile / app TV).
   const youtubeUrl = `https://www.youtube.com/watch?v=${currentVideo.youtube_id}`;
@@ -314,24 +333,12 @@ function VideoPlayerContent() {
                 <ListVideo size={14} strokeWidth={2} aria-hidden="true" />
                 <span>Lecture auto{autoplayNext ? " : activée" : " : désactivée"}</span>
               </button>
-              <button
-                type="button"
-                aria-label="Ajouter à ma file (bientôt disponible)"
-                title="Bientôt disponible"
-                className="inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3.5 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text"
-              >
-                <Bookmark size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Ajouter à ma file</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Partager (bientôt disponible)"
-                title="Bientôt disponible"
-                className="inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3.5 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text"
-              >
-                <Share2 size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Partager</span>
-              </button>
+              <FavoriteButton entry={playlistFavorite} variant="pill" />
+              <ShareButton
+                url={canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`)}
+                title={`${currentVideo.title} — ${playlist.game.name}`}
+                text={`${playlist.creator.name} · ${playlist.game.name}`}
+              />
               <a
                 href={youtubeUrl}
                 target="_blank"

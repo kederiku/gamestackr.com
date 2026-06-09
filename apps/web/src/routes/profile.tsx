@@ -1,4 +1,4 @@
-import { ChevronRight, History, LogOut, Mail, Settings, Shield } from "lucide-react";
+import { Bookmark, ChevronRight, History, LogOut, Mail, Settings, Shield } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { useLogout, useMe } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
@@ -86,6 +86,19 @@ export default function ProfileRoute() {
        *  (historique, etc.). Affiché uniquement quand connecté. */}
       {user ? (
         <nav className="mt-10 space-y-2">
+          <Link
+            to="/favorites"
+            className="group/link flex items-center gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 transition-colors hover:bg-bg-chip"
+          >
+            <Bookmark size={18} strokeWidth={2} className="text-text-muted" aria-hidden="true" />
+            <span className="flex-1 font-medium text-text">Ma file</span>
+            <ChevronRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="text-text-muted transition-transform group-hover/link:translate-x-0.5"
+            />
+          </Link>
           <Link
             to="/profile/history"
             className="group/link flex items-center gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3 transition-colors hover:bg-bg-chip"

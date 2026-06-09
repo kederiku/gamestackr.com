@@ -22,6 +22,9 @@ export interface PageMetaInput {
   jsonLd?: object[];
   /** Titre tel quel, sans le suffixe " — Gamestackr" (ex. home). */
   titleAbsolute?: boolean;
+  /** Émet `robots: noindex, follow` — pages perso/transactionnelles (favoris,
+   *  profil) qu'on ne veut pas voir indexées mais dont les liens restent suivis. */
+  noindex?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export function pageMeta({
   ogType = "website",
   jsonLd,
   titleAbsolute,
+  noindex,
 }: PageMetaInput): MetaDescriptor[] {
   const fullTitle = !title ? "Gamestackr" : titleAbsolute ? title : `${title} — Gamestackr`;
   const desc = description ?? DEFAULT_DESCRIPTION;
@@ -67,6 +71,10 @@ export function pageMeta({
     { name: "twitter:image", content: image },
     { name: "twitter:image:alt", content: imageAlt },
   ];
+
+  if (noindex) {
+    out.push({ name: "robots", content: "noindex, follow" });
+  }
 
   if (canonical) {
     out.push({ tagName: "link", rel: "canonical", href: canonical });

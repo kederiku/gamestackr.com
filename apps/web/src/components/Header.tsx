@@ -18,6 +18,9 @@ const NAV_LINKS = [
   // "Du studio · CD Projekt Red" qu'on met en avant dans le hero.
   { to: "/studios", label: "Studios" },
   { to: "/franchises", label: "Franchises" },
+  // « Ma file » : favoris (jeux + playlists). Publique (les favoris anonymes
+  // vivent en localStorage), donc visible aussi pour les visiteurs non connectés.
+  { to: "/favorites", label: "Ma file" },
 ];
 
 /**

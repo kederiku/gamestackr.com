@@ -20,6 +20,8 @@
 export const STORAGE_KEYS = {
   /** File d'attente "Continue watching" du visiteur anonyme (épisodes ouverts). */
   continueWatching: "gamestackr.continue-watching",
+  /** Favoris du visiteur anonyme (jeux + playlists « Ma file »). Migrés au login. */
+  favorites: "gamestackr.favorites",
   /** Jeux vus récemment (row "Vous regardiez" du Browse). */
   recentlyViewed: "gamestackr.recently-viewed",
   /** Recherches récentes (état vide de la recherche globale). */

@@ -1,7 +1,9 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { Bookmark, Compass, Play } from "lucide-react";
+import { Compass, Play } from "lucide-react";
 import { Link } from "react-router";
+import { FavoriteButton } from "@/components/FavoriteButton";
+import type { FavoriteEntry } from "@/lib/useFavorites";
 
 type GameList = components["schemas"]["Game"];
 type Franchise = components["schemas"]["Franchise"];
@@ -38,6 +40,16 @@ export function HeroContent({
     developer,
     franchiseName: primaryFranchise?.name,
   });
+
+  // Snapshot favori du jeu à l'affiche (bouton « Sauvegarder »).
+  const gameFavorite: FavoriteEntry = {
+    type: "game",
+    targetId: current.id,
+    addedAt: "",
+    serverId: null,
+    game: current,
+    playlist: null,
+  };
 
   return (
     <>
@@ -104,15 +116,9 @@ export function HeroContent({
             <span>Explorer le catalogue</span>
           </Link>
         )}
-        {/* Bouton bookmark icon-only — placeholder (pas de store wishlist). */}
-        <button
-          type="button"
-          aria-label="Sauvegarder (bientôt disponible)"
-          title="Bientôt disponible"
-          className="flex size-11 items-center justify-center rounded-button border border-white/10 bg-white/[0.08] text-text backdrop-blur-md transition-colors hover:bg-white/15"
-        >
-          <Bookmark size={18} strokeWidth={2} aria-hidden="true" />
-        </button>
+        {/* Bouton favori icon-only — sauvegarde le jeu à l'affiche (anonyme via
+         *  localStorage, migré au login). */}
+        <FavoriteButton entry={gameFavorite} variant="icon" />
       </div>
     </>
   );

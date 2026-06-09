@@ -91,4 +91,9 @@ export const {
   useDeleteWatchSession,
   useBulkUpsertWatchSessions,
   useClearAllWatchSessions,
+  useFavoritesList,
+  useToggleFavorite,
+  useDeleteFavorite,
+  useClearFavorites,
+  useBulkUpsertFavorites,
 } = createApiHooks({ fetcher: apiFetch, auth });
