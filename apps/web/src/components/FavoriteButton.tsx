@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { type FavoriteEntry, useFavorites } from "@/lib/useFavorites";
 
 const LABELS: Record<FavoriteEntry["type"], { add: string; added: string }> = {
-  playlist: { add: "Ajouter à ma file", added: "Dans ma file" },
+  video: { add: "Ajouter à ma file", added: "Dans ma file" },
   game: { add: "Sauvegarder", added: "Sauvegardé" },
 };
 

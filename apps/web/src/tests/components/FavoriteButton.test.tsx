@@ -21,7 +21,7 @@ const gameEntry: FavoriteEntry = {
     first_release_year: 2017,
     category: "MAIN_GAME",
   } as never,
-  playlist: null,
+  video: null,
 };
 
 beforeEach(() => {

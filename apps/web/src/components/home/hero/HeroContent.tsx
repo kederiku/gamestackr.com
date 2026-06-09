@@ -48,7 +48,7 @@ export function HeroContent({
     addedAt: "",
     serverId: null,
     game: current,
-    playlist: null,
+    video: null,
   };
 
   return (

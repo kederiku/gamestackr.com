@@ -1,5 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { CATEGORY_LABELS } from "@gamestackr/utils";
+import { Play } from "lucide-react";
 import { memo } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
@@ -27,12 +28,13 @@ interface LetsPlayCardProps {
  *
  * WHY : dans un rang creator, l'utilisateur s'intéresse au contenu vidéo de
  *   ce creator sur ce jeu — pas à la fiche jeu (qui agrège tous les creators).
- *   Visuellement identique à GameCard pour ne pas casser la cohérence du
- *   carrousel ; le contexte (titre du rang = nom du creator) suffit à
- *   indiquer la nature let's play.
+ *   Même poster 2:3 que GameCard (cohérence des grilles/carrousels), MAIS une
+ *   pastille de LECTURE centrée signale qu'il s'agit d'une VIDÉO (Let's Play),
+ *   pas d'une fiche jeu statique — indispensable quand jeux et playlists
+ *   coexistent dans une même grille (ex: page favoris).
  * STRUCTURE :
  *   - Link vers `/playlists/:id/videos/:youtubeId` (aria-label explicite)
- *   - Poster 2:3 identique à GameCard
+ *   - Poster 2:3 + pastille play centrée (accentuée au survol)
  *   - Chip catégorie top-right + strip année bottom-left (idem GameCard)
  *   - Titre = nom du jeu (l'utilisateur reconnaît le jeu)
  */
@@ -78,6 +80,25 @@ function LetsPlayCardImpl({
           aria-hidden="true"
           className="card-vignette pointer-events-none absolute inset-0 z-[1]"
         />
+
+        {/* Pastille de lecture — signale que cette card est une VIDÉO (Let's
+         *  Play), à la différence d'une GameCard (fiche jeu) qui n'en a pas.
+         *  Centrée, toujours visible, accentuée au survol. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center"
+        >
+          <span
+            className={cn(
+              "flex size-11 items-center justify-center rounded-full",
+              "bg-black/55 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm",
+              "transition-[transform,background-color] duration-200 ease-[var(--ease-out)]",
+              "group-hover/card:scale-110 group-hover/card:bg-accent-to/85",
+            )}
+          >
+            <Play size={18} strokeWidth={0} fill="currentColor" className="ml-0.5" />
+          </span>
+        </span>
 
         {categoryLabel ? (
           <span

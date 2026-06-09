@@ -1,4 +1,5 @@
-/** Tests page /favorites — rendu des favoris (anonyme localStorage), onglets, retrait. */
+/** Tests page /favorites — deux sections séparées (Jeux / Let's Play), card
+ * vidéo montrant le NOM DE LA VIDÉO (pas le nom de la playlist), retrait animé. */
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -26,23 +27,19 @@ const seed = [
     playlist: null,
   },
   {
-    type: "playlist",
-    targetId: 12,
+    type: "video",
+    targetId: 42,
     addedAt: "2026-01-01T00:00:00Z",
     serverId: null,
     game: null,
-    playlist: {
-      id: 12,
-      name: "Run",
-      game: {
-        id: 9,
-        slug: "celeste",
-        name: "Celeste",
-        assets: [],
-        first_release_year: 2018,
-        category: "MAIN_GAME",
-      },
-      first_video_youtube_id: "vid123",
+    video: {
+      id: 42,
+      youtube_id: "vid123",
+      name: "Celeste — Chapitre 1 : Prologue", // nom de la VIDÉO
+      thumbnail_url: "",
+      playlist_id: 7,
+      game_name: "Celeste",
+      game_slug: "celeste",
     },
   },
 ];
@@ -60,22 +57,28 @@ beforeEach(() => {
 });
 
 describe("FavoritesRoute (anonyme)", () => {
-  it("affiche les favoris seedés et filtre par onglet", async () => {
+  it("sépare jeux et Let's Play en deux sections, sans mélange", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
     renderPage();
 
-    // 2 favoris → 2 boutons « Retirer ».
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(2),
-    );
+    // Deux sections distinctes.
+    expect(await screen.findByRole("heading", { name: "Jeux" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Let's Play" })).toBeInTheDocument();
 
-    // Onglet « Jeux » → ne garde que le favori jeu.
-    fireEvent.click(screen.getByRole("tab", { name: "Jeux" }));
-    expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1);
+    // Section Jeux : le jeu favori (le nom peut apparaître 2× : titre + fallback image).
+    expect(screen.getAllByText("Hollow Knight").length).toBeGreaterThan(0);
+  });
 
-    // Onglet « Playlists » → ne garde que le favori playlist.
-    fireEvent.click(screen.getByRole("tab", { name: "Playlists" }));
-    expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1);
+  it("la card vidéo affiche le nom de la VIDÉO + lien vers le lecteur", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    renderPage();
+
+    // Nom de la vidéo (titre YouTube) affiché.
+    expect(await screen.findByText(/Chapitre 1 : Prologue/i)).toBeInTheDocument();
+
+    // Le lien mène au lecteur de cette vidéo précise (playlist_id + youtube_id).
+    const videoLink = screen.getByRole("link", { name: /Regarder .*Chapitre 1/i });
+    expect(videoLink).toHaveAttribute("href", "/playlists/7/videos/vid123");
   });
 
   it("retire un favori au clic sur la croix", async () => {
@@ -83,17 +86,17 @@ describe("FavoritesRoute (anonyme)", () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(2),
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(2),
     );
-    const [firstRemove] = screen.getAllByRole("button", { name: /retirer de ma file/i });
+    const [firstRemove] = screen.getAllByRole("button", { name: /retirer/i });
     fireEvent.click(firstRemove as HTMLElement);
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1),
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(1),
     );
   });
 
   it("état vide quand aucun favori", async () => {
     renderPage();
-    expect(await screen.findByText(/aucun favori/i)).toBeInTheDocument();
+    expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
   });
 });
