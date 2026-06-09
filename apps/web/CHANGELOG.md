@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.8.0...web-v0.9.0) (2026-06-09)
+
+
+### Features
+
+* SEO Let's Play — vague 1 (trending, FAQ, métadonnées vidéo) + sitemap index paginé ([#42](https://github.com/kederiku/gamestackr.com/issues/42)) ([b2ae34e](https://github.com/kederiku/gamestackr.com/commit/b2ae34ebe7a8bbf4a3825a08cde55ba4611e2a6e))
+
 ## [0.8.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.7.1...web-v0.8.0) (2026-06-05)
 
 
