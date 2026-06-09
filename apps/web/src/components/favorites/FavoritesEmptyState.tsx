@@ -21,10 +21,10 @@ const CONTENT: Record<FavoritesTab, { icon: LucideIcon; title: string; descripti
     title: "Aucun jeu sauvegardé",
     description: "Les jeux que tu sauvegardes depuis le catalogue ou une fiche apparaîtront ici.",
   },
-  playlist: {
+  video: {
     icon: ListVideo,
-    title: "Aucune playlist sauvegardée",
-    description: "Les Let's Play que tu ajoutes à ta file depuis le lecteur apparaîtront ici.",
+    title: "Aucune vidéo sauvegardée",
+    description: "Les vidéos que tu ajoutes à ta file depuis le lecteur apparaîtront ici.",
   },
 };
 

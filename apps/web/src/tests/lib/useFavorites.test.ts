@@ -19,20 +19,23 @@ const gameEntry: FavoriteEntry = {
     first_release_year: 2017,
     category: "MAIN_GAME",
   } as never,
-  playlist: null,
+  video: null,
 };
 
-const playlistEntry: FavoriteEntry = {
-  type: "playlist",
+const videoEntry: FavoriteEntry = {
+  type: "video",
   targetId: 12,
   addedAt: "",
   serverId: null,
   game: null,
-  playlist: {
+  video: {
     id: 12,
-    name: "Run",
-    game: { id: 5, slug: "hollow-knight", name: "Hollow Knight", assets: [] } as never,
-    first_video_youtube_id: "vid123",
+    youtube_id: "vid123",
+    name: "Celeste — Chapitre 1",
+    thumbnail_url: "",
+    playlist_id: 7,
+    game_name: "Celeste",
+    game_slug: "celeste",
   } as never,
 };
 
@@ -56,36 +59,36 @@ describe("useLocalFavorites", () => {
     expect(result.current.items).toHaveLength(0);
   });
 
-  it("distingue jeu et playlist de même id", () => {
+  it("distingue jeu et vidéo de même id", () => {
     const { result } = renderHook(() => useLocalFavorites());
     const gameSameId: FavoriteEntry = { ...gameEntry, targetId: 12 };
 
     act(() => result.current.toggle(gameSameId));
-    act(() => result.current.toggle(playlistEntry));
+    act(() => result.current.toggle(videoEntry));
 
     expect(result.current.isFavorite("game", 12)).toBe(true);
-    expect(result.current.isFavorite("playlist", 12)).toBe(true);
+    expect(result.current.isFavorite("video", 12)).toBe(true);
     expect(result.current.items).toHaveLength(2);
   });
 
   it("remove retire une cible précise", () => {
     const { result } = renderHook(() => useLocalFavorites());
     act(() => result.current.toggle(gameEntry));
-    act(() => result.current.toggle(playlistEntry));
+    act(() => result.current.toggle(videoEntry));
 
     act(() => result.current.remove("game", 5));
     expect(result.current.isFavorite("game", 5)).toBe(false);
-    expect(result.current.isFavorite("playlist", 12)).toBe(true);
+    expect(result.current.isFavorite("video", 12)).toBe(true);
   });
 
   it("clear(type) ne purge que le type ciblé", () => {
     const { result } = renderHook(() => useLocalFavorites());
     act(() => result.current.toggle(gameEntry));
-    act(() => result.current.toggle(playlistEntry));
+    act(() => result.current.toggle(videoEntry));
 
     act(() => result.current.clear("game"));
     expect(result.current.items).toHaveLength(1);
-    expect(result.current.isFavorite("playlist", 12)).toBe(true);
+    expect(result.current.isFavorite("video", 12)).toBe(true);
 
     act(() => result.current.clear());
     expect(result.current.items).toHaveLength(0);

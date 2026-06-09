@@ -46,7 +46,7 @@ export function useMigrateLocalFavoritesOnLogin(): void {
     const items = parsed
       .filter(
         (it): it is { type: FavoriteType; targetId: number } =>
-          (it.type === "game" || it.type === "playlist") &&
+          (it.type === "game" || it.type === "video") &&
           typeof it.targetId === "number" &&
           it.targetId > 0,
       )

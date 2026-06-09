@@ -206,19 +206,24 @@ function VideoPlayerContent() {
   const videoIndex = playlist.videos.findIndex((v) => v.youtube_id === youtubeId) + 1;
   const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
 
-  // Snapshot favori (bouton « Ajouter à ma file ») — forme PlaylistRow pour que
-  // la card de la page favoris se rende sans re-fetch (path local anonyme).
-  const playlistFavorite: FavoriteEntry = {
-    type: "playlist",
-    targetId: playlist.id,
+  // Snapshot favori (bouton « Ajouter à ma file ») — sauve LA VIDÉO COURANTE
+  // (l'épisode regardé), pas la playlist. Forme FavoriteVideo pour rendre la
+  // card de la page favoris sans re-fetch (path local anonyme).
+  const videoFavorite: FavoriteEntry = {
+    type: "video",
+    targetId: currentVideo.id,
     addedAt: "",
     serverId: null,
     game: null,
-    playlist: {
-      id: playlist.id,
-      name: playlist.name,
-      game: playlist.game,
-      first_video_youtube_id: playlist.videos[0]?.youtube_id ?? null,
+    video: {
+      id: currentVideo.id,
+      youtube_id: currentVideo.youtube_id,
+      // Nom de la vidéo = titre YouTube (subtitle) ; fallback title « Épisode N ».
+      name: currentVideo.subtitle || currentVideo.title,
+      thumbnail_url: currentVideo.thumbnail_url ?? "",
+      playlist_id: playlist.id,
+      game_name: playlist.game.name,
+      game_slug: playlist.game.slug ?? "",
     },
   };
 
@@ -333,7 +338,7 @@ function VideoPlayerContent() {
                 <ListVideo size={14} strokeWidth={2} aria-hidden="true" />
                 <span>Lecture auto{autoplayNext ? " : activée" : " : désactivée"}</span>
               </button>
-              <FavoriteButton entry={playlistFavorite} variant="pill" />
+              <FavoriteButton entry={videoFavorite} variant="pill" />
               <ShareButton
                 url={canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`)}
                 title={`${currentVideo.title} — ${playlist.game.name}`}

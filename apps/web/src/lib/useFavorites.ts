@@ -10,17 +10,17 @@ import {
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 /** Cible nichée d'un favori telle que rendue par l'API (GameListSerializer pour
- *  un jeu, PlaylistRowSerializer pour une playlist). On réutilise les types du
+ *  un jeu, FavoriteVideoSerializer pour une vidéo). On réutilise les types du
  *  schéma `Favorite` pour garantir la compat avec les cards côté UI. */
 export type FavoriteGame = NonNullable<Favorite["game"]>;
-export type FavoritePlaylist = NonNullable<Favorite["playlist"]>;
+export type FavoriteVideo = NonNullable<Favorite["video"]>;
 
 /** Snapshot unifié d'un favori — surface identique entre localStorage (visiteur
  *  anonyme) et API (user connecté), pour que la page favoris et les boutons
  *  consomment la même shape (cf. `ContinueWatchingEntry`). */
 export interface FavoriteEntry {
   type: FavoriteType;
-  /** id Django de la cible (`game.id` ou `playlist.id`) — clé de membership. */
+  /** id Django de la cible (`game.id` ou `video.id`) — clé de membership. */
   targetId: number;
   /** ISO timestamp de l'ajout (tri DESC). */
   addedAt: string;
@@ -28,14 +28,14 @@ export interface FavoriteEntry {
   serverId: number | null;
   /** Cible nichée pour rendre la card (l'une des deux selon `type`). */
   game: FavoriteGame | null;
-  playlist: FavoritePlaylist | null;
+  video: FavoriteVideo | null;
 }
 
 const STORAGE_KEY = STORAGE_KEYS.favorites;
 /** Garde-fou : un localStorage anonyme borné évite un payload de migration absurde. */
 const MAX_ENTRIES = 500;
 
-/** Clé de membership `type:id` (un jeu et une playlist de même id ne collisionnent pas). */
+/** Clé de membership `type:id` (un jeu et une vidéo de même id ne collisionnent pas). */
 export function favoriteKey(type: FavoriteType, targetId: number): string {
   return `${type}:${targetId}`;
 }
@@ -44,10 +44,10 @@ function isValidEntry(it: unknown): it is FavoriteEntry {
   if (typeof it !== "object" || it === null) return false;
   const e = it as Partial<FavoriteEntry>;
   return (
-    (e.type === "game" || e.type === "playlist") &&
+    (e.type === "game" || e.type === "video") &&
     typeof e.targetId === "number" &&
     typeof e.addedAt === "string" &&
-    (e.type === "game" ? e.game != null : e.playlist != null)
+    (e.type === "game" ? e.game != null : e.video != null)
   );
 }
 
@@ -74,14 +74,14 @@ function writeStorage(items: FavoriteEntry[]): void {
 }
 
 function remoteToEntry(f: Favorite): FavoriteEntry {
-  const targetId = f.game ? f.game.id : (f.playlist?.id ?? 0);
+  const targetId = f.game ? f.game.id : (f.video?.id ?? 0);
   return {
     type: f.type as FavoriteType,
     targetId,
     addedAt: f.created_at,
     serverId: f.id,
     game: f.game ?? null,
-    playlist: f.playlist ?? null,
+    video: f.video ?? null,
   };
 }
 
