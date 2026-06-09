@@ -1,11 +1,11 @@
-import type { FavoriteType } from "@gamestackr/api-client";
-import { Bookmark, PackageOpen, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Bookmark, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
-import { EmptyState } from "@/components/EmptyState";
+import { FavoritesEmptyState, type FavoritesTab } from "@/components/favorites/FavoritesEmptyState";
+import { FavoritesTabBar } from "@/components/favorites/FavoritesTabBar";
 import { GameCard } from "@/components/GameCard";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
-import { cn } from "@/lib/cn";
+import { SkeletonCard } from "@/components/Skeleton";
 import { pageMeta } from "@/lib/routeMeta";
 import { type FavoriteEntry, useFavorites } from "@/lib/useFavorites";
 
@@ -18,30 +18,35 @@ export function meta() {
   });
 }
 
-type Tab = "all" | FavoriteType;
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: "all", label: "Tout" },
-  { key: "game", label: "Jeux" },
-  { key: "playlist", label: "Playlists" },
-];
+const GRID_CLASS = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6";
 
 /**
  * Page « Ma file » — favoris de l'utilisateur (jeux + playlists), unifiés.
  *
- * WHY : point de consultation des sauvegardes faites via les boutons favori
- *   (lecteur + hero). PUBLIQUE : un visiteur anonyme y retrouve ses favoris
- *   localStorage (cf. `useFavorites`), un user connecté ses favoris serveur.
+ * WHY : point de consultation des sauvegardes (boutons favori lecteur + hero).
+ *   PUBLIQUE : anonyme → favoris localStorage, connecté → favoris serveur (cf.
+ *   useFavorites, transparent). Pensée comme un espace perso vivant.
  * STRUCTURE :
- *   - Titre + onglets Tout / Jeux / Playlists (filtre client sur la même data)
- *   - Grille de cards (GameCard pour un jeu, LetsPlayCard pour une playlist),
- *     chacune avec un bouton retrait (X) en overlay.
- *   - Empty state contextualisé (anonyme : invite à explorer).
- * DEPS : `useFavorites()` (local/remote transparent).
+ *   - Header : icône + titre + compteur `aria-live` (annoncé aux lecteurs d'écran).
+ *   - Onglets Tout / Jeux / Playlists (FavoritesTabBar, roving clavier + compteurs).
+ *   - Contenu : skeleton shimmer (loading) · empty contextualisé par onglet ·
+ *     grille animée (entrée en stagger, retrait slide-out via AnimatePresence).
+ *   - Respect strict de `prefers-reduced-motion` (useReducedMotion).
+ * DEPS : `useFavorites()` (local/remote transparent), framer-motion.
  */
 export default function FavoritesRoute() {
   const { items, isLoading, remove } = useFavorites();
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<FavoritesTab>("all");
+  const reduceMotion = useReducedMotion();
+
+  const counts = useMemo(
+    () => ({
+      all: items.length,
+      game: items.filter((it) => it.type === "game").length,
+      playlist: items.filter((it) => it.type === "playlist").length,
+    }),
+    [items],
+  );
 
   const filtered = useMemo(
     () => (tab === "all" ? items : items.filter((it) => it.type === tab)),
@@ -50,80 +55,80 @@ export default function FavoritesRoute() {
 
   return (
     <div className="mx-auto max-w-[1680px] px-4 pt-8 pb-12 sm:px-6 lg:px-8">
+      {/* Header */}
       <div className="mb-6 flex items-center gap-2.5">
         <Bookmark size={22} strokeWidth={2} className="text-accent-to" aria-hidden="true" />
         <h1 className="font-bold text-2xl text-text sm:text-3xl">Ma file</h1>
-        {items.length > 0 ? (
-          <span className="font-medium font-mono text-[13px] text-text-dim tabular-nums">
-            {items.length}
-          </span>
-        ) : null}
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          className="font-medium font-mono text-[13px] text-text-dim tabular-nums"
+        >
+          {items.length > 0 ? `${items.length} ${items.length > 1 ? "favoris" : "favori"}` : ""}
+        </span>
       </div>
 
-      {/* Onglets de filtre par type. */}
-      <div className="mb-7 flex gap-1.5" role="tablist" aria-label="Filtrer les favoris">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "rounded-pill px-4 py-1.5 font-medium text-sm transition-colors",
-              tab === t.key
-                ? "bg-bg-chip-active text-text"
-                : "bg-bg-chip text-text-muted hover:bg-bg-chip-active/60 hover:text-text",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mb-7">
+        <FavoritesTabBar tab={tab} onChange={setTab} counts={counts} />
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
+        <div className={GRID_CLASS}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="aspect-[2/3] animate-pulse rounded-card bg-bg-chip" />
+            <SkeletonCard key={i} />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={PackageOpen}
-          title="Aucun favori"
-          description="Sauvegarde des jeux et des Let's Play avec le bouton « Ajouter à ma file » pour les retrouver ici."
-          action={
-            <Link
-              to="/browse"
-              className="inline-flex h-11 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-5 font-medium text-white transition-all hover:brightness-110"
-            >
-              Explorer le catalogue
-            </Link>
-          }
-        />
+        <motion.div
+          key={tab}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.2 }}
+        >
+          <FavoritesEmptyState tab={tab} />
+        </motion.div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
-          {filtered.map((entry) => (
-            <li key={`${entry.type}:${entry.targetId}`} className="group/fav relative">
-              <FavoriteCard entry={entry} />
-              <button
-                type="button"
-                onClick={() => remove(entry.type, entry.targetId)}
-                aria-label="Retirer de ma file"
-                className="absolute top-1.5 right-1.5 z-10 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover/fav:opacity-100"
-              >
-                <X size={15} strokeWidth={2.5} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+        <ul className={GRID_CLASS}>
+          <AnimatePresence mode="popLayout">
+            {filtered.map((entry, i) => {
+              const name = entry.type === "game" ? entry.game?.name : entry.playlist?.game?.name;
+              return (
+                <motion.li
+                  key={`${entry.type}:${entry.targetId}`}
+                  layout={!reduceMotion}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{
+                    opacity: 0,
+                    scale: reduceMotion ? 1 : 0.95,
+                    transition: { duration: reduceMotion ? 0 : 0.15 },
+                  }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.25,
+                    delay: reduceMotion ? 0 : Math.min(i * 0.03, 0.3),
+                  }}
+                  className="group/fav relative"
+                >
+                  <FavoriteCard entry={entry} />
+                  <button
+                    type="button"
+                    onClick={() => remove(entry.type, entry.targetId)}
+                    aria-label={name ? `Retirer ${name} de ma file` : "Retirer de ma file"}
+                    className="absolute top-1.5 right-1.5 z-10 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover/fav:opacity-100"
+                  >
+                    <X size={15} strokeWidth={2.5} aria-hidden="true" />
+                  </button>
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
         </ul>
       )}
     </div>
   );
 }
 
-/** Rend la card adaptée au type de favori. `null` si la donnée nichée manque
- *  (entrée corrompue) — défensif. */
+/** Rend la card adaptée au type de favori. `null` si la donnée nichée manque. */
 function FavoriteCard({ entry }: { entry: FavoriteEntry }) {
   if (entry.type === "game" && entry.game?.slug) {
     return (

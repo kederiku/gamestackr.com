@@ -66,16 +66,21 @@ describe("FavoritesRoute (anonyme)", () => {
 
     // 2 favoris → 2 boutons « Retirer ».
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(2),
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(2),
     );
 
-    // Onglet « Jeux » → ne garde que le favori jeu.
-    fireEvent.click(screen.getByRole("tab", { name: "Jeux" }));
-    expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1);
+    // Onglet « Jeux » → ne garde que le favori jeu (waitFor : l'exit
+    // AnimatePresence de la card playlist met un court instant à se retirer).
+    fireEvent.click(screen.getByRole("tab", { name: /Jeux/ }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(1),
+    );
 
     // Onglet « Playlists » → ne garde que le favori playlist.
-    fireEvent.click(screen.getByRole("tab", { name: "Playlists" }));
-    expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: /Playlists/ }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(1),
+    );
   });
 
   it("retire un favori au clic sur la croix", async () => {
@@ -83,17 +88,17 @@ describe("FavoritesRoute (anonyme)", () => {
     renderPage();
 
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(2),
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(2),
     );
-    const [firstRemove] = screen.getAllByRole("button", { name: /retirer de ma file/i });
+    const [firstRemove] = screen.getAllByRole("button", { name: /retirer/i });
     fireEvent.click(firstRemove as HTMLElement);
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /retirer de ma file/i })).toHaveLength(1),
+      expect(screen.getAllByRole("button", { name: /retirer/i })).toHaveLength(1),
     );
   });
 
   it("état vide quand aucun favori", async () => {
     renderPage();
-    expect(await screen.findByText(/aucun favori/i)).toBeInTheDocument();
+    expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
   });
 });
