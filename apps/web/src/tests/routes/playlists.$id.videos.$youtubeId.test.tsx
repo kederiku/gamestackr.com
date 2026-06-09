@@ -191,6 +191,28 @@ describe("VideoPlayerRoute — branches", () => {
     expect(navigateSpy).not.toHaveBeenCalled();
     localStorage.removeItem("gs:autoplay-next"); // cleanup (le toggle a écrit "0")
   });
+
+  it("rouvrir une vidéo TERMINÉE repart de 0 (sinon reprise ~fin → auto-advance immédiat)", async () => {
+    mockPlaylist();
+    // vid-one est marquée terminée (progress ~fin) côté watch-history.
+    server.use(
+      http.get("*/v1/me/watch-sessions/", ({ request }) => {
+        if (new URL(request.url).searchParams.get("playlist")) {
+          return HttpResponse.json({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [{ youtube_id: "vid-one", completed: true, progress_seconds: 580 }],
+          });
+        }
+        return HttpResponse.json({ count: 0, next: null, previous: null, results: [] });
+      }),
+    );
+    renderAt("vid-one");
+    const embed = await screen.findByTestId("video-embed");
+    // startSeconds forcé à 0 pour une vidéo terminée (re-visionnage), pas 580.
+    await waitFor(() => expect(embed.getAttribute("data-start")).toBe("0"));
+  });
 });
 
 // ---------------------------------------------------------------------------

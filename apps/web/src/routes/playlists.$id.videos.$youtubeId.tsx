@@ -232,7 +232,13 @@ function VideoPlayerContent() {
   const youtubeUrl = `https://www.youtube.com/watch?v=${currentVideo.youtube_id}`;
   // Reprend la lecture à la position sauvée si on a déjà vu une partie de
   // cette vidéo. 0 = lecture depuis le début.
-  const startSeconds = progressByYoutubeId.get(currentVideo.youtube_id) ?? 0;
+  // EXCEPTION : une vidéo DÉJÀ TERMINÉE repart de 0 (re-visionnage). Sinon on
+  // reprendrait à ~95% → la vidéo atteindrait la fin en ~1s → `YT_ENDED` →
+  // auto-advance immédiat, rendant impossible de revoir une vidéo terminée.
+  const isCurrentCompleted = watchedIds.has(currentVideo.youtube_id);
+  const startSeconds = isCurrentCompleted
+    ? 0
+    : (progressByYoutubeId.get(currentVideo.youtube_id) ?? 0);
   // Beacon de flush final activé UNIQUEMENT pour les users connectés — le
   // path localStorage est synchrone, donc la dernière propagation
   // `onProgress` est déjà persistée. Pour les users connectés, le POST
