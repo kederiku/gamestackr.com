@@ -121,6 +121,10 @@ export function buildVideoObjectSchema(video: Video, playlist: Playlist, canonic
     description: video.subtitle || `${playlist.creator.name} · ${playlist.game.name}`,
     thumbnailUrl: video.thumbnail_url || undefined,
     duration: secondsToISO8601(video.duration_seconds),
+    // uploadDate : date d'ajout de la playlist sur Gamestackr (proxy honnête —
+    // toutes les vidéos d'une playlist sont importées en une fois). Signal de
+    // fraîcheur exigé par Google Video et les answer-engines pour la vidéo.
+    ...(playlist.created_at && { uploadDate: playlist.created_at }),
     embedUrl: `https://www.youtube.com/embed/${video.youtube_id}`,
     contentUrl: `https://www.youtube.com/watch?v=${video.youtube_id}`,
     url: canonicalUrl,

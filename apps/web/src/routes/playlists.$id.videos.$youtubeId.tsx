@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { Bookmark, ChevronLeft, PackageX, Share2, Youtube } from "lucide-react";
+import { Bookmark, ChevronLeft, ListVideo, PackageX, Share2, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { API_URL } from "@/api/client";
@@ -12,9 +12,11 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { cn } from "@/lib/cn";
 import { makeLoaderClient, ssrFetch } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
-import { buildVideoObjectSchema } from "@/lib/schemas";
+import { buildBreadcrumbList, buildVideoObjectSchema } from "@/lib/schemas";
+import { useAutoplayNext } from "@/lib/useAutoplayNext";
 import { useContinueWatching } from "@/lib/useContinueWatching";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import type { Route } from "./+types/playlists.$id.videos.$youtubeId";
@@ -61,13 +63,25 @@ export function meta({ data, params }: Route.MetaArgs) {
     });
   }
   const canonical = canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`);
+  // Fil d'Ariane Accueil > Jeu > Créateur > Épisode N — donne aux moteurs la
+  // hiérarchie de la vidéo (imbriquée dans une playlist) + affichage SERP.
+  const epNum = playlist.videos.findIndex((v) => v.youtube_id === currentVideo.youtube_id) + 1;
+  const breadcrumb = buildBreadcrumbList([
+    { name: "Accueil", path: "/" },
+    { name: playlist.game.name, path: `/games/${playlist.game.slug ?? ""}` },
+    { name: playlist.creator.name, path: `/creators/${playlist.creator.slug ?? ""}` },
+    {
+      name: `Épisode ${epNum}`,
+      path: `/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`,
+    },
+  ]);
   return pageMeta({
     title: `${currentVideo.title} — ${playlist.game.name}`,
     description: `${playlist.creator.name} · ${playlist.game.name}`,
     canonical,
     ogType: "video.other",
     ogImage: currentVideo.thumbnail_url ?? undefined,
-    jsonLd: [buildVideoObjectSchema(currentVideo, playlist, canonical)],
+    jsonLd: [buildVideoObjectSchema(currentVideo, playlist, canonical), breadcrumb],
   });
 }
 
@@ -157,6 +171,19 @@ function VideoPlayerContent() {
     navigate(`/playlists/${id}/videos/${video.youtube_id}`, { replace: true });
   };
 
+  // Lecture auto : à la fin d'un épisode, enchaîne le suivant si la préférence
+  // est active et qu'il existe une vidéo après la courante. `replace` pour ne
+  // pas empiler chaque épisode dans l'historique (cohérent avec handleSwitch).
+  const { enabled: autoplayNext, toggle: toggleAutoplay } = useAutoplayNext();
+  const handleEnded = useCallback(() => {
+    if (!autoplayNext || !playlist) return;
+    const idx = playlist.videos.findIndex((v) => v.youtube_id === youtubeId);
+    const next = idx >= 0 ? playlist.videos[idx + 1] : undefined;
+    if (next) {
+      navigate(`/playlists/${id}/videos/${next.youtube_id}`, { replace: true });
+    }
+  }, [autoplayNext, playlist, youtubeId, id, navigate]);
+
   if (isLoading) {
     return <LoadingSpinner size="lg" fullHeight />;
   }
@@ -213,6 +240,7 @@ function VideoPlayerContent() {
             startSeconds={startSeconds}
             beaconUrl={beaconUrl}
             beaconVideoId={currentVideo.id}
+            onEnded={handleEnded}
           />
 
           {/* Transparence RGPD : la lecture charge du contenu hébergé par
@@ -262,10 +290,30 @@ function VideoPlayerContent() {
               </p>
             ) : null}
 
-            {/* Actions row : Sauvegarder / Partager / Voir sur YouTube.
-             *  Bookmark + Share : placeholders pour V2 (pas de store wishlist
-             *  / pas d'API share). YouTube : vrai lien externe vers la vidéo. */}
+            {/* Actions row : Lecture auto / Sauvegarder / Partager / YouTube.
+             *  Lecture auto : toggle réel (persisté localStorage) pilotant
+             *  l'auto-advance. Bookmark + Share : placeholders V2. YouTube :
+             *  vrai lien externe vers la vidéo. */}
             <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={toggleAutoplay}
+                aria-pressed={autoplayNext}
+                aria-label={
+                  autoplayNext
+                    ? "Lecture auto activée — désactiver l'enchaînement des épisodes"
+                    : "Lecture auto désactivée — activer l'enchaînement des épisodes"
+                }
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-pill border px-3.5 font-medium text-[13px] transition-[border-color,background-color,color]",
+                  autoplayNext
+                    ? "border-accent-to/40 bg-accent-to/10 text-text hover:border-accent-to/60"
+                    : "border-white/[0.06] bg-white/[0.03] text-text-muted hover:border-white/10 hover:bg-white/[0.06] hover:text-text",
+                )}
+              >
+                <ListVideo size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Lecture auto{autoplayNext ? " : activée" : " : désactivée"}</span>
+              </button>
               <button
                 type="button"
                 aria-label="Ajouter à ma file (bientôt disponible)"

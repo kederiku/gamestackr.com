@@ -32,14 +32,19 @@ vi.mock("@/components/VideoEmbed", () => ({
     onProgress,
     beaconUrl,
     startSeconds,
+    onEnded,
   }: {
     onProgress?: (s: number) => void;
     beaconUrl?: string;
     startSeconds?: number;
+    onEnded?: () => void;
   }) => (
     <div data-testid="video-embed" data-beacon={beaconUrl ?? ""} data-start={startSeconds ?? 0}>
       <button type="button" onClick={() => onProgress?.(20)}>
         trigger-progress
+      </button>
+      <button type="button" onClick={() => onEnded?.()}>
+        trigger-ended
       </button>
     </div>
   ),
@@ -154,6 +159,38 @@ describe("VideoPlayerRoute — branches", () => {
     // La vidéo reste rendue (aucune exception dans le callback).
     expect(screen.getByRole("heading", { name: "Épisode 1" })).toBeInTheDocument();
   });
+
+  it("fin de vidéo → auto-advance vers l'épisode suivant (lecture auto activée par défaut)", async () => {
+    mockPlaylist();
+    localStorage.removeItem("gs:autoplay-next"); // défaut = activé
+    navigateSpy.mockClear();
+    renderAt("vid-one");
+    const ended = await screen.findByRole("button", { name: "trigger-ended" });
+    fireEvent.click(ended);
+    expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-two", { replace: true });
+  });
+
+  it("fin du dernier épisode → pas d'auto-advance", async () => {
+    mockPlaylist();
+    localStorage.removeItem("gs:autoplay-next");
+    navigateSpy.mockClear();
+    renderAt("vid-two"); // dernier épisode de la playlist
+    const ended = await screen.findByRole("button", { name: "trigger-ended" });
+    fireEvent.click(ended);
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("lecture auto désactivée via le toggle → pas d'auto-advance", async () => {
+    mockPlaylist();
+    localStorage.removeItem("gs:autoplay-next");
+    navigateSpy.mockClear();
+    renderAt("vid-one");
+    // Désactive la lecture auto (toggle persistant).
+    fireEvent.click(await screen.findByRole("button", { name: /lecture auto/i }));
+    fireEvent.click(screen.getByRole("button", { name: "trigger-ended" }));
+    expect(navigateSpy).not.toHaveBeenCalled();
+    localStorage.removeItem("gs:autoplay-next"); // cleanup (le toggle a écrit "0")
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -197,6 +234,25 @@ describe("VideoPlayerRoute — meta export (SSR, fonction pure)", () => {
     expect(videoObject).toBeDefined();
     expect(videoObject?.name).toBe("Épisode 1");
     expect(videoObject?.embedUrl).toContain("vid-one");
+  });
+
+  it("avec playlist + vidéo correspondante → JSON-LD BreadcrumbList Accueil>Jeu>Créateur>Épisode", () => {
+    const descriptors = videoPlayerMeta({
+      data: { playlist: PLAYLIST, dehydratedState: undefined },
+      params: { id: "1", youtubeId: "vid-one" },
+    } as never);
+
+    const ldJson = descriptors
+      .filter((d) => "script:ld+json" in d)
+      .map((d) => (d as Record<string, unknown>)["script:ld+json"] as Record<string, unknown>);
+
+    const breadcrumb = ldJson.find((ld) => ld["@type"] === "BreadcrumbList");
+    expect(breadcrumb).toBeDefined();
+    const items = breadcrumb?.itemListElement as Array<{ name: string; item: string }>;
+    expect(items.map((i) => i.name)).toEqual(["Accueil", "Hades", "Sq", "Épisode 1"]);
+    // Le dernier maillon pointe vers l'URL canonique de la vidéo.
+    expect(items[3]?.item).toContain("/playlists/1/videos/vid-one");
+    expect(items[1]?.item).toContain("/games/hades");
   });
 
   it("sans playlist (data null) → fallback 'Vidéo introuvable — Gamestackr'", () => {

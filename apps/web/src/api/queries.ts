@@ -77,6 +77,7 @@ export const {
   useCreator,
   useEligibleCreators,
   useCreatorRowPlaylists,
+  useTrendingPlaylists,
   usePlaylist,
   useGamesInfinite,
   useCompanyDevelopedGames,

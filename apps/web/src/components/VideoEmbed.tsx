@@ -18,6 +18,8 @@ interface VideoEmbedProps {
   beaconUrl?: string;
   /** ID Django de la `Video` — payload du beacon final. */
   beaconVideoId?: number;
+  /** Appelé quand la vidéo se termine — auto-advance vers l'épisode suivant. */
+  onEnded?: () => void;
 }
 
 /**
@@ -43,6 +45,7 @@ export function VideoEmbed({
   startSeconds,
   beaconUrl,
   beaconVideoId,
+  onEnded,
 }: VideoEmbedProps) {
   const iframeId = useId();
 
@@ -53,6 +56,7 @@ export function VideoEmbed({
     startSeconds,
     beaconUrl,
     beaconVideoId,
+    onEnded,
   });
 
   // `enablejsapi=1` est indispensable pour que YT.Player puisse parler à

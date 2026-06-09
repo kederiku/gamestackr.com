@@ -125,6 +125,7 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     const playlist = {
       creator: { name: "Squeezie", avatar_url: "https://avatar" },
       game: { name: "HK" },
+      created_at: "2024-06-15T10:00:00Z",
     };
     const video = {
       title: "Episode 1",
@@ -138,8 +139,10 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     // ISO 8601 PT1H30M15S
     expect(schema.duration).toContain("H");
     expect(schema.publisher.image).toBe("https://avatar");
+    // uploadDate = playlist.created_at (proxy de fraîcheur).
+    expect(schema.uploadDate).toBe("2024-06-15T10:00:00Z");
 
-    // Sans subtitle ni thumbnail ni avatar
+    // Sans subtitle ni thumbnail ni avatar ni created_at
     const v2 = {
       title: "X",
       subtitle: null,
@@ -150,6 +153,8 @@ describe("schemas.ts — JSON-LD builders (branches)", () => {
     const p2 = { creator: { name: "C", avatar_url: null }, game: { name: "G" } };
     const s2 = buildVideoObjectSchema(v2 as never, p2 as never, "https://x");
     expect(s2.publisher.image).toBeUndefined();
+    // Pas de created_at → pas de clé uploadDate (plutôt qu'une date vide).
+    expect(s2.uploadDate).toBeUndefined();
   });
 
   it("buildWebSiteSchema — WebSite sans SearchAction déprécié", () => {
