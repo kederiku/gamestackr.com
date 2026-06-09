@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.10.1...web-v0.11.0) (2026-06-09)
+
+
+### Features
+
+* favoris basés sur la vidéo + page « Ma file » repensée (2 sections) ([#47](https://github.com/kederiku/gamestackr.com/issues/47)) ([bfa6e52](https://github.com/kederiku/gamestackr.com/commit/bfa6e52310ad94c290749ae9f34ef98fa47898ac))
+
 ## [0.10.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.10.0...web-v0.10.1) (2026-06-09)
 
 
