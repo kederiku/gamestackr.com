@@ -1,6 +1,6 @@
 """URL configuration for core project."""
 
-from catalogs.sitemap import sitemap_view
+from catalogs.sitemap import sitemap_index_view, sitemap_section_view
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
@@ -63,8 +63,14 @@ urlpatterns = [
     # Health probes : pas de v1/ prefix, pas d'auth — convention LB / monitoring.
     path("health", liveness, name="liveness"),
     path("readiness", readiness, name="readiness"),
-    # SEO : sitemap.xml dynamique servi à la racine (les bots cherchent /sitemap.xml).
-    path("sitemap.xml", sitemap_view, name="sitemap"),
+    # SEO : sitemap index à la racine + enfants paginés `/sitemap-<section>-<page>.xml`
+    # (cf. catalogs/sitemap.py — paginé pour rester sous la limite spec 50k URLs/fichier).
+    path("sitemap.xml", sitemap_index_view, name="sitemap"),
+    re_path(
+        r"^sitemap-(?P<section>[a-z-]+)-(?P<page>\d+)\.xml$",
+        sitemap_section_view,
+        name="sitemap-section",
+    ),
     # Endpoint test Sentry — superuser only (404 sinon). Force une 500 que
     # Sentry doit capturer si le DSN est bien chargé par Passenger.
     path("sentry-debug/", _sentry_debug, name="sentry-debug"),

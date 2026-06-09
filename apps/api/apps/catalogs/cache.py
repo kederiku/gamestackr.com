@@ -172,10 +172,14 @@ _REGION_GROUPS_TTL = 3600  # 1h — la table est quasi statique (admin-driven)
 GAME_YEAR_RANGE_CACHE_KEY = "game:year_range"
 GAME_YEAR_RANGE_TTL = 3600  # 1h — invalidé par signal post_save Game
 
-# Cache du XML sitemap rendu. Régénération = 3 cursors plein-table (Game,
-# Creator, Tag). Le browser/CDN cache 1h en sortie ; côté backend on cache 24h
-# avec invalidation par signal sur tout changement catalogs/streaming.
-SITEMAP_CACHE_KEY = "sitemap:xml"
+# Cache des sitemaps rendus. Le sitemap est désormais un INDEX + des enfants
+# paginés (cf. catalogs/sitemap.py) → plusieurs entrées de cache sous le préfixe
+# commun `sitemap:` (index = `sitemap:index`, enfants = `sitemap:<section>:<page>`).
+# Le préfixe permet une purge en bloc (`invalidate_sitemap_cache`). Browser/CDN
+# cache 1h en sortie ; backend 24h, invalidé par signal sur tout changement
+# catalogs/streaming.
+SITEMAP_KEY_PREFIX = "sitemap:"
+SITEMAP_INDEX_KEY = "sitemap:index"
 SITEMAP_TTL = 86400  # 24h
 
 
@@ -213,7 +217,19 @@ def invalidate_year_range_cache() -> None:
 
 
 def invalidate_sitemap_cache() -> None:
-    _safe_cache_delete(SITEMAP_CACHE_KEY)
+    """Purge toutes les entrées `sitemap:*` (index + enfants paginés).
+
+    Même stratégie que `invalidate_list_etag_cache` : `delete_pattern`
+    (django-redis) en prod, fallback `cache.clear()` avec LocMemCache (tests).
+    Best-effort : un Redis HS ne doit pas faire planter le `save()` qui déclenche
+    le signal d'invalidation."""
+    try:
+        if hasattr(cache, "delete_pattern"):
+            cache.delete_pattern(f"{SITEMAP_KEY_PREFIX}*")
+        else:  # pragma: no cover — fallback test/LocMem
+            cache.clear()
+    except _CACHE_BACKEND_ERRORS as exc:
+        logger.warning("invalidate_sitemap_cache failed: %s", exc)
 
 
 def get_region_groups_by_hash() -> dict[str, int]:

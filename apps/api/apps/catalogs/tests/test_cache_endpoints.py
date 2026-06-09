@@ -11,7 +11,7 @@ import contextlib
 import pytest
 from catalogs.cache import (
     GAME_YEAR_RANGE_CACHE_KEY,
-    SITEMAP_CACHE_KEY,
+    SITEMAP_INDEX_KEY,
     invalidate_sitemap_cache,
     invalidate_year_range_cache,
 )
@@ -31,10 +31,10 @@ def _clear_app_caches():
             cache.delete(key)
 
     _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
-    _safe_delete(SITEMAP_CACHE_KEY)
+    _safe_delete(SITEMAP_INDEX_KEY)
     yield
     _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
-    _safe_delete(SITEMAP_CACHE_KEY)
+    _safe_delete(SITEMAP_INDEX_KEY)
 
 
 @pytest.mark.django_db
@@ -69,16 +69,16 @@ def test_year_range_invalidated_on_game_save(api_client):
 
 
 @pytest.mark.django_db
-def test_sitemap_second_hit_uses_cache(api_client, game_witcher_3):
-    # 1er hit : iterators sur Game/Creator/Tag.
+def test_sitemap_index_second_hit_uses_cache(api_client, game_witcher_3):
+    # 1er hit : COUNT/MAX par section pour construire l'index.
     with CaptureQueriesContext(connection) as ctx1:
         r1 = api_client.get("/sitemap.xml")
     assert r1.status_code == 200
     assert r1.content.startswith(b"<?xml")
     queries_first = len(ctx1.captured_queries)
-    assert queries_first >= 3  # au moins Game + Creator + Tag
+    assert queries_first >= 3  # plusieurs COUNT par section
 
-    # 2e hit : 0 query (cache hit).
+    # 2e hit : 0 query (cache hit sur l'index rendu).
     with CaptureQueriesContext(connection) as ctx2:
         r2 = api_client.get("/sitemap.xml")
     assert r2.status_code == 200
@@ -89,21 +89,24 @@ def test_sitemap_second_hit_uses_cache(api_client, game_witcher_3):
 @pytest.mark.django_db
 def test_sitemap_invalidated_on_catalog_change(api_client, game_witcher_3):
     api_client.get("/sitemap.xml")
-    assert cache.get(SITEMAP_CACHE_KEY) is not None
+    assert cache.get(SITEMAP_INDEX_KEY) is not None
 
-    # Création d'un Tag → signal catch sender app_label="catalogs" → invalidation.
+    # Création d'un Tag → signal catch sender app_label="catalogs" → invalidation
+    # en bloc du préfixe `sitemap:*` (index + enfants).
     Tag.objects.create(name="Action")
-    assert cache.get(SITEMAP_CACHE_KEY) is None
+    assert cache.get(SITEMAP_INDEX_KEY) is None
 
 
 @pytest.mark.django_db
 def test_explicit_invalidation_helpers():
     cache.set(GAME_YEAR_RANGE_CACHE_KEY, {"min": 1, "max": 2}, 60)
-    cache.set(SITEMAP_CACHE_KEY, "<xml/>", 60)
+    cache.set(SITEMAP_INDEX_KEY, "<xml/>", 60)
+    cache.set("sitemap:videos:1", "<xml/>", 60)  # un enfant paginé
     invalidate_year_range_cache()
     invalidate_sitemap_cache()
     assert cache.get(GAME_YEAR_RANGE_CACHE_KEY) is None
-    assert cache.get(SITEMAP_CACHE_KEY) is None
+    assert cache.get(SITEMAP_INDEX_KEY) is None
+    assert cache.get("sitemap:videos:1") is None  # purge en bloc du préfixe
 
 
 @pytest.mark.django_db
