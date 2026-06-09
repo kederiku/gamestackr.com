@@ -51,6 +51,43 @@ app.use(
 // manifest…) : cache court.
 app.use(express.static(path.join(root, "build/client"), { maxAge: "1h" }));
 
+// Sitemap : généré par l'API Django (sitemap index + enfants paginés, cf.
+// apps/api/apps/catalogs/sitemap.py). robots.txt annonce gamestackr.com/sitemap.xml,
+// mais le XML est produit par l'API. On le PROXIE ici (plutôt qu'un 301 cross-host)
+// pour que l'index ET les enfants `/sitemap-<section>-<page>.xml` soient servis
+// SUR gamestackr.com : URLs de pages, index et enfants partagent le même host
+// (zéro cross-host à vérifier en Search Console). DOIT précéder le handler SSR
+// catch-all, sinon `/sitemap*.xml` renvoie le HTML React. `X-Render-Token`
+// exempte la requête first-party des throttles DRF (cf. core/throttling.py).
+const SITEMAP_API_ORIGIN = (process.env.SITEMAP_API_ORIGIN ?? "https://api.gamestackr.com").replace(
+  /\/$/,
+  "",
+);
+const RENDER_BYPASS_TOKEN = process.env.RENDER_BYPASS_TOKEN ?? "";
+// Index (`/sitemap.xml`) + enfants (`/sitemap-genres-1.xml`, `/sitemap-age-ratings-2.xml`…).
+const SITEMAP_PATH_RE = /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/;
+
+app.get(SITEMAP_PATH_RE, async (req, res) => {
+  try {
+    const upstream = await fetch(`${SITEMAP_API_ORIGIN}${req.path}`, {
+      headers: RENDER_BYPASS_TOKEN ? { "X-Render-Token": RENDER_BYPASS_TOKEN } : {},
+    });
+    if (!upstream.ok) {
+      // 404 API (section vide / page hors borne) → 404 ; autre → 502.
+      res.status(upstream.status === 404 ? 404 : 502).end();
+      return;
+    }
+    const xml = await upstream.text();
+    res.set("Content-Type", "application/xml; charset=utf-8");
+    res.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+    res.send(xml);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error("[server.mjs] proxy sitemap échoué:", error);
+    res.status(502).end();
+  }
+});
+
 // Tout le reste → handler SSR React Router (rend la route demandée). On utilise
 // `app.use` sans chemin (catch-all) plutôt que `app.all("*")` : compatible
 // express 4 ET 5 (express 5 / path-to-regexp v8 rejette le wildcard "*" nu).
