@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.9.0...web-v0.10.0) (2026-06-09)
+
+
+### Features
+
+* favoris fonctionnels (jeux + playlists) + bouton Partager ([#44](https://github.com/kederiku/gamestackr.com/issues/44)) ([a638617](https://github.com/kederiku/gamestackr.com/commit/a638617392dd4a1c37411ff30270fee7fce05615))
+
 ## [0.9.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.8.0...web-v0.9.0) (2026-06-09)
 
 
