@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.11.0...web-v0.11.1) (2026-06-10)
+
+
+### Refactor
+
+* Vague 0 quick wins — perf API, contrats hooks, ErrorBoundary ([#50](https://github.com/kederiku/gamestackr.com/issues/50)) ([2f8f4fe](https://github.com/kederiku/gamestackr.com/commit/2f8f4feb59e139f42b6825da1fcf5aa4422ee234))
+
 ## [0.11.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.10.1...web-v0.11.0) (2026-06-09)
 
 
