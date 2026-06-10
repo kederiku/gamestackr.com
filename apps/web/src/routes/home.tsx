@@ -32,7 +32,7 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
  *   - Queries TanStack : `useTags`, `useGenres`, `useFranchises` (cache long)
  *   - Store Zustand `useHomeStore` (queue de rows + visibleCount + generate/loadMore)
  *   - `useInfiniteScroll(loadMore)` (sentinel ref)
- *   - `useDocumentMeta` (title/description SEO)
+ *   - `meta` export (title/description + WebSite/Organization JSON-LD, posés au SSR)
  */
 /** Head au build : meta + WebSite/Organization JSON-LD (entités knowledge graph). */
 export function meta() {

@@ -5,8 +5,8 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
+import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 function safeNext(raw: string | null): string {
   if (!raw) return "/";
@@ -22,11 +22,16 @@ function safeNext(raw: string | null): string {
  * écran « vérifie tes e-mails » : l'activation passe par le lien de confirmation
  * (double opt-in). Pas d'auto-login.
  */
-export default function RegisterRoute() {
-  useDocumentMeta({
+/** Page transactionnelle (auth) → noindex, follow. */
+export function meta() {
+  return pageMeta({
     title: "Créer un compte",
     description: "Crée ton compte Gamestackr.",
+    noindex: true,
   });
+}
+
+export default function RegisterRoute() {
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
   const { data: user } = api.useMe();

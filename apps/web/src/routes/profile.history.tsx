@@ -19,8 +19,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
+import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 type WatchSession = components["schemas"]["WatchSession"];
@@ -48,12 +48,16 @@ const TABS: { id: Tab; label: string; completed: boolean | undefined }[] = [
  * DEPS : `useWatchSessionsHistory` (TanStack infinite), `useResetWatchSession`,
  *   `useDeleteWatchSession`, `useInfiniteScroll`.
  */
-export default function ProfileHistoryRoute() {
-  useDocumentMeta({
+/** Page perso (derrière `_protected`) → noindex, follow. */
+export function meta() {
+  return pageMeta({
     title: "Mon historique",
     description: "Historique de tes sessions de visionnage Gamestackr.",
+    noindex: true,
   });
+}
 
+export default function ProfileHistoryRoute() {
   const [tab, setTab] = useState<Tab>("in-progress");
   const completed = TABS.find((t) => t.id === tab)?.completed;
   const tablistRef = useRef<HTMLDivElement>(null);
