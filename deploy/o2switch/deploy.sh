@@ -307,10 +307,10 @@ fi
 step_end
 
 # =============================================================================
-# Étape 3 — bloc managé dans .htaccess
+# Étape 3 — bloc managé dans .htaccess + media/.htaccess (headers sécurité SVG)
 # =============================================================================
 CURRENT_STEP="htaccess"
-step 3 "Mise à jour du .htaccess (bloc gamestackr-deploy)"
+step 3 "Mise à jour du .htaccess (bloc gamestackr-deploy) + media/.htaccess"
 step_start
 
 HTACCESS_BLOCK="# BEGIN gamestackr-deploy
@@ -372,6 +372,48 @@ $HTACCESS_BLOCK
 EOF_BLOCK
 echo "→ Taille finale : \$(wc -c < "\$HT" | tr -d ' ') octets, \$(wc -l < "\$HT" | tr -d ' ') lignes"
 EOF_SHELL
+fi
+
+# media/ est EXCLU du rsync (uploads persistants côté serveur) → le .htaccess
+# du dossier media doit être écrit ici, comme passenger_wsgi.py. Le fichier
+# est entièrement managé par le script (réécrit à chaque deploy).
+#
+# Pourquoi : les SVG uploadés (icônes age-rating, content descriptors, logos)
+# ne sont PAS sanitisés côté Django (cf. apps/catalogs/validators.py — simple
+# sniff `<svg`). Servis inline par Apache, un SVG contenant `<script>` /
+# `onload=` s'exécuterait sur le domaine API = XSS stockée si un compte staff
+# est compromis. Mitigation :
+#   - `Content-Disposition: attachment` (SVG uniquement) : la navigation
+#     directe télécharge au lieu d'exécuter ; les `<img src=…>` continuent
+#     d'afficher les SVG (le header est ignoré pour les sous-ressources) ;
+#   - `Content-Security-Policy: default-src 'none'` : neutralise tout script
+#     si le SVG est malgré tout rendu en document ;
+#   - `X-Content-Type-Options: nosniff` sur tout le dossier (defense in depth).
+# Miroir dev : core/urls.py `_serve_media_with_cache` pose les mêmes headers.
+MEDIA_HTACCESS=$(cat <<'EOF_MEDIA'
+# Géré par deploy/o2switch/deploy.sh — réécrit à chaque déploiement, ne pas
+# éditer à la main. Headers de sécurité pour les fichiers uploadés (les SVG
+# ne sont pas sanitisés côté Django — cf. apps/catalogs/validators.py).
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+<FilesMatch "(?i)\.svg$">
+    <IfModule mod_headers.c>
+        Header set Content-Disposition "attachment"
+        Header set Content-Security-Policy "default-src 'none'"
+    </IfModule>
+</FilesMatch>
+EOF_MEDIA
+)
+
+if [[ $DRY_RUN -eq 1 ]]; then
+    info "[dry-run] contenu qui serait écrit dans $O2SWITCH_PATH/media/.htaccess :"
+    printf '%s\n' "$MEDIA_HTACCESS" | indent_output
+else
+    sub "Upload media/.htaccess (headers sécurité SVG)..."
+    printf '%s\n' "$MEDIA_HTACCESS" \
+        | ssh_simple "mkdir -p '$O2SWITCH_PATH/media' && cat > '$O2SWITCH_PATH/media/.htaccess'"
+    ok "media/.htaccess écrit"
 fi
 
 step_end

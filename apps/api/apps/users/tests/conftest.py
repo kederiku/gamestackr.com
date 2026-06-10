@@ -6,18 +6,21 @@ une `WatchSession` (pour tester l'effacement en cascade + l'export).
 """
 
 import pytest
-from catalogs.models import Game
-from streaming.models import Creator, Playlist, Video
+from streaming.models import Video
 from watch_history.models import WatchSession
+
+from testing.factories import VideoFactory
 
 
 @pytest.fixture
 def video(db) -> Video:
-    game = Game.objects.create(name="The Witcher 3", description="Open world RPG.")
-    creator = Creator.objects.create(name="Vykker", channel_url="https://youtube.com/@vykker")
-    playlist = Playlist.objects.create(name="Witcher 3 walkthrough", creator=creator, game=game)
-    return Video.objects.create(
-        playlist=playlist,
+    # Tout l'empilement Game → Creator → Playlist vient des SubFactory.
+    return VideoFactory(
+        playlist__name="Witcher 3 walkthrough",
+        playlist__creator__name="Vykker",
+        playlist__creator__channel_url="https://youtube.com/@vykker",
+        playlist__game__name="The Witcher 3",
+        playlist__game__description="Open world RPG.",
         youtube_id="vid000001",
         duration_seconds=600,
         title="Episode 1",

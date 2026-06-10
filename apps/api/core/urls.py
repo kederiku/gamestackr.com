@@ -16,20 +16,37 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
     TokenVerifyView,
 )
+from users.auth.throttling import LoginUsernameRateThrottle
 
 from core.health import liveness, readiness
 
 
 def _serve_media_with_cache(request, path):
-    """Sert les médias en dev avec un Cache-Control long.
+    """Sert les médias en dev : Cache-Control long + headers de sécurité SVG.
 
-    En prod, /media/ est servi par nginx/whitenoise — la config nginx doit
-    aussi appliquer `expires 1y; add_header Cache-Control "public, immutable";`
-    pour bénéficier du cache navigateur (les paths sont déterministes et les
-    rééuploads écrasent au même chemin, donc immutable est sûr).
+    En prod (o2switch), /media/ est servi directement par Apache (RewriteRule
+    du .htaccess géré par deploy/o2switch/deploy.sh, Django n'est pas dans la
+    boucle) ; le même script dépose un `media/.htaccess` qui applique les
+    mêmes headers de sécurité que cette vue.
+
+    Cache long : les paths sont déterministes et les rééuploads écrasent au
+    même chemin, donc immutable est sûr.
+
+    Headers de sécurité : les SVG uploadés ne sont PAS sanitisés (cf.
+    catalogs/validators.py — simple sniff `<svg`), donc un SVG avec
+    `<script>`/`onload=` servi inline serait une XSS stockée sur ce domaine.
+    `Content-Disposition: attachment` fait télécharger le fichier en
+    navigation directe au lieu de l'exécuter, SANS casser les `<img src=…>`
+    (Content-Disposition est ignoré pour les sous-ressources) ; la CSP
+    `default-src 'none'` neutralise tout script si le SVG est malgré tout
+    rendu en document. `nosniff` sur tout le dossier en defense-in-depth.
     """
     response = serve(request, path, document_root=settings.MEDIA_ROOT)
     response["Cache-Control"] = "public, max-age=31536000, immutable"
+    response["X-Content-Type-Options"] = "nosniff"
+    if path.lower().endswith(".svg"):
+        response["Content-Disposition"] = "attachment"
+        response["Content-Security-Policy"] = "default-src 'none'"
     return response
 
 
@@ -48,7 +65,21 @@ def _sentry_debug(request):
 
 
 class _ThrottledTokenObtainPairView(TokenObtainPairView):
+    # Throttle `auth` par-IP (5/min) via le scope + throttle par-username
+    # (cf. get_throttles) : même protection que WebLoginView. Le serializer
+    # SimpleJWT lit `request.data["username"]` (User.USERNAME_FIELD par
+    # défaut), exactement le champ que LoginUsernameRateThrottle scope.
     throttle_scope = "auth"
+
+    def get_throttles(self):
+        # Même modèle que WebLoginView (users/auth/views.py) : on conserve les
+        # throttles par défaut et on ajoute le throttle par-username uniquement
+        # si son rate est configuré, pour rester désactivable en test
+        # (DEFAULT_THROTTLE_RATES vide).
+        throttles = super().get_throttles()
+        if LoginUsernameRateThrottle.scope in LoginUsernameRateThrottle.THROTTLE_RATES:
+            throttles.append(LoginUsernameRateThrottle())
+        return throttles
 
 
 class _ThrottledTokenRefreshView(TokenRefreshView):

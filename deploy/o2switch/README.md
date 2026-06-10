@@ -162,7 +162,13 @@ Le script (`deploy/o2switch/deploy.sh`) fait :
    suivants : `.htaccess`, `passenger_wsgi.py`).
 2. **génère `passenger_wsgi.py`** côté serveur avec `$O2SWITCH_PATH` interpolé.
 3. **met à jour `.htaccess`** entre marqueurs `# BEGIN/END gamestackr-deploy`
-   (préserve le bloc cPanel `# BEGIN passenger_app`).
+   (préserve le bloc cPanel `# BEGIN passenger_app`) **et écrit
+   `media/.htaccess`** (le dossier `media/` est exclu du rsync, donc géré ici) :
+   headers de sécurité sur les uploads — `Content-Disposition: attachment` +
+   CSP `default-src 'none'` sur les `.svg` (non sanitisés côté Django, cf.
+   `apps/catalogs/validators.py` — un SVG malveillant se télécharge au lieu de
+   s'exécuter, les `<img src=…>` restent fonctionnels) et
+   `X-Content-Type-Options: nosniff` sur tout le dossier.
 4. **`pip install` + `migrate` + `collectstatic`** via `ssh -t` (pseudo-TTY
    pour que `.bashrc` auto-active le venv et expose les env vars cPanel).
 5. **`touch tmp/restart.txt`** → restart Passenger gracieux.
