@@ -1,7 +1,7 @@
 import { X } from "lucide-react-native";
 import { memo, useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useCompanies, useFranchises, useGenres, usePlatforms, useTags } from "@/api/queries";
+import { api } from "@/api/queries";
 import type { RemovableKind, useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -67,11 +67,11 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
   const { applied, removeOne, clearAll } = filters;
   const colors = useColors();
 
-  const { data: genres } = useGenres();
-  const { data: tags } = useTags();
-  const { data: platforms } = usePlatforms();
-  const { data: franchises } = useFranchises();
-  const { data: studios } = useCompanies();
+  const { data: genres } = api.useGenres();
+  const { data: tags } = api.useTags();
+  const { data: platforms } = api.usePlatforms();
+  const { data: franchises } = api.useFranchises();
+  const { data: studios } = api.useCompanies();
 
   const pills = useMemo<ActivePill[]>(() => {
     const out: ActivePill[] = [];

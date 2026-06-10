@@ -27,8 +27,10 @@ const mockUsePlaylistsByGame = jest.fn<MockPlaylistsByGameResult, []>(() => ({
   isLoading: false,
 }));
 jest.mock("@/api/queries", () => ({
-  usePlaylistsByGame: () => mockUsePlaylistsByGame(),
-  useCountries: jest.fn(() => ({ data: [] })),
+  api: {
+    usePlaylistsByGame: () => mockUsePlaylistsByGame(),
+    useCountries: jest.fn(() => ({ data: [] })),
+  },
 }));
 
 const SAFE_AREA = {

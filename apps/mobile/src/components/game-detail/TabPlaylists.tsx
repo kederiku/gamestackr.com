@@ -1,6 +1,6 @@
 import { Film } from "lucide-react-native";
 import { View } from "react-native";
-import { usePlaylistsByGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "../EmptyState";
 import { PlaylistsSection } from "../PlaylistsSection";
 import { Skeleton } from "../Skeleton";
@@ -17,7 +17,7 @@ interface TabPlaylistsProps {
  * l'onglet — l'utilisateur a un feedback visuel dès le swipe, avant même
  * que la query interne ne réponde. */
 export function TabPlaylists({ gameId }: TabPlaylistsProps) {
-  const { data, isLoading } = usePlaylistsByGame(gameId);
+  const { data, isLoading } = api.usePlaylistsByGame(gameId);
 
   if (isLoading) {
     return (

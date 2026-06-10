@@ -16,7 +16,7 @@ import { useState } from "react";
 import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useDeleteAccount, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { useAuthStore } from "@/auth/store";
 import { Button } from "@/components/Button";
 import { ThemeSegmented } from "@/components/ThemeSegmented";
@@ -43,11 +43,11 @@ export default function ProfileScreen() {
   const status = useAuthStore((s) => s.status);
   const logout = useAuthStore((s) => s.logout);
   const toast = useToast();
-  const { data: user, isLoading, isError, refetch } = useMe();
+  const { data: user, isLoading, isError, refetch } = api.useMe();
   const hapticsEnabled = usePreferencesStore((s) => s.hapticsEnabled);
   const setHapticsEnabled = usePreferencesStore((s) => s.setHapticsEnabled);
   const colors = useColors();
-  const deleteAccount = useDeleteAccount();
+  const deleteAccount = api.useDeleteAccount();
   // Suppression de compte : confirmation inline (Alert ne peut pas saisir un
   // mot de passe sur Android) → on affiche un champ mot de passe + confirmation.
   const [deleteConfirming, setDeleteConfirming] = useState(false);

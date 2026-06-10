@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useCreatorRowPlaylists } from "@/api/queries";
+import { api } from "@/api/queries";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";
@@ -44,7 +44,7 @@ const MIN_PLAYLISTS_PER_ROW = 10;
  *     `Carousel` mais sans triple-buffer/loop — set fini ≤ 15)
  *   - Collapse si < `MIN_PLAYLISTS_PER_ROW` playlists (qualité éditoriale)
  * DEPS :
- *   - `useCreatorRowPlaylists(slug)` (cache long, TanStack Query)
+ *   - `api.useCreatorRowPlaylists(slug)` (cache long, TanStack Query)
  *   - `LetsPlayCard` (composant frère)
  *   - `CREATOR_GRADIENTS` (avatar fallback), Embla (track horizontal)
  */
@@ -70,7 +70,7 @@ export function CreatorRow({ slug, title, playlistsCount }: CreatorRowProps) {
 
 /** Contenu du rang creator, exporté pour les tests (skip le lazy mount). */
 export function CreatorRowContent({ slug, title, playlistsCount }: CreatorRowProps) {
-  const { data, isLoading } = useCreatorRowPlaylists(slug);
+  const { data, isLoading } = api.useCreatorRowPlaylists(slug);
   const playlists = data ?? [];
 
   // Collapse : on s'appuie sur `playlistsCount` (compteur réel du creator) si

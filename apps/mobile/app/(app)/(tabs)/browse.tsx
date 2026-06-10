@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useGamesInfinite } from "@/api/queries";
+import { api } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { BrowseStickyHeader } from "@/components/browse/BrowseStickyHeader";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -36,7 +36,7 @@ export default function BrowseScreen() {
   const filters = useBrowseFilters({ onParamsHydrated: scrollToTop });
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, refetch, isRefetching } =
-    useGamesInfinite(filters.filters);
+    api.useGamesInfinite(filters.filters);
 
   const games = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
 

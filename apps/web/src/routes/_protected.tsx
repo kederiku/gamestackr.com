@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 /**
@@ -13,7 +13,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
  *   l'utilisateur perd ce qu'il essayait de faire). Si connecté, render
  *   `<Outlet>` qui laisse passer la route enfant.
  * STRUCTURE :
- *   - `useMe()` (TanStack) : isLoading / isError / data
+ *   - `api.useMe()` (TanStack) : isLoading / isError / data
  *   - `isLoading` → spinner full-page (anti-flash, attend la résolution)
  *   - `isError || !user` → `<Navigate to={loginUrlWithNext} replace />`
  *     (`replace` pour pas polluer l'historique browser avec une étape "page
@@ -21,13 +21,13 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
  *   - Sinon → `<Outlet>` (laisse passer la route enfant)
  *   - `encodeURIComponent` sur le `next` pour préserver les query params
  *     de la destination (ex: `/profile?tab=settings` → on conserve le tab)
- * DEPS : `useMe()` (TanStack — cache partagé avec le reste de l'app, pas
+ * DEPS : `api.useMe()` (TanStack — cache partagé avec le reste de l'app, pas
  *   de re-fetch sauf invalidation par login/logout), `Navigate` + `Outlet`
  *   + `useLocation` react-router, `LoadingSpinner` composant frère.
  */
 export default function ProtectedRoute() {
   const location = useLocation();
-  const { data: user, isLoading, isError } = useMe();
+  const { data: user, isLoading, isError } = api.useMe();
 
   if (isLoading) {
     return (

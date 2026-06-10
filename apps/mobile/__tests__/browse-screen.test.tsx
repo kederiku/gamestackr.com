@@ -21,7 +21,9 @@ jest.mock("expo-router", () => ({
 
 let mockQuery: Record<string, unknown> = {};
 jest.mock("@/api/queries", () => ({
-  useGamesInfinite: () => mockQuery,
+  api: {
+    useGamesInfinite: () => mockQuery,
+  },
 }));
 
 // Enfants lourds (SearchBar / bottom sheet) hors scope de ce test.

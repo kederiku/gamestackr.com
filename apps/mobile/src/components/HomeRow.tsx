@@ -2,7 +2,7 @@ import { HOME_RECENT_CAP } from "@gamestackr/constants";
 import { memo } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { useHomeRowQuery } from "@/api/queries";
+import { api } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { ANIMATION_DURATIONS } from "@/lib/theme";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
@@ -18,7 +18,7 @@ function HomeRowComponent({ row }: HomeRowProps) {
 }
 
 function RecentRow() {
-  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = useHomeRowQuery(
+  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = api.useHomeRowQuery(
     { ordering: "-created_at" },
     { cap: HOME_RECENT_CAP },
   );
@@ -46,7 +46,7 @@ function RecentRow() {
 }
 
 function TagRow({ id, title }: { id: number; title: string }) {
-  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = useHomeRowQuery({
+  const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } = api.useHomeRowQuery({
     ordering: "-created_at",
     tags: [id],
   });

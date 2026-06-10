@@ -1,7 +1,8 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useGamesByPlatform, usePlatform } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
@@ -11,7 +12,13 @@ type PlatformDetail = components["schemas"]["PlatformDetail"];
 
 /** Loader — détail plateforme + ses jeux (cascade), déshydratés pour le build. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<PlatformDetail>("platforms", "by-platform", "platform", params.slug);
+  prefetchTaxonomyHub<PlatformDetail>(
+    queryKeys.platforms.detail,
+    queryKeys.games.byPlatform,
+    "platforms",
+    "platform",
+    params.slug,
+  );
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {
@@ -33,12 +40,12 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function PlatformHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug);
+  const { data: platform, isLoading: isPlatformLoading, isError } = api.usePlatform(slug);
   const {
     data: gamesData,
     isLoading: isGamesLoading,
     isError: isGamesError,
-  } = useGamesByPlatform(platform?.id);
+  } = api.useGamesByPlatform(platform?.id);
 
   // Subtitle riche : constructeur + année. Décrit la plateforme sans dépendre
   // d'une description manuelle (pas de champ `description` sur Platform).

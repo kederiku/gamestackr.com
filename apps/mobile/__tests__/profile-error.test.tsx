@@ -9,8 +9,10 @@ const mockRefetch = jest.fn();
 const mockUseMe = jest.fn();
 
 jest.mock("@/api/queries", () => ({
-  useMe: () => mockUseMe(),
-  useDeleteAccount: () => ({ mutate: jest.fn(), isPending: false }),
+  api: {
+    useMe: () => mockUseMe(),
+    useDeleteAccount: () => ({ mutate: jest.fn(), isPending: false }),
+  },
 }));
 
 jest.mock("expo-router", () => ({

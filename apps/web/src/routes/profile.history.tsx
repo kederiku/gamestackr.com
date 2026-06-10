@@ -12,12 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import {
-  useClearAllWatchSessions,
-  useDeleteWatchSession,
-  useResetWatchSession,
-  useWatchSessionsHistory,
-} from "@/api/queries";
+import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
@@ -80,7 +75,7 @@ export default function ProfileHistoryRoute() {
   };
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError } =
-    useWatchSessionsHistory({ completed, enabled: true });
+    api.useWatchSessionsHistory({ completed, enabled: true });
 
   const sessions = useMemo<WatchSession[]>(
     () => data?.pages.flatMap((p) => p.results) ?? [],
@@ -98,7 +93,7 @@ export default function ProfileHistoryRoute() {
   // État de la modale de confirmation « Effacer tout ». La mutation elle-même
   // est dans `useClearAllWatchSessions` (clear cache + `removeQueries`).
   const [clearOpen, setClearOpen] = useState(false);
-  const clearMutation = useClearAllWatchSessions();
+  const clearMutation = api.useClearAllWatchSessions();
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-6 pb-12 sm:px-6 lg:px-8">
@@ -249,8 +244,8 @@ interface HistoryRowProps {
 
 /** Card horizontale d'une session — thumbnail YouTube 160px + bloc texte + menu kebab. */
 function HistoryRow({ session }: HistoryRowProps) {
-  const reset = useResetWatchSession();
-  const remove = useDeleteWatchSession();
+  const reset = api.useResetWatchSession();
+  const remove = api.useDeleteWatchSession();
 
   const progress = session.progress_seconds ?? 0;
   const safeProgress = Math.min(Math.max(progress, 0), session.duration_seconds);

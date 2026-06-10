@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { CATEGORY_LABELS } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
-import { usePrefetchGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { GameImage } from "./GameImage";
 
@@ -45,7 +45,7 @@ interface GameCardProps {
  *   `CATEGORY_LABELS`.
  */
 function GameCardImpl({ slug, name, assets, year, category, className }: GameCardProps) {
-  const prefetch = usePrefetchGame();
+  const prefetch = api.usePrefetchGame();
   const categoryLabel = category ? CATEGORY_LABELS[category] : undefined;
   return (
     <Link

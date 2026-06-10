@@ -1,10 +1,11 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
-import { useCompany } from "@/api/queries";
+import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
@@ -24,7 +25,7 @@ type CompanyDetail = components["schemas"]["CompanyDetail"];
 
 /** Loader — prefetch le studio au build + déshydrate. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchDetail<CompanyDetail>("companies", "companies", params.slug);
+  prefetchDetail<CompanyDetail>(queryKeys.companies.detail, "companies", params.slug);
 
 /** Head au build : Organization + BreadcrumbList JSON-LD. */
 export function meta({ data }: Route.MetaArgs) {
@@ -71,11 +72,11 @@ export function meta({ data }: Route.MetaArgs) {
  *   - StudioFamily (parent + filiales, si présents)
  *   - StudioGamesSection x2 (DEVELOPER + PUBLISHER, sections distinctes)
  *   - StudioExternalLinks (si présents)
- * DEPS : `useCompany(slug)` + `useReducedMotion`.
+ * DEPS : `api.useCompany(slug)` + `useReducedMotion`.
  */
 function StudioContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: company, isLoading, isError } = useCompany(slug);
+  const { data: company, isLoading, isError } = api.useCompany(slug);
   const reduceMotion = useReducedMotion();
 
   if (isLoading) {

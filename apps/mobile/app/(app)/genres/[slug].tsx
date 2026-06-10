@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useGamesByGenre, useGenre } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function GenreHubScreen() {
@@ -7,8 +7,8 @@ export default function GenreHubScreen() {
   // Hooks toujours appelés dans le même ordre — Redirect doit venir APRÈS.
   // useGenre tolère undefined (query disabled), donc on lui passe `slug || undefined`
   // pour éviter un fetch sur une string vide pendant la frame de redirect.
-  const { data: genre, isLoading: isGenreLoading, isError } = useGenre(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByGenre(genre?.id);
+  const { data: genre, isLoading: isGenreLoading, isError } = api.useGenre(slug || undefined);
+  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByGenre(genre?.id);
 
   // Deep link /genres/ ou /genres/undefined → rebond sur l'index plutôt que
   // d'afficher une erreur générique "introuvable".

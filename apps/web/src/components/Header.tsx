@@ -1,7 +1,7 @@
 import { Bookmark, Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
-import { useLogout, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
@@ -33,13 +33,13 @@ const NAV_LINKS = [
  *   - Right : avatar dropdown (si user) OU CTA "Se connecter" (si anonyme)
  *   - Mobile burger + sheet (md:hidden)
  * DEPS :
- *   - `useMe()` + `useLogout()` (TanStack Query)
+ *   - `api.useMe()` + `api.useLogout()` (TanStack Query)
  *   - `useNavigate` + `useLocation` (react-router)
  *   - Sous-composants : `Avatar`, `GlobalSearch`, `Skeleton`
  */
 export function Header() {
-  const { data: user, isLoading: isUserLoading } = useMe();
-  const logout = useLogout();
+  const { data: user, isLoading: isUserLoading } = api.useMe();
+  const logout = api.useLogout();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);

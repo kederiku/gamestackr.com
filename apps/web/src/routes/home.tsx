@@ -2,7 +2,7 @@ import { canonicalUrl } from "@gamestackr/constants";
 import { PackageOpen, ServerCrash } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
-import { useEligibleCreators, useFranchises, useGenres, useTags } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
@@ -50,13 +50,13 @@ export default function HomeRoute() {
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
   // longtemps (catalog stale time), donc 3 requêtes parallèles light.
-  const { data: tags, isError: isTagsError } = useTags();
-  const { data: genres, isError: isGenresError } = useGenres();
-  const { data: franchises, isError: isFranchisesError } = useFranchises();
+  const { data: tags, isError: isTagsError } = api.useTags();
+  const { data: genres, isError: isGenresError } = api.useGenres();
+  const { data: franchises, isError: isFranchisesError } = api.useFranchises();
   // Creators éligibles (≥ 15 playlists visibles) — alimentent les rangs
   // creator interleavés dans la queue. Si vide (catalogue jeune ou seed
   // minimal), aucun rang creator n'est inséré, pas de plantage.
-  const { data: creators, isError: isCreatorsError } = useEligibleCreators(15);
+  const { data: creators, isError: isCreatorsError } = api.useEligibleCreators(15);
   // Si une des 4 sources échoue, sa `data` reste undefined → la queue ne se
   // génère jamais et la home reste bloquée sur le skeleton à vie. On bascule
   // donc sur un état d'erreur explicite plutôt qu'un loading infini.

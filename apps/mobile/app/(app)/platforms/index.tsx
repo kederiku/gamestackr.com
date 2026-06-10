@@ -4,7 +4,7 @@ import { Gamepad2, PackageX } from "lucide-react-native";
 import { useMemo } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
-import { usePlatforms } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";
@@ -29,7 +29,7 @@ interface ManufacturerGroup {
  */
 export default function PlatformsIndexScreen() {
   const router = useRouter();
-  const { data: platforms, isLoading, isError } = usePlatforms();
+  const { data: platforms, isLoading, isError } = api.usePlatforms();
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;

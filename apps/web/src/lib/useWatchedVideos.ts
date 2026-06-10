@@ -1,10 +1,10 @@
 import { useMemo } from "react";
-import { useMe, useWatchSessionsByPlaylist } from "@/api/queries";
+import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useLocalContinueWatching } from "@/lib/useContinueWatching";
 
 /** État de visionnage par vidéo pour une playlist donnée. Source automatique
- *  selon `useMe()` :
+ *  selon `api.useMe()` :
  *  - connecté → `/v1/me/watch-sessions/?playlist=X` (toutes sessions)
  *  - anonyme → entries localStorage matchant `playlistId`
  *
@@ -34,12 +34,12 @@ const EMPTY: WatchedVideosState = {
 };
 
 export function useWatchedVideos(playlistId: number | undefined): WatchedVideosState {
-  const me = useMe();
+  const me = api.useMe();
   const isConnected = !!me.data;
 
   // Côté backend on récupère TOUTES les sessions d'une playlist (completed +
   // en cours). Hook désactivé tant que non connecté.
-  const remote = useWatchSessionsByPlaylist(playlistId, { enabled: isConnected });
+  const remote = api.useWatchSessionsByPlaylist(playlistId, { enabled: isConnected });
 
   // Côté localStorage on filtre les entries par playlistId. Le hook lit
   // déjà toutes les entries — pas de surcoût.

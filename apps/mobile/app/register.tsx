@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRegister } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
@@ -32,7 +32,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
-  const register = useRegister();
+  const register = api.useRegister();
 
   const passwordsMismatch = confirm.length > 0 && password !== confirm;
   const canSubmit =

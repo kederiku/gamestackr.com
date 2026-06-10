@@ -1,7 +1,7 @@
 import { CircleCheck, CircleX, Gamepad2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useVerifyEmail } from "@/api/queries";
+import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ICON_SIZE } from "@/lib/icons";
 import { useDocumentMeta } from "@/lib/useDocumentMeta";
@@ -15,7 +15,7 @@ export default function VerifierEmailRoute() {
   useDocumentMeta({ title: "Vérification de l'e-mail" });
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  const verify = useVerifyEmail();
+  const verify = api.useVerifyEmail();
   // Garde StrictMode : ne déclenche la mutation qu'une fois.
   const firedRef = useRef(false);
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useBulkUpsertWatchSessions, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 const STORAGE_KEY = STORAGE_KEYS.continueWatching;
@@ -20,7 +20,7 @@ interface StoredEntry {
  *    seule fois depuis le layout root (vs greffer la logique dans
  *    `useContinueWatching` qui serait monté plusieurs fois).
  *  STRUCTURE :
- *    - Observe `useMe().data` (transition undefined → User).
+ *    - Observe `api.useMe().data` (transition undefined → User).
  *    - Lit `localStorage[STORAGE_KEY]`, extrait `(video_id, progress_seconds)`.
  *    - POST `/v1/me/watch-sessions/bulk/`.
  *    - Onsuccess : clear le storage (l'API devient la source de vérité).
@@ -31,8 +31,8 @@ interface StoredEntry {
  *    On ne clear que si l'upload réussit (sinon perte irréversible).
  */
 export function useMigrateLocalWatchOnLogin(): void {
-  const me = useMe();
-  const { mutate: bulkUpsert } = useBulkUpsertWatchSessions();
+  const me = api.useMe();
+  const { mutate: bulkUpsert } = api.useBulkUpsertWatchSessions();
   const ranRef = useRef(false);
 
   useEffect(() => {

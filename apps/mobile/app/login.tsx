@@ -3,7 +3,7 @@ import { Eye, EyeOff, Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useAcceptTerms, useLogin } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
@@ -30,8 +30,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const login = useLogin();
-  const acceptTerms = useAcceptTerms();
+  const login = api.useLogin();
+  const acceptTerms = api.useAcceptTerms();
 
   const handleSubmit = () => {
     // Garde double-submit : onSubmitEditing (clavier "done") + bouton peuvent

@@ -4,7 +4,7 @@ import { ExternalLink, PackageX } from "lucide-react-native";
 import { useCallback, useMemo, useRef } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
-import { useCreator, usePlaylistsByCreatorInfinite } from "@/api/queries";
+import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
@@ -24,7 +24,7 @@ export default function CreatorScreen() {
   const colors = useColors();
   // Tous les hooks en début de fonction (Rules of Hooks). Les guards (redirect,
   // loading, error) viennent ensuite — chaque branche peut return sans risque.
-  const { data: creator, isLoading: isCreatorLoading, isError } = useCreator(slug || undefined);
+  const { data: creator, isLoading: isCreatorLoading, isError } = api.useCreator(slug || undefined);
   const {
     data: playlistsData,
     isError: isPlaylistsError,
@@ -32,7 +32,7 @@ export default function CreatorScreen() {
     hasNextPage,
     isFetchingNextPage,
     isLoading: isPlaylistsLoading,
-  } = usePlaylistsByCreatorInfinite(creator?.id);
+  } = api.usePlaylistsByCreatorInfinite(creator?.id);
 
   // Scroll handler partagé entre la FlatList et ScreenHeader pour driver
   // le fade-in du sticky header.

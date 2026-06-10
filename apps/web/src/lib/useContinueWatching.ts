@@ -1,13 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  useClearAllWatchSessions,
-  useDeleteWatchSession,
-  useMe,
-  useResetWatchSession,
-  useUpsertWatchSession,
-  useWatchSessionsContinue,
-} from "@/api/queries";
+import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 type RemoteWatchSession = components["schemas"]["WatchSession"];
@@ -152,7 +145,7 @@ interface ContinueWatchingApi {
   items: ContinueWatchingEntry[];
   /** True quand la source distante est en cours de fetch initial et que le
    *  cache est vide. Permet d'afficher un skeleton côté UI sans réintroduire
-   *  un check `useMe()` dans le composant. Toujours `false` pour le path
+   *  un check `api.useMe()` dans le composant. Toujours `false` pour le path
    *  local (localStorage est synchrone). */
   isLoading: boolean;
   add(entry: Omit<ContinueWatchingEntry, "watchedAt" | "completed">): void;
@@ -274,17 +267,17 @@ export function useLocalContinueWatching(): ContinueWatchingApi {
 /** Implémentation backend — user connecté. La liste vient de
  *  `/v1/me/watch-sessions/?completed=false` (filtré serveur-side). */
 function useRemoteContinueWatching(enabled: boolean): ContinueWatchingApi {
-  const { data, isLoading } = useWatchSessionsContinue({ enabled });
+  const { data, isLoading } = api.useWatchSessionsContinue({ enabled });
   // IMPORTANT : on destructure `.mutate` (stable dans TanStack Query v5)
   // plutôt que le result complet du `useMutation`. Le result entier change
   // de référence à chaque render (data/status/etc.), ce qui ferait re-créer
   // les useCallback ci-dessous → useEffect du caller (route lecteur) re-
   // trigger → `mutate` → `invalidateQueries` → refetch → re-render → boucle
   // infinie de POST `/v1/me/watch-sessions/` (cause des 429 observés).
-  const { mutate: upsertMutate } = useUpsertWatchSession();
-  const { mutate: removeMutate } = useDeleteWatchSession();
-  const { mutate: resetMutate } = useResetWatchSession();
-  const { mutate: clearAllMutate } = useClearAllWatchSessions();
+  const { mutate: upsertMutate } = api.useUpsertWatchSession();
+  const { mutate: removeMutate } = api.useDeleteWatchSession();
+  const { mutate: resetMutate } = api.useResetWatchSession();
+  const { mutate: clearAllMutate } = api.useClearAllWatchSessions();
 
   const items = useMemo<ContinueWatchingEntry[]>(() => {
     if (!data) return [];
@@ -386,11 +379,11 @@ function dedupeByPlaylist(items: ContinueWatchingEntry[]): ContinueWatchingEntry
   return items.filter((it) => bestByPlaylist.get(it.playlistId) === it);
 }
 
-/** Hook unifié — bascule localStorage ↔ API selon l'état de `useMe()`. La
+/** Hook unifié — bascule localStorage ↔ API selon l'état de `api.useMe()`. La
  *  surface publique reste identique, seul le store sous-jacent change.
  *  Applique en plus un dédoublonnage par playlist (cf. `dedupeByPlaylist`). */
 export function useContinueWatching(): ContinueWatchingApi {
-  const me = useMe();
+  const me = api.useMe();
   const isConnected = !!me.data;
 
   // On appelle TOUJOURS les deux hooks (ordre stable des hooks), et on

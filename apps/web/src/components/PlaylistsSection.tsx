@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { ArrowDownAZ, Clock } from "lucide-react";
 import { useMemo, useState } from "react";
-import { usePlaylistsByGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { PlaylistAccordion } from "./PlaylistAccordion";
 
@@ -24,7 +24,7 @@ interface PlaylistsSectionProps {
  *   fiche jeu individuelle, la liste de playlists est typiquement < 20
  *   items et déjà chargée. Refetch côté serveur = overkill.
  * STRUCTURE :
- *   - `usePlaylistsByGame(gameId)` (TanStack Query)
+ *   - `api.usePlaylistsByGame(gameId)` (TanStack Query)
  *   - Local state `sort` ("recent" | "alpha")
  *   - `useMemo` qui trie la liste selon `sort` (created_at desc ou alpha fr)
  *   - Toggle compact en haut-droite (Clock icône / ArrowDownAZ icône)
@@ -38,7 +38,7 @@ interface PlaylistsSectionProps {
  */
 export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   const [sort, setSort] = useState<SortKey>("recent");
-  const { data, isLoading } = usePlaylistsByGame(gameId);
+  const { data, isLoading } = api.usePlaylistsByGame(gameId);
 
   const playlists: Playlist[] = useMemo(() => {
     if (!data?.results) return [];

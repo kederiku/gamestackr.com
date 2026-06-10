@@ -1,9 +1,10 @@
 import type { Platform } from "@gamestackr/api-client";
+import { queryKeys } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { usePlatforms } from "@/api/queries";
+import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -23,7 +24,7 @@ interface ManufacturerGroup {
 /** Loader — liste complète des plateformes, déshydratée pour le SSR (même
  *  queryKey/URL que `usePlatforms` → hydratation synchrone). */
 export const loader = () =>
-  prefetchList<Platform>(["platforms", "all"], "/v1/platforms/?ordering=name");
+  prefetchList<Platform>(queryKeys.platforms.all(), "/v1/platforms/?ordering=name");
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {
@@ -43,10 +44,10 @@ export function meta({ data }: Route.MetaArgs) {
  *     maillage SEO vers `/studios/<slug>`) + grille de PlatformCard
  *   - Le head (title/canonical/JSON-LD CollectionPage+Breadcrumb) est rendu
  *     côté serveur par le `meta` export ci-dessus.
- * DEPS : `usePlatforms()` (TanStack Query, cache long).
+ * DEPS : `api.usePlatforms()` (TanStack Query, cache long).
  */
 function PlatformsIndexContent() {
-  const { data: platforms, isLoading, isError } = usePlatforms();
+  const { data: platforms, isLoading, isError } = api.usePlatforms();
 
   const groups = useMemo<ManufacturerGroup[]>(() => {
     if (!platforms) return [];

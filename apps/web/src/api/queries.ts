@@ -8,14 +8,13 @@
  *   1. un `fetcher` (notre `apiFetch` avec retry refresh)
  *   2. un `auth` adapter (login / logout / fetchCurrentUser)
  *   et retourne tous les hooks prêts à l'emploi.
- * USAGE : `import { useGame, useGamesInfinite } from "@/api/queries"`.
- *   L'objet `api` (`api.useGame(...)`) est aussi exporté — forme cible vers
- *   laquelle migrer les call-sites (cf. chantier « contrats partagés »). Les
- *   exports nommés restent la surface historique consommée par l'app.
- * GARDE-FOU : le destructuring nommé n'est PAS vérifié par TypeScript (oublier
- *   un hook ajouté à la factory le rend silencieusement indisponible — c'est ce
- *   qui avait privé le mobile de favoris/historique). `apiHooksContract.test.ts`
- *   verrouille désormais que cette ré-exposition couvre TOUTE la factory.
+ * USAGE : `import { api } from "@/api/queries"` puis `api.useGame(slug)`. Surface
+ *   UNIQUE (plus de destructuring nommé) → ajouter un hook à la factory le rend
+ *   immédiatement disponible via `api.*`, sans risque d'omission silencieuse (la
+ *   classe de bug qui avait privé le mobile de favoris/historique). Les query
+ *   keys sont centralisées dans `queryKeys` (api-client), partagées avec les
+ *   loaders SSR (`routeData.ts`) — pas de clé reconstruite à la main.
+ * CONTRAT : `apiHooksContract.test.ts` verrouille que `api` expose toute la factory.
  */
 
 import { type AuthAdapter, createApiHooks } from "@gamestackr/api-client";
@@ -37,68 +36,3 @@ const auth: AuthAdapter = {
 };
 
 export const api = createApiHooks({ fetcher: apiFetch, auth });
-
-export const {
-  useMe,
-  useLogin,
-  useLogout,
-  useRegister,
-  useVerifyEmail,
-  useResendVerification,
-  useUpdateProfile,
-  useExportData,
-  useDeleteAccount,
-  useAcceptTerms,
-  useLegalDocument,
-  useRecentGames,
-  useGamesByGenre,
-  useGamesByFranchise,
-  useGamesByTag,
-  useGamesByCompany,
-  useGamesByPlatform,
-  useGamesByAgeRating,
-  useHomeRowQuery,
-  useGenres,
-  useGenre,
-  useFranchises,
-  useFranchise,
-  useTags,
-  useTag,
-  useCountries,
-  usePlatforms,
-  usePlatform,
-  useAgeRatings,
-  useAgeRating,
-  useGameYearRange,
-  useCompanies,
-  useStudios,
-  useCompany,
-  useGame,
-  usePrefetchGame,
-  usePlaylistsByGame,
-  usePlaylistsByCreator,
-  usePlaylistsByCreatorInfinite,
-  useCreatorGames,
-  useCreator,
-  useEligibleCreators,
-  useCreatorRowPlaylists,
-  useTrendingPlaylists,
-  usePlaylist,
-  useGamesInfinite,
-  useCompanyDevelopedGames,
-  useCompanyPublishedGames,
-  useCompanyGamesDecades,
-  useWatchSessionsContinue,
-  useWatchSessionsHistory,
-  useWatchSessionsByPlaylist,
-  useUpsertWatchSession,
-  useResetWatchSession,
-  useDeleteWatchSession,
-  useBulkUpsertWatchSessions,
-  useClearAllWatchSessions,
-  useFavoritesList,
-  useToggleFavorite,
-  useDeleteFavorite,
-  useClearFavorites,
-  useBulkUpsertFavorites,
-} = api;

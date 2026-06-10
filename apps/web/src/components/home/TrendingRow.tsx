@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { useState } from "react";
-import { useTrendingPlaylists } from "@/api/queries";
+import { api } from "@/api/queries";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { cn } from "@/lib/cn";
 import { useEmblaRow } from "@/lib/useEmblaRow";
@@ -48,7 +48,7 @@ export function TrendingRow() {
 
 /** Contenu de la row, exporté pour les tests (skip le lazy mount). */
 export function TrendingRowContent() {
-  const { data, isLoading } = useTrendingPlaylists("week");
+  const { data, isLoading } = api.useTrendingPlaylists("week");
   const playlists = (data ?? []).filter((p) => p.first_video_youtube_id && p.game.slug);
 
   // Collapse si vide / trop maigre. Contrairement aux rows taxonomiques, une

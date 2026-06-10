@@ -1,3 +1,4 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
@@ -6,7 +7,7 @@ import { ChevronLeft, ListVideo, PackageX, Youtube } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { API_URL } from "@/api/client";
-import { useMe, usePlaylist } from "@/api/queries";
+import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { FavoriteButton } from "@/components/FavoriteButton";
@@ -29,7 +30,7 @@ type Playlist = components["schemas"]["Playlist"];
 
 /**
  * Loader — prefetch la playlist par id NUMÉRIQUE puis déshydrate. La queryKey
- * `["playlists","detail",playlistId]` est alignée sur `usePlaylist(id)` →
+ * `queryKeys.playlists.detail(playlistId)` (même clé que `usePlaylist`) →
  * hydratation synchrone côté SSR. Loader sur-mesure (et non `prefetchDetail`)
  * car la clé est un nombre, pas un slug. `id` non numérique → playlist:null
  * (le composant rend son EmptyState).
@@ -41,7 +42,7 @@ export async function loader({ params }: Route.LoaderArgs) {
   if (Number.isFinite(playlistId)) {
     try {
       playlist = await qc.fetchQuery({
-        queryKey: ["playlists", "detail", playlistId],
+        queryKey: queryKeys.playlists.detail(playlistId),
         queryFn: () => ssrFetch<Playlist>(`/v1/playlists/${playlistId}/`),
       });
     } catch {
@@ -102,17 +103,17 @@ export function meta({ data, params }: Route.MetaArgs) {
  *     - Main : VideoEmbed + eyebrow méta + h1 titre + description + actions
  *     - Aside : header card creator/jeu + VideoStackedList (queue)
  *   - Container wide 1680px aligné avec le reste du site
- * DEPS : `usePlaylist(id)` (TanStack Query) + `useNavigate`.
+ * DEPS : `api.usePlaylist(id)` (TanStack Query) + `useNavigate`.
  */
 function VideoPlayerContent() {
   const { id, youtubeId } = useParams<{ id: string; youtubeId: string }>();
   const navigate = useNavigate();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
-  const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
+  const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
   // Auth state — pilote l'activation du beacon de flush final côté
   // VideoEmbed (cf. plus bas). Le hook continue-watching gère déjà la
   // bascule local/remote de son côté.
-  const me = useMe();
+  const me = api.useMe();
 
   // Vidéo courante (peut être indéfinie tant que la playlist charge) — sert au
   // tracking de progression ci-dessous. Le head est géré par le `meta` export.

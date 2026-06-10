@@ -1,7 +1,7 @@
 import { ChevronLeft, Download, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useDeleteAccount, useExportData, useMe, useUpdateProfile } from "@/api/queries";
+import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
@@ -26,15 +26,15 @@ const ANON_LOCAL_KEYS = [
  */
 export default function ProfileSettingsRoute() {
   const navigate = useNavigate();
-  const { data: user, isLoading } = useMe();
+  const { data: user, isLoading } = api.useMe();
   useDocumentMeta({
     title: "Paramètres du compte",
     description: "Gère tes données et ton compte.",
   });
 
-  const updateProfile = useUpdateProfile();
-  const exportData = useExportData();
-  const deleteAccount = useDeleteAccount();
+  const updateProfile = api.useUpdateProfile();
+  const exportData = api.useExportData();
+  const deleteAccount = api.useDeleteAccount();
 
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);

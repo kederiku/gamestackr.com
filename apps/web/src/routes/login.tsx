@@ -2,7 +2,7 @@ import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { useAcceptTerms, useLogin, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
@@ -25,8 +25,8 @@ function safeNext(raw: string | null): string {
  *   contre les open-redirects via `safeNext`).
  * STRUCTURE : carte centrée, logo + h1, 2 champs (username/password) + CTA.
  * DEPS :
- *   - `useMe()` (redirect si déjà connecté)
- *   - `useLogin()` (mutation TanStack — toast success + navigate)
+ *   - `api.useMe()` (redirect si déjà connecté)
+ *   - `api.useLogin()` (mutation TanStack — toast success + navigate)
  *   - `useSearchParams()` (lecture `?next=`)
  */
 export default function LoginRoute() {
@@ -37,11 +37,11 @@ export default function LoginRoute() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
-  const { data: user } = useMe();
+  const { data: user } = api.useMe();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const login = useLogin();
-  const acceptTerms = useAcceptTerms();
+  const login = api.useLogin();
+  const acceptTerms = api.useAcceptTerms();
 
   if (user) {
     return <Navigate to={next} replace />;

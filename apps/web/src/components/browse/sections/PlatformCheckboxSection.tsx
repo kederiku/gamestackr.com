@@ -1,7 +1,7 @@
 import type { Platform } from "@gamestackr/api-client";
 import { Check } from "lucide-react";
 import { useMemo } from "react";
-import { usePlatforms } from "@/api/queries";
+import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { FilterSection } from "../FilterSection";
 
@@ -32,11 +32,11 @@ const OTHER_LABEL = "Autre";
  *   Microsoft / Nintendo / …), bucket "Autre" en fin de liste. Tri
  *   intra-groupe : year DESC + tiebreaker name ASC.
  * DEPS :
- *   - `usePlatforms()` (TanStack Query, cache long)
+ *   - `api.usePlatforms()` (TanStack Query, cache long)
  *   - `FilterSection`, `cn`
  */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
-  const { data: platforms } = usePlatforms();
+  const { data: platforms } = api.usePlatforms();
 
   const groups = useMemo<PlatformGroup[]>(() => groupPlatforms(platforms ?? []), [platforms]);
 

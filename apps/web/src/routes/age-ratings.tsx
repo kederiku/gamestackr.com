@@ -1,9 +1,10 @@
 import type { AgeRating } from "@gamestackr/api-client";
+import { queryKeys } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX, ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
-import { useAgeRatings } from "@/api/queries";
+import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -19,7 +20,10 @@ interface OrganizationGroup {
 /** Loader — liste complète des classifications, déshydratée pour le SSR (même
  *  queryKey/URL que `useAgeRatings` → hydratation synchrone). */
 export const loader = () =>
-  prefetchList<AgeRating>(["age-ratings", "all"], "/v1/age-ratings/?ordering=organization,code");
+  prefetchList<AgeRating>(
+    queryKeys.ageRatings.all(),
+    "/v1/age-ratings/?ordering=organization,code",
+  );
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {
@@ -39,10 +43,10 @@ export function meta({ data }: Route.MetaArgs) {
  *     officielle quand disponible)
  *   - Le head (title/canonical/JSON-LD CollectionPage+Breadcrumb) est rendu
  *     côté serveur par le `meta` export ci-dessus.
- * DEPS : `useAgeRatings()` (TanStack Query, cache long).
+ * DEPS : `api.useAgeRatings()` (TanStack Query, cache long).
  */
 function AgeRatingsIndexContent() {
-  const { data: ratings, isLoading, isError } = useAgeRatings();
+  const { data: ratings, isLoading, isError } = api.useAgeRatings();
 
   const groups = useMemo<OrganizationGroup[]>(() => {
     if (!ratings) return [];

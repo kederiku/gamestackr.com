@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useFranchise, useGamesByFranchise } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function FranchiseHubScreen() {
@@ -8,8 +8,8 @@ export default function FranchiseHubScreen() {
     data: franchise,
     isLoading: isFranchiseLoading,
     isError,
-  } = useFranchise(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByFranchise(franchise?.id);
+  } = api.useFranchise(slug || undefined);
+  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByFranchise(franchise?.id);
 
   if (!slug) return <Redirect href="/(app)/franchises" />;
 

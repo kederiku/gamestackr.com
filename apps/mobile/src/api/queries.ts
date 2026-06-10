@@ -47,52 +47,9 @@ const auth: AuthAdapter = {
   useIsAuthEnabled: () => useAuthStore((s) => s.status === "authenticated"),
 };
 
-// Objet `api` (forme cible `api.useX(...)`) + exports nommés historiques,
-// instanciés une seule fois. Les hooks NON ré-exposés en named forment la
-// deny-list explicite de `apiHooksContract.test.ts` (mobile) : RGPD web-only
-// (useUpdateProfile/useExportData) + favoris/historique (pas encore d'écran
-// mobile — cf. chantier parité mobile). Tout AUTRE hook de la factory oublié
-// ici casse le test de contrat (anti-omission silencieuse, ce qui avait privé
-// le mobile de ces hooks sans aucun signal).
+// Surface UNIQUE des hooks : `api.useX(...)` (plus de destructuring nommé).
+// `api` expose TOUTE la factory ; les écrans mobiles n'en consomment qu'un
+// sous-ensemble (RGPD web-only, favoris/historique pas encore d'écran mobile —
+// cf. chantier parité mobile). `apiHooksContract.test.ts` (mobile) vérifie via
+// une deny-list explicite quels hooks restent volontairement non consommés.
 export const api = createApiHooks({ fetcher: apiFetch, auth });
-
-export const {
-  useMe,
-  useLogin,
-  useLogout,
-  useRegister,
-  useResendVerification,
-  useDeleteAccount,
-  useAcceptTerms,
-  useRecentGames,
-  useGamesByGenre,
-  useGamesByFranchise,
-  useGamesByTag,
-  useGamesByCompany,
-  useGamesByPlatform,
-  useGamesByAgeRating,
-  useHomeRowQuery,
-  useGenres,
-  useGenre,
-  useFranchises,
-  useFranchise,
-  useTags,
-  useTag,
-  useCountries,
-  usePlatforms,
-  usePlatform,
-  useAgeRatings,
-  useAgeRating,
-  useGameYearRange,
-  useCompanies,
-  useStudios,
-  useCompany,
-  useGame,
-  usePrefetchGame,
-  usePlaylistsByGame,
-  usePlaylistsByCreator,
-  usePlaylistsByCreatorInfinite,
-  useCreator,
-  usePlaylist,
-  useGamesInfinite,
-} = api;
