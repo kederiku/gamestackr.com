@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type {
   Favorite,
   FavoriteTarget,
@@ -19,7 +20,7 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
    *  borné ; on charge large (`page_size=200`). Désactivé tant qu'anonyme. */
   function useFavoritesList(options: { enabled: boolean }) {
     return useQuery({
-      queryKey: ["favorites", "list"],
+      queryKey: queryKeys.favorites.list(),
       queryFn: () => fetcher<PaginatedFavorites>("/v1/me/favorites/?page_size=200"),
       enabled: options.enabled,
       staleTime: FAVORITES_STALE_TIME,
@@ -37,7 +38,7 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
           body: JSON.stringify(target),
         }),
       onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["favorites"] });
+        qc.invalidateQueries({ queryKey: queryKeys.favorites.all() });
       },
     });
   }
@@ -48,10 +49,10 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
     return useMutation({
       mutationFn: (id: number) => fetcher<void>(`/v1/me/favorites/${id}/`, { method: "DELETE" }),
       onMutate: async (id) => {
-        await qc.cancelQueries({ queryKey: ["favorites", "list"] });
-        const previous = qc.getQueryData<PaginatedFavorites>(["favorites", "list"]);
+        await qc.cancelQueries({ queryKey: queryKeys.favorites.list() });
+        const previous = qc.getQueryData<PaginatedFavorites>(queryKeys.favorites.list());
         if (previous) {
-          qc.setQueryData<PaginatedFavorites>(["favorites", "list"], {
+          qc.setQueryData<PaginatedFavorites>(queryKeys.favorites.list(), {
             ...previous,
             count: Math.max(0, previous.count - 1),
             results: previous.results.filter((f) => f.id !== id),
@@ -60,10 +61,10 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
         return { previous };
       },
       onError: (_err, _id, context) => {
-        if (context?.previous) qc.setQueryData(["favorites", "list"], context.previous);
+        if (context?.previous) qc.setQueryData(queryKeys.favorites.list(), context.previous);
       },
       onSettled: () => {
-        qc.invalidateQueries({ queryKey: ["favorites"] });
+        qc.invalidateQueries({ queryKey: queryKeys.favorites.all() });
       },
     });
   }
@@ -77,7 +78,7 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
           method: "DELETE",
         }),
       onSuccess: () => {
-        qc.removeQueries({ queryKey: ["favorites"] });
+        qc.removeQueries({ queryKey: queryKeys.favorites.all() });
       },
     });
   }
@@ -93,7 +94,7 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
           body: JSON.stringify(items),
         }),
       onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["favorites"] });
+        qc.invalidateQueries({ queryKey: queryKeys.favorites.all() });
       },
     });
   }

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type {
   AcceptTermsInput,
   DataExport,
@@ -31,7 +32,7 @@ export function createAccountHooks({ fetcher, auth }: ApiHooksDeps) {
           body: JSON.stringify(input),
         }),
       onSuccess: (user) => {
-        qc.setQueryData(["me"], user);
+        qc.setQueryData(queryKeys.me(), user);
       },
     });
   }
@@ -50,10 +51,10 @@ export function createAccountHooks({ fetcher, auth }: ApiHooksDeps) {
     return useMutation({
       mutationFn: (input: DeleteAccountInput) => auth.deleteAccount(input),
       onSuccess: async () => {
-        // Même teardown que useLogout : annuler les ["me"] en vol avant de
+        // Même teardown que useLogout : annuler les queryKeys.me() en vol avant de
         // vider le cache, sinon une réponse tardive re-hydraterait l'auth.
-        await qc.cancelQueries({ queryKey: ["me"] });
-        qc.removeQueries({ queryKey: ["me"] });
+        await qc.cancelQueries({ queryKey: queryKeys.me() });
+        qc.removeQueries({ queryKey: queryKeys.me() });
         qc.clear();
       },
     });

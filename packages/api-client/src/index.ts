@@ -14,6 +14,7 @@ export {
   VALID_ORDERINGS,
 } from "./browseFilters";
 export { createApiHooks, type GameYearRange } from "./hooks";
+export { queryKeys } from "./queryKeys";
 export type {
   AcceptTermsInput,
   AgeRating,

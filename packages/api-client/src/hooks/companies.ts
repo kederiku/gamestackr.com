@@ -1,5 +1,6 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type { Company, CompanyDetail, PaginatedGames } from "../types";
 import { extractRelativePath, fetchAllPages } from "../utils";
 import type { ApiHooksDeps } from "./deps";
@@ -36,7 +37,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
     // raisonnable (~100 entrées), staleTime catalog → 1 fetch puis tout en
     // cache. Permet le filtrage/recherche local côté UI.
     return useQuery({
-      queryKey: ["companies", "all"],
+      queryKey: queryKeys.companies.all(),
       queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -48,7 +49,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
     // d'index `/studios`. Cache séparé pour ne pas marcher sur celui de
     // `useCompanies`.
     return useQuery({
-      queryKey: ["companies", "with-games"],
+      queryKey: queryKeys.companies.withGames(),
       queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?has_games=true&ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -56,7 +57,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
 
   function useCompany(slug: string | undefined) {
     return useQuery({
-      queryKey: ["companies", "detail", slug],
+      queryKey: queryKeys.companies.detail(slug),
       queryFn: () => fetcher<CompanyDetail>(`/v1/companies/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -69,7 +70,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
   function useCompanyDevelopedGames(slug: string | undefined, params: CompanyRoleGamesParams = {}) {
     const { decade, ordering, q } = params;
     return useInfiniteQuery({
-      queryKey: ["companies", "developed-games", slug, decade, ordering, q],
+      queryKey: queryKeys.companies.developedGames(slug, decade, ordering, q),
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         const url = pageParam
           ? extractRelativePath(pageParam)
@@ -87,7 +88,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
   function useCompanyPublishedGames(slug: string | undefined, params: CompanyRoleGamesParams = {}) {
     const { decade, ordering, q } = params;
     return useInfiniteQuery({
-      queryKey: ["companies", "published-games", slug, decade, ordering, q],
+      queryKey: queryKeys.companies.publishedGames(slug, decade, ordering, q),
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         const url = pageParam
           ? extractRelativePath(pageParam)
@@ -106,7 +107,7 @@ export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
    *  Une seule query GROUP BY côté serveur — pas de fetch du contenu des jeux. */
   function useCompanyGamesDecades(slug: string | undefined) {
     return useQuery({
-      queryKey: ["companies", "games-decades", slug],
+      queryKey: queryKeys.companies.gamesDecades(slug),
       queryFn: () =>
         fetcher<Array<{ decade: number; role: string; count: number }>>(
           `/v1/companies/${encodeURIComponent(slug ?? "")}/games-decades/`,

@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { queryKeys } from "../queryKeys";
 import type { GameDetail, InfiniteFilters, PaginatedGames } from "../types";
 import { extractRelativePath } from "../utils";
 import type { ApiHooksDeps } from "./deps";
@@ -50,7 +51,7 @@ function buildQueryString(filters: InfiniteFilters): string {
 export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
   function useRecentGames() {
     return useQuery({
-      queryKey: ["games", "recent"],
+      queryKey: queryKeys.games.recent(),
       queryFn: () => fetcher<PaginatedGames>("/v1/games/?ordering=-created_at"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -58,7 +59,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByGenre(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-genre", id],
+      queryKey: queryKeys.games.byGenre(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?genre=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -67,7 +68,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByFranchise(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-franchise", id],
+      queryKey: queryKeys.games.byFranchise(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -76,7 +77,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByTag(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-tag", id],
+      queryKey: queryKeys.games.byTag(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?tag=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -85,7 +86,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByCompany(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-company", id],
+      queryKey: queryKeys.games.byCompany(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?company=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -94,7 +95,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByPlatform(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-platform", id],
+      queryKey: queryKeys.games.byPlatform(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?platform=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -103,7 +104,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGamesByAgeRating(id: number | undefined) {
     return useQuery({
-      queryKey: ["games", "by-age-rating", id],
+      queryKey: queryKeys.games.byAgeRating(id),
       queryFn: () => fetcher<PaginatedGames>(`/v1/games/?age_rating=${id}&ordering=-created_at`),
       enabled: id !== undefined,
       staleTime: STALE_TIMES.catalog,
@@ -114,7 +115,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
     // Bornes globales [min, max] de first_release_year. Cache long côté HTTP
     // (3600s) ; staleTime catalog évite les refetch redondants entre routes.
     return useQuery({
-      queryKey: ["games", "year-range"],
+      queryKey: queryKeys.games.yearRange(),
       queryFn: () => fetcher<GameYearRange>("/v1/games/year-range/"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -122,7 +123,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useGame(slug: string | undefined) {
     return useQuery({
-      queryKey: ["games", "detail", slug],
+      queryKey: queryKeys.games.detail(slug),
       queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -134,7 +135,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
     return (slug: string | undefined) => {
       if (!slug) return;
       queryClient.prefetchQuery({
-        queryKey: ["games", "detail", slug],
+        queryKey: queryKeys.games.detail(slug),
         queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug)}/`),
         staleTime: STALE_TIMES.catalog,
       });
@@ -149,7 +150,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
     // de cache strictement fondée sur ce qui part dans l'URL.
     const queryString = buildQueryString(filters);
     return useInfiniteQuery({
-      queryKey: ["games", "infinite", queryString],
+      queryKey: queryKeys.games.infinite(queryString),
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         // Cursor pagination : le serveur renvoie `next` avec le cursor encodé,
         // on suit cette URL telle quelle (et on retombe sur l'origin courant).
