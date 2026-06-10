@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useColors } from "@/lib/useThemeSync";
+import { FavoriteButton } from "../FavoriteButton";
 import { GameImage } from "../GameImage";
 import { MetaBadges } from "./MetaBadges";
 
@@ -71,7 +72,14 @@ export function GameHero({ game }: GameHeroProps) {
           </Pressable>
         ) : null}
 
-        <Text className="font-bold text-3xl text-text">{game.name}</Text>
+        <View className="flex-row items-start gap-3">
+          <Text className="flex-1 font-bold text-3xl text-text">{game.name}</Text>
+          {/* Favori jeu — icône seule (le titre prend le reste de la largeur).
+              Anonyme → poussé au login (cf. FavoriteButton). */}
+          <View className="pt-1">
+            <FavoriteButton target={{ type: "game", id: game.id }} variant="icon" />
+          </View>
+        </View>
         {originalName ? (
           <Text className="mt-1 text-sm text-text-muted italic">
             aka <Text className="not-italic">{originalName.name}</Text>

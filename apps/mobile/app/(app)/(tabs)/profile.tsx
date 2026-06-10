@@ -5,7 +5,9 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   AlertTriangle,
+  Bookmark,
   ChevronRight,
+  History,
   LogOut,
   Mail,
   Shield,
@@ -21,7 +23,7 @@ import { useAuthStore } from "@/auth/store";
 import { Button } from "@/components/Button";
 import { ThemeSegmented } from "@/components/ThemeSegmented";
 import { useToast } from "@/components/Toast";
-import { notifyError, notifySuccess, tapMedium } from "@/lib/haptics";
+import { notifyError, notifySuccess, tapLight, tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
 import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
@@ -175,6 +177,45 @@ export default function ProfileScreen() {
                 </View>
               ) : null}
             </Animated.View>
+          ) : null}
+
+          {/* Section « Mon activité » — favoris + historique (remote-only).
+           *  Masquée pour l'anonyme : ces écrans poussent au login de toute
+           *  façon, autant ne pas exposer des entrées vides. */}
+          {!isAnonymous ? (
+            <View className="mt-10">
+              <Text className="mb-3 font-semibold text-sm text-text-muted uppercase tracking-wider">
+                Mon activité
+              </Text>
+              <View className="overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated">
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Ma file"
+                  onPress={() => {
+                    tapLight();
+                    router.push("/favorites");
+                  }}
+                  className="flex-row items-center gap-3 px-4 py-3.5 active:bg-bg-chip"
+                >
+                  <Bookmark size={18} color={colors.textMuted} strokeWidth={2} />
+                  <Text className="flex-1 font-medium text-base text-text">Ma file</Text>
+                  <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Mon historique"
+                  onPress={() => {
+                    tapLight();
+                    router.push("/history");
+                  }}
+                  className="flex-row items-center gap-3 border-bg-divider border-t px-4 py-3.5 active:bg-bg-chip"
+                >
+                  <History size={18} color={colors.textMuted} strokeWidth={2} />
+                  <Text className="flex-1 font-medium text-base text-text">Mon historique</Text>
+                  <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+                </Pressable>
+              </View>
+            </View>
           ) : null}
 
           {/* Section paramètres */}

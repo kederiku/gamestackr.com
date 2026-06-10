@@ -1,59 +1,22 @@
-import type { components } from "@gamestackr/api-types";
+import {
+  type ContinueWatchingEntry,
+  dedupeByPlaylist,
+  isCompleted,
+  remoteToContinueEntry,
+} from "@gamestackr/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-type RemoteWatchSession = components["schemas"]["WatchSession"];
-
-/** Snapshot d'un épisode visionné — surface unifiée entre la persistance
- *  localStorage (visiteur anonyme) et l'API (`/v1/me/watch-sessions/` pour
- *  user connecté). Le composant `ContinueWatching` consomme la même shape
- *  dans les deux cas — c'est volontaire pour éviter un branchement côté UI. */
-export interface ContinueWatchingEntry {
-  /** Id Django de la `Video` (FK PK). Indispensable pour appeler les
-   *  endpoints API qui prennent `video_id` (upsert / delete by video).
-   *  Stocké aussi côté localStorage pour pouvoir migrer en bulk au login. */
-  videoId: number;
-  /** YouTube video id — clé naturelle de dédup (un user voit la même vidéo,
-   *  on remplace l'ancienne entrée en remontant en tête). */
-  youtubeId: string;
-  playlistId: number;
-  videoTitle: string;
-  videoThumbnail: string;
-  videoDurationSeconds: number;
-  /** 1-based index dans la playlist (cohérent avec l'affichage "EP 04"). */
-  epNum: number;
-  totalEpisodes: number;
-  gameSlug: string;
-  gameName: string;
-  creatorName: string;
-  creatorSlug: string;
-  creatorAvatarUrl: string | null;
-  /** Position de lecture (s). Mise à jour par le player via `updateProgress`.
-   *  0 = jamais commencée. Clampée à `videoDurationSeconds` côté render. */
-  progressSeconds: number;
-  /** ISO timestamp du dernier `add` (PAS du dernier `updateProgress` — on
-   *  veut conserver l'ordre du "dernier épisode commencé", pas du dernier
-   *  tick de progress). Sert au tri DESC + filtre TTL. */
-  watchedAt: string;
-  /** `true` quand `progress_seconds >= duration * 0.95`. Calculé côté serveur
-   *  pour la version remote, côté client (lazy) pour la version local. */
-  completed: boolean;
-  /** Id côté backend — uniquement présent pour les entrées remote. Permet
-   *  le DELETE par id (vs le youtube_id côté localStorage). */
-  serverId?: number;
-}
+// `ContinueWatchingEntry` + le mapping `remoteToContinueEntry`, le seuil de
+// complétion (`isCompleted`) et le dédoublonnage par playlist sont désormais
+// centralisés dans `@gamestackr/api-client` (watch/watchTracking), partagés avec
+// le mobile. Ré-exporté ici pour préserver les imports existants.
+export type { ContinueWatchingEntry } from "@gamestackr/api-client";
 
 const STORAGE_KEY = STORAGE_KEYS.continueWatching;
 const MAX_ENTRIES = 10;
 const TTL_MS = 14 * 24 * 60 * 60 * 1000;
-/** Seuil aligné avec le backend (`watch_history.models.COMPLETION_THRESHOLD`). */
-export const COMPLETION_THRESHOLD = 0.95;
-
-function isCompleted(progress: number, duration: number): boolean {
-  if (duration <= 0) return false;
-  return progress / duration >= COMPLETION_THRESHOLD;
-}
 
 function isValidEntry(it: unknown): it is ContinueWatchingEntry {
   if (typeof it !== "object" || it === null) return false;
@@ -110,35 +73,6 @@ function writeStorage(items: ContinueWatchingEntry[]): void {
     // localStorage peut être plein ou désactivé (mode privé Safari).
     // Échec silencieux — aligné avec `useRecentlyViewed`.
   }
-}
-
-/** Convertit une session API en `ContinueWatchingEntry`. */
-function remoteToEntry(s: RemoteWatchSession): ContinueWatchingEntry {
-  // Note : les champs aplatis viennent du serializer enrichi (cf.
-  // `apps/api/apps/watch_history/serializers.py`). `progress_seconds` est
-  // optionnel dans le schéma OpenAPI (PositiveIntegerField, default=0).
-  return {
-    serverId: s.id,
-    // `video_pk` est l'id Django de la `Video` — exposé par le serializer
-    // spécialement pour permettre `useUpsertWatchSession` (qui attend
-    // `video_id` en POST) sans devoir re-fetcher la playlist.
-    videoId: s.video_pk,
-    youtubeId: s.youtube_id,
-    playlistId: s.playlist_id,
-    videoTitle: s.video_title,
-    videoThumbnail: s.video_thumbnail,
-    videoDurationSeconds: s.duration_seconds,
-    epNum: s.ep_num,
-    totalEpisodes: s.total_episodes,
-    gameSlug: s.game_slug,
-    gameName: s.game_name,
-    creatorName: s.creator_name,
-    creatorSlug: s.creator_slug,
-    creatorAvatarUrl: s.creator_avatar_url || null,
-    progressSeconds: s.progress_seconds ?? 0,
-    watchedAt: s.updated_at,
-    completed: s.completed,
-  };
 }
 
 interface ContinueWatchingApi {
@@ -284,7 +218,7 @@ function useRemoteContinueWatching(enabled: boolean): ContinueWatchingApi {
     // `data` vient de `/v1/me/watch-sessions/continue/` — déjà dédoublonné
     // par playlist côté serveur (1 vidéo par série, l'épisode max), trié
     // `-updated_at`, et capé à 10. Pas de dedup additionnel ici.
-    return data.map(remoteToEntry);
+    return data.map(remoteToContinueEntry);
   }, [data]);
 
   const apiAdd = useCallback(
@@ -357,26 +291,6 @@ function useRemoteContinueWatching(enabled: boolean): ContinueWatchingApi {
     reset: apiReset,
     clear: apiClear,
   };
-}
-
-/** Dédoublonne par `playlistId` en gardant l'épisode avec le `epNum` le plus
- *  élevé pour chaque playlist. Pattern Netflix : sur la section « Continue
- *  à regarder », on ne montre qu'une seule card par série — la dernière
- *  vidéo touchée de la série. L'ordre `-watchedAt` du parent est préservé :
- *  les playlists récemment touchées restent en tête. */
-function dedupeByPlaylist(items: ContinueWatchingEntry[]): ContinueWatchingEntry[] {
-  const bestByPlaylist = new Map<number, ContinueWatchingEntry>();
-  for (const it of items) {
-    const existing = bestByPlaylist.get(it.playlistId);
-    if (!existing || it.epNum > existing.epNum) {
-      bestByPlaylist.set(it.playlistId, it);
-    }
-  }
-  // On parcourt la liste originale (donc dans l'ordre `-watchedAt`) et on
-  // ne garde que les items qui sont le « best » de leur playlist (identité
-  // de référence). Évite de réordonner par epNum, ce qui mettrait en
-  // premier les playlists où l'user est le plus avancé — pas le but.
-  return items.filter((it) => bestByPlaylist.get(it.playlistId) === it);
 }
 
 /** Hook unifié — bascule localStorage ↔ API selon l'état de `api.useMe()`. La

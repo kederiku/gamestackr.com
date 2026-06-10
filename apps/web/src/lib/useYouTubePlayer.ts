@@ -1,3 +1,4 @@
+import { PROGRESS_POLL_MS, shouldFlush, TRACKING_THRESHOLD_SECONDS } from "@gamestackr/api-client";
 import { useEffect, useRef } from "react";
 
 /** États du `YT.Player` exposés par l'API IFrame (sous-ensemble utilisé). */
@@ -5,22 +6,9 @@ const YT_PLAYING = 1;
 const YT_PAUSED = 2;
 const YT_ENDED = 0;
 
-/** Cadence brute du poll de `getCurrentTime` quand la vidéo joue. Le throttle
- *  effectif côté caller est piloté par `MIN_FLUSH_DELTA_SECONDS`. 5 s = sweet
- *  spot YouTube (assez fréquent pour bonne UX, peu coûteux). */
-const PROGRESS_POLL_MS = 5000;
-
-/** Seuil de lecture (s) en-dessous duquel on ne propage AUCUNE progress.
- *  Au-delà : tracking actif. Évite de polluer l'historique avec des survols
- *  rapides (clic puis quit en < 15 s). Le seuil est basé sur `currentTime`
- *  du player, donc une reprise via `seekTo(5:32)` est trackée immédiatement. */
-const TRACKING_THRESHOLD_SECONDS = 15;
-
-/** Delta minimum (s) entre 2 flushes propagés au caller. Réduit ~720 POST/h
- *  à ~240/h sur une lecture continue. Le flush au pause / ended / visibility-
- *  hidden outrepasse ce delta (`force: true`) pour capturer la position
- *  exacte du moment. */
-const MIN_FLUSH_DELTA_SECONDS = 15;
+// Seuils de tracking (PROGRESS_POLL_MS / TRACKING_THRESHOLD_SECONDS /
+// MIN_FLUSH_DELTA_SECONDS) + logique de throttle `shouldFlush` : centralisés
+// dans `@gamestackr/api-client` (watch/watchTracking) et partagés avec le mobile.
 
 const YT_API_SRC = "https://www.youtube.com/iframe_api";
 
@@ -186,13 +174,7 @@ export function useYouTubePlayer({
         const current = player.getCurrentTime();
         const duration = player.getDuration();
         if (!Number.isFinite(current) || !Number.isFinite(duration) || duration <= 0) return;
-        if (current < TRACKING_THRESHOLD_SECONDS) return;
-        if (
-          !options.force &&
-          Math.abs(current - lastFlushedRef.current) < MIN_FLUSH_DELTA_SECONDS
-        ) {
-          return;
-        }
+        if (!shouldFlush(current, lastFlushedRef.current, options)) return;
         lastFlushedRef.current = current;
         onProgressRef.current?.(current, duration);
       } catch {
