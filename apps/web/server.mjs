@@ -131,6 +131,9 @@ app.use((req, res, next) => {
       htmlCache.set(key, hit); // LRU touch
       res.setHeader("X-SSR-Cache", "HIT");
       if (hit.contentType) res.setHeader("Content-Type", hit.contentType);
+      // Rejoue le Cache-Control posé par le `headers` export de la route (sinon
+      // une réponse servie depuis le cache perdrait ses directives navigateur/amont).
+      if (hit.cacheControl) res.setHeader("Cache-Control", hit.cacheControl);
       res.statusCode = 200;
       res.end(hit.body);
       return;
@@ -174,7 +177,12 @@ app.use((req, res, next) => {
       if (cacheable) {
         const body = Buffer.concat(chunks);
         if (body.length > 0 && body.length <= HTML_CACHE_MAX_BYTES) {
-          htmlCache.set(key, { body, contentType, expiry: Date.now() + HTML_CACHE_TTL_MS });
+          htmlCache.set(key, {
+            body,
+            contentType,
+            cacheControl: cacheControl || undefined,
+            expiry: Date.now() + HTML_CACHE_TTL_MS,
+          });
           while (htmlCache.size > HTML_CACHE_MAX_ENTRIES) {
             const oldest = htmlCache.keys().next().value;
             if (oldest === undefined) break;

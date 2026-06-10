@@ -2,7 +2,12 @@ import { Compass } from "lucide-react";
 import { useNavigate } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
+
+/** Soft-404 (servie en 200) → privée/no-cache pour ne PAS polluer le micro-cache
+ *  ni les caches partagés avec une entrée par URL inconnue. */
+export const headers = privateNoCacheHeaders;
 
 /**
  * Head SSR de la 404 : titre/description explicites rendus côté serveur (un

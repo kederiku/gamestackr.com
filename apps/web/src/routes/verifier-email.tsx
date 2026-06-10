@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ICON_SIZE } from "@/lib/icons";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 
 /**
@@ -11,6 +12,9 @@ import { pageMeta } from "@/lib/routeMeta";
  * appelle l'API pour activer le compte (double opt-in), puis affiche le résultat
  * + un lien de connexion. Le lien provient de l'e-mail envoyé à l'inscription.
  */
+/** Landing tokenisée → jamais de cache partagé. */
+export const headers = privateNoCacheHeaders;
+
 /** Landing tokenisée (`?token=`) → noindex, follow. */
 export function meta() {
   return pageMeta({ title: "Vérification de l'e-mail", noindex: true });

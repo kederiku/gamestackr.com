@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
 
@@ -29,6 +30,9 @@ function safeNext(raw: string | null): string {
  *   - `api.useLogin()` (mutation TanStack — toast success + navigate)
  *   - `useSearchParams()` (lecture `?next=`)
  */
+/** Auth/transactionnel → jamais de cache partagé. */
+export const headers = privateNoCacheHeaders;
+
 /** Page transactionnelle (auth) → noindex, follow. */
 export function meta() {
   return pageMeta({

@@ -1,6 +1,10 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
+
+/** Routes auth-only → jamais de cache partagé (surcharge le public de `_layout`). */
+export const headers = privateNoCacheHeaders;
 
 /**
  * Garde d'authentification pour les routes privées — wrapper React Router.

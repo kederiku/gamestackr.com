@@ -6,8 +6,16 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RouteError } from "@/components/RouteError";
 import { SessionExpiredWatcher } from "@/components/SessionExpiredWatcher";
+import { publicCacheHeaders } from "@/lib/routeHeaders";
 import { useMigrateLocalFavoritesOnLogin } from "@/lib/useMigrateLocalFavoritesOnLogin";
 import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
+
+/**
+ * Cache-Control public par défaut pour TOUT le shell app (routes indexables) —
+ * hérité par les enfants ; les routes perso (`_protected`) et la 404 surchargent
+ * en privé. Posé sur le layout pour éviter ~20 exports `headers` redondants.
+ */
+export const headers = publicCacheHeaders;
 
 /**
  * Layout racine de l'app — chrome global appliqué à toutes les routes (sauf /login).

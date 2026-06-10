@@ -5,6 +5,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
 
@@ -22,6 +23,9 @@ function safeNext(raw: string | null): string {
  * écran « vérifie tes e-mails » : l'activation passe par le lien de confirmation
  * (double opt-in). Pas d'auto-login.
  */
+/** Auth/transactionnel → jamais de cache partagé. */
+export const headers = privateNoCacheHeaders;
+
 /** Page transactionnelle (auth) → noindex, follow. */
 export function meta() {
   return pageMeta({
