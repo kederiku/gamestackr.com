@@ -839,6 +839,22 @@ class Game(_SluggedModel):
         help_text="Date de publication. Vide = dépublié (invisible côté public).",
     )
 
+    # Dénormalisation de la « listabilité » (affichage en liste/browse) : évite le
+    # JOIN sur les playlists + le `.distinct()` à CHAQUE page de browse. Un jeu est
+    # listable s'il est MAIN_GAME/COLLECTION OU s'il a ≥1 playlist visible (les
+    # DLC/remakes orphelins restent cachés du browse). Valeur dérivée maintenue par
+    # signaux (pre_save Game + post_save/delete Playlist) et backfillée par migration
+    # — même pattern que `GameRelease.countries_hash`. ORTHOGONAL à `published_at`
+    # (qui pilote la visibilité) : un jeu listable mais dépublié reste invisible.
+    is_listable = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text=(
+            "Dénormalisé : jeu affichable en liste/browse (MAIN_GAME/COLLECTION, "
+            "ou ≥1 playlist visible). Maintenu par signaux + backfill."
+        ),
+    )
+
     objects = GameQuerySet.as_manager()
 
     # Historique des modifications : qui a changé quoi quand (consultable depuis
@@ -865,6 +881,17 @@ class Game(_SluggedModel):
         if self.first_release_year:
             return f"{self.name} ({self.first_release_year})"
         return self.name
+
+    def compute_is_listable(self) -> bool:
+        """Source de vérité de `is_listable` (dénormalisé). MAIN_GAME/COLLECTION
+        sont toujours listables ; les autres catégories (DLC/expansion/remake) le
+        sont seulement si elles ont ≥1 playlist visible. Recalculé par les signaux.
+        Indépendant de `published_at`."""
+        if self.category in (self.Category.MAIN_GAME, self.Category.COLLECTION):
+            return True
+        if not self.pk:
+            return False
+        return self.playlists.filter(is_visible=True).exists()
 
 
 class GameAlternativeName(TimeStampedModel):
