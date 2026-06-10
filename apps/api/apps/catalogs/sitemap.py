@@ -15,7 +15,8 @@ Enfants servis à `/sitemap-<section>-<page>.xml` (page 1-indexée) :
 
 L'index et chaque enfant sont cachés en Redis 24h (verrou anti-stampede, cf.
 `cached_or_compute_with_lock`) et invalidés EN BLOC (`invalidate_sitemap_cache`
-→ purge du préfixe `sitemap:*`) par signal sur tout changement catalogs/streaming
+→ bump de la version incluse dans les clés, cf. `cache.sitemap_cache_key`) par
+signal sur tout changement catalogs/streaming
 (cf. `signals._invalidate_list_etag_on_catalog_change`). Cache HTTP 1h en sortie.
 """
 
@@ -33,7 +34,9 @@ from django.db.models import Max, QuerySet
 from django.http import Http404, HttpResponse
 from streaming.models import Creator, Video
 
-from .cache import SITEMAP_INDEX_KEY, SITEMAP_KEY_PREFIX, SITEMAP_TTL, cached_or_compute_with_lock
+from core.cache import cached_or_compute_with_lock
+
+from .cache import SITEMAP_TTL, sitemap_cache_key
 
 # Limite dure de la spec sitemaps.org : 50 000 URLs / fichier. On garde une
 # marge (au-delà, OU > 50 Mo, le fichier est ignoré par Google).
@@ -273,7 +276,9 @@ def sitemap_index_view(_request) -> HttpResponse:
     changement catalogs/streaming. L'index recalcule des COUNT/MAX par section
     (cheap) au rebuild uniquement.
     """
-    body = cached_or_compute_with_lock(SITEMAP_INDEX_KEY, _build_sitemap_index, ttl=SITEMAP_TTL)
+    body = cached_or_compute_with_lock(
+        sitemap_cache_key("index"), _build_sitemap_index, ttl=SITEMAP_TTL
+    )
     return _xml_response(body)
 
 
@@ -291,7 +296,7 @@ def sitemap_section_view(_request, section: str, page: str) -> HttpResponse:
         if page_num != 1:
             raise Http404("La section static tient en une seule page.")
         body = cached_or_compute_with_lock(
-            f"{SITEMAP_KEY_PREFIX}static:1", _build_static_urlset, ttl=SITEMAP_TTL
+            sitemap_cache_key("static:1"), _build_static_urlset, ttl=SITEMAP_TTL
         )
         return _xml_response(body)
 
@@ -305,7 +310,7 @@ def sitemap_section_view(_request, section: str, page: str) -> HttpResponse:
         raise Http404("Page de sitemap hors borne (section vide ou page inexistante).")
 
     body = cached_or_compute_with_lock(
-        f"{SITEMAP_KEY_PREFIX}{section}:{page_num}",
+        sitemap_cache_key(f"{section}:{page_num}"),
         lambda: _build_section_page(model_section, page_num),
         ttl=SITEMAP_TTL,
     )
