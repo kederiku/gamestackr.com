@@ -2,7 +2,7 @@ import { useGroupedReleasesByPlatform } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { ChevronDown, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useCountries } from "@/api/queries";
+import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
@@ -42,7 +42,7 @@ const PLATFORMS_OPEN_BY_DEFAULT = 3;
 export function SectionVersions({ game }: SectionVersionsProps) {
   const releases = game.releases ?? [];
   const groupedByPlatform = useGroupedReleasesByPlatform(releases);
-  const { data: allCountries } = useCountries();
+  const { data: allCountries } = api.useCountries();
   const countriesByCode = useMemo(
     () => new Map((allCountries ?? []).map((c) => [c.code, c])),
     [allCountries],

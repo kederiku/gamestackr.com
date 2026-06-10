@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { usePlaylist } from "@/api/queries";
+import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { VideoEmbed } from "@/components/VideoEmbed";
@@ -32,7 +32,7 @@ export default function VideoPlayerScreen() {
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
-  const { data: playlist, isLoading, isError } = usePlaylist(playlistId);
+  const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
 
   // Au mount : autoriser toutes les orientations (l'app est verrouillée en
   // portrait par app.json, on lève la contrainte sur cette page seulement).

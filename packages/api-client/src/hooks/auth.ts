@@ -1,5 +1,6 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type {
   LoginInput,
   RegisterInput,
@@ -15,7 +16,7 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
   function useMe() {
     const enabled = auth.useIsAuthEnabled?.() ?? true;
     return useQuery({
-      queryKey: ["me"],
+      queryKey: queryKeys.me(),
       queryFn: auth.fetchCurrentUser,
       // Un 401 = « non connecté » : inutile de retry (l'état doit basculer
       // immédiatement). Mais une erreur transitoire (500 / timeout réseau) ne
@@ -32,7 +33,7 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     return useMutation({
       mutationFn: (input: LoginInput) => auth.login(input),
       onSuccess: ({ user }) => {
-        qc.setQueryData(["me"], user);
+        qc.setQueryData(queryKeys.me(), user);
       },
     });
   }
@@ -42,11 +43,11 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     return useMutation({
       mutationFn: () => auth.logout(),
       onSuccess: async () => {
-        // Annule les requêtes ["me"] en vol AVANT le clear : sinon une réponse
+        // Annule les requêtes queryKeys.me() en vol AVANT le clear : sinon une réponse
         // tardive pourrait re-hydrater le cache après qc.clear() et laisser
         // l'utilisateur visuellement authentifié.
-        await qc.cancelQueries({ queryKey: ["me"] });
-        qc.removeQueries({ queryKey: ["me"] });
+        await qc.cancelQueries({ queryKey: queryKeys.me() });
+        qc.removeQueries({ queryKey: queryKeys.me() });
         qc.clear();
       },
     });

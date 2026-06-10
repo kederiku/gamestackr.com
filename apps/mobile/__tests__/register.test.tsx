@@ -13,7 +13,9 @@ const mockReplace = jest.fn();
 const mockShow = jest.fn();
 
 jest.mock("@/api/queries", () => ({
-  useRegister: () => ({ mutate: mockMutate, isPending: false }),
+  api: {
+    useRegister: () => ({ mutate: mockMutate, isPending: false }),
+  },
 }));
 
 jest.mock("expo-router", () => ({

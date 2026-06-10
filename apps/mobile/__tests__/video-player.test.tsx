@@ -29,7 +29,9 @@ jest.mock("react-native-youtube-iframe", () => {
 
 const mockUsePlaylist = jest.fn();
 jest.mock("@/api/queries", () => ({
-  usePlaylist: () => mockUsePlaylist(),
+  api: {
+    usePlaylist: () => mockUsePlaylist(),
+  },
 }));
 
 const SAFE_AREA = {

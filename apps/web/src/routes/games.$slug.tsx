@@ -1,3 +1,4 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -5,7 +6,7 @@ import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useParams } from "react-router";
-import { useGame, useGamesByFranchise } from "@/api/queries";
+import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
 import { EmptyState } from "@/components/EmptyState";
@@ -34,11 +35,15 @@ type GameDetail = components["schemas"]["GameDetail"];
  * loaders : côté serveur, la requête joint `X-Render-Token` (exemption du
  * throttle anon 60/min) et bénéficie du cache mémoire SSR (TTL 5 min) — crucial
  * sur la page jeu, la plus crawlée. Le composant hydrate via <HydrationBoundary>
- * → `useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
+ * → `api.useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
  * (lisible des crawlers IA non-JS). Slug inconnu → game:null → EmptyState.
  */
 export async function loader({ params }: Route.LoaderArgs) {
-  const { data, dehydratedState } = await prefetchDetail<GameDetail>("games", "games", params.slug);
+  const { data, dehydratedState } = await prefetchDetail<GameDetail>(
+    queryKeys.games.detail,
+    "games",
+    params.slug,
+  );
   return { game: data, dehydratedState };
 }
 
@@ -97,16 +102,16 @@ export function meta({ data }: Route.MetaArgs) {
  *     details/games dans un ordre dépendant de la catégorie du jeu
  *   - Bloc "Plus de <franchise>" en bas si jeux franchise restants
  * DEPS :
- *   - `useGame(slug)` + `useGamesByFranchise(franchiseId)`
+ *   - `api.useGame(slug)` + `api.useGamesByFranchise(franchiseId)`
  *   - `useRecentlyViewed.add` (tracking auto sur load)
  *   - head + JSON-LD via les exports `meta`/`loader` (rendus au build)
  */
 function GameDetailContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: game, isLoading, isError } = useGame(slug);
+  const { data: game, isLoading, isError } = api.useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
-  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
+  const { data: franchiseGames } = api.useGamesByFranchise(primaryFranchise?.id);
 
   // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
   // dès que les données sont chargées. Lecture côté Browse pour afficher
@@ -313,7 +318,7 @@ function GameDetailContent() {
 
 /**
  * Route fiche jeu — enveloppe le contenu dans <HydrationBoundary> avec l'état
- * déshydraté du loader, pour que `useGame(slug)` lise le cache au build (rendu
+ * déshydraté du loader, pour que `api.useGame(slug)` lise le cache au build (rendu
  * du corps en HTML statique) et hydrate sans refetch côté client.
  */
 export default function GameDetailRoute({ loaderData }: Route.ComponentProps) {

@@ -5,7 +5,7 @@ import { PackageX, ShieldAlert } from "lucide-react-native";
 import { useMemo } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
-import { useAgeRatings } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tapLight } from "@/lib/haptics";
@@ -25,7 +25,7 @@ interface OrganizationGroup {
  */
 export default function AgeRatingsIndexScreen() {
   const router = useRouter();
-  const { data: ratings, isLoading, isError } = useAgeRatings();
+  const { data: ratings, isLoading, isError } = api.useAgeRatings();
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;

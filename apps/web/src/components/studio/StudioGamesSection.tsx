@@ -1,6 +1,6 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
-import { useCompanyGamesDecades } from "@/api/queries";
+import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { STORAGE_KEYS, studioGamesDecadesKey } from "@/lib/storageKeys";
 import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
@@ -56,7 +56,7 @@ function loadDecadeState(key: string): Record<number, boolean> {
  *   - Liste de `StudioGamesDecadeBlock` (chaque block fetch lazy)
  *   - localStorage : viewMode (global), openMap (par slug+role)
  * DEPS :
- *   - `useCompanyGamesDecades(slug)` (TanStack Query — counts par décennie)
+ *   - `api.useCompanyGamesDecades(slug)` (TanStack Query — counts par décennie)
  *   - `useDebounced` (api-client)
  *   - Sous-composants : `StudioGamesToolbar`, `StudioGamesDecadeBlock`
  */
@@ -81,7 +81,7 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
     }
   }, [openMap, openKey]);
 
-  const { data: decadesData } = useCompanyGamesDecades(slug);
+  const { data: decadesData } = api.useCompanyGamesDecades(slug);
 
   // Filtre les décennies pour le rôle courant + dédoublonne (1 entrée
   // par décennie). Trié desc (récent d'abord). availableDecades pilote

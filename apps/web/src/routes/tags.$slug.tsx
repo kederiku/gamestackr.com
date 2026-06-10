@@ -1,7 +1,8 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useGamesByTag, useTag } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
@@ -11,7 +12,13 @@ type TagDetail = components["schemas"]["TagDetail"];
 
 /** Loader — détail tag + ses jeux (cascade), déshydratés pour le prerender. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<TagDetail>("tags", "by-tag", "tag", params.slug);
+  prefetchTaxonomyHub<TagDetail>(
+    queryKeys.tags.detail,
+    queryKeys.games.byTag,
+    "tags",
+    "tag",
+    params.slug,
+  );
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {
@@ -32,12 +39,12 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function TagHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: tag, isLoading: isTagLoading, isError } = useTag(slug);
+  const { data: tag, isLoading: isTagLoading, isError } = api.useTag(slug);
   const {
     data: gamesData,
     isLoading: isGamesLoading,
     isError: isGamesError,
-  } = useGamesByTag(tag?.id);
+  } = api.useGamesByTag(tag?.id);
 
   return (
     <TaxonomyHubPage

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type { PaginatedWatchSessions, WatchSession } from "../types";
 import type { ApiHooksDeps } from "./deps";
 
@@ -13,7 +14,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
    *  serveur, capées à 10. Désactivé tant que `useMe()` ne renvoie pas d'user. */
   function useWatchSessionsContinue(options: { enabled: boolean }) {
     return useQuery({
-      queryKey: ["watch-sessions", "continue"],
+      queryKey: queryKeys.watchSessions.continue(),
       queryFn: () => fetcher<WatchSession[]>("/v1/me/watch-sessions/continue/"),
       enabled: options.enabled,
       staleTime: WATCH_SESSIONS_STALE_TIME,
@@ -24,7 +25,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
   function useWatchSessionsHistory(options: { completed?: boolean; enabled: boolean }) {
     const completedParam = options.completed !== undefined ? `&completed=${options.completed}` : "";
     return useInfiniteQuery({
-      queryKey: ["watch-sessions", "history", options.completed ?? "all"],
+      queryKey: queryKeys.watchSessions.history(options.completed ?? "all"),
       queryFn: ({ pageParam }) =>
         fetcher<PaginatedWatchSessions>(
           `/v1/me/watch-sessions/?page=${pageParam}&page_size=20${completedParam}`,
@@ -42,7 +43,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
     options: { enabled: boolean },
   ) {
     return useQuery({
-      queryKey: ["watch-sessions", "by-playlist", playlistId],
+      queryKey: queryKeys.watchSessions.byPlaylist(playlistId),
       queryFn: () =>
         fetcher<PaginatedWatchSessions>(
           `/v1/me/watch-sessions/?playlist=${playlistId}&page_size=200`,
@@ -67,14 +68,14 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
         // Détecte si la session existe déjà dans le cache by-playlist : un
         // upsert sur une session connue = simple update de progression
         // (patch optimiste OK) ; sinon c'est une création.
-        const byPlaylistKey = ["watch-sessions", "by-playlist", session.playlist_id] as const;
+        const byPlaylistKey = queryKeys.watchSessions.byPlaylist(session.playlist_id);
         const existingByPlaylist = qc.getQueryData<PaginatedWatchSessions>(byPlaylistKey);
         const isKnown = existingByPlaylist?.results.some((s) => s.id === session.id) ?? false;
 
         // /continue/ : patch en place pour une session connue. Une nouvelle
         // session n'y est jamais présente → on invalide pour la faire remonter.
         qc.setQueryData<WatchSession[]>(
-          ["watch-sessions", "continue"],
+          queryKeys.watchSessions.continue(),
           (old) => old?.map((s) => (s.id === session.id ? session : s)) ?? old,
         );
 
@@ -90,7 +91,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
           // Session NOUVELLE : un insert optimiste corromprait `count` /
           // dupliquerait sur une playlist paginée → on invalide pour resync
           // exact depuis le serveur (continue + by-playlist).
-          qc.invalidateQueries({ queryKey: ["watch-sessions", "continue"] });
+          qc.invalidateQueries({ queryKey: queryKeys.watchSessions.continue() });
           qc.invalidateQueries({ queryKey: byPlaylistKey });
         }
       },
@@ -105,11 +106,11 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
         fetcher<WatchSession>(`/v1/me/watch-sessions/${id}/reset/`, { method: "POST" }),
       onSuccess: (session) => {
         qc.setQueryData<WatchSession[]>(
-          ["watch-sessions", "continue"],
+          queryKeys.watchSessions.continue(),
           (old) => old?.map((s) => (s.id === session.id ? session : s)) ?? old,
         );
         qc.setQueryData<PaginatedWatchSessions>(
-          ["watch-sessions", "by-playlist", session.playlist_id],
+          queryKeys.watchSessions.byPlaylist(session.playlist_id),
           (old) =>
             old
               ? { ...old, results: old.results.map((s) => (s.id === session.id ? session : s)) }
@@ -118,7 +119,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
         // /history/ : un reset repasse la session à `completed: false`. Le cache
         // infini de l'onglet « Terminées » (`history/true`) la contiendrait
         // encore → on invalide l'historique pour le resync (les deux onglets).
-        qc.invalidateQueries({ queryKey: ["watch-sessions", "history"] });
+        qc.invalidateQueries({ queryKey: queryKeys.watchSessions.historyAll() });
       },
     });
   }
@@ -131,8 +132,8 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
       mutationFn: (id: number) =>
         fetcher<void>(`/v1/me/watch-sessions/${id}/`, { method: "DELETE" }),
       onMutate: async (id) => {
-        await qc.cancelQueries({ queryKey: ["watch-sessions"] });
-        const continueKey = ["watch-sessions", "continue"] as const;
+        await qc.cancelQueries({ queryKey: queryKeys.watchSessions.all() });
+        const continueKey = queryKeys.watchSessions.continue();
         const previousContinue = qc.getQueryData<WatchSession[]>(continueKey);
         if (previousContinue) {
           qc.setQueryData<WatchSession[]>(
@@ -144,11 +145,11 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
       },
       onError: (_err, _id, context) => {
         if (context?.previousContinue) {
-          qc.setQueryData(["watch-sessions", "continue"], context.previousContinue);
+          qc.setQueryData(queryKeys.watchSessions.continue(), context.previousContinue);
         }
       },
       onSettled: () => {
-        qc.invalidateQueries({ queryKey: ["watch-sessions"] });
+        qc.invalidateQueries({ queryKey: queryKeys.watchSessions.all() });
       },
     });
   }
@@ -159,7 +160,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
     return useMutation({
       mutationFn: () => fetcher<void>("/v1/me/watch-sessions/clear/", { method: "DELETE" }),
       onSuccess: () => {
-        qc.removeQueries({ queryKey: ["watch-sessions"] });
+        qc.removeQueries({ queryKey: queryKeys.watchSessions.all() });
       },
     });
   }
@@ -175,7 +176,7 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
           body: JSON.stringify(items),
         }),
       onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ["watch-sessions"] });
+        qc.invalidateQueries({ queryKey: queryKeys.watchSessions.all() });
       },
     });
   }

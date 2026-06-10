@@ -1,7 +1,7 @@
 import type { Platform } from "@gamestackr/api-client";
 import { useMemo } from "react";
 import { Text, View } from "react-native";
-import { usePlatforms } from "@/api/queries";
+import { api } from "@/api/queries";
 import { useColors } from "@/lib/useThemeSync";
 import { CheckboxRow } from "../CheckboxRow";
 import { FilterSection } from "../FilterSection";
@@ -24,7 +24,7 @@ const OTHER_LABEL = "Autre";
  *  release_year DESC dans chaque groupe. Parité avec la version web :
  *  groupes alphabétiques, "Autre" en dernier. */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
-  const { data: platforms } = usePlatforms();
+  const { data: platforms } = api.usePlatforms();
   const colors = useColors();
   const groups = useMemo<PlatformGroup[]>(() => groupPlatforms(platforms ?? []), [platforms]);
 

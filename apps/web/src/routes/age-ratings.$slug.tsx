@@ -1,7 +1,8 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useAgeRating, useGamesByAgeRating } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
@@ -11,7 +12,13 @@ type AgeRatingDetail = components["schemas"]["AgeRatingDetail"];
 
 /** Loader — détail classification + ses jeux (cascade), déshydratés pour le build. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<AgeRatingDetail>("age-ratings", "by-age-rating", "age_rating", params.slug);
+  prefetchTaxonomyHub<AgeRatingDetail>(
+    queryKeys.ageRatings.detail,
+    queryKeys.games.byAgeRating,
+    "age-ratings",
+    "age_rating",
+    params.slug,
+  );
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {
@@ -33,12 +40,12 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function AgeRatingHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug);
+  const { data: rating, isLoading: isRatingLoading, isError } = api.useAgeRating(slug);
   const {
     data: gamesData,
     isLoading: isGamesLoading,
     isError: isGamesError,
-  } = useGamesByAgeRating(rating?.id);
+  } = api.useGamesByAgeRating(rating?.id);
 
   const subtitleParts: string[] = [];
   if (rating?.organization) subtitleParts.push(rating.organization.code);

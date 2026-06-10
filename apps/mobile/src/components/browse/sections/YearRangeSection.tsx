@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { useGameYearRange } from "@/api/queries";
+import { api } from "@/api/queries";
 import { useColors } from "@/lib/useThemeSync";
 import { FilterSection } from "../FilterSection";
 
@@ -15,7 +15,7 @@ interface YearRangeSectionProps {
  *  Bornes globales chargées depuis /v1/games/year-range/ pour valider
  *  les inputs (si user tape 1900 et bound = 1985, on clamp à 1985). */
 export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectionProps) {
-  const { data: bounds } = useGameYearRange();
+  const { data: bounds } = api.useGameYearRange();
   const colors = useColors();
 
   // Inputs locaux (string) — on commit au blur pour éviter d'appeler onChange

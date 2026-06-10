@@ -11,7 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
-import { useGame, useGamesByFranchise } from "@/api/queries";
+import { api } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { Carousel } from "@/components/Carousel";
 import { GameHero } from "@/components/game-detail/GameHero";
@@ -30,10 +30,10 @@ type GameLite = components["schemas"]["Game"];
 export default function GameDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
-  const { data: game, isLoading, isError, error, refetch, isRefetching } = useGame(slug);
+  const { data: game, isLoading, isError, error, refetch, isRefetching } = api.useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
-  const { data: franchiseGames } = useGamesByFranchise(primaryFranchise?.id);
+  const { data: franchiseGames } = api.useGamesByFranchise(primaryFranchise?.id);
 
   if (isLoading) {
     return (

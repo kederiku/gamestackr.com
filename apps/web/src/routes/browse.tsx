@@ -2,7 +2,7 @@ import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useGamesInfinite } from "@/api/queries";
+import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
@@ -42,7 +42,7 @@ const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
  *   - FilterSheet (bottom sheet mobile) + MobileBottomBar (sticky)
  * DEPS :
  *   - `useBrowseFilters` (état URL + applied filters + setters)
- *   - `useGamesInfinite(filters)` (TanStack Query infinite)
+ *   - `api.useGamesInfinite(filters)` (TanStack Query infinite)
  *   - `ContinueWatching` (section partagée avec la home — affiche les épisodes en cours)
  *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
  *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
@@ -93,7 +93,7 @@ export default function BrowseRoute() {
   const showContinueWatching = !filters.hasActiveFilters;
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } =
-    useGamesInfinite(filters.filters);
+    api.useGamesInfinite(filters.filters);
 
   // Filtre défensif : un jeu sans slug ferait throw `requireSlug` au rendu de
   // la grille. Le slug est read-only côté DRF (toujours présent en lecture),

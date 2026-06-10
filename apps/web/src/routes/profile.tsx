@@ -1,6 +1,6 @@
 import { Bookmark, ChevronRight, History, LogOut, Mail, Settings, Shield } from "lucide-react";
 import { Link, useNavigate } from "react-router";
-import { useLogout, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { notify } from "@/lib/toast";
@@ -26,14 +26,14 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
  *   - Badge "Admin" gradient accent si `user.is_staff === true` (signal
  *     visuel pour Cedric en dev/staging — invisible chez les users normaux)
  *   - Bouton "Se déconnecter" full-width avec icône LogOut, mutation
- *     `useLogout()` puis navigate("/") replace
- * DEPS : `useMe()` + `useLogout()` (mutation TanStack qui invalide le
+ *     `api.useLogout()` puis navigate("/") replace
+ * DEPS : `api.useMe()` + `api.useLogout()` (mutation TanStack qui invalide le
  *   cache), `Avatar`, `LoadingSpinner`, `useDocumentMeta`.
  */
 export default function ProfileRoute() {
   const navigate = useNavigate();
-  const { data: user, isLoading } = useMe();
-  const logout = useLogout();
+  const { data: user, isLoading } = api.useMe();
+  const logout = api.useLogout();
   useDocumentMeta({
     title: user ? `${user.username} · Profil` : "Profil",
     description: "Tes infos de compte Gamestackr.",

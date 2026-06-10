@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ArrowDownAZ, Clock } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { usePlaylistsByGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { useColors } from "@/lib/useThemeSync";
 import { PlaylistAccordion } from "./PlaylistAccordion";
 import { Skeleton } from "./Skeleton";
@@ -17,7 +17,7 @@ interface PlaylistsSectionProps {
 export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
   const colors = useColors();
   const [sort, setSort] = useState<SortKey>("recent");
-  const { data, isLoading } = usePlaylistsByGame(gameId);
+  const { data, isLoading } = api.usePlaylistsByGame(gameId);
 
   const playlists: Playlist[] = useMemo(() => {
     if (!data?.results) return [];

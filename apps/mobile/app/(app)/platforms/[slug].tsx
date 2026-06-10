@@ -1,11 +1,15 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useGamesByPlatform, usePlatform } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function PlatformHubScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data: platform, isLoading: isPlatformLoading, isError } = usePlatform(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByPlatform(platform?.id);
+  const {
+    data: platform,
+    isLoading: isPlatformLoading,
+    isError,
+  } = api.usePlatform(slug || undefined);
+  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByPlatform(platform?.id);
 
   // Subtitle factuel : constructeur · année de sortie · n jeux. Pas de
   // description sur Platform (pas de TextField backend).

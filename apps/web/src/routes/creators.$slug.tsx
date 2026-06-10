@@ -1,3 +1,4 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -5,7 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useCreator, useCreatorGames, usePlaylistsByCreatorInfinite } from "@/api/queries";
+import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { CreatorFAQ } from "@/components/creator/CreatorFAQ";
 import { CreatorHero } from "@/components/creator/CreatorHero";
@@ -26,7 +27,7 @@ type Creator = components["schemas"]["Creator"];
 
 /** Loader — prefetch le créateur au build + déshydrate (cf. games.$slug). */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchDetail<Creator>("creators", "creators", params.slug);
+  prefetchDetail<Creator>(queryKeys.creators.detail, "creators", params.slug);
 
 /** Head au build : Person + BreadcrumbList JSON-LD. */
 export function meta({ data }: Route.MetaArgs) {
@@ -87,12 +88,12 @@ function sortToOrdering(sort: SortKey): string | undefined {
  *   - CreatorPlaylistsSection (sort/filtre/scroll infini, mode contrôlé)
  *   - Empty state si aucune playlist (basé sur stat backend `playlists_count`)
  * DEPS :
- *   - `useCreator(slug)` + `useCreatorGames(slug)` (index complet pour autocomplete)
- *   - `usePlaylistsByCreatorInfinite(creatorId, { ordering, gameId })`
+ *   - `api.useCreator(slug)` + `api.useCreatorGames(slug)` (index complet pour autocomplete)
+ *   - `api.usePlaylistsByCreatorInfinite(creatorId, { ordering, gameId })`
  */
 function CreatorContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: creator, isLoading, isError } = useCreator(slug);
+  const { data: creator, isLoading, isError } = api.useCreator(slug);
   // Respecte `prefers-reduced-motion` : on neutralise l'animation d'entrée.
   const reduceMotion = useReducedMotion();
 
@@ -108,7 +109,7 @@ function CreatorContent() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = usePlaylistsByCreatorInfinite(creator?.id, {
+  } = api.usePlaylistsByCreatorInfinite(creator?.id, {
     ordering: sortToOrdering(sort),
     gameId: gameFilter,
   });
@@ -116,7 +117,7 @@ function CreatorContent() {
   // Index complet des jeux couverts par le créateur — endpoint dédié
   // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
   // les playlists correspondantes ne sont pas encore chargées.
-  const { data: creatorGames } = useCreatorGames(creator?.slug);
+  const { data: creatorGames } = api.useCreatorGames(creator?.slug);
   const uniqueGames = useMemo(
     () =>
       (creatorGames ?? []).map((g) => ({

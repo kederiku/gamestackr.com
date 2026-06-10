@@ -1,5 +1,6 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type { Creator, Game, PaginatedPlaylists, Playlist, PlaylistRow } from "../types";
 import { extractRelativePath, fetchAllPages } from "../utils";
 import type { ApiHooksDeps } from "./deps";
@@ -16,7 +17,7 @@ interface PlaylistsByCreatorParams {
 export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
   function usePlaylistsByGame(gameId: number | undefined) {
     return useQuery({
-      queryKey: ["playlists", "by-game", gameId],
+      queryKey: queryKeys.playlists.byGame(gameId),
       queryFn: () => fetcher<PaginatedPlaylists>(`/v1/playlists/?game=${gameId}`),
       enabled: Boolean(gameId),
       staleTime: STALE_TIMES.catalog,
@@ -25,7 +26,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
 
   function usePlaylistsByCreator(creatorId: number | undefined) {
     return useQuery({
-      queryKey: ["playlists", "by-creator", creatorId],
+      queryKey: queryKeys.playlists.byCreator(creatorId),
       queryFn: () => fetcher<PaginatedPlaylists>(`/v1/playlists/?creator=${creatorId}`),
       enabled: Boolean(creatorId),
       staleTime: STALE_TIMES.catalog,
@@ -41,7 +42,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
   ) {
     const { ordering, gameId } = params;
     return useInfiniteQuery({
-      queryKey: ["playlists", "by-creator", "infinite", creatorId, ordering, gameId],
+      queryKey: queryKeys.playlists.byCreatorInfinite(creatorId, ordering, gameId),
       queryFn: ({ pageParam }: { pageParam?: string }) => {
         if (pageParam) return fetcher<PaginatedPlaylists>(extractRelativePath(pageParam));
         const search = new URLSearchParams();
@@ -62,7 +63,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
    *  l'autocomplete de filtrage. Endpoint plat (non paginé) côté API. */
   function useCreatorGames(slug: string | undefined) {
     return useQuery({
-      queryKey: ["creators", "games", slug],
+      queryKey: queryKeys.creators.games(slug),
       queryFn: () => fetcher<Game[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/games/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -71,7 +72,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
 
   function useCreator(slug: string | undefined) {
     return useQuery({
-      queryKey: ["creators", "detail", slug],
+      queryKey: queryKeys.creators.detail(slug),
       queryFn: () => fetcher<Creator>(`/v1/creators/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -83,7 +84,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
    *  `fetchAllPages` car la home en pioche un sous-ensemble (shuffle). */
   function useEligibleCreators(minPlaylists: number) {
     return useQuery({
-      queryKey: ["creators", "eligible", minPlaylists],
+      queryKey: queryKeys.creators.eligible(minPlaylists),
       queryFn: () =>
         fetchAllPages<Creator>(
           fetcher,
@@ -97,7 +98,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
    *  slim avec `first_video_youtube_id`. Tirage côté serveur (ORDER BY RAND()). */
   function useCreatorRowPlaylists(slug: string | undefined) {
     return useQuery({
-      queryKey: ["creators", "row-playlists", slug],
+      queryKey: queryKeys.creators.rowPlaylists(slug),
       queryFn: () =>
         fetcher<PlaylistRow[]>(`/v1/creators/${encodeURIComponent(slug ?? "")}/row-playlists/`),
       enabled: Boolean(slug),
@@ -110,7 +111,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
    *  (non paginée, plafonnée serveur). `timeframe` = fenêtre d'agrégation. */
   function useTrendingPlaylists(timeframe: "week" | "month" = "week") {
     return useQuery({
-      queryKey: ["playlists", "trending", timeframe],
+      queryKey: queryKeys.playlists.trending(timeframe),
       queryFn: () => fetcher<PlaylistRow[]>(`/v1/playlists/trending/?timeframe=${timeframe}`),
       staleTime: STALE_TIMES.catalog,
     });
@@ -118,7 +119,7 @@ export function createStreamingHooks({ fetcher }: ApiHooksDeps) {
 
   function usePlaylist(id: number | undefined) {
     return useQuery({
-      queryKey: ["playlists", "detail", id],
+      queryKey: queryKeys.playlists.detail(id),
       queryFn: () => fetcher<Playlist>(`/v1/playlists/${id}/`),
       enabled: Boolean(id),
       staleTime: STALE_TIMES.catalog,

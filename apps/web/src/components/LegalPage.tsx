@@ -1,6 +1,6 @@
 import type { LegalDocKey } from "@gamestackr/api-client";
 import { PackageOpen } from "lucide-react";
-import { useLegalDocument } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
 import { LegalDocument } from "@/components/LegalDocument";
@@ -18,7 +18,7 @@ interface LegalPageProps {
  * gère loading / erreur, alimente les meta SEO, puis rend `<LegalDocument>`.
  */
 export function LegalPage({ docKey, fallbackTitle }: LegalPageProps) {
-  const { data, isLoading, isError, refetch } = useLegalDocument(docKey);
+  const { data, isLoading, isError, refetch } = api.useLegalDocument(docKey);
 
   // Hooks appelés inconditionnellement (avant les early-returns). Les meta se
   // mettent à jour quand la donnée arrive.

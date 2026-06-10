@@ -1,6 +1,6 @@
 import type { FavoriteType } from "@gamestackr/api-client";
 import { useEffect, useRef } from "react";
-import { useBulkUpsertFavorites, useMe } from "@/api/queries";
+import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 const STORAGE_KEY = STORAGE_KEYS.favorites;
@@ -15,8 +15,8 @@ interface StoredEntry {
  *  (1 run/session via `ranRef`, clear seulement si l'upload réussit). Le bulk
  *  n'envoie que `{type, id}` — le serveur résout/ignore les cibles invalides. */
 export function useMigrateLocalFavoritesOnLogin(): void {
-  const me = useMe();
-  const { mutate: bulkUpsert } = useBulkUpsertFavorites();
+  const me = api.useMe();
+  const { mutate: bulkUpsert } = api.useBulkUpsertFavorites();
   const ranRef = useRef(false);
 
   useEffect(() => {

@@ -1,12 +1,6 @@
 import type { Favorite, FavoriteType } from "@gamestackr/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  useClearFavorites,
-  useDeleteFavorite,
-  useFavoritesList,
-  useMe,
-  useToggleFavorite,
-} from "@/api/queries";
+import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 /** Cible nichée d'un favori telle que rendue par l'API (GameListSerializer pour
@@ -159,10 +153,10 @@ export function useLocalFavorites(): FavoritesApi {
 
 /** Implémentation backend — user connecté. */
 function useRemoteFavorites(enabled: boolean): FavoritesApi {
-  const { data, isLoading } = useFavoritesList({ enabled });
-  const { mutate: toggleMutate } = useToggleFavorite();
-  const { mutate: deleteMutate } = useDeleteFavorite();
-  const { mutate: clearMutate } = useClearFavorites();
+  const { data, isLoading } = api.useFavoritesList({ enabled });
+  const { mutate: toggleMutate } = api.useToggleFavorite();
+  const { mutate: deleteMutate } = api.useDeleteFavorite();
+  const { mutate: clearMutate } = api.useClearFavorites();
 
   const items = useMemo<FavoriteEntry[]>(() => (data?.results ?? []).map(remoteToEntry), [data]);
 
@@ -201,10 +195,10 @@ function useRemoteFavorites(enabled: boolean): FavoritesApi {
   return { items, isLoading: enabled && isLoading, isFavorite, toggle, remove, clear };
 }
 
-/** Hook unifié — bascule localStorage ↔ API selon `useMe()`. Surface identique
+/** Hook unifié — bascule localStorage ↔ API selon `api.useMe()`. Surface identique
  *  dans les deux cas (cf. `useContinueWatching`). */
 export function useFavorites(): FavoritesApi {
-  const me = useMe();
+  const me = api.useMe();
   const isConnected = !!me.data;
   const local = useLocalFavorites();
   const remote = useRemoteFavorites(isConnected);

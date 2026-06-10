@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useGame, useGamesInfinite } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
 import { Skeleton } from "@/components/Skeleton";
 import { HeroCarouselControls } from "./hero/HeroCarouselControls";
@@ -17,13 +17,13 @@ import { useHeroCarousel } from "./hero/useHeroCarousel";
  *   - Les wrappers `AnimatePresence` (crossfade image + texte) restent ici
  *     car la `key` et le mode "wait" pilotent la transition entre slides.
  * DEPS :
- *   - `useGamesInfinite({ ordering: "-created_at" })` (slides)
- *   - `useGame(slug)` pour companies / age_ratings / duration / description du
+ *   - `api.useGamesInfinite({ ordering: "-created_at" })` (slides)
+ *   - `api.useGame(slug)` pour companies / age_ratings / duration / description du
  *     slide courant (champs absents de GameList). Cache TanStack → 0 surcoût.
  *   - `useReducedMotion` (framer-motion).
  */
 export function HomeHero() {
-  const query = useGamesInfinite({ ordering: "-created_at" });
+  const query = api.useGamesInfinite({ ordering: "-created_at" });
   const reduceMotion = useReducedMotion();
   const all = query.data?.pages.flatMap((p) => p.results) ?? [];
   const { slides, index, setIndex, isPaused, manuallyPaused, setHoverPaused, toggleManualPause } =
@@ -33,7 +33,7 @@ export function HomeHero() {
   // + franchise + description (champs absents du GameList). Cache TanStack →
   // 0 surcoût sur les slides déjà visités.
   const currentSlug = slides[index]?.slug;
-  const { data: currentDetail } = useGame(currentSlug);
+  const { data: currentDetail } = api.useGame(currentSlug);
   const primaryFranchise = currentDetail?.franchises?.[0];
 
   if (query.isLoading) return <HomeHeroSkeleton />;

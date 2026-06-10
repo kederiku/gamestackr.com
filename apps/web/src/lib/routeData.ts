@@ -84,20 +84,27 @@ export function makeLoaderClient(): QueryClient {
 }
 
 /**
- * Loader générique « détail par slug » : prefetch `/v1/{urlBase}/{slug}/` dans
- * la queryKey `[queryKeyRoot, "detail", slug]` (alignée sur les hooks
- * useGenre/useCreator/…), puis renvoie `{ data, dehydratedState }`. Un slug
+ * Loader générique « détail par slug » : prefetch `/v1/{urlBase}/{slug}/` dans la
+ * clé fournie par `keyFn(slug)`, puis renvoie `{ data, dehydratedState }`. Un slug
  * inconnu (nav client) → `data: null` (le composant affiche son EmptyState).
  *
- * @param queryKeyRoot racine de queryKey (ex. "creators", "companies", "genres")
- * @param urlBase      segment d'URL API (ex. "creators", "companies", "genres")
+ * `keyFn` est LA fonction de la queryKeys factory que le hook correspondant
+ * consomme (ex. `queryKeys.games.detail`) : le loader hydrate ainsi exactement la
+ * clé que `useGame` lira, sans reconstruction manuelle qui pourrait driter.
+ *
+ * @param keyFn   builder de queryKey de la factory (ex. `queryKeys.games.detail`)
+ * @param urlBase segment d'URL API (ex. "creators", "companies", "games")
  */
-export async function prefetchDetail<T>(queryKeyRoot: string, urlBase: string, slug: string) {
+export async function prefetchDetail<T>(
+  keyFn: (slug: string) => readonly unknown[],
+  urlBase: string,
+  slug: string,
+) {
   const qc = makeLoaderClient();
   let data: T | null = null;
   try {
     data = await qc.fetchQuery({
-      queryKey: [queryKeyRoot, "detail", slug],
+      queryKey: keyFn(slug),
       queryFn: () => ssrFetch<T>(`/v1/${urlBase}/${encodeURIComponent(slug)}/`),
     });
   } catch {
@@ -107,15 +114,22 @@ export async function prefetchDetail<T>(queryKeyRoot: string, urlBase: string, s
 }
 
 /**
- * Loader d'un hub taxonomy : cascade détail → jeux. Prefetch
- * `/v1/{entity}/{slug}/` (queryKey `[entity,"detail",slug]`) puis, si l'entité
- * a un id, `/v1/games/?{gamesParam}={id}&ordering=-created_at` (queryKey
- * `["games", gamesKeyRoot, id]`) — alignés sur useGenre/useGamesByGenre, etc.
- * Renvoie `{ taxonomy, games, dehydratedState }` (games pour l'ItemList du `meta`).
+ * Loader d'un hub taxonomy : cascade détail → jeux. Prefetch `/v1/{entity}/{slug}/`
+ * (clé `detailKeyFn(slug)`) puis, si l'entité a un id,
+ * `/v1/games/?{gamesParam}={id}&ordering=-created_at` (clé `gamesKeyFn(id)`).
+ * `detailKeyFn`/`gamesKeyFn` sont les fonctions de la factory consommées par les
+ * hooks (`queryKeys.genres.detail` / `queryKeys.games.byGenre`) → hydratation
+ * alignée par construction. Renvoie `{ taxonomy, games, dehydratedState }`.
+ *
+ * @param detailKeyFn builder détail (ex. `queryKeys.genres.detail`)
+ * @param gamesKeyFn  builder jeux-par-taxonomy (ex. `queryKeys.games.byGenre`)
+ * @param entity      segment d'URL API de la taxonomy (ex. "genres")
+ * @param gamesParam  param d'URL côté /v1/games/ (ex. "genre", "age_rating")
  */
 export async function prefetchTaxonomyHub<T extends { id?: number }>(
+  detailKeyFn: (slug: string) => readonly unknown[],
+  gamesKeyFn: (id: number) => readonly unknown[],
   entity: string,
-  gamesKeyRoot: string,
   gamesParam: string,
   slug: string,
 ) {
@@ -124,13 +138,13 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
   let games: Game[] = [];
   try {
     taxonomy = await qc.fetchQuery({
-      queryKey: [entity, "detail", slug],
+      queryKey: detailKeyFn(slug),
       queryFn: () => ssrFetch<T>(`/v1/${entity}/${encodeURIComponent(slug)}/`),
     });
     const id = taxonomy?.id;
     if (id != null) {
       const paginated = await qc.fetchQuery({
-        queryKey: ["games", gamesKeyRoot, id],
+        queryKey: gamesKeyFn(id),
         queryFn: () =>
           ssrFetch<{ results: Game[] }>(`/v1/games/?${gamesParam}=${id}&ordering=-created_at`),
       });
@@ -148,7 +162,7 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
  * useGenres/useTags/… → ex. `["genres","all"]`). Renvoie `{ items,
  * dehydratedState }` (items pour l'ItemList du `meta`).
  */
-export async function prefetchList<T>(queryKey: unknown[], url: string) {
+export async function prefetchList<T>(queryKey: readonly unknown[], url: string) {
   const qc = makeLoaderClient();
   let items: T[] = [];
   try {

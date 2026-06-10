@@ -1,5 +1,5 @@
 import { Film } from "lucide-react";
-import { usePlaylistsByGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { EmptyState } from "../EmptyState";
 import { PlaylistsSection } from "../PlaylistsSection";
 
@@ -22,7 +22,7 @@ interface SectionPlaylistsProps {
  *   Pour l'utilisateur produit, "Let's Play" est plus parlant : ces playlists
  *   YT sont par définition des séries de Let's Play sur le jeu.
  * STRUCTURE :
- *   - `usePlaylistsByGame(gameId)` (TanStack Query)
+ *   - `api.usePlaylistsByGame(gameId)` (TanStack Query)
  *   - Si `data.results.length === 0` (et pas en loading) → `EmptyState`
  *     avec icône Film + message "Aucun creator n'a partagé de Let's Play
  *     sur ce jeu pour l'instant"
@@ -35,7 +35,7 @@ interface SectionPlaylistsProps {
  *   et `PlaylistsSection`.
  */
 export function SectionPlaylists({ gameId }: SectionPlaylistsProps) {
-  const { data, isLoading } = usePlaylistsByGame(gameId);
+  const { data, isLoading } = api.usePlaylistsByGame(gameId);
   const isEmpty = !isLoading && (data?.results?.length ?? 0) === 0;
 
   if (isEmpty) {

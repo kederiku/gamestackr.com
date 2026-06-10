@@ -15,13 +15,15 @@ import { ToastProvider } from "@/components/Toast";
 const mockDeleteMutate = jest.fn();
 
 jest.mock("@/api/queries", () => ({
-  useMe: () => ({
-    data: { id: 1, username: "alice", email: "alice@example.com", is_staff: false },
-    isLoading: false,
-    isError: false,
-    refetch: jest.fn(),
-  }),
-  useDeleteAccount: () => ({ mutate: mockDeleteMutate, isPending: false }),
+  api: {
+    useMe: () => ({
+      data: { id: 1, username: "alice", email: "alice@example.com", is_staff: false },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    }),
+    useDeleteAccount: () => ({ mutate: mockDeleteMutate, isPending: false }),
+  },
 }));
 
 jest.mock("expo-router", () => ({

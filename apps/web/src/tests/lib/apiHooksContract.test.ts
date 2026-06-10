@@ -86,14 +86,11 @@ describe("createApiHooks — contrat de surface", () => {
     expect(Object.keys(hooks).sort()).toEqual(EXPECTED_HOOKS);
   });
 
-  it("apps/web/src/api/queries.ts ré-expose TOUS les hooks de la factory", () => {
-    // Garde-fou anti-omission silencieuse AU NIVEAU DE LA RÉ-EXPOSITION : le
-    // destructuring nommé de queries.ts n'est pas vérifié par TypeScript (un
-    // hook oublié devient indisponible sans erreur — c'est ce qui avait privé
-    // le mobile de favoris/historique). Le web expose toute la surface.
-    const reexported = Object.keys(webQueries)
-      .filter((key) => key.startsWith("use"))
-      .sort();
-    expect(reexported).toEqual(EXPECTED_HOOKS);
+  it("apps/web/src/api/queries.ts expose toute la factory via `api`", () => {
+    // Surface UNIQUE `api` (plus de destructuring nommé) : on vérifie qu'elle
+    // couvre TOUTE la factory → aucun hook n'est indisponible côté app. C'est ce
+    // qui élimine la classe d'omission silencieuse (un hook ajouté à la factory
+    // est immédiatement accessible via `api.*`).
+    expect(Object.keys(webQueries.api).sort()).toEqual(EXPECTED_HOOKS);
   });
 });

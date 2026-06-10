@@ -4,15 +4,15 @@ import { useEffect, useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useMe, useTags } from "@/api/queries";
+import { api } from "@/api/queries";
 import { HomeRow } from "@/components/HomeRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function HomeScreen() {
-  const { data: user } = useMe();
-  const { data: tags } = useTags();
+  const { data: user } = api.useMe();
+  const { data: tags } = api.useTags();
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);

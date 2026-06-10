@@ -1,6 +1,6 @@
 import { X } from "lucide-react-native";
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
-import { useCompanies, useGenres, useTags } from "@/api/queries";
+import { api } from "@/api/queries";
 import { RADIUS } from "@/lib/theme";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useColors, useShadow } from "@/lib/useThemeSync";
@@ -27,9 +27,9 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   const popoverShadow = useShadow("popover");
   const { height } = useWindowDimensions();
 
-  const { data: genres } = useGenres();
-  const { data: tags } = useTags();
-  const { data: companies } = useCompanies();
+  const { data: genres } = api.useGenres();
+  const { data: tags } = api.useTags();
+  const { data: companies } = api.useCompanies();
 
   return (
     <Modal

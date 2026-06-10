@@ -1,4 +1,4 @@
-import { useCompanies, useGenres, useTags } from "@/api/queries";
+import { api } from "@/api/queries";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { CheckboxListSection } from "./sections/CheckboxListSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
@@ -30,9 +30,9 @@ interface FilterSidebarProps {
  *     `YearRangeSection`
  */
 export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
-  const { data: genres } = useGenres();
-  const { data: tags } = useTags();
-  const { data: companies } = useCompanies();
+  const { data: genres } = api.useGenres();
+  const { data: tags } = api.useTags();
+  const { data: companies } = api.useCompanies();
 
   return (
     <div className="h-full overflow-y-auto px-4 py-2">

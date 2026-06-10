@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { useCompanyDevelopedGames, useCompanyPublishedGames } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GameCardList } from "@/components/browse/GameCardList";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { cn } from "@/lib/cn";
@@ -63,16 +63,22 @@ export function StudioGamesDecadeBlock({
   // section est ouverte (sinon on déclencherait N requêtes au mount pour
   // toutes les décennies fermées). Trick : passer un slug undefined quand
   // collapsed → `enabled: Boolean(slug)` empêche le fetch.
-  const developed = useCompanyDevelopedGames(isOpen && role === "DEVELOPER" ? slug : undefined, {
-    decade,
-    ordering,
-    q: search || undefined,
-  });
-  const published = useCompanyPublishedGames(isOpen && role === "PUBLISHER" ? slug : undefined, {
-    decade,
-    ordering,
-    q: search || undefined,
-  });
+  const developed = api.useCompanyDevelopedGames(
+    isOpen && role === "DEVELOPER" ? slug : undefined,
+    {
+      decade,
+      ordering,
+      q: search || undefined,
+    },
+  );
+  const published = api.useCompanyPublishedGames(
+    isOpen && role === "PUBLISHER" ? slug : undefined,
+    {
+      decade,
+      ordering,
+      q: search || undefined,
+    },
+  );
   const query = role === "DEVELOPER" ? developed : published;
 
   const games = useMemo(() => query.data?.pages.flatMap((p) => p.results) ?? [], [query.data]);

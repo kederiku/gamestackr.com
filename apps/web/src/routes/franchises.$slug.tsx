@@ -1,7 +1,8 @@
+import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useFranchise, useGamesByFranchise } from "@/api/queries";
+import { api } from "@/api/queries";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
@@ -11,7 +12,13 @@ type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
 /** Loader — détail franchise + ses jeux (cascade), déshydratés pour le build. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<FranchiseDetail>("franchises", "by-franchise", "franchise", params.slug);
+  prefetchTaxonomyHub<FranchiseDetail>(
+    queryKeys.franchises.detail,
+    queryKeys.games.byFranchise,
+    "franchises",
+    "franchise",
+    params.slug,
+  );
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {
@@ -32,12 +39,12 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function FranchiseHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: franchise, isLoading: isFranchiseLoading, isError } = useFranchise(slug);
+  const { data: franchise, isLoading: isFranchiseLoading, isError } = api.useFranchise(slug);
   const {
     data: gamesData,
     isLoading: isGamesLoading,
     isError: isGamesError,
-  } = useGamesByFranchise(franchise?.id);
+  } = api.useGamesByFranchise(franchise?.id);
 
   return (
     <FranchiseHubPage

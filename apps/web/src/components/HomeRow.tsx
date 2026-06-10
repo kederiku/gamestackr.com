@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useHomeRowQuery } from "@/api/queries";
+import { api } from "@/api/queries";
 import type { HomeRow as HomeRowType } from "@/home/store";
 import { cn } from "@/lib/cn";
 import { Carousel } from "./Carousel";
@@ -118,7 +118,7 @@ const MIN_GAMES_PER_ROW = 10;
 
 function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) {
   const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } =
-    useHomeRowQuery(filters);
+    api.useHomeRowQuery(filters);
 
   // Row trop maigre (< 10 jeux ET pas d'autre page → on a vu le total) →
   // on collapse entièrement au lieu de garder un trou de 280px. Si

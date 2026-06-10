@@ -1,11 +1,11 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useAgeRating, useGamesByAgeRating } from "@/api/queries";
+import { api } from "@/api/queries";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 
 export default function AgeRatingHubScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { data: rating, isLoading: isRatingLoading, isError } = useAgeRating(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = useGamesByAgeRating(rating?.id);
+  const { data: rating, isLoading: isRatingLoading, isError } = api.useAgeRating(slug || undefined);
+  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByAgeRating(rating?.id);
 
   // Subtitle factuel : organisme + compteur (ex: "PEGI · 52 jeux"). Le label
   // (PEGI 18) est déjà en H1 — pas de duplication.

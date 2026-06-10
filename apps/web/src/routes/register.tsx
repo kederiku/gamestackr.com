@@ -2,7 +2,7 @@ import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2, MailCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { useMe, useRegister, useResendVerification } from "@/api/queries";
+import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
@@ -29,15 +29,15 @@ export default function RegisterRoute() {
   });
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
-  const { data: user } = useMe();
+  const { data: user } = api.useMe();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
-  const register = useRegister();
-  const resend = useResendVerification();
+  const register = api.useRegister();
+  const resend = api.useResendVerification();
 
   if (user) {
     return <Navigate to={next} replace />;

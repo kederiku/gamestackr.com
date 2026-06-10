@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useGameYearRange } from "@/api/queries";
+import { api } from "@/api/queries";
 import { FilterSection } from "../FilterSection";
 
 interface YearRangeSectionProps {
@@ -21,10 +21,10 @@ interface YearRangeSectionProps {
  *   - `YearRangeSlider` (composant interne) : 2 inputs natifs + track custom
  *   - Buffer local (committedRef) : commit `onChange` uniquement au pointerup
  *     pour éviter de re-fetch à chaque mouvement de poignée
- * DEPS : `useGameYearRange()` (bornes dynamiques), `FilterSection`.
+ * DEPS : `api.useGameYearRange()` (bornes dynamiques), `FilterSection`.
  */
 export function YearRangeSection({ yearMin, yearMax, onChange }: YearRangeSectionProps) {
-  const { data: bounds } = useGameYearRange();
+  const { data: bounds } = api.useGameYearRange();
 
   // Tant que les bornes ne sont pas chargées (ou si le catalogue n'a pas
   // d'année) on cache la section : un slider sans bornes n'a aucun sens.

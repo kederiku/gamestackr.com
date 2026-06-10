@@ -1,5 +1,6 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
 import type {
   AgeRating,
   AgeRatingDetail,
@@ -22,7 +23,7 @@ import type { ApiHooksDeps } from "./deps";
 export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
   function useGenre(slug: string | undefined) {
     return useQuery({
-      queryKey: ["genres", "detail", slug],
+      queryKey: queryKeys.genres.detail(slug),
       queryFn: () => fetcher<GenreDetail>(`/v1/genres/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -31,7 +32,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useFranchise(slug: string | undefined) {
     return useQuery({
-      queryKey: ["franchises", "detail", slug],
+      queryKey: queryKeys.franchises.detail(slug),
       queryFn: () => fetcher<FranchiseDetail>(`/v1/franchises/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -40,7 +41,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useTag(slug: string | undefined) {
     return useQuery({
-      queryKey: ["tags", "detail", slug],
+      queryKey: queryKeys.tags.detail(slug),
       queryFn: () => fetcher<TagDetail>(`/v1/tags/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -49,7 +50,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function usePlatform(slug: string | undefined) {
     return useQuery({
-      queryKey: ["platforms", "detail", slug],
+      queryKey: queryKeys.platforms.detail(slug),
       queryFn: () => fetcher<PlatformDetail>(`/v1/platforms/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -60,7 +61,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
     // Liste complète des classifications PEGI/ESRB/USK/CERO. Volume très
     // raisonnable (~21 ratings), staleTime catalog → 1 fetch.
     return useQuery({
-      queryKey: ["age-ratings", "all"],
+      queryKey: queryKeys.ageRatings.all(),
       queryFn: () =>
         fetchAllPages<AgeRating>(fetcher, "/v1/age-ratings/?ordering=organization,code"),
       staleTime: STALE_TIMES.catalog,
@@ -69,7 +70,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useAgeRating(slug: string | undefined) {
     return useQuery({
-      queryKey: ["age-ratings", "detail", slug],
+      queryKey: queryKeys.ageRatings.detail(slug),
       queryFn: () => fetcher<AgeRatingDetail>(`/v1/age-ratings/${encodeURIComponent(slug ?? "")}/`),
       enabled: Boolean(slug),
       staleTime: STALE_TIMES.catalog,
@@ -78,7 +79,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useGenres() {
     return useQuery({
-      queryKey: ["genres", "all"],
+      queryKey: queryKeys.genres.all(),
       queryFn: () => fetchAllPages<Genre>(fetcher, "/v1/genres/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -86,7 +87,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useFranchises() {
     return useQuery({
-      queryKey: ["franchises", "all"],
+      queryKey: queryKeys.franchises.all(),
       queryFn: () => fetchAllPages<Franchise>(fetcher, "/v1/franchises/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -94,7 +95,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
 
   function useTags() {
     return useQuery({
-      queryKey: ["tags", "all"],
+      queryKey: queryKeys.tags.all(),
       queryFn: () => fetchAllPages<Tag>(fetcher, "/v1/tags/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -104,7 +105,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
     // Liste des pays — très stable, on cache longtemps. Utilisé pour résoudre
     // les codes ISO (ex: ["DE", "AT"]) en objets Country avec drapeau et nom.
     return useQuery({
-      queryKey: ["countries", "all"],
+      queryKey: queryKeys.countries.all(),
       queryFn: () => fetchAllPages<Country>(fetcher, "/v1/countries/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });
@@ -114,7 +115,7 @@ export function createTaxonomyHooks({ fetcher }: ApiHooksDeps) {
     // Toutes les plateformes (PS5, Switch, etc.) pour la section Platform du
     // browse. Stable, page size large via TaxonomyPagination.
     return useQuery({
-      queryKey: ["platforms", "all"],
+      queryKey: queryKeys.platforms.all(),
       queryFn: () => fetchAllPages<Platform>(fetcher, "/v1/platforms/?ordering=name"),
       staleTime: STALE_TIMES.catalog,
     });

@@ -1,3 +1,4 @@
+import { queryKeys } from "@gamestackr/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { onSessionExpired } from "@/lib/sessionExpired";
@@ -25,11 +26,11 @@ export function SessionExpiredWatcher() {
     return onSessionExpired(() => {
       // Pas de session active connue → 401 d'un endpoint public pour un
       // visiteur anonyme : on ignore (aucune session à expirer).
-      if (queryClient.getQueryData(["me"]) == null) return;
+      if (queryClient.getQueryData(queryKeys.me()) == null) return;
       notify.info("Session expirée, reconnecte-toi.");
       // Invalide `useMe` : passe l'utilisateur à non-connecté → ProtectedRoute
       // redirige vers /login en conservant `next`.
-      void queryClient.invalidateQueries({ queryKey: ["me"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
     });
   }, [queryClient]);
 
