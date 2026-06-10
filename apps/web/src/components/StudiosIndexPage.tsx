@@ -1,14 +1,16 @@
 import type { components } from "@gamestackr/api-types";
-import { Building2, PackageX, SearchX, Trophy } from "lucide-react";
+import { Building2, PackageX, SearchX } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { StudiosIndexLetterSection } from "@/components/studio/StudiosIndexLetterSection";
+import { StudiosIndexListCard } from "@/components/studio/StudiosIndexListCard";
 import { StudiosIndexTopCard } from "@/components/studio/StudiosIndexTopCard";
-import { TaxonomyLetterNav } from "@/components/TaxonomyLetterNav";
-import { TaxonomySearchField } from "@/components/TaxonomySearchField";
-import { useStudiosFilter } from "@/lib/useStudiosFilter";
+import { HeroStat } from "@/components/taxonomy/HeroStat";
+import { IndexLetterSection } from "@/components/taxonomy/IndexLetterSection";
+import { IndexStickyBar } from "@/components/taxonomy/IndexStickyBar";
+import { IndexTopPanel } from "@/components/taxonomy/IndexTopPanel";
+import { useTaxonomyIndexFilter } from "@/lib/useTaxonomyIndexFilter";
 
 type Company = components["schemas"]["Company"];
 
@@ -23,6 +25,13 @@ const DESCRIPTION =
   "Tous les studios et éditeurs ayant au moins un jeu sur Gamestackr. " +
   "Triés par défaut alphabétiquement, avec en tête les plus prolifiques.";
 
+/** Matcher studios : recherche dans le nom ET le nom du pays ("japon" →
+ *  studios JP). Défini au niveau module (fonction pure, sans closure) pour
+ *  garder une référence stable — sinon `useTaxonomyIndexFilter` ré-invaliderait
+ *  son memo `matchCount` à chaque render (filter O(N) sur 200+ items). */
+const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
+  s.name.toLowerCase().includes(q) || (s.country?.name?.toLowerCase().includes(q) ?? false);
+
 /**
  * Page d'index des studios — vue éditoriale riche (vs taxonomies génériques).
  *
@@ -31,9 +40,10 @@ const DESCRIPTION =
  *   identité visuelle (logos, pays, années). Filtrage SEO-friendly : les
  *   cards non-matchées sont `hidden` (display:none) mais restent dans le
  *   DOM — Google les voit toujours pour le maillage interne.
- *   Orchestrateur léger après split Phase 4 — la logique métier vit dans
- *   `useStudiosFilter` (lib/) et les leaves sont dans `studio/` :
- *   `StudiosIndexTopCard`, `StudiosIndexListCard`, `StudiosIndexLetterSection`.
+ *   Orchestrateur léger — la logique métier vit dans `useTaxonomyIndexFilter`
+ *   (lib/, partagé avec /franchises), les pièces de layout partagées dans
+ *   `taxonomy/` et les leaves spécifiques dans `studio/` :
+ *   `StudiosIndexTopCard`, `StudiosIndexListCard`.
  * STRUCTURE :
  *   - StructuredData : CollectionPage + ItemList JSON-LD
  *   - Hero : h1 + intro + compteur + recherche client-side (deferred)
@@ -44,15 +54,17 @@ const DESCRIPTION =
  *   - Empty state si zéro match du filtre search
  * DEPS :
  *   - Props : `items` (Company[]), `isLoading`, `isError` (depuis route)
- *   - `useStudiosFilter` (lib/) : toute la logique sort + group + match
- *   - Sous-composants : `StudiosIndexTopCard`, `StudiosIndexLetterSection`
+ *   - `useTaxonomyIndexFilter` (lib/) : toute la logique sort + group + match
+ *   - Partagés : `HeroStat`, `IndexStickyBar`, `IndexTopPanel`,
+ *     `IndexLetterSection` (taxonomy/)
+ *   - Leaves : `StudiosIndexTopCard`, `StudiosIndexListCard`
  */
 export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPageProps) {
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Studios" }];
 
   const {
     sorted,
-    topStudios,
+    top,
     grouped,
     matchesSearch,
     matchCount,
@@ -60,7 +72,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
     searchInput,
     setSearchInput,
     deferredSearch,
-  } = useStudiosFilter(items, TOP_COUNT);
+  } = useTaxonomyIndexFilter<Company>(items, TOP_COUNT, matchStudio);
 
   // Lettres présentes dans la liste (Set pour O(1) lookup côté
   // TaxonomyLetterNav). Recalculé seulement quand `grouped` change.
@@ -71,7 +83,7 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
   // les règles des hooks (count constant entre renders).
   const availableLetters = useMemo(() => {
     if (deferredSearch) {
-      return new Set(grouped.filter((g) => g.studios.some(matchesSearch)).map((g) => g.letter));
+      return new Set(grouped.filter((g) => g.items.some(matchesSearch)).map((g) => g.letter));
     }
     return new Set(grouped.map((g) => g.letter));
   }, [grouped, deferredSearch, matchesSearch]);
@@ -128,32 +140,18 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
         </div>
       </header>
 
-      {/* Sticky bar : search + nav alphabétique. Se cale `top-16` sous le
-       *  Header global (z-50, h-16) avec un z-30 → reste sous le Header
-       *  mais au-dessus des letter rows et des cards. backdrop-blur +
-       *  border-b reprennent le pattern Header pour une continuité
-       *  visuelle. Affichée seulement si on a au moins quelque chose à
-       *  lister — sur écran vide, pas d'intérêt. */}
+      {/* Sticky bar : search + nav alphabétique. Affichée seulement si on a
+       *  au moins quelque chose à lister — sur écran vide, pas d'intérêt. */}
       {sorted.length > 0 ? (
-        <div className="sticky top-16 z-30 border-bg-divider/40 border-b bg-bg-glass backdrop-blur-xl backdrop-saturate-[1.8]">
-          <div className="mx-auto max-w-[1680px] px-4 py-3 sm:px-6 lg:px-8">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
-              <TaxonomySearchField
-                value={searchInput}
-                onChange={setSearchInput}
-                placeholder="Rechercher un studio, un pays…"
-                ariaLabel="Rechercher un studio"
-                className="md:max-w-sm"
-              />
-              <TaxonomyLetterNav availableLetters={availableLetters} />
-            </div>
-            {deferredSearch ? (
-              <p className="mt-2 font-mono text-[12px] text-text-muted tabular-nums">
-                {matchCount} résultat{matchCount > 1 ? "s" : ""} pour «&nbsp;{searchInput}&nbsp;»
-              </p>
-            ) : null}
-          </div>
-        </div>
+        <IndexStickyBar
+          searchInput={searchInput}
+          onSearchChange={setSearchInput}
+          placeholder="Rechercher un studio, un pays…"
+          ariaLabel="Rechercher un studio"
+          availableLetters={availableLetters}
+          deferredSearch={deferredSearch}
+          matchCount={matchCount}
+        />
       ) : null}
 
       {sorted.length === 0 ? (
@@ -169,39 +167,11 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
        *  ET quand on a trop peu de studios pour différencier (cf. seuil
        *  showTopSection — sinon doublon avec la liste A-Z). */}
       {sorted.length > 0 && !deferredSearch && showTopSection ? (
-        <section className="mx-auto mt-6 max-w-[1680px] px-4 sm:px-6 lg:px-8">
-          {/* Wrapper "panel premium" : border subtle + bg légèrement
-           *  élevé + halo accent en haut → isole visuellement la section
-           *  "shelf" curated du reste de la liste exhaustive. */}
-          <div className="relative overflow-hidden rounded-card border border-white/[0.05] bg-white/[0.015] p-5 sm:p-7">
-            {/* Halo accent top — signature "shelf featured" subtle. */}
-            <span
-              aria-hidden="true"
-              className="-translate-x-1/2 pointer-events-none absolute top-0 left-1/2 h-[2px] w-[60%] bg-gradient-to-r from-transparent via-accent-to/40 to-transparent"
-            />
-
-            <header className="mb-5 flex items-end justify-between gap-4">
-              <div>
-                <span className="mb-1.5 inline-flex items-center gap-1.5 font-medium font-mono text-[11px] text-accent-to uppercase tracking-[0.14em]">
-                  <Trophy size={12} strokeWidth={2.25} aria-hidden="true" />
-                  Top studios
-                </span>
-                <h2 className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[26px]">
-                  Les plus prolifiques
-                </h2>
-                <p className="mt-1 font-mono text-[12px] text-text-dim tracking-[0.02em]">
-                  Top {topStudios.length} par jeux référencés
-                </p>
-              </div>
-            </header>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6">
-              {topStudios.map((studio) => (
-                <StudiosIndexTopCard key={studio.id} studio={studio} />
-              ))}
-            </div>
-          </div>
-        </section>
+        <IndexTopPanel eyebrow="Top studios" topCount={top.length}>
+          {top.map((studio) => (
+            <StudiosIndexTopCard key={studio.id} studio={studio} />
+          ))}
+        </IndexTopPanel>
       ) : null}
 
       {/* Listing A-Z complet — sections sticky, scannable, SEO-friendly. */}
@@ -231,39 +201,19 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
             />
           ) : (
             grouped.map((group) => (
-              <StudiosIndexLetterSection
+              <IndexLetterSection
                 key={group.letter}
                 letter={group.letter}
-                studios={group.studios}
+                items={group.items}
                 matchesSearch={matchesSearch}
                 hasSearch={Boolean(deferredSearch)}
+                countLabel="studio"
+                renderCard={(studio) => <StudiosIndexListCard studio={studio} />}
               />
             ))
           )}
         </section>
       ) : null}
-    </div>
-  );
-}
-
-interface HeroStatProps {
-  value: number;
-  label: string;
-}
-
-/** Mini stat du hero index — chiffre `font-display` big au-dessus d'un
- *  label mono uppercase dim. Pattern cohérent avec StudioStatBanner mais
- *  sans wrapper card (les stats du hero vivent dans l'air, alignées
- *  à droite). Pas de gradient ici — la signature gradient est réservée
- *  aux lettres A-Z (séparateurs de la liste). Garder un seul endroit où
- *  le gradient apparaît rend la signature plus forte. */
-function HeroStat({ value, label }: HeroStatProps) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dd className="h-display-lg text-text tabular-nums">{value}</dd>
-      <dt className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
-        {label}
-      </dt>
     </div>
   );
 }
