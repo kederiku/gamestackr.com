@@ -212,12 +212,15 @@ class PlaylistViewSet(
         signal de popularité (le catalogue n'en exposait aucun). Forme slim
         identique à `row-playlists` (PlaylistRowSerializer) : la card route vers
         la 1ʳᵉ vidéo de la playlist. Non paginée, plafonnée à `TRENDING_LIMIT`.
-
-        Le classement (agrégation d'engagement, chère) est mis en cache sous forme
-        de liste d'ids ordonnée (verrou anti-stampede, dégradation gracieuse si
-        Redis tombe — cf. `cached_or_compute_with_lock`), puis réhydraté par
-        requête pour des URLs absolues correctes.
         """
+        # NB : le détail du cache reste un commentaire interne (PAS le docstring) —
+        # drf-spectacular utilise le docstring comme description d'opération
+        # OpenAPI, et un détail d'implémentation n'a pas à fuiter dans le schéma
+        # public (sinon drift api-types). Le classement (agrégation d'engagement,
+        # chère) est mis en cache sous forme de liste d'ids ordonnée (verrou
+        # anti-stampede + dégradation gracieuse si Redis tombe, cf.
+        # `cached_or_compute_with_lock`), puis réhydraté par requête pour des URLs
+        # absolues correctes.
         timeframe = request.query_params.get("timeframe", "week")
         # Clé de cache normalisée : toute valeur hors {week, month} retombe sur
         # 'week' (cohérent avec PlaylistService.trending_queryset).
