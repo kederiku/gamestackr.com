@@ -28,7 +28,7 @@ Si l'utilisateur n'a que le lien, demander un screenshot ou copier-coller du sta
 git log --oneline --all | grep ^<SHA-short>          # confirmer l'existence
 git show <SHA-short>                                  # voir le contenu du commit
 git log --oneline <SHA-short>..HEAD                   # commits depuis le crash (a-t-il déjà été fixé ?)
-git log --oneline ..<SHA-short> | head -20            # contexte récent avant le crash
+git log --oneline <SHA-short> | head -20              # contexte récent avant le crash
 ```
 
 Si le SHA n'est pas dans `git log` :
@@ -42,8 +42,8 @@ Depuis le stacktrace, ouvrir le fichier à la version du SHA Sentry (pas HEAD) :
 
 ```bash
 git show <SHA-short>:apps/api/apps/<app>/views.py | head -80
-# ou pour ouvrir directement le frame :
-git blame -L <ligne-1>,<ligne+5> -- apps/api/apps/<app>/views.py
+# ou pour ouvrir directement le frame (blamer la révision déployée, pas HEAD) :
+git blame <SHA-short> -L <ligne-1>,<ligne+5> -- apps/api/apps/<app>/views.py
 ```
 
 Si le code a été modifié depuis :
@@ -105,7 +105,7 @@ Si un commit ressemble au fix, vérifier qu'il est déployé (`git log --oneline
 
 Une fois la cause confirmée, suivre le pattern :
 
-```markdown
+````markdown
 ## Cause
 [1-3 phrases : ce qui se passe et pourquoi]
 
@@ -126,7 +126,7 @@ Une fois la cause confirmée, suivre le pattern :
 5. Commit `fix(api): <description>` — utiliser le format conventional commit.
 6. Skill `pr-prep` pour ouvrir la PR.
 7. Une fois mergé + déployé : revenir dans Sentry et **Resolve in next release** sur l'issue.
-```
+````
 
 ## 8. Cas particuliers
 
@@ -154,20 +154,13 @@ sentry_sdk.add_breadcrumb(category="<feature>", message="...", data={"key": valu
 
 ### False positive (event Sentry pour un comportement attendu)
 
-Ex. : 404 logué comme exception. Configurer Sentry pour ignorer :
+Ex. : 404 logué comme exception. Le filtre existe déjà : `_sentry_before_send` dans `apps/api/core/settings/base.py` ignore les exceptions listées dans `_SENTRY_IGNORED_EXCEPTIONS`. **Ajouter le nom de l'exception à cette liste** (pas de nouveau `before_send`) :
 
 ```python
-# core/settings/production.py
-def before_send(event, hint):
-    if 'exc_info' in hint:
-        exc_type, _, _ = hint['exc_info']
-        if exc_type.__name__ in ('Http404', 'NotAuthenticated'):
-            return None
-    return event
-
-sentry_sdk.init(
-    # ...
-    before_send=before_send,
+# apps/api/core/settings/base.py
+_SENTRY_IGNORED_EXCEPTIONS = (
+    # ...existantes...
+    "MonExceptionAttendue",   # ← ajouter ici (nom de classe, str)
 )
 ```
 

@@ -48,8 +48,11 @@ Comparer **status + headers + body** à l'attendu.
 ## 3. Schéma OpenAPI = source de vérité
 
 ```bash
-curl -s http://localhost:8000/v1/schema/ | jq '.paths."/v1/<path>/"'
+# Le format par défaut est YAML — forcer le JSON pour jq :
+curl -s 'http://localhost:8000/v1/schema/?format=json' | jq '.paths."/v1/<path>/"'
 ```
+
+⚠️ Le schéma est derrière `cache_page(86400)` (24 h) : si l'API vient d'être modifiée, `docker compose up -d --force-recreate web` avant de comparer.
 
 Vérifier :
 - L'endpoint est bien exposé.
@@ -61,17 +64,18 @@ UI : `http://localhost:8000/v1/docs/` (Swagger) ou `/v1/redoc/`.
 ## 4. Logs structurés (structlog)
 
 ```bash
-make api-logs                          # follow stdout du conteneur web
-make api-logs | grep <ressource>       # filtrer
+make api-logs                          # follow stdout du conteneur web (interactif)
 ```
 
-Reproduire la requête en parallèle pour voir les logs liés. structlog émet en JSON — `jq` pour parser :
+Pour parser sans le mode follow ni le préfixe `web-1 |` (qui casse `jq`) :
 
 ```bash
-make api-logs 2>&1 | grep -F '"event":' | jq .
+docker compose logs --no-log-prefix --since 10m web | grep -F '"event":' | jq .
 ```
 
-Champs typiques : `event`, `view`, `user_id`, `status_code`, `request_id`. Si un `request_id` est dans la réponse (header `X-Request-ID`), grep dessus dans les logs pour isoler la requête.
+⚠️ En dev (`DEBUG=True`) le renderer structlog est **console** (lisible, pas JSON) — le pipeline `grep '"event":' | jq` ne s'applique qu'au rendu JSON (`DEBUG=False`).
+
+Champs typiques : `event`, `view`, `user_id`, `status_code`, `request_id`. Le `request_id` est visible dans les logs JSON (django_structlog) et comme tag Sentry — pas de header de réponse : corréler via timestamp + path.
 
 ## 5. Plonger dans le code
 
@@ -79,7 +83,7 @@ Ouvrir le viewset / la vue :
 
 ```bash
 # Trouver le viewset depuis l'URL
-Grep -rn "<path>" apps/api/apps/<app>/urls.py
+grep -rn "<path>" apps/api/apps/<app>/urls.py
 # Puis ouvrir views.py + serializers.py
 ```
 
@@ -98,7 +102,7 @@ docker compose exec web python manage.py shell -c "<code>"
 ```
 
 ```python
-from apps.<app>.models import MyModel
+from <app>.models import MyModel    # import top-level, sans préfixe apps. (cf. sys.path.insert)
 MyModel.objects.filter(...).explain()       # voir le plan SQL
 MyModel.objects.filter(...).count()         # combien de rows ?
 MyModel.objects.filter(...).query           # SQL généré
@@ -137,7 +141,7 @@ Un test rouge isolé = bug confirmé + non-régression future garantie.
 Si l'erreur arrive en prod mais pas en dev :
 - Vérifier Sentry pour l'event correspondant — stacktrace, breadcrumbs, contexte user.
 - `SENTRY_RELEASE` = SHA git court de la version déployée → utile pour bisecter.
-- En dev, Sentry est désactivé par défaut. Pour le tester : démarrer avec `SENTRY_ENVIRONMENT=development` + DSN configuré.
+- En dev, Sentry est inactif tant que `SENTRY_DSN` est vide. Pour le tester : poser `SENTRY_DSN` dans `apps/api/.env` + restart (seul interrupteur — `environment` vaut déjà `development` par défaut).
 
 ## 9. Côté client (web/mobile)
 
@@ -156,8 +160,8 @@ Points typiques :
 
 ## Bloqueurs / quand escalader
 
-- **Crash sans stacktrace** → vérifier `make api-logs` au moment du crash. Si vraiment muet, augmenter le verbose : `LOG_LEVEL=DEBUG` dans `.env`, restart.
-- **DB lente / locks** : ouvrir une transaction longue n'est pas exclu ; `SHOW PROCESSLIST` côté MariaDB (`docker compose exec web python manage.py dbshell`).
+- **Crash sans stacktrace** → vérifier `make api-logs` au moment du crash. En dev le root logger est déjà en DEBUG (piloté par la variable `DEBUG`) ; si un logger précis est muet, vérifier la config `LOGGING` dans `core/settings/base.py`.
+- **DB lente / locks** : ouvrir une transaction longue n'est pas exclu. `manage.py dbshell` est impossible (pas de client mariadb dans l'image web) → passer par le conteneur db : `docker compose exec db mariadb -u<user> -p<password> <database> -e 'SHOW PROCESSLIST'`.
 - **Comportement inconsistant entre 2 appels** : suspecte un état partagé (cache Redis, session, signal Django…). Tracer avec `request_id`.
 - **Ça marche en local mais pas en prod** : différence `core/settings/production.py` vs `development.py` à investiguer (debug=False, CORS, ALLOWED_HOSTS, middleware actif…).
 

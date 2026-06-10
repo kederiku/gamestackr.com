@@ -1,6 +1,8 @@
 ---
 name: new-route-web
 description: Ajoute une nouvelle route React Router 7 dans apps/web (framework mode SSR, routes déclarées dans src/routes.ts), avec layout adéquat (protégée ou publique), data loading via loader SSR + TanStack Query, et test miroir. À utiliser quand l'utilisateur dit "ajoute une page", "nouvelle route", "écran /<chemin>", ou décrit un nouvel URL à exposer côté web.
+argument-hint: "[/chemin]"
+allowed-tools: Bash(make web-typecheck), Bash(pnpm --filter web test *)
 ---
 
 # Ajouter une route web (React Router 7 framework mode)
@@ -57,42 +59,51 @@ Toujours **lire `apps/web/src/routes.ts` en entier** avant d'ajouter une route �
 
 ### 2. Créer le fichier route
 
-**Route publique indexable** (avec loader SSR + meta) :
+**Route publique indexable** (avec loader SSR + meta) — calqué sur le vrai `src/routes/games.$slug.tsx` :
 
 ```tsx
-// src/routes/games.$slug.tsx
+// src/routes/games.$slug.tsx (extrait simplifié — lire le vrai fichier avant d'écrire)
+import { queryKeys } from "@gamestackr/api-client";
+import type { components } from "@gamestackr/api-types";
+import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { useGame } from "@/api/queries";
+import { api } from "@/api/queries";
 import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import type { Route } from "./+types/games.$slug";
 
+type GameDetail = components["schemas"]["GameDetail"];
+
 export async function loader({ params }: Route.LoaderArgs) {
-  const { data, dehydratedState } = await prefetchDetail("games", "games", params.slug);
+  const { data, dehydratedState } = await prefetchDetail<GameDetail>(
+    queryKeys.games.detail,   // builder de queryKey de la factory — même clé que le hook
+    "games",                  // segment d'URL API
+    params.slug,
+  );
   return { game: data, dehydratedState };
 }
 
 export function meta({ data }: Route.MetaArgs) {
+  const game = data?.game;
+  if (!game) return pageMeta({ title: "Jeu introuvable", description: "…" });
   return pageMeta({
-    title: data?.game?.name ?? "Jeu",
-    description: data?.game?.summary ?? "",
-    canonical: `https://gamestackr.com/games/${data?.game?.slug ?? ""}`,
+    title: game.name,
+    description: game.summary ?? "",
+    canonical: canonicalUrl(`/games/${game.slug}`),   // jamais de domaine hardcodé
   });
 }
 
 export default function GameDetailRoute({ loaderData }: Route.ComponentProps) {
   const { slug } = useParams<{ slug: string }>();
-  const { data, isLoading } = useGame(slug!);
+  const { data, isLoading } = api.useGame(slug!);   // lit le cache hydraté synchronement
 
-  if (isLoading) return <LoadingState />;
-  if (!data) return <NotFound />;
+  if (isLoading) return <GameDetailSkeleton />;
+  if (!data) return <EmptyState />;
 
   return (
     <HydrationBoundary state={loaderData.dehydratedState}>
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        {/* ... */}
-      </main>
+      <main className="mx-auto max-w-6xl px-4 py-8">{/* ... */}</main>
     </HydrationBoundary>
   );
 }
@@ -153,23 +164,21 @@ Si la route a un layout custom (plein écran sans Header), la déclarer hors du 
 
 ### 5. Tests
 
-**Localisation : structure miroir dans `src/tests/routes/`**, jamais côte-à-côte du fichier route.
-
-| Source | Test |
-|---|---|
-| `src/routes/games.$slug.tsx` | `src/tests/routes/games.$slug.test.tsx` |
-| `src/routes/_protected.tsx` | `src/tests/routes/_protected.test.tsx` |
+**Localisation : `src/tests/routes/`**, jamais côte-à-côte du fichier route. Un fichier de test par route **ou par flux**, nommé d'après la route ou le flow (ex. `browse.test.tsx`, `taxonomy-hub.test.tsx`, `auth-flows.test.tsx`) — copier le style d'un voisin.
 
 ```tsx
-// src/tests/routes/games.$slug.test.tsx
+// src/tests/routes/<route>.test.tsx — helper réel : renderRoute (src/tests/utils.tsx)
 import { screen } from "@testing-library/react";
-import { renderWithProviders } from "@/tests/utils";
+import { renderRoute } from "../utils";
 import GameDetailRoute from "@/routes/games.$slug";
 
 describe("/games/:slug", () => {
   it("renders the game title", async () => {
     // MSW intercepte /v1/games/:slug et renvoie la fixture
-    renderWithProviders(<GameDetailRoute />, { route: "/games/zelda-totk" });
+    renderRoute(
+      [{ path: "/games/:slug", element: <GameDetailRoute /> }],
+      { initialEntries: ["/games/zelda-totk"] },
+    );
     expect(await screen.findByRole("heading", { name: /tears of the kingdom/i }))
       .toBeInTheDocument();
   });
@@ -178,6 +187,8 @@ describe("/games/:slug", () => {
   it("shows the not-found state on 404", async () => { /* ... */ });
 });
 ```
+
+Les loaders SSR se testent à part, en appelant le prefetch directement (cf. `home-ssr.test.tsx`) — `renderRoute` n'exécute pas les loaders.
 
 **Test d'intégration** si la route interagit avec d'autres (navigation, store croisé) :
 
@@ -200,7 +211,7 @@ Naviguer vers la nouvelle URL, vérifier loading → success → error (forcer u
 ## Pièges
 
 - **Param non décodé** : `useParams` renvoie les segments URL-décodés, mais à toi de gérer le cas où le param contient des caractères qui cassent l'API.
-- **Redirect après login** : si la route est protégée, `_protected.tsx` gère déjà la redirection vers `/login?from=<path>`. Ne pas réimplémenter.
+- **Redirect après login** : si la route est protégée, `_protected.tsx` gère déjà la redirection vers `/login?next=<path>` (`encodeURIComponent`, search préservé). Côté login, le param est validé par la garde `safeNext` (anti open-redirect). Ne pas réimplémenter.
 - **Prod = app Node SSR/Passenger** : le routing est géré par `server.mjs` + Passenger (plus de `.htaccess` SPA). Si la route répond 404 en prod, vérifier l'app Node cPanel (startup file `server.mjs`, env `RENDER_BYPASS_TOKEN`, restart Passenger). Cf. `deploy/o2switch/README-web-ssr.md`.
 - **`meta` export REMPLACE le parent** (pas de merge) — `pageMeta` émet toujours l'ensemble complet (title + description + OG + Twitter). Ne pas retourner un tableau partiel.
 - **`loaderData` uniquement côté serveur** : ne pas accéder à `loaderData` depuis un hook client — passer via `HydrationBoundary` + `useQuery`.

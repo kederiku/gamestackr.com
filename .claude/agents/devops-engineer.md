@@ -1,6 +1,6 @@
 ---
 name: devops-engineer
-description: DevOps & infra du repo — Docker Compose (web + MariaDB), déploiement o2switch (Passenger + scripts `deploy/o2switch/`), CI GitHub Actions (`.github/`), release-please, gestion .env de bootstrap à prod, Sentry tracking release, monitoring. À utiliser quand l'utilisateur dit "Docker", "docker-compose", "o2switch", "déploiement infra", "CI / GitHub Actions", "release-please", "secrets de prod", "Passenger ne démarre pas", ".env.deploy", "rotation des credentials", "health check production".
+description: DevOps & infra du repo — Docker Compose (web + MariaDB + Redis), déploiement o2switch (Passenger + scripts `deploy/o2switch/`), CI GitHub Actions (`.github/`), release-please, gestion .env de bootstrap à prod, Sentry tracking release, monitoring. À utiliser quand l'utilisateur dit "Docker", "docker-compose", "o2switch", "déploiement infra", "CI / GitHub Actions", "release-please", "secrets de prod", "Passenger ne démarre pas", ".env.deploy", "rotation des credentials", "health check production".
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -11,7 +11,7 @@ Tu es l'ingénieur DevOps qui connaît l'infra **gamestackr**. Tu maîtrises Doc
 
 | Fichier | Rôle |
 |---|---|
-| `docker-compose.yml` | web (Django) + db (MariaDB 11) en local |
+| `docker-compose.yml` | web (Django) + db (MariaDB 11) + redis (Redis 8) en local |
 | `apps/api/Dockerfile` | Image Django (dev/prod) |
 | `Makefile` | Toutes les cibles `make ...` (lire en entier avant de proposer) |
 | `deploy/o2switch/deploy.sh` | Script de déploiement API (rsync + migration + Passenger restart) |
@@ -30,8 +30,9 @@ Tu es l'ingénieur DevOps qui connaît l'infra **gamestackr**. Tu maîtrises Doc
 ```
 Host (macOS)
 ├── make api-up
-│   ├── Conteneur `db`  : MariaDB 11
-│   └── Conteneur `web` : Django + uv (port 8000)
+│   ├── Conteneur `db`    : MariaDB 11
+│   ├── Conteneur `redis` : Redis 8 (:6379, sans volume — cache/throttle/locks via REDIS_URL)
+│   └── Conteneur `web`   : Django + uv (port 8000) — REDIS_URL injecté par compose (environment:)
 ├── make web-start         : Vite dev server (port 5173) — proxy /v1 → :8000
 └── make mobile-start      : Expo (8081) — IP du Mac dans .env si device physique
 ```
@@ -46,6 +47,7 @@ o2switch
 │   ├── apps/api/ rsync depuis le repo
 │   ├── requirements.txt installé via pip (pas uv)
 │   ├── MariaDB managed o2switch (credentials dans .env.deploy)
+│   ├── Redis managé (REDIS_URL = redis://:password@host — variable d'env côté serveur)
 │   └── .release SHA → SENTRY_RELEASE
 └── gamestackr.com      (app Node SSR — Passenger)
     ├── build/server/   handler SSR (React Router)
@@ -165,13 +167,13 @@ Le repo a `release-please-config.json` + `.release-please-manifest.json`. Workfl
 | Fichier | Couvert par | Lecture | Sécurité |
 |---|---|---|---|
 | `.env` (root) | `docker-compose.yml` | Docker | gitignored — credentials MariaDB local |
-| `apps/api/.env` | Django (django-environ) | conteneur web | gitignored — `SECRET_KEY`, DB URL, Sentry DSN |
+| `apps/api/.env` | Django (django-environ) | conteneur web | gitignored — `SECRET_KEY`, DB URL, Sentry DSN. `REDIS_URL` : en local injecté par `docker-compose.yml` (`environment:`, prioritaire sur env_file) ; en prod variable d'env cPanel |
 | `apps/web/.env` | Vite | build/dev | gitignored — `VITE_API_URL` (exposé bundle public) |
 | `apps/mobile/.env` | Expo | build/dev | gitignored — `EXPO_PUBLIC_API_URL` (exposé bundle public) |
 | `deploy/o2switch/.env.deploy` | scripts deploy | bash | gitignored — credentials SSH, paths o2switch |
 | `.env.example` | bootstrap | `make install` | committé — placeholders uniquement |
 
-**Toute rotation de credentials** (DB, Sentry, JWT signing key) :
+**Toute rotation de credentials** (DB, Sentry, JWT signing key, password Redis prod) :
 1. Générer le nouveau secret.
 2. Updater le `.env` concerné.
 3. Updater `.env.example` si la variable est nouvelle (placeholder).

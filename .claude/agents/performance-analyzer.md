@@ -67,7 +67,7 @@ ls -lh apps/web/build/client/assets/*.js                        # taille brute
 gzip -c apps/web/build/client/assets/entry.client-*.js | wc -c # chunk d'entrée gzip (ce qui compte)
 ```
 
-Vite a un mode `--mode analyze` ou plugin visualiseur (à vérifier dans `vite.config.ts`). Sinon :
+Vérifier si `rollup-plugin-visualizer` est configuré dans `vite.config.ts`. Sinon :
 ```bash
 pnpm dlx source-map-explorer apps/web/build/client/assets/entry.client-*.js
 ```
@@ -104,13 +104,15 @@ Cibles raisonnables : LCP < 2.5s, CLS < 0.1, INP < 200ms.
 - `react-native-bundle-visualizer` (à installer si besoin) pour voir ce qui pèse.
 
 **Renders** :
-- React DevTools Profiler fonctionne aussi avec Expo (via Flipper / web profiler).
+- React DevTools fonctionne avec Expo : `npx expo start` puis touche `j`, ou `npx react-devtools` (Flipper est retiré de React Native depuis 0.74).
 - `FlatList` / `SectionList` : `keyExtractor` stable + `getItemLayout` quand possible + `windowSize` calibré.
 - Images : `expo-image` plutôt que `<Image>` natif, avec `cachePolicy="memory-disk"`.
 
 **OTA size** :
 ```bash
-make mobile-builds       # voir la taille des updates récents
+cd apps/mobile && pnpm dlx eas-cli@latest update:list --branch preview   # updates OTA récentes
+pnpm dlx eas-cli@latest update:view <id>                                 # détail d'une update
+make mobile-builds                                                       # historique des builds natifs
 ```
 Une OTA > quelques MB ralentit le démarrage à froid sur réseau lent.
 

@@ -93,15 +93,19 @@ const increment = useMyStore((s) => s.increment);
 
 ### `persist` — localStorage
 
+Référence canonique du repo : `apps/web/src/prefs/store.ts` (avec en bonus la migration des clés legacy).
+
 ```ts
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 export const useFiltersStore = create<State>()(
   persist(
     (set) => ({ /* ... */ }),
     {
-      name: "filters-storage",                          // clé localStorage
+      name: STORAGE_KEYS.filters,                       // clé du registre central — jamais de string inline
       version: 1,                                       // bumper si breaking schema
+      storage: createJSONStorage(() => safeLocalStorage),   // SSR + Safari navigation privée
       partialize: (state) => ({ filters: state.filters }),  // ne persiste QUE ce qu'on veut
       // migrate: (persistedState, version) => { ... }  // si bump version
     },
@@ -110,9 +114,10 @@ export const useFiltersStore = create<State>()(
 ```
 
 **Important** :
+- **Clé** : toujours depuis le registre central `apps/web/src/lib/storageKeys.ts` (`STORAGE_KEYS`, préfixe `gamestackr.`) — jamais de string inline (risque de typo silencieuse entre lecteurs/écrivains).
+- **`safeLocalStorage`** : `StateStorage` défini localement dans `prefs/store.ts` (pas exporté) — le recopier dans le nouveau store. Il no-op quand `localStorage` est indisponible (rendu SSR, Safari navigation privée).
 - `partialize` pour exclure les valeurs dérivées / volatiles (sinon hydratation = données obsolètes au reload).
 - `version` + `migrate` quand le schéma évolue (sinon les users existants ont du state corrompu en cache).
-- **`<feature>-storage`** comme clé pour éviter collision si on a plusieurs stores persistés.
 
 ### `devtools` — Redux DevTools
 
@@ -188,7 +193,9 @@ export const useDataStore = create<State & Actions>()((set, get) => ({
 
 ## Tests
 
-Localisation : `src/tests/stores/<nom>.test.ts` (ex. `home.test.ts` existe déjà).
+Localisation : `src/tests/stores/<nom>.test.ts` — trois exemples existants : `home.test.ts`, `prefs.test.ts`, `consent.test.ts`.
+
+Stores de référence : `home/store.ts` (volatile), `prefs/store.ts` (persisté — référence canonique), `consent/store.ts` (minimal).
 
 ```ts
 import { describe, it, expect, beforeEach } from "vitest";

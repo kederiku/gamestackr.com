@@ -1,6 +1,6 @@
 ---
 name: framer-motion
-description: Patterns d'animation framer-motion côté web (déjà utilisé dans BackToTop, HomeRow, PlaylistAccordion, CoverLightbox, GlobalSearch) — motion, AnimatePresence, variants, useReducedMotion (a11y obligatoire), layout animations, easings du design system. À utiliser quand l'utilisateur dit "anime ce composant", "transition d'entrée/sortie", "animation framer", "modal fade", "expand/collapse", "stagger", "layout animation", "reduced motion".
+description: Patterns d'animation framer-motion côté web (déjà utilisé dans HomeRow, PlaylistAccordion, CoverLightbox, GlobalSearchPanel, MobileMetaAccordion) — motion, AnimatePresence, variants, useReducedMotion (a11y obligatoire), layout animations, easings du design system. À utiliser quand l'utilisateur dit "anime ce composant", "transition d'entrée/sortie", "animation framer", "modal fade", "expand/collapse", "stagger", "layout animation", "reduced motion".
 ---
 
 # framer-motion — patterns du repo
@@ -11,13 +11,15 @@ description: Patterns d'animation framer-motion côté web (déjà utilisé dans
 
 | Composant | Pattern montré |
 |---|---|
-| `apps/web/src/components/BackToTop.tsx` | `motion` + `AnimatePresence` (toggle d'apparition au scroll) |
 | `apps/web/src/components/HomeRow.tsx` | `motion` + `useReducedMotion` (slide-in lazy) |
 | `apps/web/src/components/PlaylistAccordion.tsx` | `motion` + `AnimatePresence` + `useReducedMotion` (expand/collapse) |
 | `apps/web/src/components/CoverLightbox.tsx` | `motion` + `AnimatePresence` (modal fade + scale) |
-| `apps/web/src/components/GlobalSearch.tsx` | `AnimatePresence` + `motion` + `useReducedMotion` (overlay search) |
+| `apps/web/src/components/GlobalSearchPanel.tsx` | `AnimatePresence` + `motion` + `useReducedMotion` (overlay search) |
+| `apps/web/src/components/game-detail/MobileMetaAccordion.tsx` | expand/collapse mobile |
 
 **Toujours ouvrir un de ces fichiers** pour caler le style avant d'animer quelque chose de nouveau.
+
+**Contre-exemple à connaître** : `BackToTop.tsx` a été volontairement refactoré **sans** framer-motion (CSS transitions) — le composant est monté sur toutes les pages, le coût bundle de framer-motion n'y est pas justifié. Pour un composant global/léger, préférer ce pattern.
 
 ## Règle d'or : `useReducedMotion` obligatoire
 
@@ -151,9 +153,16 @@ Utile pour des effets parallaxes ou des barres sticky qui fade-in au scroll.
 
 ## Easings du design system
 
-Au lieu de `ease: "easeOut"` arbitraire, utiliser les easings documentés dans `apps/web/DESIGN_TOKENS.md` section 7 (Easings & animations). Lire ce fichier avant de choisir une courbe.
+Au lieu de `ease: "easeOut"` arbitraire, utiliser les 2 courbes du design system (documentées dans `apps/web/DESIGN_TOKENS.md` section 7). Leurs équivalents JS pour `transition.ease` (framer-motion ne lit pas les variables CSS) :
 
-Si un easing manque pour ton cas → skill `add-design-token` pour le rajouter (catégorie `--ease-*`).
+```ts
+const EASE_OUT = [0.22, 1, 0.36, 1];      // --ease-out : majorité des transitions UI
+const EASE_SPRING = [0.34, 1.56, 0.64, 1]; // --ease-spring : micro-interactions ludiques
+
+<motion.div transition={{ duration: 0.25, ease: EASE_OUT }} />
+```
+
+Si un easing manque pour ton cas → skill `add-design-token` pour le rajouter (catégorie `--ease-*`). **Anti-pattern** : inventer une courbe hors des 2 courbes du DS.
 
 ## Performance — éviter les pièges
 
@@ -173,7 +182,7 @@ Si un easing manque pour ton cas → skill `add-design-token` pour le rajouter (
 
 ## Tests
 
-Le repo mocke `useReducedMotion` dans `src/tests/setup.ts` (cf. ligne 68 : `prefers-reduced-motion`). Donc dans les tests, les animations sont "skip" — on teste **l'état final**, pas la transition.
+Le setup de test (`apps/web/src/tests/setup.ts`) stubbe `matchMedia` avec `matches: false` → `useReducedMotion()` retourne `false`, donc la motion est **activée** dans les tests. Mais jsdom n'exécute pas les animations : on teste **l'état final**, pas la transition.
 
 ```tsx
 // src/tests/components/MyAnimated.test.tsx

@@ -1,6 +1,6 @@
 # gamestackr — instructions Claude
 
-Monorepo pnpm + uv : `apps/api` (Django 5.2 + DRF + MariaDB), `apps/web` (Vite + React 19), `apps/mobile` (Expo SDK 55), `packages/{api-client,api-types,constants}`.
+Monorepo pnpm + uv : `apps/api` (Django 5.2 + DRF + MariaDB), `apps/web` (Vite + React 19), `apps/mobile` (Expo SDK 55), `packages/{api-client,api-types,constants,utils}`.
 
 ## Routage automatique — quel agent / skill pour quelle demande
 
@@ -151,6 +151,7 @@ packages/
   api-types   → generated TS types depuis l'OpenAPI (codegen via openapi-typescript)
   api-client  → factory de hooks React Query partagée web/mobile
   constants   → valeurs partagées (slugs, enums…)
+  utils       → helpers purs partagés web/mobile (labels typés sur les enums OpenAPI, formatters duration/pluralize, couleurs)
 ```
 
 Sous-CLAUDE.md disponibles dans chaque workspace pour les détails (`apps/api/CLAUDE.md`, etc.).

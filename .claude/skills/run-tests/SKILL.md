@@ -1,6 +1,7 @@
 ---
 name: run-tests
 description: Lance les tests pertinents pour les fichiers modifiés (API/web/mobile) et fait remonter les échecs. À utiliser après une série d'édits, quand l'utilisateur dit "lance les tests", "vérifie que ça passe", "teste les changements", ou avant de committer.
+allowed-tools: Bash(make api-test*), Bash(make web-test), Bash(make web-typecheck), Bash(make mobile-test), Bash(make mobile-typecheck), Bash(make lint), Bash(git diff *), Bash(pnpm --filter * test*), Bash(docker compose exec web pytest *)
 ---
 
 # Lancer les tests ciblés par les modifs
@@ -14,8 +15,9 @@ git diff --name-only HEAD            # ou git diff --name-only main...HEAD pour 
 ```
 
 - Fichier sous `apps/api/` → suite Python.
-- Fichier sous `apps/web/` ou `packages/api-client/` → suite web.
+- Fichier sous `apps/web/` → suite web.
 - Fichier sous `apps/mobile/` → suite mobile.
+- Fichier sous `packages/api-client/` ou `packages/constants/` (ou `packages/utils/`) → suites web **ET** mobile (typecheck + tests des deux consommateurs).
 - Modification d'un serializer/viewset → relancer `make gen-types` puis tester web ET mobile (consommateurs).
 - Modification de `packages/api-types/` → typecheck web + mobile (cf. skill `gen-types`).
 
@@ -26,12 +28,12 @@ git diff --name-only HEAD            # ou git diff --name-only main...HEAD pour 
 make api-test
 
 # Test ciblé — one-shot non-interactif (ne pas chaîner sur make api-bash qui est interactif)
-docker compose exec web pytest apps/users/tests/test_views.py::test_me_endpoint -xvs
+docker compose exec web pytest apps/users/tests/test_me.py::test_me_authenticated_returns_user -xvs
 docker compose exec web pytest -k <pattern> -xvs                  # par pattern de nom
 
 # Test ciblé en mode interactif (utile si on enchaîne plusieurs runs)
 make api-bash
-# puis dans le shell : pytest apps/users/tests/test_views.py::test_me_endpoint -xvs
+# puis dans le shell : pytest apps/users/tests/test_me.py::test_me_authenticated_returns_user -xvs
 
 # + couverture
 make api-test-cov         # → apps/api/htmlcov/
@@ -43,7 +45,7 @@ Le backend doit tourner (`make api-up`). Pytest tourne dans le conteneur web —
 
 ```bash
 make web-test                                        # suite complète
-pnpm --filter web test src/routes/login.test.tsx     # ciblé
+pnpm --filter web test src/tests/routes/login.test.tsx   # ciblé
 pnpm --filter web test:watch                         # watch mode
 make web-typecheck                                   # tsc -b --noEmit
 ```
@@ -52,7 +54,7 @@ make web-typecheck                                   # tsc -b --noEmit
 
 ```bash
 make mobile-test                                       # suite complète
-pnpm --filter mobile test __tests__/login.test.tsx     # ciblé
+pnpm --filter mobile test __tests__/register.test.tsx   # ciblé
 pnpm --filter mobile test:watch                        # watch mode
 make mobile-typecheck                                  # tsc --noEmit
 ```

@@ -1,11 +1,13 @@
 ---
 name: new-django-app
 description: Scaffold une nouvelle app Django dans apps/api/apps/ (startapp + register dans LOCAL_APPS + urls.py câblé + structure tests/ avec conftest.py). À utiliser quand l'utilisateur dit "crée une nouvelle app Django", "ajoute une app pour X", "scaffold app <nom>", ou commence un domaine métier nouveau côté API.
+argument-hint: "[nom-app]"
+allowed-tools: Bash(make api-test), Bash(make api-lint), Bash(make api-makemigrations), Bash(make api-migrate), Bash(docker compose exec web python manage.py *), Bash(docker compose exec web mkdir *)
 ---
 
 # Scaffold d'une nouvelle app Django
 
-Convention du repo : chaque domaine métier vit dans `apps/api/apps/<nom>/`, register dans `LOCAL_APPS` de `core/settings/base.py`, URL incluse depuis `core/urls.py` sous `/v1/<nom>/`.
+Convention du repo : chaque domaine métier vit dans `apps/api/apps/<nom>/`, register dans `LOCAL_APPS` de `core/settings/base.py`, URL incluse depuis `core/urls.py` sous `/v1/`. ⚠️ `core/settings/base.py` fait `sys.path.insert(0, str(BASE_DIR / "apps"))` : les apps s'importent **top-level, sans préfixe `apps.`** (`name = "catalogs"`, `include("catalogs.urls")`).
 
 ## 1. Cadrer
 
@@ -18,6 +20,7 @@ Avant de créer l'app, confirmer avec l'utilisateur :
 ## 2. Créer l'app via manage.py
 
 ```bash
+docker compose exec web mkdir -p apps/<nom>     # sinon Django : « Destination directory doesn't exist »
 docker compose exec web python manage.py startapp <nom> apps/<nom>
 ```
 
@@ -31,14 +34,13 @@ Comparer avec une app existante (`ls apps/api/apps/catalogs/` ou `streaming/`) p
 apps/<nom>/
 ├── __init__.py
 ├── admin.py             # registration Unfold (django-unfold)
-├── apps.py              # ne PAS oublier de fixer `name = "apps.<nom>"` (cf. ci-dessous)
+├── apps.py              # `name = "<nom>"` nu (cf. ci-dessous)
 ├── models.py
 ├── serializers.py       # à créer
 ├── views.py             # ou views/ si plusieurs modules
 ├── urls.py              # à créer
 ├── permissions.py       # si custom
 ├── filters.py           # si django-filter utilisé
-├── factories.py         # factory-boy pour les tests
 ├── migrations/
 │   └── __init__.py
 └── tests/
@@ -49,9 +51,11 @@ apps/<nom>/
 
 **À supprimer** : `tests.py` (le repo utilise un dossier `tests/`).
 
-## 4. Fixer `apps.py`
+**Factories** : pas de `factories.py` par app — les factories factory-boy sont centralisées dans `apps/api/testing/factories.py` (source unique). Y ajouter les factories des nouveaux modèles.
 
-Django génère par défaut `name = "<nom>"`. **Corriger en `name = "apps.<nom>"`** sinon les migrations et imports cassent (cf. layout `apps/` dans le repo).
+## 4. Vérifier `apps.py`
+
+Le nommage est **sans préfixe** (`sys.path.insert` sur `apps/` dans `base.py` → import top-level). Le `name = "<nom>"` généré par Django est correct tel quel :
 
 ```python
 # apps/<nom>/apps.py
@@ -59,20 +63,25 @@ from django.apps import AppConfig
 
 class <Nom>Config(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
-    name = "apps.<nom>"
+    name = "<nom>"
 ```
 
-Vérifier le pattern exact sur une app existante (`cat apps/api/apps/catalogs/apps.py`).
+Vérifier le pattern exact sur une app existante (`cat apps/api/apps/catalogs/apps.py` → `name = "catalogs"`).
 
 ## 5. Register dans `LOCAL_APPS`
 
+Entrées **nues**, sans préfixe `apps.` :
+
 ```python
 # apps/api/core/settings/base.py
-LOCAL_APPS = [
-    "apps.users",
-    "apps.catalogs",
-    "apps.streaming",
-    "apps.<nom>",       # ← ajouter ici
+LOCAL_APPS: list[str] = [
+    "users",
+    "catalogs",
+    "streaming",
+    "watch_history",
+    "favorites",
+    "legal",
+    "<nom>",            # ← ajouter ici
 ]
 ```
 
@@ -92,17 +101,17 @@ router = DefaultRouter()
 urlpatterns = router.urls
 ```
 
-Inclure depuis `core/urls.py` :
+Inclure depuis `core/urls.py` — le préfixe de ressource vient du `router.register` de l'app, **pas** de `core/urls.py` :
 
 ```python
 # apps/api/core/urls.py
 urlpatterns = [
     # ...
-    path("v1/<nom>/", include("apps.<nom>.urls")),
+    path("v1/", include("<nom>.urls")),
 ]
 ```
 
-Vérifier la convention exacte sur les apps existantes (`grep -n "v1/" apps/api/core/urls.py`).
+Vérifier la convention exacte sur les apps existantes (`grep -n "v1/" apps/api/core/urls.py` → `path("v1/", include("catalogs.urls"))`).
 
 ## 7. Créer la base des tests
 
@@ -159,7 +168,7 @@ docker compose exec web python manage.py migrate
 
 ## Pièges
 
-- **`name = "<nom>"`** au lieu de `"apps.<nom>"` → erreurs d'import à l'exécution, migrations non détectées. **Vérification systématique.**
+- **`name = "apps.<nom>"`** au lieu de `"<nom>"` nu → erreurs d'import à l'exécution, migrations non détectées (le `sys.path.insert` rend les apps importables top-level). **Vérification systématique.**
 - **`apps/<nom>/migrations/__init__.py`** oublié → Django ne créera pas les migrations dans ce dossier (il en fera au mauvais endroit).
 - **Oublier `LOCAL_APPS`** → Django ne charge pas l'app, aucune migration générée.
 - **Oublier l'inclusion dans `core/urls.py`** → 404 sur tous les endpoints de l'app.

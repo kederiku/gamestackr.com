@@ -72,19 +72,19 @@ Si le token est sous le seuil AA → ajouter une ligne en gras "⚠️ DÉCORATI
 
 ## 4. Mobile (si applicable)
 
-`apps/mobile/tailwind.config.js` + `apps/mobile/global.css` mirorent les tokens utiles côté mobile. Pour un token de couleur de brand :
+Le theming mobile passe par un pipeline à 3 étages — **jamais de hex en dur** dans `tailwind.config.js` (ça court-circuiterait le light mode mobile) :
+
+1. **Valeurs** : ajouter la couleur à `LIGHT_COLORS` **et** `DARK_COLORS` dans `apps/mobile/src/lib/theme.ts` (le type `Palette` est un mapped type dérivé des clés de `DARK_COLORS` — il se met à jour automatiquement).
+2. **Variables CSS** : la fonction `paletteToVars()` de `apps/mobile/src/components/ThemeBoundary.tsx` mappe chaque clé vers une variable `--color-*` — vérifier que le mapping couvre la nouvelle clé.
+3. **Utility NativeWind** : ajouter l'entrée dans `apps/mobile/tailwind.config.js` au format `rgb(var(--color-*) / <alpha-value>)` :
 
 ```js
-// apps/mobile/tailwind.config.js
-module.exports = {
-  theme: {
-    extend: {
-      colors: {
-        "bg-mon-nouveau-token": "#20202a",
-      },
-    },
+// apps/mobile/tailwind.config.js (extrait)
+colors: {
+  bg: {
+    "mon-nouveau-token": "rgb(var(--color-bg-mon-nouveau-token) / <alpha-value>)",
   },
-};
+},
 ```
 
 Ne pas mirorer **systématiquement** : un token spécifique web (header glass, easing UI) n'a pas vocation à exister côté mobile.
@@ -116,7 +116,7 @@ Côté visuel : ouvrir la page utilisant le token, vérifier la couleur rendue (
 **Cas plus risqué que l'ajout** : un token modifié impacte tous les usages.
 
 1. Lister les usages : `rg -n "bg-bg-card" apps/web/src/` pour avoir l'inventaire.
-2. Modifier la valeur dans `globals.css` (et `tailwind.config.js` mobile si applicable).
+2. Modifier la valeur dans `globals.css` (et côté mobile dans `apps/mobile/src/lib/theme.ts` — valeurs light + dark — si le token y est miroité).
 3. Mettre à jour la valeur dans `DESIGN_TOKENS.md`.
 4. **Smoke test visuel sur toutes les pages** (au moins les principales : home, browse, game detail, login).
 5. Si breaking visuel non désiré : revert et créer un **nouveau** token à la place plutôt que muter l'existant.
@@ -144,8 +144,8 @@ rg -n "bg-mon-token-obsolete" apps/web/ apps/mobile/
 
 - `apps/web/src/styles/globals.css` — source de vérité Tailwind v4 (@theme block).
 - `apps/web/DESIGN_TOKENS.md` — doc lisible (tableaux par catégorie : couleurs, typo, échelle icônes, spacing, shadows, radius, easings, utilities composées, a11y).
-- `apps/mobile/tailwind.config.js` + `apps/mobile/global.css` — miroir mobile.
-- Utilities composées (`.eyebrow`, `.h-display-*`, `.text-meta`) dans la section 8 de `DESIGN_TOKENS.md` — préférer ces shorthand aux compositions ad-hoc.
+- `apps/mobile/src/lib/theme.ts` (`LIGHT_COLORS`/`DARK_COLORS`) + `apps/mobile/src/components/ThemeBoundary.tsx` (`paletteToVars`) + `apps/mobile/tailwind.config.js` — pipeline mobile.
+- Utilities composées typographiques (`.eyebrow`, `.h-display-*`, `.text-meta`) dans la section 2 (Typographie) de `DESIGN_TOKENS.md` ; `.card-interactive` et consorts dans la section 8 — préférer ces shorthand aux compositions ad-hoc.
 
 ## Enchaînement typique
 
