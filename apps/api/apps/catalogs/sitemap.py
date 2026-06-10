@@ -123,11 +123,7 @@ def _creators_qs() -> QuerySet:
 def _videos_qs() -> QuerySet:
     # Cascade visibilité : seules les vidéos de playlists visibles (cohérent
     # avec l'API qui 404 sur une playlist masquée).
-    return (
-        Video.objects.filter(playlist__is_visible=True)
-        .only("youtube_id", "updated_at", "playlist_id")
-        .order_by("pk")
-    )
+    return Video.objects.visible().only("youtube_id", "updated_at", "playlist_id").order_by("pk")
 
 
 def _taxonomy_qs(model: type, *, game_path: str) -> QuerySet:

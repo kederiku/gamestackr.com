@@ -63,7 +63,8 @@ class GameService:
         # direct sur `playlists__videos__duration_seconds` pour éviter le
         # produit cartésien avec `playlists_count` (distinct=True).
         playlist_total_duration_subquery = (
-            Playlist.objects.filter(game_id=OuterRef("pk"), is_visible=True)
+            Playlist.objects.visible()
+            .filter(game_id=OuterRef("pk"))
             .values("game_id")
             .annotate(total=Sum("videos__duration_seconds"))
             .values("total")

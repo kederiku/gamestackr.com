@@ -62,14 +62,18 @@ class FavoriteViewSet(
             .order_by("-created_at")
         )
 
-    def get_queryset(self) -> QuerySet[Favorite]:
-        qs = self._base_queryset()
-        type_ = self.request.query_params.get("type")
+    @staticmethod
+    def _filter_by_type(qs: QuerySet[Favorite], type_: str | None) -> QuerySet[Favorite]:
+        """Applique le filtre `?type=` (game|video) — partagé par `list` et
+        `clear`. Toute autre valeur (ou absence) est ignorée : pas de filtre."""
         if type_ == Favorite.GAME:
-            qs = qs.filter(game__isnull=False)
-        elif type_ == Favorite.VIDEO:
-            qs = qs.filter(video__isnull=False)
+            return qs.filter(game__isnull=False)
+        if type_ == Favorite.VIDEO:
+            return qs.filter(video__isnull=False)
         return qs
+
+    def get_queryset(self) -> QuerySet[Favorite]:
+        return self._filter_by_type(self._base_queryset(), self.request.query_params.get("type"))
 
     def _resolve_target(self, type_: str, target_id: int) -> dict | None:
         """Résout `{type, id}` en kwargs de lookup (`{"game": <Game>}` ou
@@ -78,7 +82,7 @@ class FavoriteViewSet(
         if type_ == Favorite.GAME:
             game = Game.objects.published().filter(pk=target_id).first()
             return {"game": game} if game is not None else None
-        video = Video.objects.filter(pk=target_id, playlist__is_visible=True).first()
+        video = Video.objects.visible().filter(pk=target_id).first()
         return {"video": video} if video is not None else None
 
     @extend_schema(
@@ -132,12 +136,10 @@ class FavoriteViewSet(
     )
     @action(detail=False, methods=["delete"], url_path="clear")
     def clear(self, request: Request) -> Response:
-        qs = Favorite.objects.filter(user=request.user)
-        type_ = request.query_params.get("type")
-        if type_ == Favorite.GAME:
-            qs = qs.filter(game__isnull=False)
-        elif type_ == Favorite.VIDEO:
-            qs = qs.filter(video__isnull=False)
+        qs = self._filter_by_type(
+            Favorite.objects.filter(user=request.user),
+            request.query_params.get("type"),
+        )
         qs.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 

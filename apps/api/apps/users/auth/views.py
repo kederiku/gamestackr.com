@@ -25,7 +25,7 @@ from users.serializers import (
 from users.services import record_initial_consent
 from users.utils import get_client_ip
 
-from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, clear_auth_cookies
 from .email_verification import read_email_verification_token, send_verification_email
 from .throttling import LoginUsernameRateThrottle
 
@@ -223,8 +223,7 @@ class WebLogoutView(APIView):
                 RefreshToken(refresh_token).blacklist()
 
         response = Response(status=status.HTTP_204_NO_CONTENT)
-        response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
-        response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
+        clear_auth_cookies(response)
         return response
 
 

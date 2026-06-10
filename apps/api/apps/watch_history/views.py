@@ -73,8 +73,9 @@ class WatchSessionViewSet(
     def _base_queryset(self) -> QuerySet[WatchSession]:
         """Queryset scopé user + toutes les jointures de sérialisation.
 
-        Réutilisé par `get_queryset` (list), `create` et `bulk` pour servir une
-        réponse sans N+1 (`total_episodes` lit `playlist.videos.all()`).
+        Réutilisé par `get_queryset` (list), `create`, `bulk` et `continue_`
+        pour servir une réponse sans N+1 (`total_episodes` lit
+        `playlist.videos.all()`).
         """
         return (
             WatchSession.objects.filter(user=self.request.user)
@@ -189,17 +190,7 @@ class WatchSessionViewSet(
         # On récupère TOUTES les sessions non-completed de l'user (in-memory
         # group-by car MariaDB n'a pas de `DISTINCT ON`). Borne haute :
         # ~quelques dizaines de sessions par user — coût négligeable.
-        sessions = list(
-            WatchSession.objects.filter(user=request.user, completed=False)
-            .select_related(
-                "video",
-                "video__playlist",
-                "video__playlist__game",
-                "video__playlist__creator",
-            )
-            .prefetch_related("video__playlist__videos")
-            .order_by("-updated_at")
-        )
+        sessions = list(self._base_queryset().filter(completed=False).order_by("-updated_at"))
         best_by_playlist: dict[int, WatchSession] = {}
         # `first_seen_idx` capture la position d'apparition la plus récente
         # par playlist dans l'ordre `-updated_at` — utilisé pour préserver

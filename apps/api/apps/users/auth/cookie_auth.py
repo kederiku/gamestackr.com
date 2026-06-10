@@ -5,11 +5,23 @@ Cohabite avec l'authentification Bearer header utilisée par le mobile :
 - Sinon, on délègue à la classe JWTAuthentication standard (Bearer header).
 """
 
+from rest_framework.response import Response
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
+
+
+def clear_auth_cookies(response: Response) -> None:
+    """Efface les deux cookies JWT httpOnly (access + refresh).
+
+    Symétrique de `_cookie_kwargs` côté pose (WebLoginView/WebRefreshView) :
+    même `path="/"`, sinon le navigateur conserverait les cookies. Utilisé par
+    le logout web et la suppression de compte. Sans effet côté mobile (Bearer).
+    """
+    response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
+    response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
 
 
 class JWTCookieAuthentication(JWTAuthentication):

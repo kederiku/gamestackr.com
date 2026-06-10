@@ -35,22 +35,26 @@ def _is_trusted_renderer(request) -> bool:
     return request.headers.get("X-Render-Token") == token
 
 
-class ExemptAnonRateThrottle(AnonRateThrottle):
+class RenderExemptMixin:
+    """Court-circuite `allow_request` pour le renderer SSR de confiance.
+
+    À composer AVANT la classe de throttle DRF (`class X(RenderExemptMixin,
+    SomeRateThrottle)`) : requête first-party → exemptée, sinon délégation au
+    throttle standard via `super()`."""
+
     def allow_request(self, request, view):
         if _is_trusted_renderer(request):
             return True
         return super().allow_request(request, view)
 
 
-class ExemptUserRateThrottle(UserRateThrottle):
-    def allow_request(self, request, view):
-        if _is_trusted_renderer(request):
-            return True
-        return super().allow_request(request, view)
+class ExemptAnonRateThrottle(RenderExemptMixin, AnonRateThrottle):
+    pass
 
 
-class ExemptScopedRateThrottle(ScopedRateThrottle):
-    def allow_request(self, request, view):
-        if _is_trusted_renderer(request):
-            return True
-        return super().allow_request(request, view)
+class ExemptUserRateThrottle(RenderExemptMixin, UserRateThrottle):
+    pass
+
+
+class ExemptScopedRateThrottle(RenderExemptMixin, ScopedRateThrottle):
+    pass

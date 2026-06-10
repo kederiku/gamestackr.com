@@ -251,7 +251,7 @@ class PlaylistViewSet(
         garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
         client pourrait deviner l'id playlist et consulter ses vidéos).
         """
-        playlist = get_object_or_404(Playlist.objects.only("id").filter(is_visible=True), pk=pk)
+        playlist = get_object_or_404(Playlist.objects.visible().only("id"), pk=pk)
         qs = playlist.videos.all().order_by("order", "id")
         page = self.paginate_queryset(qs)
         if page is not None:

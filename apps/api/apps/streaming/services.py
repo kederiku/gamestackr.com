@@ -38,6 +38,20 @@ logger = structlog.get_logger(__name__)
 _MAX_ORDER = 32767
 
 
+def _with_row_relations(qs: QuerySet[Playlist]) -> QuerySet[Playlist]:
+    """Charge les relations de la « forme row » (PlaylistRowSerializer).
+
+    `game` rendu par GameListSerializer (select_related + prefetch complet) et
+    1ʳᵉ vidéo prefetchée dans `ordered_videos` pour router la card → lecteur,
+    sans N+1. Partagé par `random_row_playlists`, `trending_queryset` et
+    `row_playlists_by_ids`."""
+    ordered_videos_qs = Video.objects.order_by("order", "id")
+    return qs.select_related("game").prefetch_related(
+        *game_list_prefetch("game"),
+        Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
+    )
+
+
 @dataclass(frozen=True)
 class ImportResult:
     """Résumé d'un import pour message flash admin.
@@ -134,7 +148,8 @@ class CreatorService:
         """List creators + annotation `playlists_count` (visibles), filtrable
         par `min_playlists` (rangs creator de la home)."""
         playlists_count_sq = (
-            Playlist.objects.filter(creator_id=OuterRef("pk"), is_visible=True)
+            Playlist.objects.visible()
+            .filter(creator_id=OuterRef("pk"))
             .values("creator_id")
             .annotate(c=Count("id"))
             .values("c")
@@ -151,30 +166,22 @@ class CreatorService:
         """Detail creator + 4 stats agrégées (playlists, vidéos, durée totale,
         jeux uniques) via subqueries pour éviter le produit cartésien. Toutes
         filtrées sur `is_visible=True` pour cohérence avec PlaylistViewSet."""
-        playlists_filter = Q(creator_id=OuterRef("pk"), is_visible=True)
-        videos_filter = Q(playlist__creator_id=OuterRef("pk"), playlist__is_visible=True)
+        visible_playlists = Playlist.objects.visible().filter(creator_id=OuterRef("pk"))
+        visible_videos = Video.objects.visible().filter(playlist__creator_id=OuterRef("pk"))
 
         playlists_count_sq = (
-            Playlist.objects.filter(playlists_filter)
-            .values("creator_id")
-            .annotate(c=Count("id"))
-            .values("c")
+            visible_playlists.values("creator_id").annotate(c=Count("id")).values("c")
         )
         videos_count_sq = (
-            Video.objects.filter(videos_filter)
-            .values("playlist__creator_id")
-            .annotate(c=Count("id"))
-            .values("c")
+            visible_videos.values("playlist__creator_id").annotate(c=Count("id")).values("c")
         )
         total_duration_sq = (
-            Video.objects.filter(videos_filter)
-            .values("playlist__creator_id")
+            visible_videos.values("playlist__creator_id")
             .annotate(t=Sum("duration_seconds"))
             .values("t")
         )
         unique_games_count_sq = (
-            Playlist.objects.filter(playlists_filter)
-            .values("creator_id")
+            visible_playlists.values("creator_id")
             .annotate(c=Count("game", distinct=True))
             .values("c")
         )
@@ -204,20 +211,14 @@ class CreatorService:
     @staticmethod
     def random_row_playlists(creator_id: int, limit: int) -> QuerySet[Playlist]:
         """Échantillon aléatoire (ORDER BY RAND()) de playlists visibles avec
-        ≥1 vidéo. La 1ʳᵉ vidéo est prefetchée (`ordered_videos`) et le game est
-        rendu par GameListSerializer → prefetch complet."""
-        ordered_videos_qs = Video.objects.order_by("order", "id")
-        return (
-            Playlist.objects.filter(creator_id=creator_id, is_visible=True)
+        ≥1 vidéo. Forme row (cf. `_with_row_relations`)."""
+        qs = (
+            Playlist.objects.visible()
+            .filter(creator_id=creator_id)
             .annotate(_video_count=Count("videos"))
             .filter(_video_count__gt=0)
-            .select_related("game")
-            .prefetch_related(
-                *game_list_prefetch("game"),
-                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
-            )
-            .order_by("?")[:limit]
         )
+        return _with_row_relations(qs).order_by("?")[:limit]
 
 
 class PlaylistService:
@@ -240,9 +241,8 @@ class PlaylistService:
         """
         days = PlaylistService.TRENDING_TIMEFRAMES.get(timeframe, 7)
         cutoff = timezone.now() - timedelta(days=days)
-        ordered_videos_qs = Video.objects.order_by("order", "id")
-        return (
-            Playlist.objects.filter(is_visible=True)
+        qs = (
+            Playlist.objects.visible()
             .annotate(
                 session_count=Count(
                     "videos__watch_sessions",
@@ -251,13 +251,8 @@ class PlaylistService:
                 )
             )
             .filter(session_count__gt=0)
-            .select_related("game")
-            .prefetch_related(
-                *game_list_prefetch("game"),
-                Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
-            )
-            .order_by("-session_count", "-created_at")
         )
+        return _with_row_relations(qs).order_by("-session_count", "-created_at")
 
     @staticmethod
     def row_playlists_by_ids(playlist_ids: list[int]) -> list[Playlist]:
@@ -266,22 +261,14 @@ class PlaylistService:
 
         Sert à servir un classement `trending` mis en cache (la liste d'ids
         ordonnée) : l'ordre est déjà décidé, il ne reste qu'à charger les
-        relations de rendu (mêmes prefetch que `trending_queryset`). Re-filtre
-        `is_visible=True` pour qu'une playlist masquée entre la mise en cache et
-        la lecture disparaisse du classement."""
+        relations de rendu (mêmes prefetch que `trending_queryset`, cf.
+        `_with_row_relations`). Re-filtre `.visible()` pour qu'une playlist
+        masquée entre la mise en cache et la lecture disparaisse du classement."""
         if not playlist_ids:
             return []
-        ordered_videos_qs = Video.objects.order_by("order", "id")
         by_id = {
             p.id: p
-            for p in (
-                Playlist.objects.filter(id__in=playlist_ids, is_visible=True)
-                .select_related("game")
-                .prefetch_related(
-                    *game_list_prefetch("game"),
-                    Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
-                )
-            )
+            for p in _with_row_relations(Playlist.objects.visible().filter(id__in=playlist_ids))
         }
         return [by_id[pid] for pid in playlist_ids if pid in by_id]
 
@@ -291,7 +278,7 @@ class PlaylistService:
         404 sur le détail). `game` rendu par GameListSerializer → prefetch
         complet. `total_duration_seconds` annoté pour `?ordering=`."""
         return (
-            Playlist.objects.filter(is_visible=True)
+            Playlist.objects.visible()
             .select_related("creator", "game")
             .prefetch_related(
                 "videos",

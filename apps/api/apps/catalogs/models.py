@@ -860,7 +860,7 @@ class Game(SluggedModel):
             return True
         if not self.pk:
             return False
-        return self.playlists.filter(is_visible=True).exists()
+        return self.playlists.visible().exists()
 
 
 class GameAlternativeName(TimeStampedModel):

@@ -15,6 +15,18 @@ class Creator(SluggedModel):
         ordering = ("name",)
 
 
+class PlaylistQuerySet(models.QuerySet):
+    """QuerySet de `Playlist` avec le filtre de visibilité publique."""
+
+    def visible(self) -> "PlaylistQuerySet":
+        """Exclut les playlists masquées (`is_visible=False`).
+
+        Source de vérité de la visibilité publique : tout queryset exposé via
+        l'API publique passe par ce filtre (cf. `PlaylistService`,
+        `CreatorService`, sitemap)."""
+        return self.filter(is_visible=True)
+
+
 class Playlist(TimeStampedModel):
     """Liste ordonnée de vidéos YouTube d'un Creator pour un Game donné."""
 
@@ -27,6 +39,8 @@ class Playlist(TimeStampedModel):
     # filtrées (cascade applicative dans les ViewSets — pas de champ sur Video).
     # `db_index=True` car filtré sur tous les list endpoints publics.
     is_visible = models.BooleanField(default=True, db_index=True)
+
+    objects = PlaylistQuerySet.as_manager()
 
     class Meta:
         ordering = ("-created_at",)
@@ -42,6 +56,18 @@ class Playlist(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.name} — {self.creator.name}"
+
+
+class VideoQuerySet(models.QuerySet):
+    """QuerySet de `Video` avec la cascade de visibilité de la playlist."""
+
+    def visible(self) -> "VideoQuerySet":
+        """Une vidéo n'est servie que si sa playlist est visible.
+
+        Cascade applicative de `Playlist.is_visible` (pas de champ de
+        visibilité sur Video) — à appliquer sur tout queryset exposé via
+        l'API publique."""
+        return self.filter(playlist__is_visible=True)
 
 
 class Video(TimeStampedModel):
@@ -60,6 +86,8 @@ class Video(TimeStampedModel):
     subtitle = models.CharField(max_length=300, blank=True)
     thumbnail_url = models.URLField(max_length=500, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
+
+    objects = VideoQuerySet.as_manager()
 
     class Meta:
         ordering = ("order", "id")
