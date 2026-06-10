@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.15.0...web-v0.16.0) (2026-06-10)
+
+
+### Features
+
+* **web:** Cache-Control public/privé par route SSR ([#7](https://github.com/kederiku/gamestackr.com/issues/7) — PR B) ([#61](https://github.com/kederiku/gamestackr.com/issues/61)) ([16217f7](https://github.com/kederiku/gamestackr.com/commit/16217f7219fa49fe25e0f80808ec052f184f5e3c))
+
 ## [0.15.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.14.0...web-v0.15.0) (2026-06-10)
 
 
