@@ -1,6 +1,8 @@
 ---
 name: rename-safely
 description: Renomme un symbole, fichier, route, modèle Django ou clé OpenAPI à travers le monorepo sans casser les consommateurs cross-workspace. Exécute le rename, vérifie les imports cross-workspace, régénère ce qu'il faut (types, OpenAPI), et lance les gates par surface touchée. À utiliser quand l'utilisateur dit "renomme X en Y", "change le nom de cette fonction / route / model", "rename ce composant", "refactor de naming".
+argument-hint: "[ancien-nom] [nouveau-nom]"
+allowed-tools: Bash(rg *), Bash(make web-typecheck), Bash(make mobile-typecheck), Bash(make lint), Bash(git diff *)
 ---
 
 # Renommer en toute sécurité dans le monorepo
@@ -29,8 +31,8 @@ Classifier le rename par **type** (la stratégie diffère) :
 **Avant de toucher quoi que ce soit**, lister tous les usages :
 
 ```bash
-# Symbole TS exact
-rg -n "\bAncienNom\b" apps/ packages/ --type ts --type tsx
+# Symbole TS exact (le type ts de ripgrep couvre aussi les .tsx — --type tsx n'existe pas)
+rg -n "\bAncienNom\b" apps/ packages/ --type ts
 
 # Symbole Python exact
 rg -n "\bAncienNom\b" apps/api/ --type py
@@ -91,10 +93,12 @@ make api-test
 
 ```bash
 # 1. Modifier le nom de classe dans models.py
-# 2. Générer la migration (Django détecte un rename via question interactive)
-docker compose exec web python manage.py makemigrations
-# Si Django ne le détecte pas et propose Delete+Create → STOP, on perd les données.
-# Renommer manuellement la migration en `RenameModel(old_name="…", new_name="…")` (cf. skill db-migration).
+# 2. Générer la migration. ⚠️ Django détecte un rename via une QUESTION INTERACTIVE —
+#    impossible en Bash non-interactif. Deux options :
+#    a) session interactive : make api-bash, puis `python manage.py makemigrations` dans le shell ;
+#    b) écrire la migration à la main : `migrations.RenameModel(old_name="…", new_name="…")`
+#       (cf. skill db-migration) — option la plus sûre.
+# Si Django propose Delete+Create → STOP, on perd les données : passer par RenameModel manuel.
 
 # 3. Update toutes les références (imports, FKs nommés, signaux, admin, tests)
 rg -n "\bAncienModel\b" apps/api/

@@ -39,8 +39,8 @@ find . -type d -name .mypy_cache -exec rm -rf {} + 2>/dev/null
 find . -type d -name .biomecache -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null
 find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 
-# Caches Vite
-rm -rf apps/web/node_modules/.vite apps/web/.vite
+# Caches Vite (le cache par défaut vit dans node_modules/.vite)
+rm -rf apps/web/node_modules/.vite
 
 # Caches Vitest
 rm -rf apps/web/coverage
@@ -105,6 +105,8 @@ git diff packages/api-types/          # voir ce qui a changé
 
 À faire **uniquement** si la DB est dans un état illogique (migrations partielles, FKs cassées, schéma corrompu).
 
+**Confirmer avec l'utilisateur avant** (CLAUDE.md : jamais de `docker compose down -v` sans demande explicite) — données seed perdues, re-seed nécessaire.
+
 ```bash
 # Stop + supprime les volumes Docker (DETRUIT les données)
 docker compose down -v
@@ -116,7 +118,7 @@ make api-superuser
 make api-seed
 ```
 
-**`make clean`** fait niveau 1 + niveau 5 d'un coup. À utiliser quand on est sûr que rien d'autre que les caches + la DB locale n'est en cause.
+**`make clean`** = volumes Docker (`down -v`) + caches Python (`__pycache__`, `.pytest_cache`, `.ruff_cache`, `htmlcov`, `.coverage`) + `.expo` **uniquement**. Il ne purge **ni** les caches Vite, **ni** les `*.tsbuildinfo` (source de faux-verts au typecheck), **ni** le cache Biome — compléter avec les commandes du niveau 1 si besoin.
 
 ## 7. Reset niveau 6 — nucléaire (à confirmer avec l'utilisateur)
 
@@ -126,7 +128,7 @@ make api-seed
 # Tout : caches + node_modules + volumes Docker + builds
 make clean                                                    # caches + Docker volumes
 find . -name node_modules -type d -prune -exec rm -rf {} +
-rm -rf apps/web/build apps/web/.react-router apps/web/.vite apps/mobile/.expo
+rm -rf apps/web/build apps/web/.react-router apps/web/node_modules/.vite apps/mobile/.expo
 find . -name '*.tsbuildinfo' -delete
 
 # Re-bootstrap complet
@@ -169,7 +171,7 @@ make api-logs                         # voir l'erreur exacte
 ### `make web-build` fail avec erreurs étranges
 
 ```bash
-rm -rf apps/web/build apps/web/.react-router apps/web/.vite apps/web/node_modules/.vite
+rm -rf apps/web/build apps/web/.react-router apps/web/node_modules/.vite
 make web-build
 # Si encore : pnpm install + rebuild
 ```

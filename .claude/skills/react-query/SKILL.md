@@ -1,6 +1,6 @@
 ---
 name: react-query
-description: Patterns TanStack Query dans le repo — hooks centralisés dans packages/api-client/src/hooks/ (factory createApiHooks par domaine), instanciés dans apps/web/src/api/queries.ts, QueryClient dans apps/web/src/root.tsx. queryKeys tuple-style, cache manipulation via useQueryClient (invalidate, cancel, remove, setQueryData), optimistic updates, infinite queries (useGamesInfinite avec queryString sérialisé en queryKey). À utiliser quand l'utilisateur dit "ajoute un hook de query", "mutation pour…", "invalidate ce cache", "optimistic update", "infinite scroll", "prefetch", "stale time", "polling", "synchronise X après Y".
+description: Patterns TanStack Query dans le repo — hooks centralisés dans packages/api-client/src/hooks/ (factory createApiHooks par domaine), exposés via l'objet api (apps/web/src/api/queries.ts), QueryClient dans apps/web/src/root.tsx. queryKeys centralisées dans queryKeys.ts, cache manipulation via useQueryClient (invalidate, cancel, remove, setQueryData), optimistic updates, infinite queries (useGamesInfinite avec queryString sérialisé en queryKey). À utiliser quand l'utilisateur dit "ajoute un hook de query", "mutation pour…", "invalidate ce cache", "optimistic update", "infinite scroll", "prefetch", "stale time", "polling", "synchronise X après Y".
 ---
 
 # TanStack Query — patterns du repo
@@ -20,49 +20,52 @@ description: Patterns TanStack Query dans le repo — hooks centralisés dans pa
 | `packages/api-client/src/hooks/watchSessions.ts` | Historique, upsert, delete |
 | `packages/api-client/src/hooks/account.ts` | Profil, export RGPD, suppression de compte |
 | `packages/api-client/src/hooks/legal.ts` | Documents légaux, consentement |
-| `apps/web/src/api/queries.ts` | Instancie `createApiHooks` + expose les hooks via destructuring nommé |
+| `packages/api-client/src/hooks/favorites.ts` | Favoris + migration au login |
+| `packages/api-client/src/hooks/search.ts` | Recherche globale (clés `global-search`) |
+| `packages/api-client/src/queryKeys.ts` | **Source unique des query keys** — partagées hooks + loaders SSR |
+| `apps/web/src/api/queries.ts` | Instancie `createApiHooks` et expose la surface unique `api` (`import { api } from "@/api/queries"`) |
 | `apps/web/src/root.tsx` | `useState(() => new QueryClient(...))` + `<QueryClientProvider>` |
 
-## Convention queryKey — tuple-style
+## Convention queryKey — centralisées dans `queryKeys.ts`
 
-Tous les `queryKey` du repo suivent ce pattern :
-
-```ts
-["me"]                                    // ressource singleton
-["games", "recent"]                       // ressource + sous-ressource
-["games", "by-genre", id]                 // ressource + sous-ressource + identifiant
-["games", "by-franchise", id]
-["games", "by-tag", id]
-["playlists", playlistId, "videos"]       // ressource imbriquée
-```
-
-Règle d'or : **du plus général au plus spécifique**. Permet l'invalidation hiérarchique :
+**Toutes** les clés vivent dans `packages/api-client/src/queryKeys.ts` (tuples `as const`, du plus général au plus spécifique). Hooks ET loaders SSR lisent la même clé par construction — une clé reconstruite à la main casserait silencieusement l'hydratation SSR.
 
 ```ts
-qc.invalidateQueries({ queryKey: ["games"] });           // invalide TOUT ce qui commence par "games"
-qc.invalidateQueries({ queryKey: ["games", "by-genre", 42] }); // ciblé
+queryKeys.me()                          // ["me"]
+queryKeys.games.recent()                // ["games", "recent"]
+queryKeys.games.detail(slug)            // ["games", "detail", slug]
+queryKeys.games.infinite(queryString)   // ["games", "infinite", queryString]
+queryKeys.games.all()                   // ["games"] — préfixe d'invalidation du domaine
 ```
 
-**Cas particulier — `useGamesInfinite`** : les params sont sérialisés en `queryString` qui devient le 2e segment de queryKey :
+L'invalidation hiérarchique fonctionne par préfixe :
 
 ```ts
-const queryString = new URLSearchParams(params).toString();
-return useInfiniteQuery({
-  queryKey: ["games-infinite", queryString],
-  // ...
-});
+qc.invalidateQueries({ queryKey: queryKeys.games.all() });         // tout le domaine "games"
+qc.invalidateQueries({ queryKey: queryKeys.games.detail(slug) });  // ciblé
 ```
 
-→ Une mutation de queryString = nouveau cache, pas de fusion accidentelle. Reproduire ce pattern si tu ajoutes un hook infinite avec params dynamiques.
+**Cas particulier — `useGamesInfinite`** : les filtres sont sérialisés en `queryString` canonique (ordre déterministe via `URLSearchParams`, cf. `buildQueryString` dans `catalogs.ts`) qui devient le dernier segment de la clé : `queryKeys.games.infinite(queryString)`. Même filtres → même string → même cache. Reproduire ce pattern pour tout hook infinite avec params dynamiques.
+
+**Ajouter une query ⇒ ajouter sa clé dans `queryKeys.ts`** (et nulle part ailleurs).
 
 ## Ajouter un nouveau hook query
 
-**1. Ajouter dans le bon fichier de `packages/api-client/src/hooks/`** (selon le domaine) :
+**1. Déclarer la clé dans `packages/api-client/src/queryKeys.ts`** :
+
+```ts
+myResource: {
+  detail: (id: string | undefined) => ["my-resource", "detail", id] as const,
+},
+```
+
+**2. Ajouter le hook dans le bon fichier de `packages/api-client/src/hooks/`** (selon le domaine) :
 
 ```ts
 // packages/api-client/src/hooks/catalogs.ts (extrait)
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@gamestackr/api-types";
+import { queryKeys } from "../queryKeys";
 import type { ApiHooksDeps } from "./deps";
 
 type MyResource = components["schemas"]["MyResource"];
@@ -72,7 +75,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 
   function useMyResource(id: string) {
     return useQuery<MyResource>({
-      queryKey: ["my-resource", id],
+      queryKey: queryKeys.myResource.detail(id),
       queryFn: () => fetcher<MyResource>(`/v1/my-resource/${id}/`),
       enabled: Boolean(id),
       staleTime: 5 * 60 * 1000,
@@ -86,16 +89,7 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
 }
 ```
 
-**2. Exposer dans le destructuring de `apps/web/src/api/queries.ts`** :
-
-```ts
-export const {
-  // ...hooks existants...
-  useMyResource,
-} = createApiHooks({ fetcher: apiFetch, auth });
-```
-
-Si tu oublies cette ligne, TypeScript ne râle pas (le hook existe dans la factory mais n'est pas ré-exporté). Côté mobile, importer directement depuis `@gamestackr/api-client`.
+C'est tout côté exposition : le hook est **disponible immédiatement** via l'objet `api` côté web (`import { api } from "@/api/queries"` puis `api.useMyResource(id)`) et via l'instance mobile — aucune ré-exportation manuelle. **Mettre à jour les tests de contrat** (`apps/web/src/tests/lib/apiHooksContract.test.ts` + `apps/mobile/__tests__/apiHooksContract.test.ts`) qui verrouillent la liste exacte des hooks.
 
 ## Ajouter une mutation
 
@@ -111,8 +105,8 @@ function useUpdateMe({ fetcher }: ApiHooksDeps) {
       fetcher<Me>("/v1/me/", { method: "PATCH", body: JSON.stringify(input) }),
 
     onSuccess: (updated) => {
-      qc.setQueryData(["me"], updated);
-      qc.invalidateQueries({ queryKey: ["games"] });
+      qc.setQueryData(queryKeys.me(), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.games.all() });
     },
   });
 }
@@ -134,40 +128,45 @@ return useMutation({
   mutationFn: () => fetcher("/v1/logout/", { method: "POST" }),
 
   onMutate: async () => {
-    await qc.cancelQueries({ queryKey: ["me"] });
-    const previous = qc.getQueryData<Me>(["me"]);
-    qc.setQueryData(["me"], null);
+    await qc.cancelQueries({ queryKey: queryKeys.me() });
+    const previous = qc.getQueryData<Me>(queryKeys.me());
+    qc.setQueryData(queryKeys.me(), null);
     return { previous };
   },
 
   onError: (_err, _input, context) => {
-    qc.setQueryData(["me"], context?.previous);
+    qc.setQueryData(queryKeys.me(), context?.previous);
   },
 
   onSettled: () => {
-    qc.invalidateQueries({ queryKey: ["me"] });
+    qc.invalidateQueries({ queryKey: queryKeys.me() });
   },
 });
 ```
 
 ## Infinite queries
 
+Pattern réel du repo (`useGamesInfinite` dans `catalogs.ts`) — pagination par **URL `next`** (cursor), pas par numéro de page :
+
 ```ts
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { queryKeys } from "../queryKeys";
+import { extractRelativePath } from "../utils";
 
-function useGamesInfinite(params: GamesParams, { fetcher }: ApiHooksDeps) {
-  const queryString = new URLSearchParams(params).toString();
+function useGamesInfinite(filters: InfiniteFilters) {
+  const queryString = buildQueryString(filters); // sérialisation canonique (ordre déterministe)
 
   return useInfiniteQuery({
-    queryKey: ["games-infinite", queryString],
-    queryFn: ({ pageParam = 1 }) =>
-      fetcher<Paginated<Game>>(`/v1/games/?page=${pageParam}&${queryString}`),
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.next) return undefined;
-      const url = new URL(lastPage.next);
-      return Number(url.searchParams.get("page") ?? 1);
+    queryKey: queryKeys.games.infinite(queryString),
+    queryFn: ({ pageParam }: { pageParam?: string }) => {
+      // Le serveur renvoie `next` avec le cursor encodé — on suit cette URL telle quelle.
+      const url = pageParam ? extractRelativePath(pageParam) : `/v1/games/?${queryString}`;
+      return fetcher<PaginatedGames>(url);
     },
-    initialPageParam: 1,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+    staleTime: STALE_TIMES.catalog,
+    placeholderData: keepPreviousData,
   });
 }
 ```
@@ -222,17 +221,23 @@ const qc = useQueryClient();
 ## Tests — MSW intercepte tout
 
 ```tsx
-import { server } from "@/tests/setup";
+import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { server } from "@/tests/msw/server";
+import { buildFakeGame, withQueryClient } from "@/tests/utils";
 
 it("displays the game when API returns 200", async () => {
   server.use(
-    http.get("/v1/games/zelda-totk/", () => HttpResponse.json(fakeGame)),
+    http.get("/v1/games/zelda-totk/", () =>
+      HttpResponse.json(buildFakeGame({ name: "Tears of the Kingdom" })),
+    ),
   );
-  renderWithProviders(<MyComponent slug="zelda-totk" />);
+  render(withQueryClient(<MyComponent slug="zelda-totk" />));
   expect(await screen.findByText("Tears of the Kingdom")).toBeInTheDocument();
 });
 ```
+
+Helpers réels : `renderRoute` / `withQueryClient` / `withQueryClientAndRouter` + builders `buildFake*` dans `apps/web/src/tests/utils.tsx`.
 
 Pour les tests d'erreur :
 
@@ -244,7 +249,7 @@ server.use(http.get("/v1/games/zelda-totk/", () => new HttpResponse(null, { stat
 
 - **Créer un `useQuery` dans le composant** au lieu d'aller dans `packages/api-client/src/hooks/` → duplication, queryKeys inconsistants.
 - **`fetch` direct** dans un composant → bypass de l'auth refresh + des types. Bloquant en review.
-- **Ajouter un hook dans la factory sans l'exposer dans `queries.ts`** → le hook existe mais n'est pas accessible côté web. TypeScript ne râle pas.
+- **Clé reconstruite à la main hors de `queryKeys.ts`** (ex. `["games", "detail", slug]` inline) → divergence silencieuse avec les loaders SSR, hydratation cassée. Toujours `queryKeys.*`.
 - **queryKey non sérialisable** (`new Date()`, objet avec fonctions) → React Query ne peut pas l'identifier proprement. Utiliser des primitives.
 - **Mutation sans `onSuccess` / `invalidate`** → le cache reste périmé, l'UI ment.
 - **`enabled: !!user`** dans un hook qui retourne `data: undefined` non géré côté composant → crash potentiel. Toujours garder le rendering.
@@ -261,6 +266,6 @@ server.use(http.get("/v1/games/zelda-totk/", () => new HttpResponse(null, { stat
 
 1. `new-endpoint` — créer l'endpoint API.
 2. `gen-types` — exposer les types.
-3. `react-query` (cette skill) — ajouter le hook dans le bon fichier de `packages/api-client/src/hooks/`, l'exposer dans `apps/web/src/api/queries.ts`.
+3. `react-query` (cette skill) — déclarer la clé dans `queryKeys.ts`, ajouter le hook dans le bon fichier de `packages/api-client/src/hooks/`, mettre à jour les `apiHooksContract.test.ts` (web + mobile).
 4. `new-component-web` ou route — consommer le hook.
 5. `test-writer` — MSW + assertions sur les états (loading, success, error).

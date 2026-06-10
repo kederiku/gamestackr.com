@@ -1,6 +1,8 @@
 ---
 name: new-component-web
 description: Scaffold un nouveau composant React dans apps/web/src/components/ avec son test miroir dans src/tests/components/ (Vitest + RTL), en respectant les conventions du design system et de cn(). À utiliser quand l'utilisateur dit "ajoute un composant <Nom>", "crée un component pour X", "nouveau component web".
+argument-hint: "[NomComposant]"
+allowed-tools: Bash(make web-typecheck), Bash(pnpm --filter web test *)
 ---
 
 # Scaffold d'un composant React web
@@ -43,7 +45,7 @@ Règles :
 - **A11y** : `role` quand le markup n'est pas sémantique, `aria-label` sur les boutons icône nus, `aria-hidden` sur les éléments purement décoratifs.
 - **Pas de hex hardcodé** : aucun `#xxx` ni `rgb(...)`. Si un token manque → skill `add-design-token`.
 
-## 3. Test miroir — obligatoire (convention 94 fichiers)
+## 3. Test miroir — obligatoire (convention systématique du repo)
 
 ```tsx
 // apps/web/src/tests/components/<Nom>.test.tsx
@@ -87,13 +89,14 @@ Avant de réinventer, ouvrir `apps/web/src/lib/` :
 | Helper | Usage |
 |---|---|
 | `cn` | merger des classes Tailwind (clsx + tailwind-merge) — **systématique** |
-| `useDocumentMeta` | titre + meta OG dans une route |
+| `export meta` + `pageMeta` (`src/lib/routeMeta.ts`) | titre + meta OG d'une route (pas de hook : meta SSR) |
 | `useInfiniteScroll`, `useScrollSpyTab` | comportements scroll récurrents |
 | `useRecentSearches`, `useRecentlyViewed` | persistance localStorage |
-| `useBrowseFilters`, `useStudiosFilter`, `useFranchisesFilter` | filtres mémorisés |
+| `useBrowseFilters`, `useTaxonomyIndexFilter` | filtres mémorisés (browse / hubs taxonomies) |
 | `toast` | notifications via sonner |
 | `imageVariants`, `dimensions`, `icons` | tokens dérivés / consts partagés |
-| `dates`, `duration`, `greeting`, `highlightMatch` | formatters |
+| `highlightMatch` | mise en évidence de match de recherche |
+| `@gamestackr/utils` | formatters partagés web/mobile : `duration`, `greeting`, `pluralize`, `gameLabels` |
 
 Si tu en réutilises un, importer plutôt que recopier la logique.
 
@@ -112,7 +115,7 @@ Si le composant est intégré à une page existante, smoke test visuel obligatoi
 - **Composant avec animation** : `framer-motion` est dispo. Utiliser les easings du design system (`cf. DESIGN_TOKENS.md` section 7).
 - **Composant qui affiche une image de jeu / cover** : passer par `<GameImage>` ou `<BlurhashBackground>`, **pas** `<img>` brut (blurhash, lazy, AVIF gérés).
 - **Composant qui contient un lien externe** : valider l'URL ou utiliser un helper sûr. Cf. règles XSS dans `security-auditor`.
-- **Composant client-only** (utilise `window`, `localStorage`) : pas de souci en SPA Vite (pas de SSR), mais wrapper dans `useEffect` les accès dépendants du DOM si rendu côté providers.
+- **Composant client-only** (utilise `window`, `localStorage`, `document`) : ⚠️ `apps/web` est **SSR** (`ssr: true`, rendu serveur via `server.mjs`/Passenger). Tout accès au DOM/BOM doit être dans un `useEffect` ou derrière `typeof window !== "undefined"` — un accès au moment du rendu casse le rendu serveur (500 Passenger). Vérifier via `make web-build` ou un test rendant côté serveur.
 
 ## Anti-patterns à signaler
 

@@ -32,13 +32,13 @@ pnpm outdated --filter web               # ciblé
 | Type de bump | Commande | Risque |
 |---|---|---|
 | **Patch** (x.y.**Z**) | `pnpm up -r` | Très faible. OK en batch. |
-| **Minor** (x.**Y**.0) | `pnpm up -r --latest --filter <pkg>` (1 par 1) | Modéré. Lire le changelog. |
+| **Minor** (x.**Y**.0) | `pnpm up -r --latest <dep>` (1 dépendance à la fois, éventuellement + `--filter <workspace>`) | Modéré. Lire le changelog. ⚠️ `--filter` seul sans nom de dep bumpe TOUT le workspace filtré. |
 | **Major** (**X**.0.0) | `pnpm up -r --latest <package>` (toujours seul) | Élevé. Lire le guide de migration officiel. |
 | **Peer-critical** (React, TS, Expo SDK, Vite) | Bump dédié + PR isolée | Très élevé. |
 
-### 3. Vérifier le pinning React (override)
+### 3. Vérifier le bloc `pnpm.overrides` (pinning)
 
-`package.json` racine override `react` / `react-dom` / `react-test-renderer` à `19.2.0`. Si tu bumpes React, mettre à jour les 3 overrides **en même temps**.
+Le `package.json` racine pin via `pnpm.overrides` : `react`, `react-dom`, `react-test-renderer` (`19.2.0`) **et `vite`** (`8.0.10`). À chaque bump d'un paquet overridé, mettre à jour l'override **en même temps** — sans ça, le bump est **silencieusement ignoré** (l'override gagne sur la version déclarée).
 
 ### 4. Tester immédiatement
 
@@ -53,8 +53,8 @@ make lint
 
 ### 5. Cas spécifiques
 
-- **Expo SDK** (`expo`, `expo-*`, `react-native`) : suivre le guide de release Expo, utiliser `pnpm dlx expo install --check` puis `pnpm dlx expo install --fix`. Tester un build EAS preview avant de merger (`make mobile-preview`).
-- **Vite / @vitejs/plugin-react** : vérifier la config `vite.config.ts`, lancer `make web-build` (pas juste typecheck).
+- **Expo SDK** (`expo`, `expo-*`, `react-native`) : suivre le guide de release Expo, utiliser `pnpm --filter mobile exec expo install --check` puis `pnpm --filter mobile exec expo install --fix` (pas de `pnpm dlx` — il téléchargerait un CLI différent de l'expo du workspace). Tester un build EAS preview avant de merger (`make mobile-preview`).
+- **Vite / @vitejs/plugin-react** : ⚠️ `vite` est dans `pnpm.overrides` — bumper l'override aussi. Vérifier la config `vite.config.ts`, lancer `make web-build` (pas juste typecheck).
 - **Tailwind 4** : breaking changes par mineure encore possibles à ce stade — lire le changelog systématiquement.
 - **TypeScript** : un bump TS peut révéler des erreurs latentes. Lancer `make web-typecheck` + `make mobile-typecheck` avant de claim "ça marche".
 - **TanStack Query** : breaking changes fréquents entre majeures (v4 → v5 par ex). Lire la migration guide.
@@ -116,7 +116,7 @@ git diff apps/api/requirements.txt
 
 ```bash
 pnpm audit --prod                          # vulnérabilités JS
-cd apps/api && uv pip list --outdated      # Python
+cd apps/api && uvx pip-audit               # vulnérabilités Python (vrai audit CVE)
 ```
 
 Pour les vulnérabilités critiques, créer une PR dédiée et la prioriser.

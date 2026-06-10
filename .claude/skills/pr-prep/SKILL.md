@@ -1,6 +1,7 @@
 ---
 name: pr-prep
 description: Prépare une PR — état branche, gates qualité (lint/typecheck/tests par surface touchée), CHANGELOG, génération du titre + description en suivant le style du repo, ouverture via gh. À utiliser quand l'utilisateur dit "ouvre une PR", "prépare la PR", "j'ai fini, fais la PR", "checklist avant PR".
+allowed-tools: Bash(gh pr list *), Bash(gh pr checks *), Bash(gh pr view *), Bash(make api-test), Bash(make api-lint), Bash(make api-check), Bash(make web-test), Bash(make web-typecheck), Bash(make mobile-test), Bash(make mobile-typecheck), Bash(make lint)
 ---
 
 # Préparer une PR propre
@@ -37,7 +38,7 @@ Mapper les fichiers modifiés vers les surfaces :
 | `infra/`, `deploy/`, `docker-compose.yml` | Infra | Revue manuelle + `make api-up` minimum |
 | `Makefile`, `pnpm-workspace.yaml`, `biome.json` | Tooling | `make lint` + smoke test impacté |
 
-Si touche `apps/api/` **avec serializer/viewset** → vérifier que `packages/api-types/` est aussi à jour (sinon : `make gen-types`).
+Si touche `apps/api/` **avec serializer/viewset** → `make api-up && make gen-types` puis `git diff --exit-code packages/api-types/` doit être vide ; sinon committer le `openapi.ts` régénéré (gate CI `api-types-drift`).
 
 ## 3. Lancer les gates
 
@@ -79,7 +80,7 @@ refactor(api-client): consolidate query keys
 
 ```markdown
 ## Summary
-<1-3 puces — le "quoi" et le "pourquoi"]
+<1-3 puces — le "quoi" et le "pourquoi">
 
 ## Changes
 - <fichier ou surface> : <ce qui change concrètement>

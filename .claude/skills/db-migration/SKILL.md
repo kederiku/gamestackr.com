@@ -1,6 +1,7 @@
 ---
 name: db-migration
 description: Crée et applique une migration Django en toute sécurité (génération, revue manuelle obligatoire, dry-run, application, vérif rollback). À utiliser quand l'utilisateur dit "migration", "modifie le modèle X", "ajoute une colonne", "supprime un champ", ou modifie un fichier `models.py`.
+allowed-tools: Bash(make api-makemigrations), Bash(make api-test), Bash(make api-migrate), Bash(docker compose exec web python manage.py sqlmigrate *), Bash(docker compose exec web python manage.py makemigrations *)
 ---
 
 # Migration Django — workflow sûr
@@ -10,7 +11,7 @@ Une migration mal pensée peut bloquer un déploiement en prod ou corrompre des 
 ## 1. Modifier le modèle
 
 ```python
-# apps/<app>/models.py
+# apps/api/apps/<app>/models.py
 class MyModel(models.Model):
     new_field = models.CharField(max_length=100, null=True, blank=True)  # cf. règles ci-dessous
 ```
@@ -24,21 +25,21 @@ class MyModel(models.Model):
 | **Renommer un champ** | Django propose, **revoir** la migration générée : il peut hésiter entre `RenameField` et `RemoveField+AddField`. La 2e perd les données. |
 | **Changer un type** | 2 étapes idéalement : ajouter le nouveau champ, backfill, supprimer l'ancien. |
 | **Supprimer un champ** | Faire 2 déploiements : (1) retirer toutes les références code, (2) `RemoveField`. Sinon l'ancien code en prod casse pendant le déploiement. |
-| **Ajouter un index** | OK, mais sur grosse table → `migrations.RunSQL` avec `CREATE INDEX CONCURRENTLY` (MariaDB : `ALGORITHM=INPLACE, LOCK=NONE` selon version). |
+| **Ajouter un index** | OK, mais sur grosse table → `migrations.RunSQL` avec `ALTER TABLE … ADD INDEX …, ALGORITHM=INPLACE, LOCK=NONE` (MariaDB — `CREATE INDEX CONCURRENTLY` est du PostgreSQL, inexistant ici). |
 | **Contrainte unique** | Vérifier d'abord qu'il n'y a pas de doublons en prod (sinon la migration crashe). |
 
 ## 2. Générer la migration (sans l'appliquer)
 
 ```bash
 docker compose exec web python manage.py makemigrations --dry-run -v 2   # voir ce qui serait généré
-docker compose exec web python manage.py makemigrations                  # générer
+make api-makemigrations                                                   # générer
 ```
 
 (Pour une session interactive, entrer dans `make api-bash` puis lancer les commandes à la main — ne pas chaîner avec `&&`.)
 
 ## 3. **Revue manuelle obligatoire** du fichier généré
 
-Ouvrir `apps/<app>/migrations/000X_<nom>.py` et vérifier :
+Ouvrir `apps/api/apps/<app>/migrations/000X_<nom>.py` et vérifier :
 
 - [ ] Les opérations correspondent à ce qui était attendu.
 - [ ] Pas de `RemoveField` inattendu (typiquement après un rename mal détecté).

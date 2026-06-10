@@ -14,7 +14,7 @@ description: Patterns React Router 7 framework mode dans apps/web — config dan
 | `apps/web/src/routes.ts` | Configuration des routes (`route()`/`index()`/`layout()`) |
 | `apps/web/src/root.tsx` | Document HTML racine : `Layout` + `QueryClientProvider` + `meta` defaults |
 | `apps/web/src/routes/_layout.tsx` | Shell global : Header + `<Outlet />` + Footer + Toaster |
-| `apps/web/src/routes/_protected.tsx` | Garde d'auth (redirige vers `/login?from=…` si pas authentifié) |
+| `apps/web/src/routes/_protected.tsx` | Garde d'auth (redirige vers `/login?next=…` si pas authentifié) |
 | `apps/web/src/routes/not-found.tsx` | 404 |
 | `apps/web/src/components/RouteError.tsx` | Error boundary partagé (utilisé comme `export ErrorBoundary`) |
 
@@ -119,7 +119,7 @@ setSearchParams(prev => {
 });
 ```
 
-Pour les filtres complexes (browse, search), réutiliser les hooks dédiés : `useBrowseFilters`, `useStudiosFilter`, `useFranchisesFilter` dans `src/lib/`.
+Pour les filtres complexes, réutiliser les hooks dédiés de `src/lib/` : `useBrowseFilters` (browse) et `useTaxonomyIndexFilter` (hubs studios/franchises — le hub genres utilise le rendu pills de `TaxonomyIndexPage`).
 
 ### 6. Navigation programmatique
 
@@ -148,21 +148,24 @@ return <Navigate to="/login" replace />;
 
 ### 7. Redirection après auth
 
+Le param du repo est **`next`** (search préservé) :
+
 ```tsx
 // _protected.tsx
 import { Navigate, useLocation } from "react-router";
 
 if (!isAuthenticated) {
-  return <Navigate to={`/login?from=${encodeURIComponent(location.pathname)}`} replace />;
+  const next = encodeURIComponent(location.pathname + location.search);
+  return <Navigate to={`/login?next=${next}`} replace />;
 }
 ```
 
-Côté `/login`, après succès :
+Côté `/login`, après succès — **toujours valider via la garde `safeNext`** (définie dans `login.tsx` / `register.tsx`, anti open-redirect : rejette les valeurs absolues type `//attacker.com`) :
 
 ```tsx
-const [params] = useSearchParams();
-const from = params.get("from") ?? "/";
-navigate(from, { replace: true });
+const [searchParams] = useSearchParams();
+const next = safeNext(searchParams.get("next"));   // jamais naviguer vers un next non validé
+navigate(next, { replace: true });
 ```
 
 ### 8. Error boundaries
@@ -218,8 +221,8 @@ const handleMouseEnter = () => import("@/routes/games.$slug");
 ## Tester une route
 
 Cf. agent `test-writer` + skill `new-route-web`. Rappel :
-- Test miroir dans `src/tests/routes/<nom>.test.tsx`.
-- Wrapper avec `MemoryRouter` ou helper `renderWithProviders` du repo.
+- Test dans `src/tests/routes/<nom>.test.tsx` (par route ou par flux).
+- Helpers réels de `src/tests/utils.tsx` : `renderRoute` (router mémoire + QueryClient, errorElement/ErrorBoundary inclus — n'exécute pas les loaders) pour les routes, `withQueryClientAndRouter` pour un composant isolé qui contient des `<Link>`.
 - MSW pour mocker les appels API.
 
 ## Enchaînement typique

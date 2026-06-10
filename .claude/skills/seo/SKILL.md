@@ -37,10 +37,12 @@ export function meta({ data }: Route.MetaArgs) {
     description: game.summary ?? "Catalogue de jeux et walkthroughs vidéo.",
     ogImage: game.cover_url,
     ogType: "article",                   // "website" | "article" | "video.other"
-    canonical: `https://gamestackr.com/games/${game.slug}`,
+    canonical: canonicalUrl(`/games/${game.slug}`),   // import { canonicalUrl } from "@gamestackr/constants"
   });
 }
 ```
+
+Jamais de domaine hardcodé : `canonicalUrl(...)` (et `SITE_URL`) viennent de `@gamestackr/constants`.
 
 `pageMeta` émet le tableau complet : title, description, og:title/description/image/type, twitter:card/title/description/image, canonical (`<link rel="canonical">`), `og:url`. Le `meta` export **remplace** entièrement le parent (pas de merge partiel) — `pageMeta` émet donc toujours l'ensemble.
 
@@ -56,7 +58,8 @@ Les defaults (si une route n'a pas de `meta` export) viennent du `meta()` dans `
 | `<meta name="description">` | 140-160 chars | Phrase active, contient le mot-clé principal. Pas de keyword stuffing. |
 | `og:image` | 1200×630 px idéal | Cover du jeu en priorité. Fallback : OG par défaut (`/og-default.png`). |
 | `og:type` | enum | `article` pour fiches éditoriales, `video.other` pour player, `website` ailleurs. |
-| `canonical` | URL absolue | Une seule URL canonique par contenu. Pour les pages avec filtres `?q=…`, canonical = URL sans params. |
+| `canonical` | URL absolue | Construire via `canonicalUrl(path)` sur la base `SITE_URL` (`@gamestackr/constants`). Une seule URL canonique par contenu. Pour les pages avec filtres `?q=…`, canonical = URL sans params. |
+| `noindex` | bool | `pageMeta({ noindex: true })` émet `robots: noindex, follow` — pour les pages perso/transactionnelles (favoris, profil…). |
 
 ## JSON-LD — structured data
 
@@ -65,11 +68,13 @@ Les defaults (si une route n'a pas de `meta` export) viennent du `meta()` dans `
 ```tsx
 import { buildVideoGameSchema, buildBreadcrumbList } from "@/lib/schemas";
 
+const canonical = canonicalUrl(`/games/${game.slug}`);
 return pageMeta({
   title: game.name,
   // ...
+  canonical,
   jsonLd: [
-    buildVideoGameSchema(game),
+    buildVideoGameSchema(game, canonical),   // 2e argument (canonicalUrl) obligatoire
     buildBreadcrumbList(breadcrumbItems),
   ],
 });
@@ -110,31 +115,25 @@ Schémas courants dans le repo :
 
 ## Sitemap — Django
 
-`apps/api/apps/catalogs/sitemap.py` génère le XML servi à `/sitemap.xml`. Le pattern :
+`apps/api/apps/catalogs/sitemap.py` est un **sitemap index** maison (pas `django.contrib.sitemaps`) : `/sitemap.xml` référence des sitemaps enfants `/sitemap-<section>-<page>.xml`, paginés à `SITEMAP_PAGE_SIZE = 45_000` URLs (spec sitemaps.org : 50 000 max/fichier). Servi par les vues `sitemap_index_view` / `sitemap_section_view`, caché en Redis 24 h (verrou anti-stampede) et **invalidé par signal** sur tout changement catalogs/streaming.
+
+Une section = une entrée `_ModelSection` (arguments positionnels : name, changefreq, priority en `str`, queryset, build_path) dans le tuple `_MODEL_SECTIONS` :
 
 ```python
-from django.contrib.sitemaps import Sitemap
-
-class GameSitemap(Sitemap):
-    changefreq = "weekly"
-    priority = 0.7
-
-    def items(self):
-        return Game.objects.filter(is_published=True)
-
-    def location(self, obj):
-        return f"/games/{obj.slug}"
-
-    def lastmod(self, obj):
-        return obj.updated_at
+# apps/api/apps/catalogs/sitemap.py — pattern réel (extrait)
+_MODEL_SECTIONS: tuple[_ModelSection, ...] = (
+    _ModelSection("games", "weekly", "0.8", _games_qs, lambda g: f"/games/{g.slug}"),
+    _ModelSection("creators", "weekly", "0.7", _creators_qs, lambda c: f"/creators/{c.slug}"),
+    # ...
+)
 ```
 
 Quand tu ajoutes une nouvelle ressource SEO-indexable :
-1. Créer un `Sitemap` Django pour elle (slug + lastmod + changefreq).
-2. L'ajouter au registry dans `apps/catalogs/sitemap.py`.
-3. Ajouter un test dans `apps/catalogs/tests/test_sitemap.py` (suivre le pattern existant).
+1. Écrire un helper queryset (ordonné par pk, filtré publié — calquer `_games_qs`).
+2. Ajouter la `_ModelSection` au tuple `_MODEL_SECTIONS` de `apps/api/apps/catalogs/sitemap.py`.
+3. Ajouter un test dans `apps/api/apps/catalogs/tests/test_sitemap.py` (suivre le pattern existant).
 
-Vérifier en local : `curl http://localhost:8000/sitemap.xml | head -50`.
+Vérifier en local : `curl http://localhost:8000/sitemap.xml | head -50` puis un enfant `curl http://localhost:8000/sitemap-games-1.xml | head`.
 
 ## robots.txt
 
@@ -183,16 +182,21 @@ Pour la perf qui impacte le SEO → agent `performance-analyzer`.
 
 Côté API : `apps/api/apps/catalogs/tests/test_sitemap.py` couvre le sitemap. Calquer ce style si tu ajoutes une nouvelle sitemap section.
 
-Côté web : tester qu'une page éditoriale set bien le bon title après hydration :
+Côté web : les exports `meta` sont des fonctions **pures** → les tester directement, sans rendre la route. Pattern réel de `src/tests/routes/routes-meta.test.ts` :
 
-```tsx
-// src/tests/routes/games.$slug.test.tsx
-it("sets the document title from the game name", async () => {
-  renderWithProviders(<GameDetailRoute />, { route: "/games/zelda-totk" });
-  await screen.findByText(/tears of the kingdom/i);
-  expect(document.title).toMatch(/tears of the kingdom/i);
+```ts
+// src/tests/routes/routes-meta.test.ts (extrait)
+import { SITE_URL } from "@gamestackr/constants";
+import { meta as platformsMeta } from "@/routes/platforms";
+
+it("émet title + canonical sur /platforms", () => {
+  const descriptors = platformsMeta({ data: fakeLoaderData } as never);
+  expect(findTitle(descriptors)).toMatch(/plateformes/i);          // helper local du fichier
+  expect(findCanonical(descriptors)).toBe(`${SITE_URL}/platforms`);
 });
 ```
+
+Pour tester le rendu d'une route complète (contenu, états), utiliser `renderRoute` de `src/tests/utils.tsx`.
 
 ## Enchaînement typique
 
