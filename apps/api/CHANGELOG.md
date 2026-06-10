@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.1...api-v0.11.2) (2026-06-10)
+
+
+### Refactor
+
+* **api:** dénormaliser Game.is_listable (browse sans JOIN+DISTINCT) ([#11](https://github.com/kederiku/gamestackr.com/issues/11)) ([#63](https://github.com/kederiku/gamestackr.com/issues/63)) ([1e470f7](https://github.com/kederiku/gamestackr.com/commit/1e470f7c7d5c5edd3ace6f947308a5a4cd5e832e))
+
 ## [0.11.1](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.0...api-v0.11.1) (2026-06-10)
 
 
