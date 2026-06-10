@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.3](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.2...api-v0.11.3) (2026-06-10)
+
+
+### Refactor
+
+* **api:** monter les modèles de base abstraits dans core/ ([#11](https://github.com/kederiku/gamestackr.com/issues/11)) ([#65](https://github.com/kederiku/gamestackr.com/issues/65)) ([8525f9f](https://github.com/kederiku/gamestackr.com/commit/8525f9f936595d8c381858a4c8e99189a5942d46))
+
 ## [0.11.2](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.1...api-v0.11.2) (2026-06-10)
 
 
