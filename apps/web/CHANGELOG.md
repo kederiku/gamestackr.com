@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.11.1...web-v0.12.0) (2026-06-10)
+
+
+### Features
+
+* **mobile:** favoris + reprise de lecture cross-device (parité [#9](https://github.com/kederiku/gamestackr.com/issues/9) — Phase B) ([#53](https://github.com/kederiku/gamestackr.com/issues/53)) ([84a9956](https://github.com/kederiku/gamestackr.com/commit/84a9956f608c6ae3bbd4c20405a4804de47d8404))
+
 ## [0.11.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.11.0...web-v0.11.1) (2026-06-10)
 
 
