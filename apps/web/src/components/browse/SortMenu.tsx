@@ -9,6 +9,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Ordering } from "@/lib/useBrowseFilters";
+import { useDismissable } from "@/lib/useDismissable";
 
 interface SortMenuProps {
   ordering: Ordering;
@@ -79,14 +80,9 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
     listboxRef.current?.focus();
   }, [open, ordering]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
+  // Clic en dehors + Escape (filet quand le focus n'est pas dans le listbox —
+  // Escape DANS le listbox est déjà géré par onListboxKeyDown, idempotent).
+  useDismissable(containerRef, open, () => setOpen(false));
 
   const select = (value: Ordering) => {
     onChange(value);

@@ -1,12 +1,13 @@
-import { colorFromString, formatDurationLong } from "@gamestackr/utils";
-import { ChevronLeft, ChevronRight, MoreVertical, Play, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { formatDurationLong } from "@gamestackr/utils";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
-import { CreatorAvatar } from "@/components/CreatorAvatar";
+import { CreatorChip } from "@/components/CreatorChip";
 import { Skeleton } from "@/components/Skeleton";
+import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 import { cn } from "@/lib/cn";
 import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContinueWatching";
 import { useEmblaRow } from "@/lib/useEmblaRow";
+import { computeWatchProgress } from "@/lib/watchProgress";
 
 /**
  * Section "Continue à regarder" de la home — désormais branchée sur le
@@ -23,7 +24,8 @@ import { useEmblaRow } from "@/lib/useEmblaRow";
  *     progress bar + creator chip + bouton remove top-right au hover
  *   - 10 cards max (cap du store), section cachée si vide
  * DEPS : `useContinueWatching` (lib), `useEmblaRow` (carousel partagé),
- *   `CreatorAvatar`, `formatDurationLong`, `colorFromString`.
+ *   `CreatorChip`, `WatchActionsMenu`, `computeWatchProgress`,
+ *   `formatDurationLong`.
  */
 export function ContinueWatching() {
   const { items, isLoading, remove, reset } = useContinueWatching();
@@ -131,53 +133,8 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
     creatorAvatarUrl,
   } = entry;
 
-  // Clamp progress entre 0 et la durée totale pour éviter les artefacts
-  // visuels en cas de player qui dépasse légèrement la durée annoncée.
-  const safeProgress = Math.min(Math.max(progressSeconds, 0), videoDurationSeconds);
-  const progressRatio = videoDurationSeconds > 0 ? safeProgress / videoDurationSeconds : 0;
-  const remainingSeconds = Math.max(videoDurationSeconds - safeProgress, 0);
-  const percent = Math.round(progressRatio * 100);
-
-  // Gradient déterministe du chip creator depuis le slug — un même creator
-  // garde son gradient entre les sections (cohérent avec CreatorRow).
-  const creatorGradient = creatorSlug
-    ? colorFromString(creatorSlug)
-    : { from: "#a855f7", to: "#ec4899" };
-  const gradientStyle = `linear-gradient(135deg, ${creatorGradient.from}, ${creatorGradient.to})`;
-
-  // État ouvert/fermé du menu kebab. Local à chaque card pour qu'on puisse
-  // en ouvrir un sans fermer un autre (improbable mais robuste).
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  // Ferme le menu sur clic en dehors et sur ESC.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onMouseDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onMouseDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  /** Wrapper pour tout handler du menu : la card est un `<Link>` donc on
-   *  bloque la nav par défaut. Le `stopPropagation` empêche aussi un éventuel
-   *  parent (group hover) de réagir. */
-  const stopAndDo = (cb: () => void) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenuOpen(false);
-    cb();
-  };
+  // Clamp + ratio + restant + % — partagé avec HistoryRow (/profile/history).
+  const { remainingSeconds, percent } = computeWatchProgress(progressSeconds, videoDurationSeconds);
 
   return (
     <Link
@@ -204,47 +161,16 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
          *  avec « Recommencer du début » et « Retirer de la liste ». Pattern
          *  Netflix : on garde le bouton remove accessible mais en l'enrichissant
          *  d'une action de reprise depuis 0. */}
-        <div ref={menuRef} className="absolute top-2 right-2">
-          <button
-            type="button"
-            onClick={stopAndDo(() => setMenuOpen((v) => !v))}
-            aria-label={`Plus d'actions pour ${gameName}`}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            className={cn(
-              "grid size-7 place-items-center rounded-full bg-black/70 text-white backdrop-blur-md transition-opacity duration-150 hover:bg-black/90 focus-visible:opacity-100",
-              menuOpen ? "opacity-100" : "opacity-0 group-hover/continue:opacity-100",
-            )}
-          >
-            <MoreVertical size={14} strokeWidth={2.5} aria-hidden="true" />
-          </button>
-          {menuOpen ? (
-            <div
-              role="menu"
-              aria-label={`Actions pour ${gameName}`}
-              className="absolute top-full right-0 mt-1 min-w-[200px] overflow-hidden rounded-card border border-white/[0.08] bg-bg-elevated shadow-xl"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={stopAndDo(() => onResetAndPlay(youtubeId))}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-text transition-colors hover:bg-white/[0.06]"
-              >
-                <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Recommencer du début</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={stopAndDo(() => onRemove(youtubeId))}
-                className="flex w-full items-center gap-2 border-white/[0.04] border-t px-3 py-2.5 text-left text-[13px] text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
-              >
-                <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Retirer de la liste</span>
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <WatchActionsMenu
+          triggerLabel={`Plus d'actions pour ${gameName}`}
+          menuLabel={`Actions pour ${gameName}`}
+          triggerClassName="grid size-7 place-items-center rounded-full bg-black/70 text-white backdrop-blur-md transition-opacity duration-150 hover:bg-black/90 focus-visible:opacity-100"
+          triggerIdleClassName="opacity-0 group-hover/continue:opacity-100"
+          iconStrokeWidth={2.5}
+          onReset={() => onResetAndPlay(youtubeId)}
+          onRemove={() => onRemove(youtubeId)}
+          removeLabel="Retirer de la liste"
+        />
         {/* Time left bottom-right */}
         <span className="absolute right-2 bottom-3 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-medium font-mono text-[11px] text-white backdrop-blur-md">
           {formatDurationLong(remainingSeconds)} restantes
@@ -270,18 +196,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
       {/* Body : creator chip + title + meta */}
       <div className="pt-3 pr-1 pl-1">
         <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[11px] text-text-dim">
-          {creatorAvatarUrl ? (
-            <CreatorAvatar name={creatorName} avatarUrl={creatorAvatarUrl} size={16} />
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-4 items-center justify-center rounded-full font-semibold text-[9px] text-white"
-              style={{ background: gradientStyle }}
-            >
-              {creatorName.slice(0, 1).toUpperCase()}
-            </span>
-          )}
-          <span>{creatorName}</span>
+          <CreatorChip name={creatorName} slug={creatorSlug} avatarUrl={creatorAvatarUrl} />
         </div>
         <p className="mb-1 truncate font-medium text-[13px] text-text leading-[1.3]">{gameName}</p>
         <p className="font-mono text-[11px] text-accent-to">{percent}% · Reprendre →</p>

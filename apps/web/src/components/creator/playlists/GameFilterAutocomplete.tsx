@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useDismissable } from "@/lib/useDismissable";
 
 /** Nombre max de suggestions affichées dans l'autocomplete. 5 = sweet spot :
  *  assez pour balayer les meilleurs matchs, jamais une avalanche. */
@@ -57,16 +58,9 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
     setHighlightedIdx(-1);
   }
 
-  useEffect(() => {
-    if (!focused) return;
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setFocused(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [focused]);
+  // Clic en dehors + Escape (Escape dans l'input est déjà géré par handleKey
+  // qui blur en plus — le hook couvre le cas focus ailleurs, idempotent).
+  useDismissable(containerRef, focused, () => setFocused(false));
 
   const selectGame = (id: number) => {
     onChange(id);

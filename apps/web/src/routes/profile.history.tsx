@@ -1,23 +1,13 @@
 import type { components } from "@gamestackr/api-types";
-import { colorFromString, formatDurationLong } from "@gamestackr/utils";
-import {
-  CheckCircle2,
-  ChevronLeft,
-  MoreVertical,
-  PackageOpen,
-  Play,
-  RotateCcw,
-  Trash,
-  Trash2,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, PackageOpen, Trash } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { Skeleton } from "@/components/Skeleton";
+import { HistoryListSkeleton } from "@/components/profile/HistoryListSkeleton";
+import { HistoryRow } from "@/components/profile/HistoryRow";
 import { cn } from "@/lib/cn";
 import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
@@ -44,9 +34,10 @@ const TABS: { id: Tab; label: string; completed: boolean | undefined }[] = [
  *   - Header : retour profil + titre + (futur) bouton « Effacer tout »
  *   - Tabs filter (En cours / Terminées / Toutes)
  *   - Liste paginée infinie (useWatchSessionsHistory + sentinel scroll)
- *   - Card par session : thumbnail + meta + actions kebab (reset / remove)
- * DEPS : `useWatchSessionsHistory` (TanStack infinite), `useResetWatchSession`,
- *   `useDeleteWatchSession`, `useInfiniteScroll`.
+ *   - Card par session : `HistoryRow` (components/profile/) — thumbnail +
+ *     meta + actions kebab (reset / remove), mutations portées par la card
+ * DEPS : `useWatchSessionsHistory` (TanStack infinite), `useInfiniteScroll`,
+ *   `HistoryRow` / `HistoryListSkeleton` (components/profile/).
  */
 /** Page perso (derrière `_protected`) → noindex, follow. */
 export function meta() {
@@ -239,209 +230,5 @@ export default function ProfileHistoryRoute() {
         </>
       )}
     </div>
-  );
-}
-
-interface HistoryRowProps {
-  session: WatchSession;
-}
-
-/** Card horizontale d'une session — thumbnail YouTube 160px + bloc texte + menu kebab. */
-function HistoryRow({ session }: HistoryRowProps) {
-  const reset = api.useResetWatchSession();
-  const remove = api.useDeleteWatchSession();
-
-  const progress = session.progress_seconds ?? 0;
-  const safeProgress = Math.min(Math.max(progress, 0), session.duration_seconds);
-  const progressRatio = session.duration_seconds > 0 ? safeProgress / session.duration_seconds : 0;
-  const remainingSeconds = Math.max(session.duration_seconds - safeProgress, 0);
-  const percent = Math.round(progressRatio * 100);
-
-  const creatorGradient = session.creator_slug
-    ? colorFromString(session.creator_slug)
-    : { from: "#a855f7", to: "#ec4899" };
-  const gradientStyle = `linear-gradient(135deg, ${creatorGradient.from}, ${creatorGradient.to})`;
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onMouseDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onMouseDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  return (
-    <li className="group/row relative rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color] hover:border-white/10 hover:bg-bg-card">
-      <Link
-        to={`/playlists/${session.playlist_id}/videos/${session.youtube_id}`}
-        className="flex items-stretch gap-3 p-3 sm:gap-4 sm:p-4"
-      >
-        {/* Thumbnail 16/9 fixe à 160px (desktop) / 120px (mobile). */}
-        <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-md ring-1 ring-white/[0.06] sm:w-[160px]">
-          <img
-            src={session.video_thumbnail}
-            alt={session.video_title}
-            loading="lazy"
-            className="size-full object-cover"
-          />
-          {session.completed ? (
-            <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-emerald-500 text-white">
-              <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden="true" />
-            </span>
-          ) : (
-            <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 py-px font-mono font-medium text-[10px] text-white tabular-nums backdrop-blur-md">
-              {formatDurationLong(remainingSeconds)}
-            </span>
-          )}
-          {/* Barre de progression pour les sessions en cours (>0 et non terminées). */}
-          {!session.completed && progressRatio > 0 ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-white/15"
-            >
-              <div
-                className="h-full bg-gradient-to-r from-accent-from to-accent-to"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-          ) : null}
-        </div>
-
-        {/* Bloc texte */}
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
-            <span className="text-accent-to">EP {String(session.ep_num).padStart(2, "0")}</span>
-            <span aria-hidden="true" className="text-text-faint">
-              ·
-            </span>
-            <span>{session.game_name}</span>
-          </div>
-          <p className="line-clamp-2 font-display font-semibold text-[14px] text-text -tracking-[0.005em] sm:text-[15px]">
-            {session.video_title}
-          </p>
-          <div className="mt-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-text-dim">
-            {session.creator_avatar_url ? (
-              <CreatorAvatar
-                name={session.creator_name}
-                avatarUrl={session.creator_avatar_url}
-                size={16}
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex size-4 items-center justify-center rounded-full font-semibold text-[9px] text-white"
-                style={{ background: gradientStyle }}
-              >
-                {session.creator_name.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <span>{session.creator_name}</span>
-            <span aria-hidden="true" className="text-text-faint">
-              ·
-            </span>
-            <span className="text-accent-to">{session.completed ? "Vue" : `${percent}%`}</span>
-          </div>
-        </div>
-
-        {/* Icône play hover */}
-        <div
-          aria-hidden="true"
-          className="hidden shrink-0 items-center pr-2 opacity-0 transition-opacity group-hover/row:opacity-100 sm:flex"
-        >
-          <Play size={20} fill="currentColor" strokeWidth={0} className="text-accent-to" />
-        </div>
-      </Link>
-
-      {/* Menu kebab — absolute top-right, en dehors du Link pour ne pas être
-       *  considéré comme un clic de nav (on stoppe la propagation côté
-       *  handlers mais l'extraction simplifie). */}
-      <div ref={menuRef} className="absolute top-2 right-2">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setMenuOpen((v) => !v);
-          }}
-          aria-label={`Actions pour ${session.video_title}`}
-          aria-expanded={menuOpen}
-          aria-haspopup="menu"
-          className={cn(
-            "grid size-7 place-items-center rounded-full bg-bg-elevated/80 text-text-muted backdrop-blur-md transition-[opacity,color,background-color] hover:bg-bg-elevated hover:text-text focus-visible:opacity-100",
-            menuOpen ? "opacity-100" : "opacity-0 group-hover/row:opacity-100",
-          )}
-        >
-          <MoreVertical size={14} strokeWidth={2} aria-hidden="true" />
-        </button>
-        {menuOpen ? (
-          <div
-            role="menu"
-            aria-label={`Actions pour ${session.video_title}`}
-            className="absolute top-full right-0 mt-1 min-w-[200px] overflow-hidden rounded-card border border-white/[0.08] bg-bg-elevated shadow-xl"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMenuOpen(false);
-                reset.mutate(session.id);
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-text transition-colors hover:bg-white/[0.06]"
-            >
-              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Recommencer du début</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMenuOpen(false);
-                remove.mutate(session.id);
-              }}
-              className="flex w-full items-center gap-2 border-white/[0.04] border-t px-3 py-2.5 text-left text-[13px] text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
-            >
-              <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Retirer de l'historique</span>
-            </button>
-          </div>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
-function HistoryListSkeleton() {
-  return (
-    <ul aria-hidden="true" className="space-y-3">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <li
-          key={i}
-          className="flex items-stretch gap-3 rounded-card border border-white/[0.05] bg-bg-card/70 p-3 sm:gap-4 sm:p-4"
-        >
-          <Skeleton className="aspect-video w-[120px] shrink-0 rounded-md sm:w-[160px]" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-3 w-32" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-3 w-40" />
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }

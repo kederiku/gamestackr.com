@@ -1,10 +1,11 @@
 import { Bookmark, Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
+import { useDismissable } from "@/lib/useDismissable";
 import { Avatar } from "./Avatar";
 import { GlobalSearch } from "./GlobalSearch";
 import { Skeleton } from "./Skeleton";
@@ -45,40 +46,12 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
-  // Élément focused au moment de l'ouverture du dropdown (typiquement le
-  // bouton avatar). Restauré au close pour respecter WCAG 2.4.3 — sinon
+  // Close dropdown sur clic en dehors + Escape. `returnFocus` restaure le
+  // focus au déclencheur (bouton avatar) à la fermeture — WCAG 2.4.3, sinon
   // l'utilisateur clavier perd sa position et doit reTabber depuis le top.
-  const dropdownTriggerRef = useRef<HTMLElement | null>(null);
+  useDismissable(dropdownRef, dropdownOpen, () => setDropdownOpen(false), { returnFocus: true });
 
   const loginHref = `/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
-
-  // Close dropdown on outside click + Escape, gère focus return.
-  useEffect(() => {
-    if (!dropdownOpen) {
-      dropdownTriggerRef.current = null;
-      return;
-    }
-    // Capture le déclencheur au moment de l'ouverture.
-    dropdownTriggerRef.current = document.activeElement as HTMLElement | null;
-
-    const onClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDropdownOpen(false);
-    };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-      // Restaure le focus au déclencheur après fermeture (cleanup =
-      // dropdown a été fermé, donc on remet le focus là d'où ça venait).
-      dropdownTriggerRef.current?.focus();
-    };
-  }, [dropdownOpen]);
 
   const handleLogout = async () => {
     await logout.mutateAsync();
