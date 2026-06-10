@@ -1,17 +1,25 @@
 /**
- * Tests MobileMetaAccordion — toggle aria-expanded + persistance localStorage + teaser.
+ * Tests MobileMetaAccordion — toggle aria-expanded + persistance (store prefs) + teaser.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { MobileMetaAccordion } from "@/components/game-detail/MobileMetaAccordion";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { migrateLegacyDisplayPrefs, useDisplayPrefsStore } from "@/prefs/store";
 
 describe("MobileMetaAccordion — toggle + persistance", () => {
-  const STORAGE_KEY = "gamestackr.game-detail.meta-expanded";
+  const LEGACY_STORAGE_KEY = STORAGE_KEYS.gameDetailMetaExpanded;
+
+  beforeEach(() => {
+    // Store singleton : reset de la pref AVANT clear (le middleware persist
+    // écrit à chaque set).
+    useDisplayPrefsStore.setState({ gameDetailMetaExpanded: false });
+    localStorage.clear();
+  });
 
   it("teaser visible quand fermé, caché quand ouvert", async () => {
-    localStorage.clear();
     const user = userEvent.setup();
     render(
       <MobileMetaAccordion teaser="2015 · CD Projekt · 5 plateformes">
@@ -23,8 +31,7 @@ describe("MobileMetaAccordion — toggle + persistance", () => {
     await waitFor(() => expect(screen.queryByText(/2015 · cd projekt/i)).not.toBeInTheDocument());
   });
 
-  it("click toggle → localStorage persist 'true'", async () => {
-    localStorage.clear();
+  it("click toggle → persistance store prefs (gameDetailMetaExpanded=true)", async () => {
     const user = userEvent.setup();
     render(
       <MobileMetaAccordion>
@@ -34,12 +41,20 @@ describe("MobileMetaAccordion — toggle + persistance", () => {
     const btn = screen.getByRole("button", { name: /détails du jeu/i });
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     await user.click(btn);
-    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBe("true"));
+    await waitFor(() => {
+      const raw = localStorage.getItem(STORAGE_KEYS.displayPrefs);
+      const persisted = JSON.parse(raw ?? "{}") as {
+        state?: { gameDetailMetaExpanded?: boolean };
+      };
+      expect(persisted.state?.gameDetailMetaExpanded).toBe(true);
+    });
     expect(btn.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("initial open=true depuis localStorage", () => {
-    localStorage.setItem(STORAGE_KEY, "true");
+  it("initial open=true depuis l'ancienne clé RAW (migration douce)", async () => {
+    localStorage.setItem(LEGACY_STORAGE_KEY, "true");
+    migrateLegacyDisplayPrefs();
+    await useDisplayPrefsStore.persist.rehydrate();
     render(
       <MobileMetaAccordion>
         <div>Inner</div>
@@ -48,11 +63,11 @@ describe("MobileMetaAccordion — toggle + persistance", () => {
     const btn = screen.getByRole("button", { name: /détails du jeu/i });
     expect(btn.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("Inner")).toBeInTheDocument();
-    localStorage.clear();
+    // La clé RAW a été absorbée puis supprimée.
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
   });
 
   it("sans teaser → pas de span teaser", () => {
-    localStorage.clear();
     const { container } = render(
       <MobileMetaAccordion>
         <div>Inner</div>

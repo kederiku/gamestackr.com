@@ -7,9 +7,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { migrateLegacyDisplayPrefs, useDisplayPrefsStore } from "@/prefs/store";
 import { withQueryClientAndRouter } from "../../utils";
 
-const DENSITY_KEY = "gamestackr.game-detail.versions-density";
+const LEGACY_DENSITY_KEY = STORAGE_KEYS.gameDetailVersionsDensity;
 
 const buildGame = (releases: unknown[] = []) =>
   ({
@@ -33,7 +35,12 @@ const buildRelease = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("SectionVersions", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    // Store singleton : reset de la pref AVANT clear (le middleware persist
+    // écrit à chaque set).
+    useDisplayPrefsStore.setState({ gameDetailVersionsDensity: "comfortable" });
+    localStorage.clear();
+  });
   afterEach(() => localStorage.clear());
 
   it("affiche message si zéro release", () => {
@@ -70,14 +77,20 @@ describe("SectionVersions", () => {
     expect(screen.getByRole("button", { name: /compact/i })).toBeInTheDocument();
   });
 
-  it("click toggle 'Compact' persiste en localStorage", async () => {
+  it("click toggle 'Compact' persiste via le store prefs", async () => {
     const user = userEvent.setup();
     const releases = Array.from({ length: 6 }, (_, i) =>
       buildRelease({ id: i, platform: { id: 1, name: "PC", abbreviation: "PC" } }),
     );
     render(withQueryClientAndRouter(<SectionVersions game={buildGame(releases)} />));
     await user.click(screen.getByRole("button", { name: /compact/i }));
-    await waitFor(() => expect(localStorage.getItem(DENSITY_KEY)).toBe("compact"));
+    await waitFor(() => {
+      const raw = localStorage.getItem(STORAGE_KEYS.displayPrefs);
+      const persisted = JSON.parse(raw ?? "{}") as {
+        state?: { gameDetailVersionsDensity?: string };
+      };
+      expect(persisted.state?.gameDetailVersionsDensity).toBe("compact");
+    });
   });
 
   it("toggle plateforme open/close avec aria-expanded sync", async () => {
@@ -139,14 +152,18 @@ describe("SectionVersions", () => {
     expect(screen.queryByText(/→/)).not.toBeInTheDocument();
   });
 
-  it("lit le mode densité depuis localStorage au mount", () => {
-    localStorage.setItem(DENSITY_KEY, "compact");
+  it("lit le mode densité depuis l'ancienne clé RAW au mount (migration douce)", async () => {
+    localStorage.setItem(LEGACY_DENSITY_KEY, "compact");
+    migrateLegacyDisplayPrefs();
+    await useDisplayPrefsStore.persist.rehydrate();
     const releases = Array.from({ length: 6 }, (_, i) =>
       buildRelease({ id: i, platform: { id: 1, name: "PC", abbreviation: "PC" } }),
     );
     render(withQueryClientAndRouter(<SectionVersions game={buildGame(releases)} />));
     const compactBtn = screen.getByRole("button", { name: /compact/i });
     expect(compactBtn.getAttribute("aria-pressed")).toBe("true");
+    // La clé RAW a été absorbée puis supprimée.
+    expect(localStorage.getItem(LEGACY_DENSITY_KEY)).toBeNull();
   });
 });
 

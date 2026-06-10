@@ -1,20 +1,23 @@
 /**
- * Tests P0 de persistance du Browse — URL filters + localStorage viewMode.
+ * Tests P0 de persistance du Browse — URL filters + viewMode persistant.
  *
  * Le hook `useBrowseFilters` est déjà testé en isolation (cf.
  * useBrowseFilters.test.tsx) pour l'hydration URL. Ce fichier teste
  * l'intégration au niveau route : le filtre URL produit-il visiblement
- * des pills + une grille filtrée ? Le viewMode localStorage persiste-t-il
- * entre mount/unmount (simule refresh page) ?
+ * des pills + une grille filtrée ? Le viewMode (store `prefs` persistant)
+ * survit-il entre sessions, y compris depuis l'ancienne clé RAW (migration
+ * douce) ?
  */
 
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { migrateLegacyDisplayPrefs, useDisplayPrefsStore } from "@/prefs/store";
 import BrowseRoute from "@/routes/browse";
 import { mockLocalStorageFailure, renderRoute } from "../utils";
 
-const VIEW_MODE_KEY = "gamestackr.browse.view-mode";
+const LEGACY_VIEW_MODE_KEY = STORAGE_KEYS.browseViewMode;
 
 describe("Browse — deep link URL filters (P0)", () => {
   it("/browse?search=celeste hydrate le filtre et filtre la grille via MSW", async () => {
@@ -68,8 +71,12 @@ describe("Browse — deep link URL filters (P0)", () => {
   });
 });
 
-describe("Browse — viewMode persistance localStorage (P0)", () => {
+describe("Browse — viewMode persistance (store prefs) (P0)", () => {
   beforeEach(() => {
+    // Le store est un singleton module-level : on remet la pref au défaut
+    // entre les tests (pattern des tests de stores existants). setState AVANT
+    // clear : le middleware persist écrit à chaque set.
+    useDisplayPrefsStore.setState({ browseViewMode: "grid" });
     localStorage.clear();
   });
   afterEach(() => {
@@ -88,8 +95,13 @@ describe("Browse — viewMode persistance localStorage (P0)", () => {
     expect(gridBtn.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("démarre en mode 'list' si localStorage contient 'list'", async () => {
-    localStorage.setItem(VIEW_MODE_KEY, "list");
+  it("démarre en mode 'list' si l'ancienne clé RAW contient 'list' (migration douce)", async () => {
+    // Simule un utilisateur d'avant le store prefs : ancienne clé RAW posée,
+    // puis premier chargement (= migration au module-load + réhydratation).
+    localStorage.setItem(LEGACY_VIEW_MODE_KEY, "list");
+    migrateLegacyDisplayPrefs();
+    await useDisplayPrefsStore.persist.rehydrate();
+
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {
       initialEntries: ["/browse"],
     });
@@ -98,9 +110,11 @@ describe("Browse — viewMode persistance localStorage (P0)", () => {
     );
     const listBtn = screen.getByRole("button", { name: /affichage en liste/i });
     expect(listBtn.getAttribute("aria-pressed")).toBe("true");
+    // La clé RAW a été absorbée puis supprimée.
+    expect(localStorage.getItem(LEGACY_VIEW_MODE_KEY)).toBeNull();
   });
 
-  it("toggle viewMode → écriture localStorage immédiate (simulate refresh)", async () => {
+  it("toggle viewMode → écriture persist immédiate (simulate refresh)", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {
       initialEntries: ["/browse"],
@@ -108,10 +122,14 @@ describe("Browse — viewMode persistance localStorage (P0)", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /affichage en liste/i })).toBeInTheDocument(),
     );
-    // Click "liste" → state + localStorage updated.
+    // Click "liste" → state + persistance sous la clé unique du store.
     await user.click(screen.getByRole("button", { name: /affichage en liste/i }));
-    // Le useEffect écrit en localStorage de manière synchrone après render.
-    await waitFor(() => expect(localStorage.getItem(VIEW_MODE_KEY)).toBe("list"));
+    await waitFor(() => {
+      const raw = localStorage.getItem(STORAGE_KEYS.displayPrefs);
+      expect(raw).toBeTruthy();
+      const persisted = JSON.parse(raw ?? "{}") as { state?: { browseViewMode?: string } };
+      expect(persisted.state?.browseViewMode).toBe("list");
+    });
   });
 
   it("localStorage indisponible (Safari mode privé) — pas de crash", async () => {

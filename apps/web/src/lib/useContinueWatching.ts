@@ -4,9 +4,10 @@ import {
   isCompleted,
   remoteToContinueEntry,
 } from "@gamestackr/api-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { usePersistedList } from "@/lib/usePersistedList";
 
 // `ContinueWatchingEntry` + le mapping `remoteToContinueEntry`, le seuil de
 // complétion (`isCompleted`) et le dédoublonnage par playlist sont désormais
@@ -40,39 +41,22 @@ function isValidEntry(it: unknown): it is ContinueWatchingEntry {
   );
 }
 
-function readStorage(): ContinueWatchingEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const now = Date.now();
-    return parsed
-      .filter((it) => {
-        if (!isValidEntry(it)) return false;
-        const ts = new Date(it.watchedAt).getTime();
-        return Number.isFinite(ts) && now - ts < TTL_MS;
-      })
-      .map((it: ContinueWatchingEntry) => ({
-        ...it,
-        // `completed` est ajouté tardivement au shape — on le dérive pour les
-        // entrées anciennes qui ne l'avaient pas en storage.
-        completed: it.completed ?? isCompleted(it.progressSeconds, it.videoDurationSeconds),
-      }));
-  } catch {
-    return [];
-  }
-}
-
-function writeStorage(items: ContinueWatchingEntry[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // localStorage peut être plein ou désactivé (mode privé Safari).
-    // Échec silencieux — aligné avec `useRecentlyViewed`.
-  }
+/** Validation métier des entrées parsées : shape + TTL + dérivation de
+ *  `completed`. Module-level (stabilité requise par `usePersistedList`). */
+function sanitize(parsed: unknown[]): ContinueWatchingEntry[] {
+  const now = Date.now();
+  return parsed
+    .filter((it): it is ContinueWatchingEntry => {
+      if (!isValidEntry(it)) return false;
+      const ts = new Date(it.watchedAt).getTime();
+      return Number.isFinite(ts) && now - ts < TTL_MS;
+    })
+    .map((it) => ({
+      ...it,
+      // `completed` est ajouté tardivement au shape — on le dérive pour les
+      // entrées anciennes qui ne l'avaient pas en storage.
+      completed: it.completed ?? isCompleted(it.progressSeconds, it.videoDurationSeconds),
+    }));
 }
 
 interface ContinueWatchingApi {
@@ -99,48 +83,42 @@ interface ContinueWatchingApi {
 }
 
 /** Implémentation localStorage — visiteur anonyme. Pattern aligné avec
- *  `useRecentlyViewed` (StorageEvent cross-tab + TTL). Exporté pour les
- *  tests unitaires qui veulent isoler la persistance sans QueryClient. */
+ *  `useRecentlyViewed` (StorageEvent cross-tab + TTL, scaffolding partagé :
+ *  `usePersistedList`). Exporté pour les tests unitaires qui veulent isoler
+ *  la persistance sans QueryClient. */
 export function useLocalContinueWatching(): ContinueWatchingApi {
-  const [items, setItems] = useState<ContinueWatchingEntry[]>(() => readStorage());
+  const [items, setItems] = usePersistedList<ContinueWatchingEntry>(STORAGE_KEY, sanitize);
 
-  useEffect(() => {
-    const handler = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setItems(readStorage());
-    };
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, []);
+  const add = useCallback(
+    (entry: Omit<ContinueWatchingEntry, "watchedAt" | "completed">) => {
+      if (!entry.youtubeId || !entry.playlistId) return;
+      setItems((current) => {
+        const existing = current.find((it) => it.youtubeId === entry.youtubeId);
+        const progressSeconds =
+          entry.progressSeconds > 0 ? entry.progressSeconds : (existing?.progressSeconds ?? 0);
+        const next: ContinueWatchingEntry = {
+          ...entry,
+          progressSeconds,
+          watchedAt: new Date().toISOString(),
+          // `completed` ne descend JAMAIS à false — voir
+          // `WatchSession.recompute_completed` côté backend pour la même règle.
+          completed:
+            existing?.completed === true ||
+            isCompleted(progressSeconds, entry.videoDurationSeconds),
+        };
+        const filtered = current.filter((it) => it.youtubeId !== entry.youtubeId);
+        return [next, ...filtered].slice(0, MAX_ENTRIES);
+      });
+    },
+    [setItems],
+  );
 
-  const add = useCallback((entry: Omit<ContinueWatchingEntry, "watchedAt" | "completed">) => {
-    if (!entry.youtubeId || !entry.playlistId) return;
-    setItems((current) => {
-      const existing = current.find((it) => it.youtubeId === entry.youtubeId);
-      const progressSeconds =
-        entry.progressSeconds > 0 ? entry.progressSeconds : (existing?.progressSeconds ?? 0);
-      const next: ContinueWatchingEntry = {
-        ...entry,
-        progressSeconds,
-        watchedAt: new Date().toISOString(),
-        // `completed` ne descend JAMAIS à false — voir
-        // `WatchSession.recompute_completed` côté backend pour la même règle.
-        completed:
-          existing?.completed === true || isCompleted(progressSeconds, entry.videoDurationSeconds),
-      };
-      const filtered = current.filter((it) => it.youtubeId !== entry.youtubeId);
-      const updated = [next, ...filtered].slice(0, MAX_ENTRIES);
-      writeStorage(updated);
-      return updated;
-    });
-  }, []);
-
-  const remove = useCallback((youtubeId: string) => {
-    setItems((current) => {
-      const next = current.filter((it) => it.youtubeId !== youtubeId);
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const remove = useCallback(
+    (youtubeId: string) => {
+      setItems((current) => current.filter((it) => it.youtubeId !== youtubeId));
+    },
+    [setItems],
+  );
 
   const updateProgress = useCallback(
     (_videoId: number, youtubeId: string, progressSeconds: number) => {
@@ -159,37 +137,35 @@ export function useLocalContinueWatching(): ContinueWatchingApi {
         };
         const next = [...current];
         next[idx] = updated;
-        writeStorage(next);
         return next;
       });
     },
-    [],
+    [setItems],
   );
 
-  const reset = useCallback((youtubeId: string) => {
-    setItems((current) => {
-      const idx = current.findIndex((it) => it.youtubeId === youtubeId);
-      if (idx === -1) return current;
-      const target = current[idx];
-      if (!target) return current;
-      const updated: ContinueWatchingEntry = {
-        ...target,
-        progressSeconds: 0,
-        completed: false,
-      };
-      const next = [...current];
-      next[idx] = updated;
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const reset = useCallback(
+    (youtubeId: string) => {
+      setItems((current) => {
+        const idx = current.findIndex((it) => it.youtubeId === youtubeId);
+        if (idx === -1) return current;
+        const target = current[idx];
+        if (!target) return current;
+        const updated: ContinueWatchingEntry = {
+          ...target,
+          progressSeconds: 0,
+          completed: false,
+        };
+        const next = [...current];
+        next[idx] = updated;
+        return next;
+      });
+    },
+    [setItems],
+  );
 
   const clear = useCallback(() => {
-    setItems(() => {
-      writeStorage([]);
-      return [];
-    });
-  }, []);
+    setItems(() => []);
+  }, [setItems]);
 
   // Filtre les entrées « complétées » : la section « continue à regarder »
   // est une logique de reprise, pas un historique brut.

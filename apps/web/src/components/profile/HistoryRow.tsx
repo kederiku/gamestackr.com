@@ -1,3 +1,4 @@
+import { formatEpisodeLabel } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong } from "@gamestackr/utils";
 import { CheckCircle2, Play } from "lucide-react";
@@ -73,7 +74,7 @@ export function HistoryRow({ session }: HistoryRowProps) {
         {/* Bloc texte */}
         <div className="min-w-0 flex-1">
           <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
-            <span className="text-accent-to">EP {String(session.ep_num).padStart(2, "0")}</span>
+            <span className="text-accent-to">{formatEpisodeLabel(session.ep_num)}</span>
             <span aria-hidden="true" className="text-text-faint">
               ·
             </span>

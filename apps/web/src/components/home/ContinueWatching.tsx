@@ -1,3 +1,4 @@
+import { formatEpisodeLabel } from "@gamestackr/api-client";
 import { formatDurationLong } from "@gamestackr/utils";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
@@ -155,7 +156,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
         />
         {/* EP badge top-left */}
         <span className="absolute top-2 left-2 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-mono font-semibold text-[10px] text-white tracking-[0.06em] backdrop-blur-md">
-          EP {String(epNum).padStart(2, "0")}
+          {formatEpisodeLabel(epNum)}
         </span>
         {/* Menu kebab top-right — visible au hover/focus. Ouvre un dropdown
          *  avec « Recommencer du début » et « Retirer de la liste ». Pattern
