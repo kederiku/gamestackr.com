@@ -5,6 +5,7 @@ import { createCompanyHooks } from "./companies";
 import type { ApiHooksDeps } from "./deps";
 import { createFavoriteHooks } from "./favorites";
 import { createLegalHooks } from "./legal";
+import { createSearchHooks } from "./search";
 import { createStreamingHooks } from "./streaming";
 import { createTaxonomyHooks } from "./taxonomies";
 import { createWatchSessionHooks } from "./watchSessions";
@@ -32,6 +33,7 @@ export function createApiHooks(deps: CreateApiHooksOptions) {
     ...createCatalogHooks(deps),
     ...createTaxonomyHooks(deps),
     ...createCompanyHooks(deps),
+    ...createSearchHooks(deps),
     ...createStreamingHooks(deps),
     ...createWatchSessionHooks(deps),
     ...createFavoriteHooks(deps),

@@ -12,7 +12,8 @@
  *     `refreshInFlight` (évite N refresh parallèles si N requêtes 401 ensemble).
  *   - `apiFetch<T>()` : append `credentials: "include"` (envoi cookies cross-
  *     origin) + JSON Content-Type, throw `ApiError` si non-ok.
- *   - `ApiError` : class custom avec `status` + `body` pour le UI handling.
+ *   - `ApiError` : class partagée (`@gamestackr/api-client`) avec `status` +
+ *     `body` pour le UI handling — ré-exportée ici pour les imports existants.
  * EDGE : path qui start avec `/v1/auth/web/` ne triggere PAS le retry refresh
  *   (sinon loop infinie si refresh lui-même retourne 401).
  * SESSION : si le refresh échoue définitivement, on émet `emitSessionExpired()`
@@ -21,7 +22,13 @@
  *   le cache `["me"]` : ce module ne décide pas, il signale juste.
  */
 
+import { ApiError } from "@gamestackr/api-client";
 import { emitSessionExpired } from "@/lib/sessionExpired";
+
+// Ré-export : la classe vit dans `@gamestackr/api-client` (partagée web/mobile,
+// consommée par la `retryPolicy` commune). Ré-exportée pour préserver les
+// imports existants (`import { ApiError } from "@/api/client"`).
+export { ApiError };
 
 const rawApiUrl = import.meta.env.VITE_API_URL;
 
@@ -38,17 +45,6 @@ if (import.meta.env.PROD && !rawApiUrl) {
  *  typiquement `navigator.sendBeacon` au unload où on ne peut pas attendre
  *  la résolution de promesses. */
 export const API_URL = rawApiUrl ?? "";
-
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-    public body: unknown,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
 
 interface FetchOptions extends Omit<RequestInit, "headers"> {
   headers?: Record<string, string>;

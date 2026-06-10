@@ -1,3 +1,4 @@
+export { ApiError, retryPolicy } from "./apiError";
 export {
   appliedToInfiniteFilters,
   type BrowseFilterState,
@@ -40,6 +41,7 @@ export type {
   LegalSection,
   LoginInput,
   PaginatedCompanies,
+  PaginatedCreators,
   PaginatedFavorites,
   PaginatedFranchises,
   PaginatedGames,

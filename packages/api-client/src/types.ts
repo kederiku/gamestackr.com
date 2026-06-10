@@ -42,6 +42,7 @@ export interface FavoriteTarget {
 }
 
 export type PaginatedGames = components["schemas"]["PaginatedGameList"];
+export type PaginatedCreators = components["schemas"]["PaginatedCreatorList"];
 export type PaginatedGenres = components["schemas"]["PaginatedGenreList"];
 export type PaginatedFranchises = components["schemas"]["PaginatedFranchiseList"];
 export type PaginatedTags = components["schemas"]["PaginatedTagList"];

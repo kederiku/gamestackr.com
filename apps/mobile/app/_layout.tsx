@@ -1,5 +1,6 @@
 import "../global.css";
 
+import { retryPolicy } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
@@ -8,7 +9,6 @@ import { colorScheme } from "nativewind";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/auth/store";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RootErrorBoundary } from "@/components/RootErrorBoundary";
@@ -27,15 +27,9 @@ colorScheme.set("dark");
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Retry seulement sur erreurs réseau / 5xx. 4xx (404, 403, 401…) sont
-      // déterministes — retry inutile et masque le vrai problème (UX figé sur
-      // skeleton). 2 tentatives suffisent (la 3ᵉ est généralement futile).
-      retry: (failureCount, error) => {
-        if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-          return false;
-        }
-        return failureCount < 2;
-      },
+      // `retryPolicy` partagée web/mobile (api-client) : retry seulement sur
+      // erreurs réseau / 5xx, jamais sur 4xx (déterministes), 2 tentatives max.
+      retry: retryPolicy,
       staleTime: STALE_TIMES.user,
       gcTime: 5 * 60 * 1000,
       // Au retour online (OfflineBanner détecte la reco), refetch les queries
