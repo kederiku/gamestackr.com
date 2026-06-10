@@ -118,6 +118,7 @@ export const queryKeys = {
     continue: () => ["watch-sessions", "continue"] as const,
     historyAll: () => ["watch-sessions", "history"] as const,
     history: (completed: boolean | "all") => ["watch-sessions", "history", completed] as const,
-    byPlaylist: (playlistId: number) => ["watch-sessions", "by-playlist", playlistId] as const,
+    byPlaylist: (playlistId: number | undefined) =>
+      ["watch-sessions", "by-playlist", playlistId] as const,
   },
 } as const;

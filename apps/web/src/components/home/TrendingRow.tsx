@@ -74,7 +74,7 @@ export function TrendingRowContent() {
 }
 
 interface TrendingRowTrackProps {
-  playlists: NonNullable<ReturnType<typeof useTrendingPlaylists>["data"]>;
+  playlists: NonNullable<ReturnType<typeof api.useTrendingPlaylists>["data"]>;
 }
 
 /** Track horizontal (Embla) avec flèches prev/next — mêmes patterns visuels

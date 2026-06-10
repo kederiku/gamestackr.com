@@ -162,7 +162,7 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
  * useGenres/useTags/… → ex. `["genres","all"]`). Renvoie `{ items,
  * dehydratedState }` (items pour l'ItemList du `meta`).
  */
-export async function prefetchList<T>(queryKey: unknown[], url: string) {
+export async function prefetchList<T>(queryKey: readonly unknown[], url: string) {
   const qc = makeLoaderClient();
   let items: T[] = [];
   try {

@@ -134,7 +134,7 @@ interface CreatorRowTrackProps {
   gradient: string;
   initials: string;
   displayCount: number;
-  playlists: ReturnType<typeof useCreatorRowPlaylists>["data"] extends infer T
+  playlists: ReturnType<typeof api.useCreatorRowPlaylists>["data"] extends infer T
     ? Exclude<T, undefined>
     : never;
 }
