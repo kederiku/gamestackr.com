@@ -29,6 +29,7 @@ from .company import (
     GameCompanyNestedSerializer,
 )
 from .game import (
+    GAME_LIST_PREFETCH,
     AssetSerializer,
     GameAgeRatingNestedSerializer,
     GameAlternativeNameSerializer,
@@ -39,6 +40,7 @@ from .game import (
     GameReleaseByBarcodeSerializer,
     GameReleaseNestedSerializer,
     ReleaseAssetSerializer,
+    game_list_prefetch,
 )
 from .taxonomy import (
     AgeRatingDetailSerializer,
@@ -61,6 +63,7 @@ from .taxonomy import (
 )
 
 __all__ = [
+    "GAME_LIST_PREFETCH",
     "AbsoluteFileURLField",
     "AgeRatingDetailSerializer",
     "AgeRatingSerializer",
@@ -100,4 +103,5 @@ __all__ = [
     "TagSerializer",
     "_ImageAssetVariantsMixin",
     "_absolute",
+    "game_list_prefetch",
 ]

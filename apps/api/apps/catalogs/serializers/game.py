@@ -292,6 +292,36 @@ class GameListSerializer(serializers.ModelSerializer):
         return None
 
 
+# Relations à prefetch pour rendre un Game via GameListSerializer SANS N+1.
+# Co-localisé avec le serializer = source de vérité unique : tout queryset rendu
+# par GameListSerializer (browse, favoris, playlists, trending, jeux d'un creator
+# ou d'un studio) doit prefetch exactement ces relations. Mapping champ → relation :
+#   - genres / assets                        → nested serializers (chips + image)
+#   - releases__platform                     → get_platforms (abréviations dédupliquées)
+#   - age_ratings__age_rating__organization  → get_primary_age_rating ({label, image})
+# Ajouter un champ à relation au GameListSerializer ⇒ l'ajouter ICI (et nulle part
+# ailleurs). Cf. game_list_prefetch() pour les consommateurs via une FK `game`.
+GAME_LIST_PREFETCH: tuple[str, ...] = (
+    "genres",
+    "assets",
+    "releases__platform",
+    "age_ratings__age_rating__organization",
+)
+
+
+def game_list_prefetch(prefix: str = "") -> tuple[str, ...]:
+    """Relations GAME_LIST_PREFETCH, optionnellement préfixées.
+
+    `prefix` sert quand le Game est atteint via une FK (Playlist.game,
+    Favorite.game, WatchSession…) : `game_list_prefetch("game")` →
+    `("game__genres", "game__assets", …)`. Sans préfixe, renvoie
+    `GAME_LIST_PREFETCH` tel quel.
+    """
+    if not prefix:
+        return GAME_LIST_PREFETCH
+    return tuple(f"{prefix}__{rel}" for rel in GAME_LIST_PREFETCH)
+
+
 class GameExternalLinkSerializer(serializers.ModelSerializer):
     """Lien externe d'un jeu (Steam, Epic, Wikipedia, IGDB...). Optionnel —
     un jeu peut avoir 0 ou plusieurs liens. Le frontend liste ces liens dans
