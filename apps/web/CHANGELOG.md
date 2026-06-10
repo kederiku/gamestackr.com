@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.12.0...web-v0.13.0) (2026-06-10)
+
+
+### Features
+
+* **web:** SSR des pages légales + fin de la migration meta ([#5](https://github.com/kederiku/gamestackr.com/issues/5) — PR A) ([#55](https://github.com/kederiku/gamestackr.com/issues/55)) ([72023a6](https://github.com/kederiku/gamestackr.com/commit/72023a6e77dba7312b9b279b4c81f43372a840d0))
+
 ## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.11.1...web-v0.12.0) (2026-06-10)
 
 
