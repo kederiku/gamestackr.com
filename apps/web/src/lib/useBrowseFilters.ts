@@ -11,6 +11,7 @@ import {
   toggleId,
   useDebounced,
 } from "@gamestackr/api-client";
+import { SEARCH_DEBOUNCE_MS } from "@gamestackr/constants";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { notify } from "@/lib/toast";
@@ -37,7 +38,7 @@ interface UseBrowseFiltersReturn {
     year_max: number | undefined;
   };
   hasActiveFilters: boolean;
-  /** SearchBar — debouncé 500ms avant push dans `filters.search`. */
+  /** SearchBar — debouncé (`SEARCH_DEBOUNCE_MS`) avant push dans `filters.search`. */
   search: string;
   setSearch: (v: string) => void;
   /** SortMenu — push live vers l'URL. */
@@ -117,7 +118,7 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
   const applied = useMemo<FilterState>(() => readApplied(searchParams), [searchParams]);
 
   const [searchInput, setSearchInput] = useState(() => searchParams.get("search") ?? "");
-  const debouncedSearch = useDebounced(searchInput, 500);
+  const debouncedSearch = useDebounced(searchInput, SEARCH_DEBOUNCE_MS);
 
   // Ref qui mémorise la dernière URL qu'on a poussée nous-mêmes
   // (via toggle filtre, sort, etc.). Sert au useEffect ci-dessous à

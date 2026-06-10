@@ -68,7 +68,7 @@ describe("ReleaseCard — variantes (P1)", () => {
         />,
       ),
     );
-    // RELEASE_STATUS_LABELS.CANCELLED depuis @gamestackr/constants.
+    // RELEASE_STATUS_LABELS.CANCELLED depuis @gamestackr/utils.
     // On vérifie qu'un badge est rendu en plus de l'édition.
     const editions = screen.getAllByText(/édition|annul|cancel/i);
     expect(editions.length).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { CATEGORY_LABELS, STATUS_LABELS, STATUS_TEXT_CLASS } from "@gamestackr/utils";
+import { CATEGORY_LABELS, RELEASE_STATUS_LABELS, STATUS_TEXT_CLASS } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
 import { GameImage } from "@/components/GameImage";
@@ -33,14 +33,17 @@ interface GameCardListProps {
  *     - Plateformes en mini-badges (5 max + "+N")
  * PERF : wrappée dans `memo()` (mode liste infinite scroll).
  * DEPS : `GameImage`, `Link` react-router, `memo` React, `CATEGORY_LABELS`,
- *   `STATUS_LABELS`, `STATUS_TEXT_CLASS`.
+ *   `RELEASE_STATUS_LABELS`, `STATUS_TEXT_CLASS`.
  */
 function GameCardListImpl({ game }: GameCardListProps) {
   const genres = game.genres ?? [];
   const platforms = game.platforms ?? [];
   const categoryLabel = game.category ? CATEGORY_LABELS[game.category] : undefined;
-  const statusLabel = game.status ? STATUS_LABELS[game.status] : undefined;
+  // Les clés de STATUS_TEXT_CLASS gatent l'affichage du badge : RELEASED
+  // (état par défaut) n'a pas de classe → pas de badge en mode liste.
   const statusTextClass = game.status ? STATUS_TEXT_CLASS[game.status] : undefined;
+  const statusLabel =
+    statusTextClass && game.status ? RELEASE_STATUS_LABELS[game.status] : undefined;
 
   return (
     <Link

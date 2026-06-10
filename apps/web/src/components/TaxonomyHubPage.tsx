@@ -1,4 +1,5 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
+import { TAXONOMY_KIND_LABELS } from "@gamestackr/constants";
 import { PackageX, ServerCrash } from "lucide-react";
 import type { ReactNode } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -6,7 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { KIND_INDEX_LABELS, KIND_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
+import { KIND_INDEX_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
 
 interface TaxonomyHubPageProps {
   /** Slug courant (utilisé pour le rendu ; head/canonical gérés par le `meta` de route). */
@@ -68,7 +69,7 @@ export function TaxonomyHubPage({
   gamesError = false,
   headerExtra,
 }: TaxonomyHubPageProps) {
-  const kindLabel = KIND_LABELS[taxonomyKind];
+  const kindLabel = TAXONOMY_KIND_LABELS[taxonomyKind];
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
   // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) sont émis AU BUILD
   // via le `meta` export de chaque route hub (cf. `taxonomyHubMeta`).

@@ -1,25 +1,13 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
-import { SITE_URL } from "@gamestackr/constants";
+import { SITE_URL, TAXONOMY_KIND_LABELS, type TaxonomyKind } from "@gamestackr/constants";
 import type { MetaDescriptor } from "react-router";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList } from "@/lib/schemas";
 
-export type TaxonomyKind =
-  | "genres"
-  | "franchises"
-  | "tags"
-  | "studios"
-  | "platforms"
-  | "age-ratings";
-
-export const KIND_LABELS: Record<TaxonomyKind, string> = {
-  genres: "Genre",
-  franchises: "Franchise",
-  tags: "Tag",
-  studios: "Studio",
-  platforms: "Plateforme",
-  "age-ratings": "Classification",
-};
+// Type + labels singuliers mutualisés avec le mobile (TaxonomyHubScreen) dans
+// `@gamestackr/constants`. Ré-exporté ici pour les composants/routes web qui
+// importent le type depuis ce module. Les helpers SEO restent web-only.
+export type { TaxonomyKind };
 
 export const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
   genres: "Genres",
@@ -98,7 +86,7 @@ export function taxonomyHubMeta({
       description: "Cette taxonomy n'existe pas ou a été retirée.",
     });
   }
-  const kindLabel = KIND_LABELS[taxonomyKind];
+  const kindLabel = TAXONOMY_KIND_LABELS[taxonomyKind];
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
   const canonical = `${SITE_URL}/${taxonomyKind}/${slug}`;
   const seoDescription = taxonomyHubDescription(taxonomyKind, name, description, gamesCount);

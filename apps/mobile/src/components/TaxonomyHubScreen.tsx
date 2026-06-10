@@ -1,4 +1,5 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
+import { TAXONOMY_KIND_LABELS, type TaxonomyKind } from "@gamestackr/constants";
 import { PackageX } from "lucide-react-native";
 import { type ReactNode, useCallback } from "react";
 import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
@@ -8,13 +9,10 @@ import { GameCardGrid } from "@/components/GameCardGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
 
-export type TaxonomyKind =
-  | "genres"
-  | "franchises"
-  | "tags"
-  | "studios"
-  | "platforms"
-  | "age-ratings";
+// Type + labels singuliers mutualisés avec le web (lib/taxonomyHub.ts) dans
+// `@gamestackr/constants`. Ré-exporté ici pour les routes mobile qui importent
+// le type depuis cet écran.
+export type { TaxonomyKind };
 
 interface TaxonomyHubScreenProps {
   taxonomyKind: TaxonomyKind;
@@ -32,15 +30,6 @@ interface TaxonomyHubScreenProps {
   /** Slot pour un bloc custom (ex: avatar, logo). */
   headerExtra?: ReactNode;
 }
-
-const KIND_LABELS: Record<TaxonomyKind, string> = {
-  genres: "Genre",
-  franchises: "Franchise",
-  tags: "Tag",
-  studios: "Studio",
-  platforms: "Plateforme",
-  "age-ratings": "Classification",
-};
 
 /** Offset (px) auquel le sticky header révèle le nom de la taxonomy. Calé
  *  pour matcher la fin de la zone hero (kind label + H1 + subtitle). Sans
@@ -67,7 +56,7 @@ export function TaxonomyHubScreen({
 }: TaxonomyHubScreenProps) {
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
-  const kindLabel = KIND_LABELS[taxonomyKind];
+  const kindLabel = TAXONOMY_KIND_LABELS[taxonomyKind];
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler((event) => {

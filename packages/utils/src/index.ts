@@ -8,9 +8,8 @@ export {
   hasAnyAlternativeName,
   KIND_LABELS,
 } from "./alternativeNames";
-// D1 — utilitaires purs (dates, durées, salutation, shuffle, couleurs)
+// D1 — utilitaires purs (durées, salutation, shuffle, couleurs, pluriel)
 export { colorFromString } from "./colors";
-export { formatRelative } from "./dates";
 export { formatDuration, formatDurationLong } from "./duration";
 // D5 — libellés de catégorie / status des jeux
 export {
@@ -19,8 +18,10 @@ export {
   CATEGORY_LABELS_FR,
   gameCategoryLabel,
   gameParentLabel,
-  STATUS_LABELS,
+  RELEASE_STATUS_COLORS,
+  RELEASE_STATUS_LABELS,
   STATUS_TEXT_CLASS,
 } from "./gameLabels";
 export { getGreeting } from "./greeting";
+export { pluralize } from "./pluralize";
 export { shuffle } from "./shuffle";
