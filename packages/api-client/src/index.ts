@@ -74,3 +74,15 @@ export {
   requireSlug,
   useTabs,
 } from "./utils";
+export {
+  COMPLETION_THRESHOLD,
+  type ContinueWatchingEntry,
+  dedupeByPlaylist,
+  isCompleted,
+  MIN_FLUSH_DELTA_SECONDS,
+  PROGRESS_POLL_MS,
+  type RemoteWatchSession,
+  remoteToContinueEntry,
+  shouldFlush,
+  TRACKING_THRESHOLD_SECONDS,
+} from "./watch/watchTracking";
