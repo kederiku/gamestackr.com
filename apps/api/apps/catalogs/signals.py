@@ -150,3 +150,17 @@ def _invalidate_year_range_on_game_change(sender, **kwargs) -> None:
     """Tout add/edit/delete de Game peut déplacer min/max first_release_year.
     On invalide systématiquement — recompute = 1 SELECT MIN/MAX, pas cher."""
     invalidate_year_range_cache()
+
+
+@receiver(pre_save, sender=Game)
+def _game_pre_save_is_listable(sender, instance: Game, **kwargs) -> None:
+    """Maintient le dénormalisé `is_listable` au fil des changements de `category`
+    (et à la création). La part « ≥1 playlist visible » des autres catégories est
+    gérée par les signaux Playlist (streaming) : leurs playlists n'existent pas
+    encore en pre_save d'un nouveau jeu. `update_fields` respecté pour ne pas
+    recalculer (ni écraser la valeur posée par le signal Playlist via un `.update()`)
+    lors d'un save() ciblé qui ne touche pas `category`."""
+    update_fields = kwargs.get("update_fields")
+    if update_fields is not None and "category" not in update_fields:
+        return
+    instance.is_listable = instance.compute_is_listable()

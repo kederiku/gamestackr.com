@@ -45,16 +45,13 @@ class GameService:
 
     @staticmethod
     def list_queryset() -> QuerySet[Game]:
-        """Liste browse/home : cache les non-MAIN_GAME orphelins (DLC/remake
-        sans playlist visible). Prefetch aligné sur GameListSerializer."""
+        """Liste browse/home : seuls les jeux LISTABLES (MAIN_GAME/COLLECTION, ou
+        ≥1 playlist visible) via le champ dénormalisé `is_listable` → plus de JOIN
+        sur les playlists ni de `.distinct()` par page (la valeur est maintenue par
+        signaux + backfill). Cache toujours les DLC/remakes orphelins. Prefetch
+        aligné sur GameListSerializer."""
         return (
-            Game.objects.published()
-            .filter(
-                Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
-                | Q(playlists__is_visible=True)
-            )
-            .prefetch_related(*GAME_LIST_PREFETCH)
-            .distinct()
+            Game.objects.published().filter(is_listable=True).prefetch_related(*GAME_LIST_PREFETCH)
         )
 
     @staticmethod
