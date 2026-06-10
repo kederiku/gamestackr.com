@@ -16,6 +16,7 @@
  * DEPS : `TaxonomySearchField`, `TaxonomyLetterNav`.
  */
 
+import { pluralize } from "@gamestackr/utils";
 import { TaxonomyLetterNav } from "@/components/TaxonomyLetterNav";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
 
@@ -56,7 +57,7 @@ export function IndexStickyBar({
         </div>
         {deferredSearch ? (
           <p className="mt-2 font-mono text-[12px] text-text-muted tabular-nums">
-            {matchCount} résultat{matchCount > 1 ? "s" : ""} pour «&nbsp;{searchInput}&nbsp;»
+            {matchCount} {pluralize(matchCount, "résultat")} pour «&nbsp;{searchInput}&nbsp;»
           </p>
         ) : null}
       </div>

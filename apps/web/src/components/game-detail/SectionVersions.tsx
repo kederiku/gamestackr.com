@@ -1,5 +1,6 @@
 import { useGroupedReleasesByPlatform } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { ChevronDown, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
@@ -114,7 +115,7 @@ export function SectionVersions({ game }: SectionVersionsProps) {
         {groupedByPlatform.map((group) => {
           const isOpen = expandedPlatforms.has(group.platform.id);
           const yearRange = computeYearRange(group.items);
-          const editionsLabel = `${group.items.length} ${group.items.length > 1 ? "éditions" : "édition"}`;
+          const editionsLabel = `${group.items.length} ${pluralize(group.items.length, "édition")}`;
 
           return (
             <div key={group.platform.id}>

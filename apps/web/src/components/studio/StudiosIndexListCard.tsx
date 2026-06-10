@@ -14,6 +14,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
 import { StudioStatusBadge } from "./StudioStatusBadge";
@@ -70,7 +71,7 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
                 </span>
               ) : null}
               <span className="tabular-nums">
-                {studio.games_count} jeu{studio.games_count > 1 ? "x" : ""}
+                {studio.games_count} {pluralize(studio.games_count, "jeu", "jeux")}
               </span>
             </>
           ) : null}

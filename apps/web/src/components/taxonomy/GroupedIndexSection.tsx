@@ -16,6 +16,7 @@
  * DEPS : `Link` react-router.
  */
 
+import { pluralize } from "@gamestackr/utils";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -57,8 +58,7 @@ export function GroupedIndexSection({
           </h2>
         )}
         <span className="text-text-dim text-xs">
-          {count} {countLabel}
-          {count > 1 ? "s" : ""}
+          {count} {pluralize(count, countLabel)}
         </span>
       </header>
 

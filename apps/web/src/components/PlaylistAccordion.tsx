@@ -1,6 +1,6 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { formatDurationLong, pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Youtube } from "lucide-react";
 import { useState } from "react";
@@ -94,7 +94,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   // Affiche un suffixe "· X/Y vues" si l'user a déjà vu au moins une vidéo
   // de la playlist (pas de bruit visuel sinon).
   const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
-  const metaText = `${videoCount} vidéo${videoCount > 1 ? "s" : ""} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
+  const metaText = `${videoCount} ${pluralize(videoCount, "vidéo")} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
 
   return (
     <section
@@ -136,7 +136,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         aria-label={
           open
             ? `Réduire la playlist ${playlist.name}`
-            : `Développer la playlist ${playlist.name} (${videoCount} vidéo${videoCount > 1 ? "s" : ""})`
+            : `Développer la playlist ${playlist.name} (${videoCount} ${pluralize(videoCount, "vidéo")})`
         }
         className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-4 text-left sm:px-5"
       >

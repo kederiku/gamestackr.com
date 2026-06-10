@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { ChevronLeft, PackageOpen, Trash } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -105,7 +106,7 @@ export default function ProfileHistoryRoute() {
           <h1 className="font-bold text-2xl text-text sm:text-3xl">Mon historique</h1>
           <p className="mt-1 text-sm text-text-muted">
             {total > 0
-              ? `${total} session${total > 1 ? "s" : ""} de visionnage`
+              ? `${total} ${pluralize(total, "session")} de visionnage`
               : "Aucune session de visionnage pour l'instant."}
           </p>
         </div>
@@ -128,9 +129,9 @@ export default function ProfileHistoryRoute() {
           title="Effacer tout l'historique ?"
           description={
             <>
-              {total} session{total > 1 ? "s" : ""} de visionnage seron
-              {total > 1 ? "t" : "a"} définitivement supprimée{total > 1 ? "s" : ""}. Cette action
-              est <strong className="text-text">irréversible</strong>.
+              {total} {pluralize(total, "session")} de visionnage{" "}
+              {pluralize(total, "sera", "seront")} définitivement {pluralize(total, "supprimée")}.
+              Cette action est <strong className="text-text">irréversible</strong>.
             </>
           }
           confirmLabel="Effacer tout"

@@ -23,6 +23,7 @@
  * DEPS : `letterToSectionId`, `cn`, `renderCard` (leaf card du caller).
  */
 
+import { pluralize } from "@gamestackr/utils";
 import type { ReactNode } from "react";
 import { letterToSectionId } from "@/components/TaxonomyLetterNav";
 import { cn } from "@/lib/cn";
@@ -62,8 +63,7 @@ export function IndexLetterSection<T extends { id: number }>({
         <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent-to" />
         <span aria-hidden="true" className="h-px flex-1 bg-white/[0.06]" />
         <span className="shrink-0 font-medium font-mono text-[11px] text-text-dim uppercase tabular-nums tracking-[0.1em]">
-          {visibleCount} {countLabel}
-          {visibleCount > 1 ? "s" : ""}
+          {visibleCount} {pluralize(visibleCount, countLabel)}
         </span>
       </h3>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

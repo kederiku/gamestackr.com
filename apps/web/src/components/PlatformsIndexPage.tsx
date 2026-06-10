@@ -1,4 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
+import { pluralize } from "@gamestackr/utils";
 import { Gamepad2, PackageX } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -108,8 +109,8 @@ export function PlatformsIndexPage({ items, isLoading, isError }: PlatformsIndex
         <h1 className="font-bold text-3xl text-text sm:text-4xl">Plateformes</h1>
         <p className="mt-2 text-sm text-text-muted">{description}</p>
         <p className="mt-1 text-text-dim text-xs">
-          {total} plateforme{total > 1 ? "s" : ""} · {groups.length} constructeur
-          {groups.length > 1 ? "s" : ""}
+          {total} {pluralize(total, "plateforme")} · {groups.length}{" "}
+          {pluralize(groups.length, "constructeur")}
         </p>
       </header>
 

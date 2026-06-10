@@ -1,5 +1,6 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { PackageX, ServerCrash } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
@@ -124,14 +125,14 @@ export function FranchiseHubPage({
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-medium font-mono text-[12px] text-text-muted tracking-[0.04em] sm:justify-start">
               {gamesCount > 0 ? (
                 <span className="tabular-nums">
-                  {gamesCount} jeu{gamesCount > 1 ? "x" : ""}
+                  {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
                 </span>
               ) : null}
               {yearsSpan ? (
                 <>
                   {gamesCount > 0 ? <Dot /> : null}
                   <span className="tabular-nums">
-                    {yearsSpan} {yearsSpan > 1 ? "années" : "année"} d'histoire
+                    {yearsSpan} {pluralize(yearsSpan, "année")} d'histoire
                   </span>
                 </>
               ) : null}

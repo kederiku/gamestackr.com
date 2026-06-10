@@ -1,4 +1,5 @@
 import type { AgeRating } from "@gamestackr/api-client";
+import { pluralize } from "@gamestackr/utils";
 import { PackageX, ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -100,8 +101,8 @@ export function AgeRatingsIndexPage({ items, isLoading, isError }: AgeRatingsInd
         <h1 className="font-bold text-3xl text-text sm:text-4xl">Classifications</h1>
         <p className="mt-2 text-sm text-text-muted">{description}</p>
         <p className="mt-1 text-text-dim text-xs">
-          {total} classification{total > 1 ? "s" : ""} · {groups.length} organisme
-          {groups.length > 1 ? "s" : ""}
+          {total} {pluralize(total, "classification")} · {groups.length}{" "}
+          {pluralize(groups.length, "organisme")}
         </p>
       </header>
 

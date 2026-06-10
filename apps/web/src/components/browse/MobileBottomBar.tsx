@@ -1,3 +1,4 @@
+import { pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -66,7 +67,7 @@ export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomB
         >
           <div className="flex items-center justify-between gap-3">
             <span className="font-medium text-sm text-text-muted tabular-nums">
-              {count} jeu{count > 1 ? "x" : ""}
+              {count} {pluralize(count, "jeu", "jeux")}
               {hasMore ? "+" : ""}
             </span>
             <button

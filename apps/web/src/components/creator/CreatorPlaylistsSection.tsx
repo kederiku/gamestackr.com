@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { X } from "lucide-react";
 import { useMemo } from "react";
 import { GameFilterAutocomplete } from "./playlists/GameFilterAutocomplete";
@@ -82,7 +83,7 @@ export function CreatorPlaylistsSection({
             <span className="text-text-dim">Filtré :</span>{" "}
             <span className="font-medium">{activeGame.name}</span>{" "}
             <span className="text-text-dim tabular-nums">
-              · {totalCount} playlist{totalCount > 1 ? "s" : ""}
+              · {totalCount} {pluralize(totalCount, "playlist")}
             </span>
           </p>
           <button

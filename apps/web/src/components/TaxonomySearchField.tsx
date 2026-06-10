@@ -28,8 +28,8 @@ interface TaxonomySearchFieldProps {
  *   et que le tuning du look-and-feel se fasse à un seul endroit.
  *
  *   Volontairement minimaliste — pas de debounce ni d'icône clear, c'est
- *   à la page parente de gérer (les hooks `useStudiosFilter` /
- *   `useFranchisesFilter` utilisent déjà `useDeferredValue` côté React).
+ *   à la page parente de gérer (les pages utilisent `useTaxonomyIndexFilter`,
+ *   qui s'appuie déjà sur `useDeferredValue` côté React).
  * STRUCTURE :
  *   - `max-w-md` wrapper relatif
  *   - Lucide `Search` size=14, absolument positionné

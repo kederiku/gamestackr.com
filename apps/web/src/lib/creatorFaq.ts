@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { formatDurationLong, pluralize } from "@gamestackr/utils";
 import type { FaqItem } from "@/lib/gameFaq";
 
 type Creator = components["schemas"]["Creator"];
@@ -23,7 +23,7 @@ export function buildCreatorFAQ(creator: Creator): FaqItem[] {
     const n = creator.playlists_count;
     faq.push({
       question: `Combien de Let's Play de ${name} sont disponibles sur Gamestackr ?`,
-      answer: `${name} a ${n} ${n > 1 ? "Let's Play référencés" : "Let's Play référencé"} sur Gamestackr.`,
+      answer: `${name} a ${n} ${pluralize(n, "Let's Play référencé")} sur Gamestackr.`,
     });
   }
 
@@ -31,7 +31,7 @@ export function buildCreatorFAQ(creator: Creator): FaqItem[] {
     const n = creator.videos_count;
     faq.push({
       question: `Combien de vidéos de ${name} peut-on regarder ?`,
-      answer: `On peut regarder ${n} ${n > 1 ? "vidéos" : "vidéo"} de ${name} sur Gamestackr.`,
+      answer: `On peut regarder ${n} ${pluralize(n, "vidéo")} de ${name} sur Gamestackr.`,
     });
   }
 
@@ -39,7 +39,7 @@ export function buildCreatorFAQ(creator: Creator): FaqItem[] {
     const n = creator.unique_games_count;
     faq.push({
       question: `Sur combien de jeux ${name} a-t-il publié des Let's Play ?`,
-      answer: `${name} couvre ${n} ${n > 1 ? "jeux" : "jeu"} en Let's Play sur Gamestackr.`,
+      answer: `${name} couvre ${n} ${pluralize(n, "jeu", "jeux")} en Let's Play sur Gamestackr.`,
     });
   }
 

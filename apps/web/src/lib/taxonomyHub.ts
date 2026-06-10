@@ -1,5 +1,6 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import { SITE_URL, TAXONOMY_KIND_LABELS, type TaxonomyKind } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import type { MetaDescriptor } from "react-router";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList } from "@/lib/schemas";
@@ -55,7 +56,7 @@ export function taxonomyHubDescription(
   if (description && description.trim().length > 0) return description;
   const prep = KIND_HUB_PREPOSITION[kind];
   return gamesCount && gamesCount > 0
-    ? `Tous les jeux ${prep} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
+    ? `Tous les jeux ${prep} ${name} sur Gamestackr — ${gamesCount} ${pluralize(gamesCount, "jeu", "jeux")} à découvrir avec leurs walkthroughs vidéo.`
     : `Découvrez les jeux ${prep} ${name} sur Gamestackr.`;
 }
 

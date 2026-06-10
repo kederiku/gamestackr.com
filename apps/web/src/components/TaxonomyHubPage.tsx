@@ -1,5 +1,6 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import { TAXONOMY_KIND_LABELS } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import { PackageX, ServerCrash } from "lucide-react";
 import type { ReactNode } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -120,7 +121,7 @@ export function TaxonomyHubPage({
           <p className="mt-3 font-mono text-[12px] text-text-muted tracking-[0.02em]">{subtitle}</p>
         ) : gamesCount !== undefined ? (
           <p className="mt-3 font-mono text-[12px] text-text-muted tabular-nums tracking-[0.02em]">
-            {gamesCount} jeu{gamesCount > 1 ? "x" : ""}
+            {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
           </p>
         ) : null}
         {description && description.trim().length > 0 ? (

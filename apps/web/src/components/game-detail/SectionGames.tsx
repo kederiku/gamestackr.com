@@ -1,5 +1,6 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { GameCardGrid } from "../GameCardGrid";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -38,8 +39,8 @@ export function SectionGames({ game }: SectionGamesProps) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-text-muted">
-        Cette compilation regroupe {included.length} jeu{included.length > 1 ? "x" : ""} accessible
-        {included.length > 1 ? "s" : ""} individuellement.
+        Cette compilation regroupe {included.length} {pluralize(included.length, "jeu", "jeux")}{" "}
+        {pluralize(included.length, "accessible")} individuellement.
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {included.map((g) => (

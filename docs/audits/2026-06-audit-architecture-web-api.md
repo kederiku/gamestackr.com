@@ -6,6 +6,29 @@
 
 ---
 
+## Statut d'implémentation (10 juin 2026, même branche)
+
+**34 findings sur 40 implémentés** sur cette branche, en 10 commits scoped (phases 1-4) :
+
+| Lot | Commits | Findings |
+|---|---|---|
+| API quick-wins DRY | `e988975` | A1, A4, A5, A6, A7, A8, A9 |
+| Perf web + headers SSR | `34fd44b` | W1, W2, W3, S1 |
+| Packages labels/constantes | `0eff0f5` | P3, P6, P7, B7 (helper) |
+| API cache + signaux | `a444902` | A2, D1, D2 |
+| Web cards + dismissable | `9a76101` | B1, B6, B9, B10 |
+| api-client core | `4eb13f2` | P1, P2 |
+| API sécu + factories | `09424c0` | S2, S3, A3 |
+| Web index génériques | `f7c98ce` | B3, B4 |
+| Web storage/watch + packages | `d82a1e8` | B2, B5, B8, P4 (helpers purs), P8 |
+| Finitions | (phase 4) | B7 (remplacements) |
+
+Écarts assumés vs les recommandations : S1 sans CSP/HSTS (audit dédié requis derrière Passenger) ; W3 via `codeSplitting` natif Vite 8/rolldown au lieu de `manualChunks` (qui aspirait React dans le chunk markdown) ; P3 typé sur l'union `Status359Enum | GameReleaseNestedStatusEnum` (TBA n'existe que dans le second) ; P4 limité aux helpers purs (l'unification des signatures attendra la parité mobile) ; S3 par mitigation Apache `media/.htaccess` généré au deploy (le commentaire nginx/whitenoise du code était périmé).
+
+**Non implémentés (volontairement)** : D3 (flux changement d'e-mail — modifie le contrat OpenAPI, à cadrer avec `api-architect`) ; P5 (contrôleur de tracking partagé — chantier `large`, à planifier avec la parité mobile) ; C1, W4, W5 (« à mesurer avant d'agir », conformément au rapport).
+
+---
+
 ## Synthèse priorisée
 
 ### P0 — à traiter en premier (impact fort, effort contenu)

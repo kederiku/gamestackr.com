@@ -1,5 +1,6 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { api } from "@/api/queries";
@@ -220,7 +221,7 @@ export default function BrowseRoute() {
         {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
         <div className="flex items-center justify-between gap-3">
           <p className="shrink-0 text-sm text-text-muted tabular-nums">
-            {games.length} jeu{games.length > 1 ? "x" : ""}
+            {games.length} {pluralize(games.length, "jeu", "jeux")}
             {hasNextPage ? "+" : ""}
           </p>
           <div className="flex items-center gap-2 sm:gap-3">
