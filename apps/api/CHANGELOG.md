@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.4](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.3...api-v0.11.4) (2026-06-10)
+
+
+### Refactor
+
+* audit architecture — 34 fixes DRY/perf/sécu (web+api) ([#67](https://github.com/kederiku/gamestackr.com/issues/67)) ([afca3b8](https://github.com/kederiku/gamestackr.com/commit/afca3b83d901f54f7c22235d81b774f5fb6b2f46))
+
 ## [0.11.3](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.2...api-v0.11.3) (2026-06-10)
 
 
