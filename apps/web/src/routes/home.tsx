@@ -1,4 +1,5 @@
 import { canonicalUrl } from "@gamestackr/constants";
+import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageOpen, ServerCrash } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
@@ -10,9 +11,11 @@ import { HomeHero } from "@/components/home/HomeHero";
 import { TrendingRow } from "@/components/home/TrendingRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
+import { prefetchHome } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildOrganizationSiteSchema, buildWebSiteSchema } from "@/lib/schemas";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+import type { Route } from "./+types/home";
 
 /**
  * Page d'accueil — landing du site.
@@ -45,7 +48,23 @@ export function meta() {
   });
 }
 
-export default function HomeRoute() {
+/**
+ * Loader — prefetch du hero featured (jeux récents + détail du 1ᵉʳ jeu) →
+ * contenu réel + liens internes dans le HTML SSR (le crawler ne reçoit plus un
+ * skeleton vide). Cf. `prefetchHome`. Les rows éditoriales (shuffle Zustand)
+ * restent client.
+ */
+export const loader = () => prefetchHome();
+
+export default function HomeRoute({ loaderData }: Route.ComponentProps) {
+  return (
+    <HydrationBoundary state={loaderData?.dehydratedState}>
+      <HomeContent />
+    </HydrationBoundary>
+  );
+}
+
+function HomeContent() {
   // 3 sources pour diversifier les rows : tags + genres + franchises.
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
