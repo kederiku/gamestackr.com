@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.13.0...web-v0.14.0) (2026-06-10)
+
+
+### Features
+
+* **web:** SSR du hero de la home ([#5](https://github.com/kederiku/gamestackr.com/issues/5) — PR B) ([#57](https://github.com/kederiku/gamestackr.com/issues/57)) ([d317064](https://github.com/kederiku/gamestackr.com/commit/d3170649638d0c888d5bad4c76615de08129a936))
+
 ## [0.13.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.12.0...web-v0.13.0) (2026-06-10)
 
 
