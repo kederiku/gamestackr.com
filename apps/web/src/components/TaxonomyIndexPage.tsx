@@ -47,7 +47,7 @@ interface TaxonomyIndexPageProps {
  *   - Props : `taxonomyKind` ("genres" | "franchises" | "tags" | "studios"),
  *     `items`, `isLoading`, `isError`
  *   - Sous-composants : Breadcrumbs, EmptyState, LoadingSpinner, StructuredData
- *   - `useDocumentMeta` pour title + description SEO
+ *   - Head SEO (title + description + JSON-LD) via le `meta` export de la route
  */
 export function TaxonomyIndexPage({
   taxonomyKind,

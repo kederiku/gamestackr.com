@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router";
 import { api } from "@/api/queries";
 import { Avatar } from "@/components/Avatar";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 /**
  * Page profil utilisateur `/profile` — infos compte + bouton déconnexion.
@@ -28,16 +28,23 @@ import { useDocumentMeta } from "@/lib/useDocumentMeta";
  *   - Bouton "Se déconnecter" full-width avec icône LogOut, mutation
  *     `api.useLogout()` puis navigate("/") replace
  * DEPS : `api.useMe()` + `api.useLogout()` (mutation TanStack qui invalide le
- *   cache), `Avatar`, `LoadingSpinner`, `useDocumentMeta`.
+ *   cache), `Avatar`, `LoadingSpinner`. Head SEO via le `meta` export (noindex).
  */
+/** Page perso (derrière `_protected`) → noindex, follow. Le titre dynamique
+ *  `username · Profil` (ancien `useDocumentMeta`) n'a aucune valeur SEO sur une
+ *  page non indexée : on fige « Profil » au build/SSR. */
+export function meta() {
+  return pageMeta({
+    title: "Profil",
+    description: "Tes infos de compte Gamestackr.",
+    noindex: true,
+  });
+}
+
 export default function ProfileRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = api.useMe();
   const logout = api.useLogout();
-  useDocumentMeta({
-    title: user ? `${user.username} · Profil` : "Profil",
-    description: "Tes infos de compte Gamestackr.",
-  });
 
   const handleLogout = async () => {
     try {

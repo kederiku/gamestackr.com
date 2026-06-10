@@ -4,15 +4,19 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ICON_SIZE } from "@/lib/icons";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
+import { pageMeta } from "@/lib/routeMeta";
 
 /**
  * Landing de vérification d'e-mail : `/verifier-email?token=...`. Au montage,
  * appelle l'API pour activer le compte (double opt-in), puis affiche le résultat
  * + un lien de connexion. Le lien provient de l'e-mail envoyé à l'inscription.
  */
+/** Landing tokenisée (`?token=`) → noindex, follow. */
+export function meta() {
+  return pageMeta({ title: "Vérification de l'e-mail", noindex: true });
+}
+
 export default function VerifierEmailRoute() {
-  useDocumentMeta({ title: "Vérification de l'e-mail" });
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
   const verify = api.useVerifyEmail();

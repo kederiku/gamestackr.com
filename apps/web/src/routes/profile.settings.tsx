@@ -4,9 +4,9 @@ import { Link, useNavigate } from "react-router";
 import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { notify } from "@/lib/toast";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 // localStorage anonyme à purger à la suppression (clean slate après effacement).
 const ANON_LOCAL_KEYS = [
@@ -24,13 +24,18 @@ const ANON_LOCAL_KEYS = [
  *   - effacement (art. 17) : supprimer son compte (confirmation par mot de
  *     passe via ConfirmDialog) — aussi requis par Apple/Google côté mobile.
  */
+/** Page perso (derrière `_protected`) → noindex, follow. */
+export function meta() {
+  return pageMeta({
+    title: "Paramètres du compte",
+    description: "Gère tes données et ton compte.",
+    noindex: true,
+  });
+}
+
 export default function ProfileSettingsRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = api.useMe();
-  useDocumentMeta({
-    title: "Paramètres du compte",
-    description: "Gère tes données et ton compte.",
-  });
 
   const updateProfile = api.useUpdateProfile();
   const exportData = api.useExportData();

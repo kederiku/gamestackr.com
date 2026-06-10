@@ -5,8 +5,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
+import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
-import { useDocumentMeta } from "@/lib/useDocumentMeta";
 
 function safeNext(raw: string | null): string {
   // Refuser les redirections externes ou vides — on accepte uniquement
@@ -29,11 +29,16 @@ function safeNext(raw: string | null): string {
  *   - `api.useLogin()` (mutation TanStack — toast success + navigate)
  *   - `useSearchParams()` (lecture `?next=`)
  */
-export default function LoginRoute() {
-  useDocumentMeta({
+/** Page transactionnelle (auth) → noindex, follow. */
+export function meta() {
+  return pageMeta({
     title: "Se connecter",
     description: "Connecte-toi à ton compte Gamestackr.",
+    noindex: true,
   });
+}
+
+export default function LoginRoute() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));

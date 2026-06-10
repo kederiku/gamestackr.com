@@ -1,4 +1,10 @@
-import { fetchAllPages, type Game } from "@gamestackr/api-client";
+import {
+  fetchAllPages,
+  type Game,
+  type LegalDoc,
+  type LegalDocKey,
+  queryKeys,
+} from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { API_URL } from "@/api/client";
@@ -174,6 +180,28 @@ export async function prefetchList<T>(queryKey: readonly unknown[], url: string)
     items = [];
   }
   return { items, dehydratedState: dehydrate(qc) };
+}
+
+/**
+ * Loader d'une page légale : prefetch `/v1/legal/{key}/` dans `queryKeys.legal(key)`
+ * — exactement la clé que `useLegalDocument(key)` lit → hydratation SSR alignée par
+ * construction. Le contenu (éditable en admin) se retrouve ainsi dans le HTML
+ * statique (crawlers + aperçus sociaux) au lieu du spinner client, et le `meta`
+ * de la route lit `doc.title`/`doc.description` pour le `<head>`. Renvoie
+ * `{ doc, dehydratedState }` (`doc: null` si l'API échoue → fallback du `meta`).
+ */
+export async function prefetchLegal(key: LegalDocKey) {
+  const qc = makeLoaderClient();
+  let doc: LegalDoc | null = null;
+  try {
+    doc = await qc.fetchQuery({
+      queryKey: queryKeys.legal(key),
+      queryFn: () => ssrFetch<LegalDoc>(`/v1/legal/${key}/`),
+    });
+  } catch {
+    doc = null;
+  }
+  return { doc, dehydratedState: dehydrate(qc) };
 }
 
 /** Ré-exporté pour les loaders (état à passer à `<HydrationBoundary state=…>`). */
