@@ -204,5 +204,44 @@ export async function prefetchLegal(key: LegalDocKey) {
   return { doc, dehydratedState: dehydrate(qc) };
 }
 
+/**
+ * Loader de la home : prefetch (1) la 1ʳᵉ page des jeux récents — source du hero
+ * featured (`useGamesInfinite({ ordering: "-created_at" })`) → le hero rend côté
+ * serveur (titre + CTAs `/games/:slug`, `/franchises/:slug`, `/browse` = contenu
+ * réel + maillage interne pour les crawlers, au lieu d'un skeleton vide) ;
+ * (2) le détail du 1ᵉʳ jeu (slide 0 = jeu le plus récent) pour que sa description
+ * soit dans le HTML SSR.
+ *
+ * Le shuffle Zustand des rows éditoriales reste CLIENT (ordre aléatoire → non
+ * SSR-able sans mismatch d'hydratation) : la home rend donc hero + footer en SSR,
+ * puis les rows s'hydratent côté client. Best-effort : une erreur API ne hard-fail
+ * pas le SSR (le client refetch), on renvoie un état partiel/vide.
+ */
+export async function prefetchHome() {
+  const qc = makeLoaderClient();
+  // Miroir de `buildQueryString({ ordering: "-created_at" })` — la clé exacte que
+  // construit `useGamesInfinite` (filtre unique → sérialisation triviale et stable).
+  // `home-ssr.test` verrouille l'alignement clé loader ↔ hook (anti-drift, cf. #8).
+  const heroQs = new URLSearchParams({ ordering: "-created_at" }).toString();
+  try {
+    const firstPage = await qc.fetchInfiniteQuery({
+      queryKey: queryKeys.games.infinite(heroQs),
+      queryFn: () => ssrFetch<{ results: Game[]; next: string | null }>(`/v1/games/?${heroQs}`),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: () => undefined,
+    });
+    const firstSlug = firstPage.pages[0]?.results[0]?.slug;
+    if (firstSlug) {
+      await qc.fetchQuery({
+        queryKey: queryKeys.games.detail(firstSlug),
+        queryFn: () => ssrFetch(`/v1/games/${encodeURIComponent(firstSlug)}/`),
+      });
+    }
+  } catch {
+    // SSR best-effort : le hero s'hydratera/refetchera côté client.
+  }
+  return { dehydratedState: dehydrate(qc) };
+}
+
 /** Ré-exporté pour les loaders (état à passer à `<HydrationBoundary state=…>`). */
 export { dehydrate };
