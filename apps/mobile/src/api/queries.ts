@@ -47,9 +47,15 @@ const auth: AuthAdapter = {
   useIsAuthEnabled: () => useAuthStore((s) => s.status === "authenticated"),
 };
 
-// NB : useUpdateProfile et useExportData existent dans la factory mais ne sont
-// PAS exposés ici — la page de paramètres RGPD (rectification/export) est
-// web-only en v1 (cf. apps/web/src/routes/profile.settings.tsx).
+// Objet `api` (forme cible `api.useX(...)`) + exports nommés historiques,
+// instanciés une seule fois. Les hooks NON ré-exposés en named forment la
+// deny-list explicite de `apiHooksContract.test.ts` (mobile) : RGPD web-only
+// (useUpdateProfile/useExportData) + favoris/historique (pas encore d'écran
+// mobile — cf. chantier parité mobile). Tout AUTRE hook de la factory oublié
+// ici casse le test de contrat (anti-omission silencieuse, ce qui avait privé
+// le mobile de ces hooks sans aucun signal).
+export const api = createApiHooks({ fetcher: apiFetch, auth });
+
 export const {
   useMe,
   useLogin,
@@ -89,4 +95,4 @@ export const {
   useCreator,
   usePlaylist,
   useGamesInfinite,
-} = createApiHooks({ fetcher: apiFetch, auth });
+} = api;
