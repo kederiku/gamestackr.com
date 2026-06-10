@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.14.0...web-v0.15.0) (2026-06-10)
+
+
+### Features
+
+* **web:** micro-cache HTML in-process pour le SSR ([#7](https://github.com/kederiku/gamestackr.com/issues/7) — PR A) ([#59](https://github.com/kederiku/gamestackr.com/issues/59)) ([6cc417f](https://github.com/kederiku/gamestackr.com/commit/6cc417fb3758a00347fb640f60f8a554e8e794b6))
+
 ## [0.14.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.13.0...web-v0.14.0) (2026-06-10)
 
 
