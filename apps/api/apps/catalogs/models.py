@@ -10,6 +10,8 @@ from django.utils.text import slugify
 from PIL import Image as PILImage
 from simple_history.models import HistoricalRecords
 
+from core.models import SluggedModel, TimeStampedModel
+
 from . import image_processing
 from .constants import ASSET_BUCKET_WIDTH  # ré-exporté : cf. tests/imports historiques
 from .storage import OverwriteStorage
@@ -104,45 +106,12 @@ def release_asset_upload_to(instance: "ReleaseAsset", filename: str) -> str:
     )
 
 
-class TimeStampedModel(models.Model):
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        abstract = True
-
-
-class _SluggedModel(TimeStampedModel):
-    """Base abstraite pour les modèles à clef métier slug auto-générée.
-
-    **Slug stable, jamais régénéré sur rename** : le slug est posé une seule fois
-    à la création (si vide), puis figé. Renommer un Game ("Witcher 3" → "Witcher III")
-    ne change pas le slug — c'est volontaire pour préserver les URLs publiques
-    (SEO + bookmarks). Pour forcer un nouveau slug, le mettre à `""` avant save()
-    ou le réécrire manuellement.
-    """
-
-    name: models.CharField
-    slug: models.SlugField
-
-    class Meta:
-        abstract = True
-
-    def __str__(self) -> str:
-        return self.name
-
-    def save(self, *args, **kwargs):
-        if not self.slug:
-            self.slug = slugify(self.name)
-        super().save(*args, **kwargs)
-
-
 # Tuple partagé : timestamps auto-mutés à exclure de toutes les Historical*
 # tables (sinon chaque save() crée une version où seul updated_at change).
 _HISTORY_EXCLUDED_TIMESTAMPS = ["created_at", "updated_at"]
 
 
-class Genre(_SluggedModel):
+class Genre(SluggedModel):
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     description = models.TextField(blank=True)
@@ -152,7 +121,7 @@ class Genre(_SluggedModel):
         ordering = ("name",)
 
 
-class Franchise(_SluggedModel):
+class Franchise(SluggedModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     description = models.TextField(blank=True)
@@ -162,7 +131,7 @@ class Franchise(_SluggedModel):
         ordering = ("name",)
 
 
-class Tag(_SluggedModel):
+class Tag(SluggedModel):
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     description = models.TextField(blank=True)
@@ -172,7 +141,7 @@ class Tag(_SluggedModel):
         ordering = ("name",)
 
 
-class Company(_SluggedModel):
+class Company(SluggedModel):
     """Studio ou éditeur. Une même Company peut être DEVELOPER sur un jeu et PUBLISHER sur un autre.
 
     Fiche détaillée : pays HQ, années de fondation/fermeture, statut, parent
@@ -295,7 +264,7 @@ class Company(_SluggedModel):
             current = current.parent
             depth += 1
 
-    def save(self, *args, **kwargs):  # noqa: DJ012 — save placé après clean() pour cohérence avec l'ordre d'exécution (save appelle clean)
+    def save(self, *args, **kwargs):
         # On veut SEULEMENT clean() (détection de cycle parent) et les
         # validators de champs — pas validate_constraints() qui évalue les
         # Q en Python et peine sur les expressions F (faux positifs sur
@@ -510,7 +479,7 @@ class CompanyExternalLink(TimeStampedModel):
         return f"{self.company.name} — {self.get_kind_display()}"
 
 
-class Platform(_SluggedModel):
+class Platform(SluggedModel):
     name = models.CharField(max_length=120)
     slug = models.SlugField(max_length=140, unique=True, blank=True)
     abbreviation = models.CharField(max_length=16, blank=True)
@@ -768,7 +737,7 @@ class GameQuerySet(models.QuerySet):
         return self.filter(published_at__isnull=False)
 
 
-class Game(_SluggedModel):
+class Game(SluggedModel):
     class Category(models.TextChoices):
         MAIN_GAME = "MAIN_GAME", "Main game"
         DLC = "DLC", "DLC"

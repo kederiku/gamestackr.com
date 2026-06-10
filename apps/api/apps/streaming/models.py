@@ -1,8 +1,9 @@
-from catalogs.models import TimeStampedModel, _SluggedModel
 from django.db import models
 
+from core.models import SluggedModel, TimeStampedModel
 
-class Creator(_SluggedModel):
+
+class Creator(SluggedModel):
     """Auteur YouTube d'une playlist (chaîne, avatar, handle)."""
 
     name = models.CharField(max_length=200)
