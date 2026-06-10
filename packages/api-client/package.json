@@ -11,5 +11,9 @@
   "dependencies": {
     "@gamestackr/api-types": "workspace:*",
     "@gamestackr/constants": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.100.6",
+    "react": ">=19.0.0"
   }
 }
