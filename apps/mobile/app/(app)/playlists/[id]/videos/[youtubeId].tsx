@@ -3,7 +3,7 @@ import { formatDurationLong } from "@gamestackr/utils";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { ChevronLeft, PackageX } from "lucide-react-native";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -13,13 +13,17 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { YoutubeIframeRef } from "react-native-youtube-iframe";
 import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { PLAYER_RATIO } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
+import { useResumePosition } from "@/watch/useResumePosition";
+import { useVideoTracking } from "@/watch/useVideoTracking";
 
 type Video = components["schemas"]["Video"];
 
@@ -33,6 +37,28 @@ export default function VideoPlayerScreen() {
   const colors = useColors();
   const playlistId = Number.parseInt(id ?? "", 10) || undefined;
   const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
+
+  // Vidéo courante — peut être undefined avant le chargement / si introuvable.
+  const currentVideo = playlist?.videos.find((v) => v.youtube_id === youtubeId);
+
+  // Suivi de lecture (progression upsert + reprise au bon timestamp). Hooks
+  // appelés INCONDITIONNELLEMENT (avant les early-returns) → ordre stable.
+  // L'id Django de la vidéo courante passe par une ref pour rester juste au
+  // switch d'épisode (le callback de progression ne se reconstruit pas).
+  const playerRef = useRef<YoutubeIframeRef | null>(null);
+  const currentVideoIdRef = useRef<number | undefined>(undefined);
+  currentVideoIdRef.current = currentVideo?.id;
+  const resumeFor = useResumePosition(playlistId);
+  const { mutate: upsertSession } = api.useUpsertWatchSession();
+  const { onChangeState, onReady } = useVideoTracking({
+    playerRef,
+    youtubeId: youtubeId ?? "",
+    startSeconds: currentVideo ? resumeFor(currentVideo.youtube_id) : 0,
+    onProgress: (seconds) => {
+      const videoId = currentVideoIdRef.current;
+      if (videoId) upsertSession({ video_id: videoId, progress_seconds: seconds });
+    },
+  });
 
   // Au mount : autoriser toutes les orientations (l'app est verrouillée en
   // portrait par app.json, on lève la contrainte sur cette page seulement).
@@ -88,7 +114,6 @@ export default function VideoPlayerScreen() {
     );
   }
 
-  const currentVideo = playlist.videos.find((v) => v.youtube_id === youtubeId);
   if (!currentVideo) {
     return (
       <View className="flex-1 items-center justify-center bg-bg">
@@ -146,6 +171,9 @@ export default function VideoPlayerScreen() {
         {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
         {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
       </Text>
+      <View className="mt-2">
+        <FavoriteButton target={{ type: "video", id: currentVideo.id }} variant="pill" />
+      </View>
     </View>
   );
 
@@ -167,6 +195,9 @@ export default function VideoPlayerScreen() {
             youtubeId={currentVideo.youtube_id}
             width={playerWidth}
             height={playerHeight}
+            playerRef={playerRef}
+            onChangeState={onChangeState}
+            onReady={onReady}
           />
         </View>
         <View className="flex-1 border-bg-divider border-l">
@@ -192,7 +223,14 @@ export default function VideoPlayerScreen() {
     <View className="flex-1 bg-bg">
       {backButton}
       <View style={{ marginTop: insets.top, width: playerWidth }} className="bg-black">
-        <VideoEmbed youtubeId={currentVideo.youtube_id} width={playerWidth} height={playerHeight} />
+        <VideoEmbed
+          youtubeId={currentVideo.youtube_id}
+          width={playerWidth}
+          height={playerHeight}
+          playerRef={playerRef}
+          onChangeState={onChangeState}
+          onReady={onReady}
+        />
       </View>
       <View className="border-bg-divider border-b px-4 py-3">{meta}</View>
       <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: insets.bottom + 16 }}>

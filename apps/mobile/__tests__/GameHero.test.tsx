@@ -36,6 +36,12 @@ jest.mock("@/components/game-detail/MetaBadges", () => ({
   MetaBadges: () => null,
 }));
 
+// FavoriteButton : branche useFavorites (React Query + auth + toast) — hors
+// scope des tests de sous-titre. Couvert par favoris-button.test.tsx.
+jest.mock("@/components/FavoriteButton", () => ({
+  FavoriteButton: () => null,
+}));
+
 // requireSlug renvoie le slug s'il existe, throw sinon. En tests, game.slug
 // est toujours défini.
 jest.mock("@gamestackr/api-client", () => ({

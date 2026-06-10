@@ -81,6 +81,27 @@ jest.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
 
+// react-native-youtube-iframe : s'appuie sur react-native-webview (binding
+// natif absent en Jest). Mock = composant forwardRef inerte qui expose un
+// player stubbé (`getCurrentTime`/`getDuration` resolvent 0, `seekTo` no-op) →
+// les écrans qui montent <VideoEmbed> ne crashent pas et `useVideoTracking`
+// peut être piloté en test via les callbacks `onChangeState`/`onReady`.
+jest.mock("react-native-youtube-iframe", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { View } = require("react-native") as any;
+  const YoutubeIframe = React.forwardRef((_props: unknown, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({
+      getCurrentTime: jest.fn().mockResolvedValue(0),
+      getDuration: jest.fn().mockResolvedValue(0),
+      seekTo: jest.fn(),
+    }));
+    return React.createElement(View, { testID: "youtube-iframe" });
+  });
+  return { __esModule: true, default: YoutubeIframe };
+});
+
 // NetInfo : module natif. addEventListener retourne un unsubscribe no-op pour
 // que setupOnlineManager() et OfflineBanner ne crashent pas au mount Jest.
 jest.mock("@react-native-community/netinfo", () => ({

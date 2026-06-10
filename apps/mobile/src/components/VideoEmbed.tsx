@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react-native";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import YoutubeIframe from "react-native-youtube-iframe";
+import YoutubeIframe, { type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -11,6 +11,15 @@ interface VideoEmbedProps {
   width: number;
   /** Hauteur du player (en pixels). Idéalement width × 9/16 pour respecter le ratio 16:9. */
   height: number;
+  /** Ref forwardée au player — donne `getCurrentTime`/`getDuration`/`seekTo`
+   *  (suivi de lecture, cf. `useVideoTracking`). Optionnel : sans tracking, le
+   *  player reste purement présentationnel. */
+  playerRef?: RefObject<YoutubeIframeRef | null>;
+  /** Callback d'état du player (`playing`/`paused`/`ended`…) — branché sur
+   *  `useVideoTracking.onChangeState` quand le suivi est actif. */
+  onChangeState?: (state: string) => void;
+  /** Player prêt — `useVideoTracking.onReady` (applique le seek de reprise). */
+  onReady?: () => void;
 }
 
 /**
@@ -21,7 +30,14 @@ interface VideoEmbedProps {
  * Affiche un fallback visuel si la vidéo est indisponible (ID invalide,
  * embed bloqué, etc.) au lieu de laisser un écran noir indéfiniment.
  */
-export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
+export function VideoEmbed({
+  youtubeId,
+  width,
+  height,
+  playerRef,
+  onChangeState,
+  onReady,
+}: VideoEmbedProps) {
   const colors = useColors();
   const [hasError, setHasError] = useState(false);
 
@@ -63,11 +79,14 @@ export function VideoEmbed({ youtubeId, width, height }: VideoEmbedProps) {
   return (
     <View style={{ width, height }} className="overflow-hidden rounded-xl bg-black">
       <YoutubeIframe
+        ref={playerRef}
         videoId={youtubeId}
         width={width}
         height={height}
         play
         onError={() => setHasError(true)}
+        onReady={onReady}
+        onChangeState={onChangeState}
         webViewProps={{
           allowsInlineMediaPlayback: true,
           mediaPlaybackRequiresUserAction: false,

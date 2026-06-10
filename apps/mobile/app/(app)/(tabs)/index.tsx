@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { HomeContinueRow } from "@/components/HomeContinueRow";
 import { HomeRow } from "@/components/HomeRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
@@ -68,7 +69,15 @@ export default function HomeScreen() {
         data={visibleRows}
         keyExtractor={(item) => item.key}
         renderItem={({ item }) => <HomeRow row={item} />}
-        ListHeaderComponent={<HomeHeader username={user?.username} />}
+        ListHeaderComponent={
+          <>
+            <HomeHeader username={user?.username} />
+            {/* « Continuer à regarder » : remote-only, rendu null si vide
+                (anonyme ou rien en cours) → ne pousse pas « À découvrir ». */}
+            <HomeContinueRow />
+            <Text className="mb-4 px-4 font-bold text-3xl text-text">À découvrir</Text>
+          </>
+        }
         onEndReached={() => loadMore()}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={rowOrder === null ? <HomeSkeleton /> : null}
@@ -96,7 +105,6 @@ function HomeHeader({ username }: { username?: string }) {
     <Animated.View entering={FadeIn.duration(400)} className="px-4 pt-2 pb-6">
       <Text className="font-medium text-text-muted text-sm">{getGreeting()},</Text>
       <Text className="font-bold text-2xl text-text">{username ?? "Anonyme"}</Text>
-      <Text className="mt-3 font-bold text-3xl text-text">À découvrir</Text>
     </Animated.View>
   );
 }

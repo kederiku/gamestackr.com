@@ -21,16 +21,22 @@ jest.mock("expo-screen-orientation", () => ({
   OrientationLock: { PORTRAIT_UP: "PORTRAIT_UP" },
 }));
 
-// react-native-youtube-iframe : composant natif WebView, on stub avec une View.
-jest.mock("react-native-youtube-iframe", () => {
-  const { View } = jest.requireActual("react-native");
-  return { __esModule: true, default: () => <View testID="youtube-iframe" /> };
-});
+// react-native-youtube-iframe : mocké globalement (jest.setup.ts) en forwardRef
+// inerte exposant un player stubbé → pas de redéclaration locale ici.
+
+// FavoriteButton : branche useFavorites (React Query + auth + toast) — hors
+// scope du test du player. Couvert par favoris-button.test.tsx.
+jest.mock("@/components/FavoriteButton", () => ({
+  FavoriteButton: () => null,
+}));
 
 const mockUsePlaylist = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     usePlaylist: () => mockUsePlaylist(),
+    // Suivi de lecture : useResumePosition lit by-playlist, le player upsert.
+    useWatchSessionsByPlaylist: () => ({ data: undefined }),
+    useUpsertWatchSession: () => ({ mutate: jest.fn() }),
   },
 }));
 
