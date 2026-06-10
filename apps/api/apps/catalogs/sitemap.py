@@ -110,7 +110,10 @@ class _ModelSection:
 
 
 def _games_qs() -> QuerySet:
-    return Game.objects.only("slug", "updated_at").order_by("pk")
+    # `.published()` : un jeu dépublié (published_at NULL) est 404 côté front,
+    # donc l'indexer = soft-404 qui dilue le crawl budget (cohérent avec l'API
+    # publique, cf. GameService).
+    return Game.objects.published().only("slug", "updated_at").order_by("pk")
 
 
 def _creators_qs() -> QuerySet:
@@ -127,12 +130,16 @@ def _videos_qs() -> QuerySet:
     )
 
 
-def _taxonomy_qs(model: type, *, rel: str) -> QuerySet:
-    # `filter(<rel>__isnull=False).distinct()` = entrées ayant ≥1 objet rattaché,
-    # SANS annotate+GROUP BY (qui compliquerait count()/aggregate/slice). Sinon
-    # une page hub vide diluerait le crawl budget.
+def _taxonomy_qs(model: type, *, game_path: str) -> QuerySet:
+    # Entrées ayant ≥1 jeu PUBLIÉ rattaché (filtre sur `published_at`, pas juste
+    # l'existence du lien), dédupliquées, SANS annotate+GROUP BY (qui
+    # compliquerait count()/aggregate/slice). Un hub dont tous les jeux sont
+    # dépubliés rendrait une page vide = soft-404 qui dilue le crawl budget.
+    # `game_path` = chemin de la taxonomy vers `Game.published_at` : direct
+    # (`games`) pour genre/franchise/tag, via through (`games__game`) pour
+    # studio/age-rating, `releases__game` pour plateforme.
     return (
-        model.objects.filter(**{f"{rel}__isnull": False})
+        model.objects.filter(**{f"{game_path}__published_at__isnull": False})
         .distinct()
         .only("slug", "updated_at")
         .order_by("pk")
@@ -155,38 +162,42 @@ _MODEL_SECTIONS: tuple[_ModelSection, ...] = (
         "genres",
         "weekly",
         "0.6",
-        lambda: _taxonomy_qs(Genre, rel="games"),
+        lambda: _taxonomy_qs(Genre, game_path="games"),
         lambda o: f"/genres/{o.slug}",
     ),
     _ModelSection(
         "franchises",
         "weekly",
         "0.6",
-        lambda: _taxonomy_qs(Franchise, rel="games"),
+        lambda: _taxonomy_qs(Franchise, game_path="games"),
         lambda o: f"/franchises/{o.slug}",
     ),
     _ModelSection(
-        "tags", "weekly", "0.5", lambda: _taxonomy_qs(Tag, rel="games"), lambda o: f"/tags/{o.slug}"
+        "tags",
+        "weekly",
+        "0.5",
+        lambda: _taxonomy_qs(Tag, game_path="games"),
+        lambda o: f"/tags/{o.slug}",
     ),
     _ModelSection(
         "studios",
         "monthly",
         "0.5",
-        lambda: _taxonomy_qs(Company, rel="games"),
+        lambda: _taxonomy_qs(Company, game_path="games__game"),
         lambda o: f"/studios/{o.slug}",
     ),
     _ModelSection(
         "platforms",
         "monthly",
         "0.5",
-        lambda: _taxonomy_qs(Platform, rel="releases"),
+        lambda: _taxonomy_qs(Platform, game_path="releases__game"),
         lambda o: f"/platforms/{o.slug}",
     ),
     _ModelSection(
         "age-ratings",
         "monthly",
         "0.5",
-        lambda: _taxonomy_qs(AgeRating, rel="games"),
+        lambda: _taxonomy_qs(AgeRating, game_path="games__game"),
         lambda o: f"/age-ratings/{o.slug}",
     ),
 )

@@ -4,6 +4,7 @@ import { BackToTop } from "@/components/BackToTop";
 import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { RouteError } from "@/components/RouteError";
 import { SessionExpiredWatcher } from "@/components/SessionExpiredWatcher";
 import { useMigrateLocalFavoritesOnLogin } from "@/lib/useMigrateLocalFavoritesOnLogin";
 import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
@@ -70,6 +71,32 @@ export default function AppLayout() {
           },
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * ErrorBoundary du shell app — capture les erreurs des ~27 routes enfants (throw
+ * de render, chunk error, Response 404/401 d'un loader) AU NIVEAU DU LAYOUT et
+ * rend l'écran d'erreur EN PRÉSERVANT le chrome (Header + Footer). Sans elle,
+ * l'erreur remonte à l'ErrorBoundary racine (root.tsx) qui remplace tout le
+ * sous-arbre → page nue, sans navigation ni maillage interne.
+ *
+ * En framework mode, une route rend son Component OU son ErrorBoundary (jamais
+ * les deux) : `AppLayout` (qui porte Header/Footer) n'est donc PAS monté quand
+ * cette boundary rend → on re-pose explicitement le chrome autour de
+ * `RouteError`. Volontairement minimal et défensif (pas de hooks de migration ni
+ * de Toaster) pour éviter tout second throw pendant le rendu d'erreur (cf. la
+ * recommandation React Router : « be very defensive in your ErrorBoundary »).
+ */
+export function ErrorBoundary() {
+  return (
+    <div className="flex min-h-screen flex-col bg-bg">
+      <Header />
+      <main className="flex-1">
+        <RouteError />
+      </main>
+      <Footer />
     </div>
   );
 }

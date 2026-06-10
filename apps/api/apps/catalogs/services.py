@@ -30,6 +30,7 @@ from django.db.models.functions import Floor
 from streaming.models import Playlist
 
 from .models import Company, CompanyEvent, CompanyNameHistory, Game, GameCompany
+from .serializers import GAME_LIST_PREFETCH
 
 
 class GameService:
@@ -52,14 +53,7 @@ class GameService:
                 Q(category__in=(Game.Category.MAIN_GAME, Game.Category.COLLECTION))
                 | Q(playlists__is_visible=True)
             )
-            .prefetch_related(
-                "genres",
-                "assets",
-                "releases__platform",
-                # `primary_age_rating` (SerializerMethodField) lit le 1er
-                # AgeRating attaché → prefetch sinon N+1 massif sur les cards.
-                "age_ratings__age_rating__organization",
-            )
+            .prefetch_related(*GAME_LIST_PREFETCH)
             .distinct()
         )
 
@@ -139,9 +133,10 @@ class GameService:
             qs = qs.filter(name__icontains=search)
         if ordering not in GameService.ROLE_GAMES_ORDERING_WHITELIST:
             ordering = "-first_release_year"
-        return qs.order_by(ordering, "name").prefetch_related(
-            "assets", "genres", "releases__platform"
-        )
+        # GAME_LIST_PREFETCH complet : ces jeux sont rendus par GameListSerializer
+        # (cf. CompanyViewSet._role_games), donc `age_ratings__age_rating__organization`
+        # est requis sinon N+1 sur `primary_age_rating` de chaque card.
+        return qs.order_by(ordering, "name").prefetch_related(*GAME_LIST_PREFETCH)
 
     @staticmethod
     def games_decades_rows(company: Company) -> QuerySet:

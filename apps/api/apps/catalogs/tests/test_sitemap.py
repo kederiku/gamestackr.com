@@ -143,6 +143,32 @@ def test_studio_without_games_absent(api_client, company_fromsoftware):
     assert api_client.get("/sitemap-studios-1.xml").status_code == 404
 
 
+# ─── Visibilité : jeux dépubliés exclus (anti soft-404 indexé) ────────────────
+@pytest.mark.django_db
+def test_unpublished_game_absent_from_games_section(api_client, game_witcher_3):
+    from catalogs.models import Game
+
+    # `published_at=None` = jeu dépublié → 404 côté front, donc absent du sitemap.
+    Game.objects.create(name="Secret Draft", published_at=None)
+
+    body = _body(api_client, "/sitemap-games-1.xml")
+    assert "https://gamestackr.com/games/the-witcher-3" in body  # publié → présent
+    assert "/games/secret-draft" not in body  # dépublié → absent
+
+
+@pytest.mark.django_db
+def test_taxonomy_hub_absent_when_only_unpublished_games(api_client, genre_action):
+    from catalogs.models import Game
+
+    # Genre rattaché UNIQUEMENT à un jeu dépublié : la page hub serait vide
+    # (soft-404) → la section genres doit rester vide (404 + absente de l'index).
+    draft = Game.objects.create(name="Draft Only", published_at=None)
+    draft.genres.add(genre_action)
+
+    assert "/sitemap-genres-1.xml" not in _body(api_client, "/sitemap.xml")
+    assert api_client.get("/sitemap-genres-1.xml").status_code == 404
+
+
 # ─── Pagination (anticipation du gros volume) ─────────────────────────────────
 @pytest.mark.django_db
 def test_videos_paginated_when_over_page_size(api_client, game_hades, monkeypatch):

@@ -12,6 +12,7 @@ from typing import ClassVar
 
 import structlog
 from catalogs.models import Game
+from catalogs.serializers import GAME_LIST_PREFETCH, game_list_prefetch
 from django.conf import settings
 from django.db import transaction
 from django.db.models import (
@@ -35,19 +36,6 @@ logger = structlog.get_logger(__name__)
 # `Video.order` est PositiveSmallIntegerField (max 32767). Une playlist YouTube
 # en pratique ne dépasse jamais 5000 vidéos, mais on cap par sécurité.
 _MAX_ORDER = 32767
-
-# Relations du Game lues par GameListSerializer (genres, assets, releases.platform,
-# age_ratings). Source de vérité unique : la list playlists, row_playlists et
-# l'action games du creator rendent toutes le game via GameListSerializer et
-# doivent prefetch exactement ces relations (sinon N+1).
-_GAME_LIST_RELATIONS = (
-    "genres",
-    "assets",
-    "releases__platform",
-    "age_ratings__age_rating__organization",
-)
-# Même set, mais préfixé pour un prefetch depuis une Playlist (game = FK).
-_GAME_LIST_PREFETCH_FROM_PLAYLIST = tuple(f"game__{rel}" for rel in _GAME_LIST_RELATIONS)
 
 
 @dataclass(frozen=True)
@@ -202,7 +190,7 @@ class CreatorService:
     def games_for(creator_id: int) -> QuerySet[Game]:
         """Jeux uniques couverts par un creator (playlists visibles), triés
         alpha. Rendu par GameListSerializer → prefetch complet (cf.
-        `_GAME_LIST_RELATIONS`) pour éviter le N+1 par jeu."""
+        `GAME_LIST_PREFETCH`) pour éviter le N+1 par jeu."""
         return (
             Game.objects.filter(
                 playlists__creator_id=creator_id,
@@ -210,7 +198,7 @@ class CreatorService:
             )
             .distinct()
             .order_by("name")
-            .prefetch_related(*_GAME_LIST_RELATIONS)
+            .prefetch_related(*GAME_LIST_PREFETCH)
         )
 
     @staticmethod
@@ -225,7 +213,7 @@ class CreatorService:
             .filter(_video_count__gt=0)
             .select_related("game")
             .prefetch_related(
-                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+                *game_list_prefetch("game"),
                 Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
             )
             .order_by("?")[:limit]
@@ -265,11 +253,37 @@ class PlaylistService:
             .filter(session_count__gt=0)
             .select_related("game")
             .prefetch_related(
-                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+                *game_list_prefetch("game"),
                 Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
             )
             .order_by("-session_count", "-created_at")
         )
+
+    @staticmethod
+    def row_playlists_by_ids(playlist_ids: list[int]) -> list[Playlist]:
+        """Réhydrate des playlists (forme row : game + 1ʳᵉ vidéo) depuis une liste
+        d'ids, en PRÉSERVANT l'ordre fourni et SANS l'agrégation d'engagement.
+
+        Sert à servir un classement `trending` mis en cache (la liste d'ids
+        ordonnée) : l'ordre est déjà décidé, il ne reste qu'à charger les
+        relations de rendu (mêmes prefetch que `trending_queryset`). Re-filtre
+        `is_visible=True` pour qu'une playlist masquée entre la mise en cache et
+        la lecture disparaisse du classement."""
+        if not playlist_ids:
+            return []
+        ordered_videos_qs = Video.objects.order_by("order", "id")
+        by_id = {
+            p.id: p
+            for p in (
+                Playlist.objects.filter(id__in=playlist_ids, is_visible=True)
+                .select_related("game")
+                .prefetch_related(
+                    *game_list_prefetch("game"),
+                    Prefetch("videos", queryset=ordered_videos_qs, to_attr="ordered_videos"),
+                )
+            )
+        }
+        return [by_id[pid] for pid in playlist_ids if pid in by_id]
 
     @staticmethod
     def visible_queryset() -> QuerySet[Playlist]:
@@ -281,7 +295,7 @@ class PlaylistService:
             .select_related("creator", "game")
             .prefetch_related(
                 "videos",
-                *_GAME_LIST_PREFETCH_FROM_PLAYLIST,
+                *game_list_prefetch("game"),
             )
             # Annotation utilisée *uniquement* pour `?ordering=total_duration_seconds` ;
             # le serializer expose `videos_total_seconds` via prefetch (zéro query).

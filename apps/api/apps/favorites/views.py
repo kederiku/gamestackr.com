@@ -1,4 +1,5 @@
 from catalogs.models import Game
+from catalogs.serializers import game_list_prefetch
 from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -16,16 +17,6 @@ from .serializers import (
     FavoriteSerializer,
     FavoriteTargetSerializer,
     FavoriteToggleResponseSerializer,
-)
-
-# Relations lues par GameListSerializer (genres, assets, releases.platform,
-# age_ratings). Source de vérité : streaming/services.py `_GAME_LIST_RELATIONS`
-# (dupliqué ici — rendu d'un Game via GameListSerializer = ces prefetch, sinon N+1).
-_GAME_LIST_RELATIONS = (
-    "genres",
-    "assets",
-    "releases__platform",
-    "age_ratings__age_rating__organization",
 )
 
 
@@ -67,7 +58,7 @@ class FavoriteViewSet(
         return (
             Favorite.objects.filter(user=self.request.user)
             .select_related("game", "video", "video__playlist", "video__playlist__game")
-            .prefetch_related(*(f"game__{rel}" for rel in _GAME_LIST_RELATIONS))
+            .prefetch_related(*game_list_prefetch("game"))
             .order_by("-created_at")
         )
 

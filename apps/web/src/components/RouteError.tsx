@@ -4,16 +4,17 @@ import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
 
 /**
- * Fallback générique pour les erreurs de routing — attaché en `errorElement`
- * du `AppLayout` (cf. `router.tsx`).
+ * Fallback générique pour les erreurs de routing — rendu par les `ErrorBoundary`
+ * de `root.tsx` (racine) ET de `routes/_layout.tsx` (shell app). En framework
+ * mode, une route rend son Component OU son ErrorBoundary : c'est la boundary de
+ * `_layout` qui re-pose Header/Footer autour de cet écran pour préserver le
+ * chrome sur les ~27 routes enfants (cf. `routes/_layout.tsx`).
  *
- * WHY : sans `errorElement`, une erreur dans une route lazy/render React
+ * WHY : sans ErrorBoundary, une erreur dans une route lazy/render React
  *   Router démonte l'arbre depuis le shell — page blanche complète, plus
- *   de Header/Footer, pas de bouton retour. Cet ErrorBoundary intercepte
- *   les erreurs de chargement (chunk error) ET les throws synchrones du
- *   render (route component qui crash). Le `AppLayout` reste monté
- *   (Header/Footer présents) — seul l'`<Outlet>` est remplacé par cet
- *   écran.
+ *   de Header/Footer, pas de bouton retour. Cet écran intercepte les erreurs
+ *   de chargement (chunk error) ET les throws synchrones du render (route
+ *   component qui crash), et expose un titre/desc selon la nature de l'erreur.
  * STRUCTURE :
  *   - `useRouteError()` : récupère l'erreur (Response | Error | unknown)
  *   - `isRouteErrorResponse` distingue les Response (404/500 d'un `loader`)

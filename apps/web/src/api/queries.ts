@@ -9,10 +9,13 @@
  *   2. un `auth` adapter (login / logout / fetchCurrentUser)
  *   et retourne tous les hooks prêts à l'emploi.
  * USAGE : `import { useGame, useGamesInfinite } from "@/api/queries"`.
- * IMPORTANT : si un hook manque dans le destructuring (ex: nouveau hook
- *   ajouté dans api-client), il faut l'ajouter ici sinon il n'est pas exposé.
- *   La factory expose TOUS les hooks via le type retour — TypeScript râle si
- *   un hook référencé n'existe pas, mais ne râle PAS si on en oublie.
+ *   L'objet `api` (`api.useGame(...)`) est aussi exporté — forme cible vers
+ *   laquelle migrer les call-sites (cf. chantier « contrats partagés »). Les
+ *   exports nommés restent la surface historique consommée par l'app.
+ * GARDE-FOU : le destructuring nommé n'est PAS vérifié par TypeScript (oublier
+ *   un hook ajouté à la factory le rend silencieusement indisponible — c'est ce
+ *   qui avait privé le mobile de favoris/historique). `apiHooksContract.test.ts`
+ *   verrouille désormais que cette ré-exposition couvre TOUTE la factory.
  */
 
 import { type AuthAdapter, createApiHooks } from "@gamestackr/api-client";
@@ -32,6 +35,8 @@ const auth: AuthAdapter = {
   logout: logoutRequest,
   deleteAccount: deleteAccountRequest,
 };
+
+export const api = createApiHooks({ fetcher: apiFetch, auth });
 
 export const {
   useMe,
@@ -96,4 +101,4 @@ export const {
   useDeleteFavorite,
   useClearFavorites,
   useBulkUpsertFavorites,
-} = createApiHooks({ fetcher: apiFetch, auth });
+} = api;

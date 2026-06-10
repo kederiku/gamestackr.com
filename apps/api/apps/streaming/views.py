@@ -1,3 +1,4 @@
+from catalogs.cache import cached_or_compute_with_lock
 from catalogs.serializers import GameListSerializer
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
@@ -29,6 +30,16 @@ ROW_PLAYLISTS_MAX_LIMIT = 25
 # Nombre de playlists renvoyées par la row « Tendances » de la home. Fixe
 # (non paramétrable côté client) : c'est une rangée éditoriale, pas une liste.
 TRENDING_LIMIT = 12
+
+# Cache du classement trending. On ne met en cache que la LISTE D'IDS ORDONNÉE
+# (request-indépendante) — pas le payload sérialisé, qui porte des URLs absolues
+# spécifiques à la requête. Le coût évité est l'agrégation `Count` sur
+# `videos__watch_sessions` (∝ sessions × visiteurs), pas la sérialisation. TTL
+# court : la row est éditoriale/approximative, 10 min de fraîcheur suffisent.
+# En prod (Redis), l'entrée expire d'elle-même (pas d'invalidation par signal —
+# voulu : un classement « tendances » n'a pas besoin d'être à la seconde).
+TRENDING_CACHE_KEY_PREFIX = "streaming:trending:"
+TRENDING_CACHE_TTL = 600  # 10 min
 
 
 @extend_schema_view(
@@ -202,10 +213,30 @@ class PlaylistViewSet(
         identique à `row-playlists` (PlaylistRowSerializer) : la card route vers
         la 1ʳᵉ vidéo de la playlist. Non paginée, plafonnée à `TRENDING_LIMIT`.
         """
+        # NB : le détail du cache reste un commentaire interne (PAS le docstring) —
+        # drf-spectacular utilise le docstring comme description d'opération
+        # OpenAPI, et un détail d'implémentation n'a pas à fuiter dans le schéma
+        # public (sinon drift api-types). Le classement (agrégation d'engagement,
+        # chère) est mis en cache sous forme de liste d'ids ordonnée (verrou
+        # anti-stampede + dégradation gracieuse si Redis tombe, cf.
+        # `cached_or_compute_with_lock`), puis réhydraté par requête pour des URLs
+        # absolues correctes.
         timeframe = request.query_params.get("timeframe", "week")
-        playlists_qs = PlaylistService.trending_queryset(timeframe)[:TRENDING_LIMIT]
-        serializer = PlaylistRowSerializer(playlists_qs, many=True, context={"request": request})
-        return Response(serializer.data)
+        # Clé de cache normalisée : toute valeur hors {week, month} retombe sur
+        # 'week' (cohérent avec PlaylistService.trending_queryset).
+        cache_timeframe = "month" if timeframe == "month" else "week"
+        cache_key = f"{TRENDING_CACHE_KEY_PREFIX}{cache_timeframe}"
+
+        def _compute_ids() -> list[int]:
+            qs = PlaylistService.trending_queryset(cache_timeframe)[:TRENDING_LIMIT]
+            return list(qs.values_list("id", flat=True))
+
+        playlist_ids = cached_or_compute_with_lock(cache_key, _compute_ids, ttl=TRENDING_CACHE_TTL)
+        playlists = PlaylistService.row_playlists_by_ids(playlist_ids)
+        serializer = PlaylistRowSerializer(playlists, many=True, context={"request": request})
+        response = Response(serializer.data)
+        response["Cache-Control"] = f"public, max-age={TRENDING_CACHE_TTL}"
+        return response
 
     @extend_schema(responses=VideoSerializer(many=True))
     @action(detail=True, methods=["get"], url_path="videos")
