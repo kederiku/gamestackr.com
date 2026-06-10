@@ -71,22 +71,23 @@ Style **Google** ou **reST** observé dans le repo (vérifier avant). En génér
 
 ```python
 def compute_score(playlist: Playlist, user: User) -> int:
-    """Compute the engagement score for a user on a playlist.
+    """Calcule le score d'engagement d'un utilisateur sur une playlist.
 
     Args:
-        playlist: The playlist to score.
-        user: The user whose interactions count.
+        playlist: La playlist à scorer.
+        user: L'utilisateur dont les interactions comptent.
 
     Returns:
-        A non-negative integer score. 0 if the user has no interaction.
+        Un score entier positif ou nul. 0 si l'utilisateur n'a aucune interaction.
 
     Raises:
-        ValueError: If the playlist is archived.
+        ValueError: Si la playlist est archivée.
     """
 ```
 
 - **Pas de docstring** sur les fonctions triviales (`def get_x(self): return self.x`).
 - **Toujours docstring** sur les classes publiques + méthodes publiques d'API DRF + helpers métier non triviaux.
+- ⚠️ **Gate CI `api-types-drift`** : tout docstring sur un viewset/serializer DRF devient une description dans le schéma OpenAPI. Après modification → `make api-up && make gen-types` et committer `packages/api-types/src/openapi.ts`, sinon la CI échoue. Détails d'implémentation en commentaires `#`, pas dans le docstring.
 
 ## 4. JSDoc / TSDoc (TS)
 
@@ -119,6 +120,8 @@ def retrieve(self, request, slug=None): ...
 ```
 
 Ne pas surcharger : si le viewset est standard et bien nommé, drf-spectacular génère un schéma propre tout seul.
+
+⚠️ Tout `@extend_schema` (ou docstring) ajouté/modifié sur un viewset/serializer change le schéma OpenAPI → lancer `make api-up && make gen-types` et committer `packages/api-types/src/openapi.ts` (gate CI `api-types-drift`).
 
 ## 6. CHANGELOG
 
@@ -157,9 +160,11 @@ Format minimal :
 - **Ajout de section "TODO" / "à compléter"** : si ce n'est pas prêt, ne pas l'écrire. Sinon, ouvrir une issue.
 - **Inventer une commande qui n'existe pas dans le Makefile** : toujours vérifier `grep '^<cible>:' Makefile` avant de citer.
 
-# Quand renvoyer vers un autre agent / skill
+# Quand la demande dépasse ton périmètre
 
-- **Doc d'un endpoint à designer** → agent `api-architect` d'abord, puis docs.
-- **Doc d'un composant UI** → agent `designer` peut écrire la doc de tokens.
-- **README qui demande une investigation de l'archi** → agent `Explore` ou `general-purpose` d'abord pour collecter, toi pour rédiger.
-- **Commit message conventional + entrée CHANGELOG** → skill `pr-prep` orchestre déjà ça.
+Tu ne peux pas invoquer d'autres agents ou skills toi-même. Si la demande déborde de la rédaction de doc, termine ta réponse en recommandant à la conversation parente d'invoquer le bon spécialiste :
+
+- **Doc d'un endpoint à designer** → recommander `api-architect` d'abord, puis revenir vers toi pour rédiger.
+- **Doc d'un composant UI / de tokens** → recommander `designer`.
+- **README qui demande une investigation de l'archi** → recommander `Explore` pour collecter, toi pour rédiger ensuite.
+- **Commit message conventional + entrée CHANGELOG** → recommander la skill `pr-prep` qui orchestre déjà ça.

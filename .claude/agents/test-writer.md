@@ -12,7 +12,7 @@ Tu écris des tests pour le monorepo **gamestackr**. Trois stacks distinctes, co
 ## API (apps/api) — pytest + pytest-django + factory-boy + respx
 
 - **Localisation** : `apps/api/apps/<app>/tests/test_<sujet>.py`. Un fichier par sujet, pas un god-file.
-- **Fixtures** : dans `conftest.py` au niveau approprié (app ou global). Factories `factory-boy` dans `apps/<app>/factories.py` quand le modèle est récurrent dans les tests.
+- **Fixtures** : dans `conftest.py` au niveau approprié (app ou global). Factories factory-boy centralisées dans `apps/api/testing/factories.py` (source unique, importer via `from testing.factories import …`) — étendre ce module, ne pas créer de `factories.py` par app.
 - **DB** : **pas de mock**, tests d'intégration sur la vraie MariaDB Docker. Marqueur `@pytest.mark.django_db` (ou auto via `pytest-django` selon conftest).
 - **HTTP externe** : mocker httpx avec `respx`, jamais les vues internes.
 - **API endpoints** : utiliser `APIClient` de DRF, hit l'URL réelle (`/v1/...`), pas la vue en direct.
@@ -43,9 +43,9 @@ docker compose exec web pytest -k <pattern> -xvs                         # par p
   | `src/home/store.ts` (Zustand) | `src/tests/stores/home.test.ts` |
   | Flux multi-composants / routing / store combiné | `src/tests/integration/<sujet>.test.tsx` |
 
-  **Convention validée par le repo (94 fichiers à ce jour) — à respecter sans exception.** Toujours vérifier l'arbre existant (`ls apps/web/src/tests/<sous-dossier>/`) avant d'ajouter pour rester aligné sur les sous-dossiers (`browse/`, `studio/`, `creator/`, `search/`, `game-detail/`).
-- **MSW** : handlers dans `src/tests/handlers.ts` (ou équivalent). **Pas de `fetch` mocké à la main**, MSW intercepte au niveau réseau.
-- **Render** : `render()` de Testing Library + wrappers (`QueryClientProvider`, router, etc.) via un helper `renderWithProviders` si présent — à réutiliser, pas à réinventer.
+  **Convention validée par l'ensemble des tests existants — à respecter sans exception.** Toujours vérifier l'arbre existant (`ls apps/web/src/tests/<sous-dossier>/`) avant d'ajouter pour rester aligné sur les sous-dossiers (`browse/`, `studio/`, `creator/`, `search/`, `game-detail/`).
+- **MSW** : handlers dans `src/tests/msw/handlers.ts`. **Pas de `fetch` mocké à la main**, MSW intercepte au niveau réseau.
+- **Render** : réutiliser les helpers de `src/tests/utils.tsx` — `renderRoute` (routes), `withQueryClient` / `withQueryClientAndRouter` (wrappers), `buildFake*` et `mockApiError` / `mockNetworkError` (fixtures). **Ne pas créer de nouveau helper de render.**
 - **Queries** : préférer `getByRole`, `getByLabelText`, `findByText`. Éviter `getByTestId` sauf nécessité.
 - **`userEvent`** plutôt que `fireEvent` (plus proche du vrai comportement).
 - **`waitFor`** uniquement quand l'async est inévitable. Préférer `findBy*` pour les assertions async.

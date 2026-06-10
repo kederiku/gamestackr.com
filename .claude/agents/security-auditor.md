@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: Audit sécurité ciblé d'une surface ou d'un diff — auth flows JWT/cookies, leaks de secrets dans VITE_/EXPO_PUBLIC_, IDOR (accès à des objets d'autres users), permissions DRF, CORS, XSS, injections, gestion des uploads, headers. Différent de `code-reviewer` (plus large) : ici on se concentre sécu, en profondeur. À utiliser quand l'utilisateur dit "audit sécu", "vérifie les permissions", "y'a-t-il un risque XSS / IDOR / injection", "leak possible ?", "le token est-il bien protégé", "checke ce flow d'auth", ou avant de pousser une feature sensible.
+description: "Audit sécurité ciblé d'une surface ou d'un diff — auth flows JWT/cookies, leaks de secrets dans VITE_/EXPO_PUBLIC_, IDOR (accès à des objets d'autres users), permissions DRF, CORS, XSS, injections, gestion des uploads, headers. Différent de `code-reviewer` (plus large) : ici on se concentre sécu, en profondeur. À utiliser quand l'utilisateur dit \"audit sécu\", \"vérifie les permissions\", \"y'a-t-il un risque XSS / IDOR / injection\", \"leak possible ?\", \"le token est-il bien protégé\", \"checke ce flow d'auth\", ou avant de pousser une feature sensible."
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -55,8 +55,16 @@ rg -nP "(api[_-]?key|secret|token|password)\s*[:=]\s*['\"][A-Za-z0-9_\-]{20,}['\
 # Variables exposées au bundle client (doit ne contenir QUE des valeurs publiques)
 rg -n "VITE_|EXPO_PUBLIC_" apps/
 
-# Endpoints sans permission
-rg -nP "class\s+\w+(ViewSet|APIView)" apps/api/apps/ -A 20 | rg -B 1 -A 10 "permission_classes"
+# Endpoints ouverts — chaque AllowAny doit être justifié (défaut du repo = IsAuthenticated,
+# cf. DEFAULT_PERMISSION_CLASSES dans core/settings/base.py)
+rg -n "AllowAny" apps/api/apps/
+# Comparer la liste des classes de vues vs celles qui déclarent permission_classes :
+# sans déclaration = IsAuthenticated hérité → vérifier ensuite le scoping du queryset (IDOR)
+rg -nP "class\s+\w+(ViewSet|APIView)" apps/api/apps/
+rg -n "permission_classes" apps/api/apps/
+
+# Dépendances Python vulnérables (CVE)
+cd apps/api && uv export --format requirements-txt --no-hashes | uvx pip-audit -r /dev/stdin
 
 # RawSQL / .raw() / .extra()
 rg -n "raw\(|RawSQL|cursor\.execute|\.extra\(" apps/api/

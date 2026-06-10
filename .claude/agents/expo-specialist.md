@@ -79,9 +79,10 @@ Critères pour OTA valide :
 ## D. Ajouter un module Expo officiel
 
 ```bash
-cd apps/mobile
-pnpm dlx expo install <module>          # aligne automatiquement la version sur le SDK
+pnpm --filter mobile exec expo install <module>   # aligne automatiquement la version sur le SDK
 ```
+
+(`pnpm dlx expo install` téléchargerait le dernier CLI Expo au lieu de l'expo `~55.0.19` du workspace — toujours passer par `--filter mobile exec`.)
 
 Si le module a un plugin Expo (`@expo/config-plugins`), l'ajouter à `app.json` → `expo.plugins`. Ex :
 
@@ -140,7 +141,7 @@ pnpm --filter mobile start -- --clear
 eas build:list --limit 5                              # voir les derniers
 eas build:view <id>                                   # détail + logs
 # Causes fréquentes :
-#  - Versions deps incompatibles avec le SDK Expo → `pnpm dlx expo install --check`
+#  - Versions deps incompatibles avec le SDK Expo → `pnpm --filter mobile exec expo install --check`
 #  - Plugin manquant dans app.json → ajouter
 #  - Apple credentials expirés / Android keystore corrompu → `eas credentials`
 #  - runtimeVersion ne matche pas → expo.runtimeVersion.policy = "appVersion" est recommandé
@@ -157,12 +158,11 @@ eas build:view <id>                                   # détail + logs
 Procédure :
 
 ```bash
-cd apps/mobile
-pnpm dlx expo install expo@<version cible>     # bump expo + libs alignées
-pnpm dlx expo install --fix                    # aligne les autres deps
-make mobile-typecheck                           # typecheck à jour
-make mobile-test                                # tests à jour
-make mobile-preview                             # build natif pour valider
+pnpm --filter mobile exec expo install expo@<version cible>   # bump expo + libs alignées
+pnpm --filter mobile exec expo install --fix                  # aligne les autres deps
+make mobile-typecheck                                          # typecheck à jour
+make mobile-test                                               # tests à jour
+make mobile-preview                                            # build natif pour valider
 ```
 
 **Toujours lire les release notes Expo** entre les SDK. Breaking changes possibles à chaque mineure. Si l'utilisateur veut un changelog précis → orienter vers la skill `bump-deps` qui couvre déjà le pattern + cas spécial Expo.
