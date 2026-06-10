@@ -88,6 +88,109 @@ app.get(SITEMAP_PATH_RE, async (req, res) => {
   }
 });
 
+/**
+ * Micro-cache HTML in-process (#7) — borne le CPU de rendu SSR sous le crawl.
+ *
+ * WHY : en `ssr: true`, chaque requête HTML = un rendu React complet sur le Node
+ *   Passenger mutualisé. Un crawler parcourant 10 000 URLs = 10 000 rendus. Ce
+ *   cache LRU en mémoire (process long-vécu) sert le HTML déjà rendu aux requêtes
+ *   ANONYMES, ramenant un crawl à ~N rendus *distincts* par fenêtre de TTL. C'est
+ *   le « cœur du fix » de scalabilité SEO : zéro service tiers, zéro CDN.
+ * SÛRETÉ (ne JAMAIS servir de contenu personnalisé depuis le cache) :
+ *   - GET uniquement ;
+ *   - bypass TOTAL si un cookie de session est présent (utilisateur connecté →
+ *     toujours un rendu frais, jamais mis en cache) ;
+ *   - on ne STOCKE que les `200 text/html` SANS `Set-Cookie` ni `Cache-Control`
+ *     privé/no-store (une réponse qui pose un cookie est personnalisée) ;
+ *   - clé = URL complète ; bornes mémoire (LRU + taille max par entrée).
+ * Best-effort : toute anomalie retombe silencieusement sur le rendu SSR normal.
+ * Désactivable via `SSR_HTML_CACHE_DISABLED=1` (ex. debug en prod).
+ */
+const HTML_CACHE_ENABLED = process.env.SSR_HTML_CACHE_DISABLED !== "1";
+const HTML_CACHE_TTL_MS = Number(process.env.SSR_HTML_CACHE_TTL_MS) || 60_000;
+const HTML_CACHE_MAX_ENTRIES = Number(process.env.SSR_HTML_CACHE_MAX_ENTRIES) || 300;
+const HTML_CACHE_MAX_BYTES = 1_000_000; // 1 Mo/entrée : au-delà, on ne cache pas.
+// Cookies d'auth web (cf. apps/api/apps/users/auth/cookie_auth.py) : leur
+// présence signe une session → on ne touche jamais au cache pour ces requêtes.
+const SESSION_COOKIE_RE = /(?:^|;\s*)(?:access_token|refresh_token)=/;
+// `Map` = LRU naturel (ordre d'insertion préservé) : sur un hit on delete+set
+// pour « rajeunir » l'entrée, et on évince depuis la tête (la plus ancienne).
+const htmlCache = new Map();
+
+const isAnonGet = (req) =>
+  req.method === "GET" && !SESSION_COOKIE_RE.test(req.headers.cookie ?? "");
+
+app.use((req, res, next) => {
+  if (!HTML_CACHE_ENABLED || !isAnonGet(req)) return next();
+  const key = req.originalUrl;
+
+  const hit = htmlCache.get(key);
+  if (hit) {
+    if (hit.expiry > Date.now()) {
+      htmlCache.delete(key);
+      htmlCache.set(key, hit); // LRU touch
+      res.setHeader("X-SSR-Cache", "HIT");
+      if (hit.contentType) res.setHeader("Content-Type", hit.contentType);
+      res.statusCode = 200;
+      res.end(hit.body);
+      return;
+    }
+    htmlCache.delete(key); // expiré
+  }
+
+  res.setHeader("X-SSR-Cache", "MISS");
+  const chunks = [];
+  const originalWrite = res.write.bind(res);
+  const originalEnd = res.end.bind(res);
+
+  res.write = (chunk, encoding, cb) => {
+    if (typeof encoding === "function") {
+      cb = encoding;
+      encoding = undefined;
+    }
+    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+    return originalWrite(chunk, encoding, cb);
+  };
+
+  res.end = (chunk, encoding, cb) => {
+    if (typeof chunk === "function") {
+      cb = chunk;
+      chunk = undefined;
+      encoding = undefined;
+    } else if (typeof encoding === "function") {
+      cb = encoding;
+      encoding = undefined;
+    }
+    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+    try {
+      const contentType = res.getHeader("content-type");
+      const cacheControl = String(res.getHeader("cache-control") ?? "");
+      const cacheable =
+        res.statusCode === 200 &&
+        !res.getHeader("set-cookie") &&
+        typeof contentType === "string" &&
+        contentType.includes("text/html") &&
+        !/\b(?:private|no-store)\b/.test(cacheControl);
+      if (cacheable) {
+        const body = Buffer.concat(chunks);
+        if (body.length > 0 && body.length <= HTML_CACHE_MAX_BYTES) {
+          htmlCache.set(key, { body, contentType, expiry: Date.now() + HTML_CACHE_TTL_MS });
+          while (htmlCache.size > HTML_CACHE_MAX_ENTRIES) {
+            const oldest = htmlCache.keys().next().value;
+            if (oldest === undefined) break;
+            htmlCache.delete(oldest);
+          }
+        }
+      }
+    } catch {
+      // Best-effort : on n'empêche jamais l'envoi de la réponse.
+    }
+    return originalEnd(chunk, encoding, cb);
+  };
+
+  next();
+});
+
 // Tout le reste → handler SSR React Router (rend la route demandée). On utilise
 // `app.use` sans chemin (catch-all) plutôt que `app.all("*")` : compatible
 // express 4 ET 5 (express 5 / path-to-regexp v8 rejette le wildcard "*" nu).
