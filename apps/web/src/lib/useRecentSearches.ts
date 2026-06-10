@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { usePersistedList } from "@/lib/usePersistedList";
 
 /** Recherche persistée dans localStorage. Snapshot minimal : juste le
  *  texte saisi + timestamp pour ordering. Pas de résultats stockés
@@ -16,40 +17,25 @@ const MAX_ENTRIES = 5;
  *  l'utilisateur ("ah oui c'était quoi déjà ce que je cherchais ?"). */
 const RECENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
-function readStorage(): RecentSearch[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const now = Date.now();
-    return parsed.filter((it): it is RecentSearch => {
-      return (
-        typeof it === "object" &&
-        it !== null &&
-        typeof (it as RecentSearch).query === "string" &&
-        typeof (it as RecentSearch).searchedAt === "string" &&
-        now - new Date((it as RecentSearch).searchedAt).getTime() < RECENT_TTL_MS
-      );
-    });
-  } catch {
-    return [];
-  }
-}
-
-function writeStorage(items: RecentSearch[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // localStorage plein ou désactivé → silencieux, non critique.
-  }
+/** Validation métier des entrées parsées : shape + TTL. Module-level
+ *  (stabilité requise par `usePersistedList`). */
+function sanitize(parsed: unknown[]): RecentSearch[] {
+  const now = Date.now();
+  return parsed.filter((it): it is RecentSearch => {
+    return (
+      typeof it === "object" &&
+      it !== null &&
+      typeof (it as RecentSearch).query === "string" &&
+      typeof (it as RecentSearch).searchedAt === "string" &&
+      now - new Date((it as RecentSearch).searchedAt).getTime() < RECENT_TTL_MS
+    );
+  });
 }
 
 /** Hook recherches récentes pour la GlobalSearch modal. État vide au
  *  focus = on affiche les 5 dernières recherches faites par l'utilisateur
- *  (raccourci pour reprendre une session). Cross-tab sync via storage event.
+ *  (raccourci pour reprendre une session). Cross-tab sync via storage event
+ *  (scaffolding partagé : `usePersistedList`).
  *
  *  Workflow :
  *  - `add(query)` quand l'utilisateur soumet (Enter ou click résultat)
@@ -57,46 +43,37 @@ function writeStorage(items: RecentSearch[]): void {
  *  - `clear()` pour vider entièrement
  */
 export function useRecentSearches() {
-  const [items, setItems] = useState<RecentSearch[]>(() => readStorage());
+  const [items, setItems] = usePersistedList<RecentSearch>(STORAGE_KEY, sanitize);
 
-  useEffect(() => {
-    const handler = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setItems(readStorage());
-    };
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, []);
+  const add = useCallback(
+    (rawQuery: string) => {
+      const query = rawQuery.trim();
+      if (!query) return;
+      const entry: RecentSearch = {
+        query,
+        searchedAt: new Date().toISOString(),
+      };
+      setItems((current) => {
+        // Si déjà présent : on supprime l'ancien pour le remettre en tête
+        // (cas typique : on re-recherche le même terme → on veut le voir
+        // remonter, pas dupliquer).
+        const filtered = current.filter((it) => it.query.toLowerCase() !== query.toLowerCase());
+        return [entry, ...filtered].slice(0, MAX_ENTRIES);
+      });
+    },
+    [setItems],
+  );
 
-  const add = useCallback((rawQuery: string) => {
-    const query = rawQuery.trim();
-    if (!query) return;
-    const entry: RecentSearch = {
-      query,
-      searchedAt: new Date().toISOString(),
-    };
-    setItems((current) => {
-      // Si déjà présent : on supprime l'ancien pour le remettre en tête
-      // (cas typique : on re-recherche le même terme → on veut le voir
-      // remonter, pas dupliquer).
-      const filtered = current.filter((it) => it.query.toLowerCase() !== query.toLowerCase());
-      const next = [entry, ...filtered].slice(0, MAX_ENTRIES);
-      writeStorage(next);
-      return next;
-    });
-  }, []);
-
-  const remove = useCallback((query: string) => {
-    setItems((current) => {
-      const next = current.filter((it) => it.query !== query);
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const remove = useCallback(
+    (query: string) => {
+      setItems((current) => current.filter((it) => it.query !== query));
+    },
+    [setItems],
+  );
 
   const clear = useCallback(() => {
-    writeStorage([]);
-    setItems([]);
-  }, []);
+    setItems(() => []);
+  }, [setItems]);
 
   return { items, add, remove, clear };
 }

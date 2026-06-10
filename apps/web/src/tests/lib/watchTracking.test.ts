@@ -11,14 +11,41 @@ import {
   COMPLETION_THRESHOLD,
   type ContinueWatchingEntry,
   dedupeByPlaylist,
+  formatEpisodeLabel,
   isCompleted,
   MIN_FLUSH_DELTA_SECONDS,
   type RemoteWatchSession,
   remoteToContinueEntry,
+  resumeStartSeconds,
   shouldFlush,
   TRACKING_THRESHOLD_SECONDS,
 } from "@gamestackr/api-client";
 import { describe, expect, it } from "vitest";
+
+describe("resumeStartSeconds", () => {
+  it("reprend à la position sauvée pour une vidéo non terminée", () => {
+    expect(resumeStartSeconds(332, false)).toBe(332);
+  });
+
+  it("repart de 0 pour une vidéo terminée (anti `ENDED` immédiat au seek ~95%)", () => {
+    expect(resumeStartSeconds(570, true)).toBe(0);
+  });
+
+  it("retourne 0 pour une vidéo jamais commencée", () => {
+    expect(resumeStartSeconds(0, false)).toBe(0);
+  });
+});
+
+describe("formatEpisodeLabel", () => {
+  it("zéro-padde les numéros à 1 chiffre (canonique « EP 04 »)", () => {
+    expect(formatEpisodeLabel(4)).toBe("EP 04");
+  });
+
+  it("laisse intacts les numéros à 2 chiffres et plus", () => {
+    expect(formatEpisodeLabel(12)).toBe("EP 12");
+    expect(formatEpisodeLabel(112)).toBe("EP 112");
+  });
+});
 
 describe("isCompleted", () => {
   it("est false sous le seuil de complétion", () => {

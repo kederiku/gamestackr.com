@@ -17,7 +17,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from watch_history.models import WatchSession
 from watch_history.serializers import WatchSessionExportSerializer
 
-from .auth.cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
+from .auth.cookie_auth import clear_auth_cookies
 from .models import TermsAcceptance
 from .serializers import (
     AccountDeletionSerializer,
@@ -95,8 +95,7 @@ class MeView(APIView):
 
         response = Response(status=status.HTTP_204_NO_CONTENT)
         # Web : efface les cookies httpOnly. Sans effet côté mobile (Bearer).
-        response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
-        response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
+        clear_auth_cookies(response)
         return response
 
 

@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { groupAlternativeNames } from "@gamestackr/utils";
+import { groupAlternativeNames, pluralize } from "@gamestackr/utils";
 import { ExternalLink } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
@@ -142,7 +142,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
 
       {developers.length > 0 ? (
         <div className={ROW}>
-          <dt className={LABEL}>{developers.length > 1 ? "Studios" : "Studio"}</dt>
+          <dt className={LABEL}>{pluralize(developers.length, "Studio")}</dt>
           <dd className={cn("mt-1.5 leading-relaxed", VALUE_MUTED)}>
             {developers.map((c, i) => (
               <Fragment key={c.company.id}>
@@ -161,7 +161,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
 
       {publishers.length > 0 ? (
         <div className={ROW}>
-          <dt className={LABEL}>{publishers.length > 1 ? "Éditeurs" : "Éditeur"}</dt>
+          <dt className={LABEL}>{pluralize(publishers.length, "Éditeur")}</dt>
           <dd className={cn("mt-1.5 leading-relaxed", VALUE_MUTED)}>
             {publishers.map((c, i) => (
               <Fragment key={c.company.id}>
@@ -212,7 +212,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
 
       {franchises.length > 0 ? (
         <div className={ROW}>
-          <dt className={LABEL}>{franchises.length > 1 ? "Franchises" : "Franchise"}</dt>
+          <dt className={LABEL}>{pluralize(franchises.length, "Franchise")}</dt>
           <dd className="mt-2 flex flex-wrap gap-1.5">
             {franchises.map((f, i) => (
               <Chip

@@ -1,17 +1,12 @@
+import { ApiError } from "@gamestackr/api-client";
 import { getAccessToken, getRefreshToken, setAccessToken, setTokens } from "@/auth/storage";
 import { useAuthStore } from "@/auth/store";
 import { API_URL } from "@/lib/env";
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-    public body: unknown,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+// Ré-export : la classe vit dans `@gamestackr/api-client` (partagée web/mobile,
+// consommée par la `retryPolicy` commune). Ré-exportée pour préserver les
+// imports existants (`import { ApiError } from "@/api/client"`).
+export { ApiError };
 
 interface FetchOptions extends Omit<RequestInit, "headers"> {
   headers?: Record<string, string>;

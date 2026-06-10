@@ -1,3 +1,5 @@
+import { colorFromString } from "@gamestackr/utils";
+
 /**
  * Palette de gradients pour les avatars creators.
  *
@@ -21,3 +23,17 @@ export const CREATOR_GRADIENTS = {
   kael: "linear-gradient(135deg, #6366f1, #a855f7)",
   "pixel-academy": "linear-gradient(135deg, #ec4899, #8b5cf6)",
 } as const;
+
+/** Fallback violet → rose pour un creator sans slug exploitable. */
+export const DEFAULT_CREATOR_GRADIENT = { from: "#a855f7", to: "#ec4899" } as const;
+
+/**
+ * CSS `linear-gradient(135deg, …)` signature d'un creator — tirage
+ * déterministe depuis le slug (`colorFromString`, hash FNV-1a → HSL), ou
+ * `DEFAULT_CREATOR_GRADIENT` sans slug. Un même creator garde donc son
+ * gradient entre les sections (home, historique…).
+ */
+export function creatorGradient(slug?: string | null): string {
+  const { from, to } = slug ? colorFromString(slug) : DEFAULT_CREATOR_GRADIENT;
+  return `linear-gradient(135deg, ${from}, ${to})`;
+}

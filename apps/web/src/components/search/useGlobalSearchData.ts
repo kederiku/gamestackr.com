@@ -1,13 +1,17 @@
 /**
- * Hook de données du modal `GlobalSearch` — 4 queries parallèles + résultats.
+ * Hook de données du modal `GlobalSearch` — agrégation des 4 queries + résultats.
  *
  * WHY : extraction de la logique de data fetching depuis le modal. Sépare
- *   les concerns : ce hook gère QUERIES + RESULTS + FLAT ITEMS, le modal
- *   gère la STATE locale (query input, highlightedIdx) + UI. Permet aussi
- *   un test unitaire isolé de la logique de fetch (sans monter le DOM).
+ *   les concerns : le FETCH vit dans la factory partagée
+ *   (`api.useGlobalSearch` — clés `queryKeys.search.*`, staleTime partagé,
+ *   cf. `packages/api-client/src/hooks/search.ts`), ce hook ne garde que
+ *   l'AGRÉGATION spécifique au panel (results typés par catégorie + flat
+ *   items pour la nav clavier), le modal gère la STATE locale (query input,
+ *   highlightedIdx) + UI. Permet aussi un test unitaire isolé de la logique
+ *   d'agrégation (sans monter le DOM).
  * STRUCTURE :
- *   - `useQueries` avec 4 entrées : games, companies, creators, franchises
- *   - Chaque endpoint a son propre cache TanStack + staleTime 30s
+ *   - `api.useGlobalSearch` : 4 queries (games, companies, creators,
+ *     franchises), chaque endpoint a son propre cache TanStack
  *   - `enabled: isSearching` → pas de fetch tant que la query est < 2 chars
  *   - `results` mémoizé : tableaux typés par catégorie
  *   - `flatItems` mémoizé : liste plate `{kind, slug}[]` pour la nav clavier
@@ -19,19 +23,12 @@
  *   - `isFetching: boolean` (au moins un endpoint fetch en cours)
  *   - `isError: boolean` (au moins un endpoint a échoué — réseau / 5xx)
  *   - `hasAnyResult: boolean` (au moins un item dans n'importe quelle section)
- * DEPS : `@tanstack/react-query` useQueries, `apiFetch`, types API.
+ * DEPS : `api.useGlobalSearch` (@gamestackr/api-client), types API.
  */
 
-import type { components } from "@gamestackr/api-types";
-import { useQueries } from "@tanstack/react-query";
+import type { Game } from "@gamestackr/api-client";
 import { useMemo } from "react";
-import { apiFetch } from "@/api/client";
-
-type Game = components["schemas"]["Game"];
-type PaginatedGames = components["schemas"]["PaginatedGameList"];
-type PaginatedCompanies = components["schemas"]["PaginatedCompanyList"];
-type PaginatedCreators = components["schemas"]["PaginatedCreatorList"];
-type PaginatedFranchises = components["schemas"]["PaginatedFranchiseList"];
+import { api } from "@/api/queries";
 
 export interface SearchResults {
   games: Game[];
@@ -45,52 +42,11 @@ export interface FlatItem {
   slug: string;
 }
 
-const PER_CATEGORY_LIMIT = 5;
-
 export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean) {
-  // 4 fetches en parallèle. Chaque endpoint a son propre throttle / cache
-  // TanStack. Le composant ne se ré-rend qu'une fois que les 4 reviennent
-  // (ou qu'on a un état partiel).
-  const queries = useQueries({
-    queries: [
-      {
-        queryKey: ["global-search", "games", debouncedQuery],
-        queryFn: () =>
-          apiFetch<PaginatedGames>(
-            `/v1/games/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
-          ),
-        enabled: isSearching,
-        staleTime: 30_000,
-      },
-      {
-        queryKey: ["global-search", "companies", debouncedQuery],
-        queryFn: () =>
-          apiFetch<PaginatedCompanies>(
-            `/v1/companies/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
-          ),
-        enabled: isSearching,
-        staleTime: 30_000,
-      },
-      {
-        queryKey: ["global-search", "creators", debouncedQuery],
-        queryFn: () =>
-          apiFetch<PaginatedCreators>(
-            `/v1/creators/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
-          ),
-        enabled: isSearching,
-        staleTime: 30_000,
-      },
-      {
-        queryKey: ["global-search", "franchises", debouncedQuery],
-        queryFn: () =>
-          apiFetch<PaginatedFranchises>(
-            `/v1/franchises/?search=${encodeURIComponent(debouncedQuery)}&page_size=${PER_CATEGORY_LIMIT}`,
-          ),
-        enabled: isSearching,
-        staleTime: 30_000,
-      },
-    ],
-  });
+  // 4 fetches en parallèle via la factory. Chaque endpoint a son propre
+  // throttle / cache TanStack. Le composant ne se ré-rend qu'une fois que
+  // les 4 reviennent (ou qu'on a un état partiel).
+  const queries = api.useGlobalSearch(debouncedQuery, isSearching);
 
   const isFetching = queries.some((q) => q.isFetching);
   // Au moins un des 4 endpoints a échoué (réseau / 5xx). Permet au modal

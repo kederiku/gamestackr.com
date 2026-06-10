@@ -44,6 +44,7 @@ from catalogs.models import (
     RegionGroup,
     Tag,
 )
+from catalogs.signals import suspend_catalog_cache_invalidation
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils.text import slugify
@@ -522,6 +523,10 @@ class Command(BaseCommand):
             for platform_slug in entry.get("platforms", [])
         ]
 
+    # Suspension AUTOUR de la transaction : sans elle, chaque save() des ~313
+    # jeux (+ companies, releases…) bumperait les versions de cache ETag +
+    # sitemap (2 hits Redis par écriture). Une seule invalidation, après commit.
+    @suspend_catalog_cache_invalidation()
     @transaction.atomic
     def handle(self, *args, clear: bool = False, **kwargs) -> None:
         if clear:

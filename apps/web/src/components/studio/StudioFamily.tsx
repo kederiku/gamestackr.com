@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -92,7 +93,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
                 onClick={() => setShowAll(true)}
                 className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-4 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
               >
-                Afficher les {remaining} restante{remaining > 1 ? "s" : ""}
+                Afficher les {remaining} {pluralize(remaining, "restante")}
               </button>
             ) : null}
           </div>

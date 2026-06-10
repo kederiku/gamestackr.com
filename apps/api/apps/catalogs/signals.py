@@ -10,6 +10,9 @@ maintenir la contrainte unique_together(game, platform, edition, countries_hash)
 en réponse aux modifications de la M2M `countries` ou du flag `is_worldwide`.
 """
 
+from contextlib import contextmanager
+
+from django.apps import apps
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
@@ -125,23 +128,76 @@ def _country_invalidate_region_groups_cache(sender, **kwargs) -> None:
 # une valeur stale → l'ETag ne change pas immédiatement après un save → les
 # clients reçoivent un 304 erroné.
 #
-# On hook post_save/post_delete sans filtrer par sender, puis on filtre par
-# `app_label` dans le receiver. Plus DRY que d'enregistrer un receiver par
-# modèle (~15 modèles concernés).
+# Le receiver est enregistré PAR SENDER (un connect par modèle concret des
+# apps concernées — cf. `_connect_list_etag_invalidation()`), pas via un
+# `@receiver(post_save)` global : celui-ci serait dispatché sur CHAQUE
+# écriture du projet (login, flush watch-progress, toggle favori, blacklist
+# de token…) pour ne filtrer par `app_label` qu'après coup en Python — et
+# désactiverait au passage le fast-delete de TOUS les modèles (Django saute
+# l'optimisation dès qu'un listener écoute le modèle supprimé).
 # ---------------------------------------------------------------------------
 _INVALIDATE_LIST_ETAG_APPS = {"catalogs", "streaming"}
 
+# État de suspension des invalidations (cf. `suspend_catalog_cache_invalidation`).
+# Globals de process : pensé pour les management commands / imports en lot,
+# qui tournent dans leur propre process single-thread.
+_invalidation_suspend_depth = 0
+_invalidation_pending = False
 
-@receiver(post_save)
-@receiver(post_delete)
+
 def _invalidate_list_etag_on_catalog_change(sender, **kwargs) -> None:
-    if getattr(sender, "_meta", None) is None:
+    global _invalidation_pending
+    if _invalidation_suspend_depth:
+        _invalidation_pending = True
         return
-    if sender._meta.app_label in _INVALIDATE_LIST_ETAG_APPS:
-        invalidate_list_etag_cache()
-        # Le sitemap dépend des slugs Game/Creator + ids Tag + leur updated_at,
-        # donc tout changement catalogs/streaming impose une régen.
-        invalidate_sitemap_cache()
+    invalidate_list_etag_cache()
+    # Le sitemap dépend des slugs Game/Creator + ids Tag + leur updated_at,
+    # donc tout changement catalogs/streaming impose une régen.
+    invalidate_sitemap_cache()
+
+
+@contextmanager
+def suspend_catalog_cache_invalidation():
+    """Suspend l'invalidation ETag/sitemap le temps d'un bloc d'écritures en
+    lot (seed, import…), puis invalide UNE seule fois à la sortie si au moins
+    une écriture a eu lieu. Sans ça, chaque save() du lot bump les versions de
+    cache (~2 hits Redis × nombre de rows écrites).
+
+    Utilisable en context manager (`with …():`) ou en décorateur
+    (`@suspend_catalog_cache_invalidation()`). Réentrant : seul le bloc le
+    plus externe déclenche l'invalidation finale."""
+    global _invalidation_suspend_depth, _invalidation_pending
+    _invalidation_suspend_depth += 1
+    try:
+        yield
+    finally:
+        _invalidation_suspend_depth -= 1
+        if _invalidation_suspend_depth == 0 and _invalidation_pending:
+            _invalidation_pending = False
+            invalidate_list_etag_cache()
+            invalidate_sitemap_cache()
+
+
+def _connect_list_etag_invalidation() -> None:
+    """Connecte le receiver d'invalidation sur chaque modèle concret des apps
+    catalogs/streaming (y compris les through M2M auto-créés, par parité avec
+    l'ancien receiver global — un save() direct d'une row through doit toujours
+    invalider). Appelé à l'import du module, lui-même importé par
+    `CatalogsConfig.ready()` : le registre d'apps est alors peuplé, et les
+    modèles ajoutés plus tard à ces apps sont couverts automatiquement.
+    Idempotent via `dispatch_uid` (ready() peut tourner plusieurs fois)."""
+    for app_label in sorted(_INVALIDATE_LIST_ETAG_APPS):
+        for model in apps.get_app_config(app_label).get_models(include_auto_created=True):
+            uid = f"catalogs:list_etag_invalidation:{model._meta.label_lower}"
+            post_save.connect(
+                _invalidate_list_etag_on_catalog_change, sender=model, dispatch_uid=uid
+            )
+            post_delete.connect(
+                _invalidate_list_etag_on_catalog_change, sender=model, dispatch_uid=uid
+            )
+
+
+_connect_list_etag_invalidation()
 
 
 @receiver(post_save, sender=Game)

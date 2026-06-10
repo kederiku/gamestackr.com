@@ -1,3 +1,4 @@
+import { pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bookmark, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -47,7 +48,7 @@ export default function FavoritesRoute() {
           aria-atomic="true"
           className="font-medium font-mono text-[13px] text-text-dim tabular-nums"
         >
-          {items.length > 0 ? `${items.length} ${items.length > 1 ? "favoris" : "favori"}` : ""}
+          {items.length > 0 ? `${items.length} ${pluralize(items.length, "favori")}` : ""}
         </span>
       </div>
 

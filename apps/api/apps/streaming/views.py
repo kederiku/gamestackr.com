@@ -1,4 +1,3 @@
-from catalogs.cache import cached_or_compute_with_lock
 from catalogs.serializers import GameListSerializer
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
@@ -10,6 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+from core.cache import cached_or_compute_with_lock
 
 from .filters import PlaylistFilter
 from .models import Creator, Playlist
@@ -251,7 +252,7 @@ class PlaylistViewSet(
         garantir le 404 sur les vidéos d'une playlist désactivée (sinon le
         client pourrait deviner l'id playlist et consulter ses vidéos).
         """
-        playlist = get_object_or_404(Playlist.objects.only("id").filter(is_visible=True), pk=pk)
+        playlist = get_object_or_404(Playlist.objects.visible().only("id"), pk=pk)
         qs = playlist.videos.all().order_by("order", "id")
         page = self.paginate_queryset(qs)
         if page is not None:

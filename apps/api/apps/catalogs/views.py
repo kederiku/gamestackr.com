@@ -21,11 +21,12 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from streaming.models import Playlist
 
+from core.cache import cached_or_compute_with_lock
+
 from .cache import (
     GAME_YEAR_RANGE_CACHE_KEY,
     GAME_YEAR_RANGE_TTL,
     ETagMixin,
-    cached_or_compute_with_lock,
     get_region_groups_by_hash,
 )
 from .filters import AgeRatingFilter, CompanyFilter, ContentDescriptorFilter, GameFilter

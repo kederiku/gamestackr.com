@@ -1,8 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { useDisplayPrefsStore } from "@/prefs/store";
 
 interface MobileMetaAccordionProps {
   children: React.ReactNode;
@@ -13,8 +12,6 @@ interface MobileMetaAccordionProps {
   teaser?: string;
 }
 
-const STORAGE_KEY = STORAGE_KEYS.gameDetailMetaExpanded;
-
 /**
  * Accordion mobile autour de `GameMetaSidebar` — préserve le fold mobile.
  *
@@ -22,28 +19,21 @@ const STORAGE_KEY = STORAGE_KEYS.gameDetailMetaExpanded;
  *   Sur mobile elle s'empilerait verticale et écraserait le fold. D'où
  *   l'accordion fermé par défaut. Le `teaser` (ex: "2015 · CD Projekt ·
  *   5 plateformes") signale ce qu'il y a derrière. Choix d'ouverture
- *   persisté en localStorage (l'utilisateur curieux reste curieux).
+ *   persisté via `useDisplayPrefsStore` (l'utilisateur curieux reste curieux).
  * STRUCTURE : button toggle (aria-expanded + aria-controls) + AnimatePresence
  *   sur la div content (height auto + opacity, skip si reduced-motion).
- * DEPS : framer-motion, props `children` + `teaser`.
+ * DEPS : framer-motion, `useDisplayPrefsStore`, props `children` + `teaser`.
  */
 export function MobileMetaAccordion({ children, teaser }: MobileMetaAccordionProps) {
   const reduceMotion = useReducedMotion();
-  const [open, setOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(STORAGE_KEY) === "true";
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(STORAGE_KEY, String(open));
-  }, [open]);
+  const open = useDisplayPrefsStore((s) => s.gameDetailMetaExpanded);
+  const setOpen = useDisplayPrefsStore((s) => s.setGameDetailMetaExpanded);
 
   return (
     <div className="border-bg-divider/40 border-t border-b">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-elevated/50"
         aria-expanded={open}
         aria-controls="game-meta-accordion-panel"

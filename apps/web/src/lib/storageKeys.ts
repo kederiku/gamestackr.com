@@ -26,13 +26,21 @@ export const STORAGE_KEYS = {
   recentlyViewed: "gamestackr.recently-viewed",
   /** Recherches récentes (état vide de la recherche globale). */
   recentSearches: "gamestackr.recent-searches",
-  /** Préférence d'affichage du Browse (grid / list). */
+  /**
+   * Store Zustand persist des préférences d'affichage (`prefs/store.ts`) —
+   * regroupe viewMode Browse/studio, densité Versions et accordion méta.
+   * Format JSON `{ state, version }` (middleware persist).
+   */
+  displayPrefs: "gamestackr.display-prefs",
+  /** LEGACY — préférence d'affichage du Browse (grid / list), valeur RAW.
+   *  Absorbée par `displayPrefs` au premier chargement puis supprimée
+   *  (cf. `migrateLegacyDisplayPrefs`). */
   browseViewMode: "gamestackr.browse.view-mode",
-  /** Densité préférée de la section "Versions" d'une fiche jeu. */
+  /** LEGACY — densité de la section "Versions" d'une fiche jeu (cf. ci-dessus). */
   gameDetailVersionsDensity: "gamestackr.game-detail.versions-density",
-  /** État déplié/replié de l'accordion méta mobile d'une fiche jeu. */
+  /** LEGACY — état déplié/replié de l'accordion méta mobile (cf. ci-dessus). */
   gameDetailMetaExpanded: "gamestackr.game-detail.meta-expanded",
-  /** Préférence d'affichage des jeux d'une fiche studio (grid / list). */
+  /** LEGACY — affichage des jeux d'une fiche studio (grid / list) (cf. ci-dessus). */
   studioGamesViewMode: "gamestackr.studio-games-view-mode",
   /**
    * Bandeau cookies fermé. ATTENTION : clé liée à la transparence cookies —

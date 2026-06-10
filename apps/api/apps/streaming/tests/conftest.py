@@ -1,6 +1,8 @@
 import pytest
 from catalogs.models import Game, Genre
-from streaming.models import Creator, Playlist, Video
+from streaming.models import Creator, Playlist
+
+from testing.factories import CreatorFactory, GameFactory, PlaylistFactory, VideoFactory
 
 # `api_client` : voir le conftest racine apps/api/conftest.py.
 
@@ -12,19 +14,19 @@ def genre_rpg(db) -> Genre:
 
 @pytest.fixture
 def game_witcher(db, genre_rpg) -> Game:
-    game = Game.objects.create(name="The Witcher 3", description="Open world RPG.")
+    game = GameFactory(name="The Witcher 3", description="Open world RPG.")
     game.genres.add(genre_rpg)
     return game
 
 
 @pytest.fixture
 def game_hades(db) -> Game:
-    return Game.objects.create(name="Hades")
+    return GameFactory(name="Hades")
 
 
 @pytest.fixture
 def creator_alice(db) -> Creator:
-    return Creator.objects.create(
+    return CreatorFactory(
         name="Alice Plays",
         channel_url="https://youtube.com/@aliceplays",
         avatar_url="https://yt3.example.com/alice.jpg",
@@ -33,7 +35,7 @@ def creator_alice(db) -> Creator:
 
 @pytest.fixture
 def creator_bob(db) -> Creator:
-    return Creator.objects.create(
+    return CreatorFactory(
         name="Bob Streams",
         channel_url="https://youtube.com/@bobstreams",
     )
@@ -41,12 +43,12 @@ def creator_bob(db) -> Creator:
 
 @pytest.fixture
 def witcher_playlist(db, creator_alice, game_witcher) -> Playlist:
-    playlist = Playlist.objects.create(
+    playlist = PlaylistFactory(
         name="Witcher Walkthrough",
         creator=creator_alice,
         game=game_witcher,
     )
-    Video.objects.create(
+    VideoFactory(
         playlist=playlist,
         youtube_id="abc12345678",
         duration_seconds=1234,
@@ -54,7 +56,7 @@ def witcher_playlist(db, creator_alice, game_witcher) -> Playlist:
         subtitle="Le début",
         order=0,
     )
-    Video.objects.create(
+    VideoFactory(
         playlist=playlist,
         youtube_id="def98765432",
         duration_seconds=987,

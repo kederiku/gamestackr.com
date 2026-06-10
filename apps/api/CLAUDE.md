@@ -33,6 +33,11 @@ Pour les commandes Django ad-hoc : `make api-bash` puis `python manage.py <cmd>`
 - pytest + pytest-django + factory-boy + respx (mock httpx).
 - Pas de mock de la DB : tests d'intégration sur la vraie MariaDB Docker.
 - Fixtures dans `conftest.py` au niveau approprié.
+- **Factories partagées** dans `testing/factories.py` (`GameFactory`, `CreatorFactory`,
+  `PlaylistFactory`, `VideoFactory`) : l'empilement Game → Creator → Playlist → Video
+  utilisé par les conftest de favorites / watch_history / streaming / users. Les fixtures
+  locales passent leurs valeurs métier explicitement — ne pas mettre de sémantique de
+  scénario dans les factories.
 - Cible un test isolé : `docker compose exec web pytest path/to/test.py::test_name -xvs` (one-shot). Pour plusieurs runs : `make api-bash` puis `pytest …` à la main (le shell est interactif, ne pas chaîner avec `&&`).
 
 ## Exemption de throttle SSR first-party

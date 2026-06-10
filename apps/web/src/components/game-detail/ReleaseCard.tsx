@@ -1,6 +1,6 @@
 import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { RELEASE_STATUS_COLORS, RELEASE_STATUS_LABELS } from "@gamestackr/constants";
+import { RELEASE_STATUS_COLORS, RELEASE_STATUS_LABELS } from "@gamestackr/utils";
 import { cn } from "@/lib/cn";
 import type { LightboxCover } from "../CoverLightbox";
 
@@ -43,7 +43,7 @@ interface ReleaseCardProps {
  * DEPS :
  *   - Props : `release`, `gameName`, `countriesByCode`, `onOpenLightbox`,
  *     `density`
- *   - `RELEASE_STATUS_*` (@gamestackr/constants), `countryFlagEmoji`
+ *   - `RELEASE_STATUS_*` (@gamestackr/utils), `countryFlagEmoji`
  *   - `CoverLightbox` type `LightboxCover`
  */
 export function ReleaseCard({

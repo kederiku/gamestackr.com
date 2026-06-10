@@ -1,9 +1,14 @@
 /**
  * Tests interactifs du modal `GlobalSearch` (Phase 5 coverage).
  *
- * Couvre GlobalSearch.tsx + components/search/* (modal, empty state,
- * results, internals). Un seul test "ouvre + tape + voit résultats"
+ * Couvre GlobalSearch.tsx + components/search/* (panel lazy, modal, empty
+ * state, results, internals). Un seul test "ouvre + tape + voit résultats"
  * couvre la majeure partie de la branche modal qui était à 16% avant.
+ *
+ * NOTE lazy : depuis le split perf, le panneau (GlobalSearchPanel) est chargé
+ * via React.lazy à la première ouverture — toute query post-ouverture passe
+ * par `findBy*` / `waitFor` (jamais `getBy*` synchrone) pour attendre la
+ * résolution du chunk dynamique.
  */
 
 import { screen, waitFor } from "@testing-library/react";

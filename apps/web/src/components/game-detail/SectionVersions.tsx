@@ -1,10 +1,11 @@
 import { useGroupedReleasesByPlatform } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { ChevronDown, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import { cn } from "@/lib/cn";
-import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { useDisplayPrefsStore } from "@/prefs/store";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
 import { ReleaseCard, type ReleaseDensity } from "./ReleaseCard";
 
@@ -15,7 +16,6 @@ interface SectionVersionsProps {
   game: GameDetail;
 }
 
-const DENSITY_STORAGE_KEY = STORAGE_KEYS.gameDetailVersionsDensity;
 /** Nombre de plateformes ouvertes par défaut (les plus pertinentes vu
  * l'ordering serveur — souvent les plus récentes / plus jouées). */
 const PLATFORMS_OPEN_BY_DEFAULT = 3;
@@ -36,7 +36,7 @@ const PLATFORMS_OPEN_BY_DEFAULT = 3;
  *   - État d'ouverture par défaut : 3 premières, persiste en hover
  * DEPS :
  *   - `useGroupedReleasesByPlatform` (api-client), `useCountries`
- *   - localStorage : densité préférée
+ *   - `useDisplayPrefsStore` : densité préférée (persistée)
  *   - Sous-composants : `ReleaseCard`, `CoverLightbox`, `DensityToggle`
  */
 export function SectionVersions({ game }: SectionVersionsProps) {
@@ -48,16 +48,9 @@ export function SectionVersions({ game }: SectionVersionsProps) {
     [allCountries],
   );
 
-  const [density, setDensity] = useState<ReleaseDensity>(() => {
-    if (typeof window === "undefined") return "comfortable";
-    const stored = window.localStorage.getItem(DENSITY_STORAGE_KEY);
-    return stored === "compact" ? "compact" : "comfortable";
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(DENSITY_STORAGE_KEY, density);
-  }, [density]);
+  // Densité préférée — store prefs persistant (selectors ciblés).
+  const density = useDisplayPrefsStore((s) => s.gameDetailVersionsDensity);
+  const setDensity = useDisplayPrefsStore((s) => s.setGameDetailVersionsDensity);
 
   // État d'ouverture par plateforme. Les 3 premières sont ouvertes par
   // défaut (re-calculé quand la liste de plateformes change — utile si le
@@ -122,7 +115,7 @@ export function SectionVersions({ game }: SectionVersionsProps) {
         {groupedByPlatform.map((group) => {
           const isOpen = expandedPlatforms.has(group.platform.id);
           const yearRange = computeYearRange(group.items);
-          const editionsLabel = `${group.items.length} ${group.items.length > 1 ? "éditions" : "édition"}`;
+          const editionsLabel = `${group.items.length} ${pluralize(group.items.length, "édition")}`;
 
           return (
             <div key={group.platform.id}>

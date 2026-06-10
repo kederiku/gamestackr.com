@@ -1,8 +1,8 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
-import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
-import { STORAGE_KEYS, studioGamesDecadesKey } from "@/lib/storageKeys";
+import { studioGamesDecadesKey } from "@/lib/storageKeys";
+import { useDisplayPrefsStore } from "@/prefs/store";
 import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
 import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
@@ -20,17 +20,10 @@ interface StudioGamesSectionProps {
   totalCount: number;
 }
 
-/** Clés localStorage. View-mode global (toutes fiches studios), state
- *  des décennies par slug+role (workflow différent par studio). Clés
- *  centralisées dans `lib/storageKeys` (désormais préfixées `gamestackr.`). */
-const VIEW_MODE_KEY = STORAGE_KEYS.studioGamesViewMode;
+/** Clé localStorage du state des décennies par slug+role (workflow différent
+ *  par studio) — centralisée dans `lib/storageKeys`. Le view-mode (global,
+ *  toutes fiches studios) vit dans `useDisplayPrefsStore`. */
 const decadeStateKey = (slug: string, role: Role) => studioGamesDecadesKey(slug, role);
-
-function loadViewMode(): BrowseViewMode {
-  if (typeof window === "undefined") return "grid";
-  const stored = window.localStorage.getItem(VIEW_MODE_KEY);
-  return stored === "list" ? "list" : "grid";
-}
 
 function loadDecadeState(key: string): Record<number, boolean> {
   if (typeof window === "undefined") return {};
@@ -54,7 +47,8 @@ function loadDecadeState(key: string): Record<number, boolean> {
  *   - Header h2 "Développés par X" / "Édités par X" + count
  *   - `StudioGamesToolbar` (sort + recherche debouncée + view-mode + chips)
  *   - Liste de `StudioGamesDecadeBlock` (chaque block fetch lazy)
- *   - localStorage : viewMode (global), openMap (par slug+role)
+ *   - viewMode (global) : `useDisplayPrefsStore` ; openMap (par slug+role) :
+ *     localStorage
  * DEPS :
  *   - `api.useCompanyGamesDecades(slug)` (TanStack Query — counts par décennie)
  *   - `useDebounced` (api-client)
@@ -65,16 +59,14 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounced(searchInput, 250);
   const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<BrowseViewMode>(loadViewMode);
+  // View-mode global (toutes fiches studios) — store prefs persistant,
+  // selectors ciblés.
+  const viewMode = useDisplayPrefsStore((s) => s.studioGamesViewMode);
+  const setViewMode = useDisplayPrefsStore((s) => s.setStudioGamesViewMode);
   const openKey = decadeStateKey(slug, role);
   const [openMap, setOpenMap] = useState<Record<number, boolean>>(() => loadDecadeState(openKey));
 
-  // Persiste view mode (global) + openMap (par slug+role) à chaque change.
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(VIEW_MODE_KEY, viewMode);
-    }
-  }, [viewMode]);
+  // Persiste openMap (par slug+role) à chaque change.
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(openKey, JSON.stringify(openMap));

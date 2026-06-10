@@ -1,6 +1,7 @@
 import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { PackageX } from "lucide-react";
@@ -218,7 +219,7 @@ function GameDetailContent() {
   ).size;
   if (uniquePlatformCount > 0) {
     mobileTeaserParts.push(
-      `${uniquePlatformCount} plateforme${uniquePlatformCount > 1 ? "s" : ""}`,
+      `${uniquePlatformCount} ${pluralize(uniquePlatformCount, "plateforme")}`,
     );
   }
   const mobileTeaser = mobileTeaserParts.join(" · ");

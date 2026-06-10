@@ -1,5 +1,6 @@
 import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
@@ -53,7 +54,7 @@ function PlatformHubContent() {
   if (platform?.manufacturer) subtitleParts.push(platform.manufacturer.name);
   if (platform?.release_year) subtitleParts.push(`sortie ${platform.release_year}`);
   if (platform?.games_count !== undefined) {
-    subtitleParts.push(`${platform.games_count} jeu${platform.games_count > 1 ? "x" : ""}`);
+    subtitleParts.push(`${platform.games_count} ${pluralize(platform.games_count, "jeu", "jeux")}`);
   }
 
   return (

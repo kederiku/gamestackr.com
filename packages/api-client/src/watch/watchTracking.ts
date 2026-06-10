@@ -35,6 +35,21 @@ export function isCompleted(progressSeconds: number, durationSeconds: number): b
   return progressSeconds / durationSeconds >= COMPLETION_THRESHOLD;
 }
 
+/** Position de départ (s) pour reprendre une vidéo à partir de sa progression
+ *  sauvée. EXCEPTION : une vidéo DÉJÀ TERMINÉE repart de 0 (re-visionnage).
+ *  Sinon on reprendrait à ~95% → la vidéo atteindrait la fin en ~1 s →
+ *  `ENDED` → auto-advance immédiat, rendant impossible de revoir une vidéo
+ *  terminée. Règle partagée web (route lecteur) ↔ mobile (`useResumePosition`). */
+export function resumeStartSeconds(progressSeconds: number, completed: boolean): number {
+  return completed ? 0 : progressSeconds;
+}
+
+/** Label épisode canonique « EP 04 » (numéro zéro-paddé à 2 chiffres) —
+ *  partagé web (ContinueWatching, HistoryRow) ↔ mobile (HomeContinueRow). */
+export function formatEpisodeLabel(epNum: number): string {
+  return `EP ${String(epNum).padStart(2, "0")}`;
+}
+
 /** Décide si une position doit être propagée : au-dessus du seuil de tracking
  *  ET (forcée OU delta suffisant depuis le dernier flush propagé). */
 export function shouldFlush(

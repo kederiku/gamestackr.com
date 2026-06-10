@@ -2,6 +2,13 @@ import type { components } from "@gamestackr/api-types";
 
 type CategoryEnum = components["schemas"]["CategoryEnum"];
 type StatusEnum = components["schemas"]["Status359Enum"];
+type ReleaseStatusEnum = components["schemas"]["GameReleaseNestedStatusEnum"];
+
+/** Union des deux enums de statut générés : `Game.status` (Status359Enum —
+ * BETA/ALPHA/RUMORED inclus) et `GameRelease.status`
+ * (GameReleaseNestedStatusEnum — TBA inclus). Les mappings labels/couleurs
+ * couvrent l'union pour servir les deux surfaces avec une seule source. */
+type GameOrReleaseStatus = StatusEnum | ReleaseStatusEnum;
 
 /**
  * Mapping FR exhaustif de `Game.category` (enum backend).
@@ -87,22 +94,43 @@ export const CATEGORY_EYEBROW_LABELS_FR: Record<CategoryEnum, string> = {
 };
 
 /**
- * Libellés FR pour `Game.status` — `RELEASED` est omis (état par défaut implicite).
- * Affiché uniquement sur le mode liste (GameCardList) en hover : information
- * contextuelle utile aux power-users sans saturer la densité au repos.
+ * Libellés FR pour les statuts de jeu/release — mapping UNIQUE web + mobile
+ * (badges des ReleaseCard, badge status du mode liste Browse).
+ *
+ * WHY : libellé centralisé pour éviter la divergence historique
+ *   « Early Access » (liste Browse) vs « Accès anticipé » (ReleaseCard).
+ *   Couvre l'union `Game.status` ∪ `GameRelease.status` (cf.
+ *   `GameOrReleaseStatus`) — exhaustif, donc une nouvelle valeur d'enum
+ *   côté backend force la mise à jour ici à la compilation.
  */
-export const STATUS_LABELS: Partial<Record<StatusEnum, string>> = {
-  EARLY_ACCESS: "Early Access",
+export const RELEASE_STATUS_LABELS: Record<GameOrReleaseStatus, string> = {
+  RELEASED: "Sortie",
+  EARLY_ACCESS: "Accès anticipé",
+  TBA: "À venir",
+  CANCELLED: "Annulé",
   BETA: "Bêta",
   ALPHA: "Alpha",
-  CANCELLED: "Annulé",
   RUMORED: "Rumeur",
+};
+
+/** Classes Tailwind par statut de release pour l'affichage de badges
+ * (utilisé sur le web — sur mobile NativeWind résout les mêmes classes). */
+export const RELEASE_STATUS_COLORS: Record<GameOrReleaseStatus, string> = {
+  RELEASED: "bg-green-500/15 text-green-400",
+  EARLY_ACCESS: "bg-amber-500/15 text-amber-400",
+  TBA: "bg-blue-500/15 text-blue-400",
+  CANCELLED: "bg-red-500/15 text-red-400",
+  BETA: "bg-purple-500/15 text-purple-400",
+  ALPHA: "bg-purple-500/15 text-purple-400",
+  RUMORED: "bg-zinc-500/15 text-zinc-400",
 };
 
 /**
  * Couleur du texte du badge status sur GameCardList. EARLY_ACCESS utilise
  * l'accent (signal positif de produit déjà jouable), CANCELLED le danger
  * (signal négatif), BETA/ALPHA/RUMORED restent en gris (info neutre).
+ * Les clés servent AUSSI de gate d'affichage en mode liste : `RELEASED`
+ * est omis volontairement (état par défaut implicite, pas de badge).
  */
 export const STATUS_TEXT_CLASS: Partial<Record<StatusEnum, string>> = {
   EARLY_ACCESS: "text-accent-to",

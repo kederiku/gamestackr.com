@@ -1,4 +1,4 @@
-import type { ContinueWatchingEntry } from "@gamestackr/api-client";
+import { type ContinueWatchingEntry, formatEpisodeLabel } from "@gamestackr/api-client";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { FlatList, Pressable, Text, View } from "react-native";
@@ -62,8 +62,9 @@ function ContinueCard({ entry, onPress }: { entry: ContinueWatchingEntry; onPres
       <Text className="mt-2 font-semibold text-sm text-text" numberOfLines={1}>
         {entry.gameName}
       </Text>
+      {/* Label « EP 04 » zéro-paddé — unifié avec le web via `formatEpisodeLabel`. */}
       <Text className="text-text-muted text-xs" numberOfLines={1}>
-        EP {entry.epNum} · {entry.creatorName}
+        {formatEpisodeLabel(entry.epNum)} · {entry.creatorName}
       </Text>
     </Pressable>
   );

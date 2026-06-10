@@ -1,3 +1,4 @@
+import { pluralize } from "@gamestackr/utils";
 import { PackageX } from "lucide-react";
 import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
@@ -94,7 +95,7 @@ export function TaxonomyIndexPage({
         <h1 className="font-bold text-3xl text-text sm:text-4xl">{pluralLabel}</h1>
         <p className="mt-2 text-sm text-text-muted">{description}</p>
         <p className="mt-1 text-text-dim text-xs">
-          {sorted.length} entrée{sorted.length > 1 ? "s" : ""}
+          {sorted.length} {pluralize(sorted.length, "entrée")}
         </p>
       </header>
 

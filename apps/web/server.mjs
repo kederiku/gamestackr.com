@@ -40,6 +40,21 @@ const buildPromise = import("./build/server/index.js");
 
 const app = express();
 app.disable("x-powered-by");
+
+// Headers de sécurité — middleware maison (zéro dépendance, pas de helmet),
+// enregistré EN PREMIER pour couvrir TOUTES les réponses : HTML SSR, HIT du
+// micro-cache HTML ci-dessous, statiques express.static et proxy sitemap.
+// Volontairement SANS Content-Security-Policy ni Strict-Transport-Security :
+// les activer derrière Passenger/o2switch (scripts inline du SSR React Router,
+// terminaison TLS gérée en amont) demande un audit dédié — risque de casse.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
 app.use(compression());
 
 // Assets fingerprintés Vite (immuables) : cache long.

@@ -5,6 +5,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/globals.css";
 
+import { retryPolicy } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -81,7 +82,10 @@ export default function Root() {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: 1, staleTime: STALE_TIMES.user, refetchOnWindowFocus: false },
+          // `retryPolicy` partagée (api-client) : pas de retry sur les 4xx
+          // (déterministes — l'ancien `retry: 1` re-tentait même les 404),
+          // 2 tentatives max sur erreurs réseau / 5xx. Alignée avec le mobile.
+          queries: { retry: retryPolicy, staleTime: STALE_TIMES.user, refetchOnWindowFocus: false },
         },
       }),
   );

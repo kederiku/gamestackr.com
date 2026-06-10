@@ -1,3 +1,4 @@
+export { ApiError, retryPolicy } from "./apiError";
 export {
   appliedToInfiniteFilters,
   type BrowseFilterState,
@@ -13,6 +14,15 @@ export {
   toggleId,
   VALID_ORDERINGS,
 } from "./browseFilters";
+export {
+  type FavoriteEntry,
+  type FavoriteGame,
+  type FavoriteVideo,
+  favoriteKey,
+  isValidFavoriteEntry,
+  LOCAL_FAVORITES_MAX_ENTRIES,
+  remoteToFavoriteEntry,
+} from "./favorites/favoritesLocal";
 export { createApiHooks, type GameYearRange } from "./hooks";
 export { queryKeys } from "./queryKeys";
 export type {
@@ -40,6 +50,7 @@ export type {
   LegalSection,
   LoginInput,
   PaginatedCompanies,
+  PaginatedCreators,
   PaginatedFavorites,
   PaginatedFranchises,
   PaginatedGames,
@@ -78,11 +89,13 @@ export {
   COMPLETION_THRESHOLD,
   type ContinueWatchingEntry,
   dedupeByPlaylist,
+  formatEpisodeLabel,
   isCompleted,
   MIN_FLUSH_DELTA_SECONDS,
   PROGRESS_POLL_MS,
   type RemoteWatchSession,
   remoteToContinueEntry,
+  resumeStartSeconds,
   shouldFlush,
   TRACKING_THRESHOLD_SECONDS,
 } from "./watch/watchTracking";

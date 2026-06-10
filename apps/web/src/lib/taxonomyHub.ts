@@ -1,25 +1,14 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
-import { SITE_URL } from "@gamestackr/constants";
+import { SITE_URL, TAXONOMY_KIND_LABELS, type TaxonomyKind } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import type { MetaDescriptor } from "react-router";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList } from "@/lib/schemas";
 
-export type TaxonomyKind =
-  | "genres"
-  | "franchises"
-  | "tags"
-  | "studios"
-  | "platforms"
-  | "age-ratings";
-
-export const KIND_LABELS: Record<TaxonomyKind, string> = {
-  genres: "Genre",
-  franchises: "Franchise",
-  tags: "Tag",
-  studios: "Studio",
-  platforms: "Plateforme",
-  "age-ratings": "Classification",
-};
+// Type + labels singuliers mutualisés avec le mobile (TaxonomyHubScreen) dans
+// `@gamestackr/constants`. Ré-exporté ici pour les composants/routes web qui
+// importent le type depuis ce module. Les helpers SEO restent web-only.
+export type { TaxonomyKind };
 
 export const KIND_INDEX_LABELS: Record<TaxonomyKind, string> = {
   genres: "Genres",
@@ -67,7 +56,7 @@ export function taxonomyHubDescription(
   if (description && description.trim().length > 0) return description;
   const prep = KIND_HUB_PREPOSITION[kind];
   return gamesCount && gamesCount > 0
-    ? `Tous les jeux ${prep} ${name} sur Gamestackr — ${gamesCount} jeu${gamesCount > 1 ? "x" : ""} à découvrir avec leurs walkthroughs vidéo.`
+    ? `Tous les jeux ${prep} ${name} sur Gamestackr — ${gamesCount} ${pluralize(gamesCount, "jeu", "jeux")} à découvrir avec leurs walkthroughs vidéo.`
     : `Découvrez les jeux ${prep} ${name} sur Gamestackr.`;
 }
 
@@ -98,7 +87,7 @@ export function taxonomyHubMeta({
       description: "Cette taxonomy n'existe pas ou a été retirée.",
     });
   }
-  const kindLabel = KIND_LABELS[taxonomyKind];
+  const kindLabel = TAXONOMY_KIND_LABELS[taxonomyKind];
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
   const canonical = `${SITE_URL}/${taxonomyKind}/${slug}`;
   const seoDescription = taxonomyHubDescription(taxonomyKind, name, description, gamesCount);

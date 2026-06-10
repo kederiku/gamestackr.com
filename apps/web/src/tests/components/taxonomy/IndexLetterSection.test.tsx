@@ -1,13 +1,15 @@
 /**
- * Tests StudiosIndexLetterSection — header lettre + count, filtrage SEO-friendly
- * (section/li masqués via `hidden` plutôt que démontés). Miroir du test couvrant
- * FranchisesIndexLetterSection.
+ * Tests IndexLetterSection — header lettre + count, filtrage SEO-friendly
+ * (section/li masqués via `hidden` plutôt que démontés). Rendue ici avec la
+ * leaf card studios (`StudiosIndexListCard`) ; la variante franchises est
+ * couverte dans tests/routes/franchises.test.tsx.
  */
 
 import type { components } from "@gamestackr/api-types";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { StudiosIndexLetterSection } from "@/components/studio/StudiosIndexLetterSection";
+import { StudiosIndexListCard } from "@/components/studio/StudiosIndexListCard";
+import { IndexLetterSection } from "@/components/taxonomy/IndexLetterSection";
 import { buildFakeStudio, withQueryClientAndRouter } from "../../utils";
 
 type Company = components["schemas"]["Company"];
@@ -19,15 +21,19 @@ function studio(id: number, name: string, slug: string): Company & { slug: strin
 const NAUGHTY = studio(1, "Naughty Dog", "naughty-dog");
 const NINTENDO = studio(2, "Nintendo", "nintendo");
 
-describe("StudiosIndexLetterSection", () => {
-  it("rend la lettre, le compteur et une card par studio", () => {
+const renderCard = (s: Company & { slug: string }) => <StudiosIndexListCard studio={s} />;
+
+describe("IndexLetterSection", () => {
+  it("rend la lettre, le compteur et une card par item", () => {
     render(
       withQueryClientAndRouter(
-        <StudiosIndexLetterSection
+        <IndexLetterSection
           letter="N"
-          studios={[NAUGHTY, NINTENDO]}
+          items={[NAUGHTY, NINTENDO]}
           matchesSearch={() => true}
           hasSearch={false}
+          countLabel="studio"
+          renderCard={renderCard}
         />,
       ),
     );
@@ -40,11 +46,13 @@ describe("StudiosIndexLetterSection", () => {
   it("masque les <li> non-matchés mais les garde dans le DOM (SEO)", () => {
     render(
       withQueryClientAndRouter(
-        <StudiosIndexLetterSection
+        <IndexLetterSection
           letter="N"
-          studios={[NAUGHTY, NINTENDO]}
+          items={[NAUGHTY, NINTENDO]}
           matchesSearch={(s) => s.slug === "nintendo"}
           hasSearch
+          countLabel="studio"
+          renderCard={renderCard}
         />,
       ),
     );
@@ -57,14 +65,16 @@ describe("StudiosIndexLetterSection", () => {
     expect(nintendo.closest("li")).not.toHaveClass("hidden");
   });
 
-  it("masque toute la section quand une recherche ne matche aucun studio du groupe", () => {
+  it("masque toute la section quand une recherche ne matche aucun item du groupe", () => {
     const { container } = render(
       withQueryClientAndRouter(
-        <StudiosIndexLetterSection
+        <IndexLetterSection
           letter="N"
-          studios={[NAUGHTY, NINTENDO]}
+          items={[NAUGHTY, NINTENDO]}
           matchesSearch={() => false}
           hasSearch
+          countLabel="studio"
+          renderCard={renderCard}
         />,
       ),
     );

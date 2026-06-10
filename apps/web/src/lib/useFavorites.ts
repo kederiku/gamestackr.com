@@ -1,82 +1,31 @@
-import type { Favorite, FavoriteType } from "@gamestackr/api-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type FavoriteEntry,
+  type FavoriteType,
+  favoriteKey,
+  isValidFavoriteEntry,
+  LOCAL_FAVORITES_MAX_ENTRIES,
+  remoteToFavoriteEntry,
+} from "@gamestackr/api-client";
+import { useCallback, useMemo } from "react";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { usePersistedList } from "@/lib/usePersistedList";
 
-/** Cible nichée d'un favori telle que rendue par l'API (GameListSerializer pour
- *  un jeu, FavoriteVideoSerializer pour une vidéo). On réutilise les types du
- *  schéma `Favorite` pour garantir la compat avec les cards côté UI. */
-export type FavoriteGame = NonNullable<Favorite["game"]>;
-export type FavoriteVideo = NonNullable<Favorite["video"]>;
-
-/** Snapshot unifié d'un favori — surface identique entre localStorage (visiteur
- *  anonyme) et API (user connecté), pour que la page favoris et les boutons
- *  consomment la même shape (cf. `ContinueWatchingEntry`). */
-export interface FavoriteEntry {
-  type: FavoriteType;
-  /** id Django de la cible (`game.id` ou `video.id`) — clé de membership. */
-  targetId: number;
-  /** ISO timestamp de l'ajout (tri DESC). */
-  addedAt: string;
-  /** pk du favori côté backend (remote) — `null` en local. Sert au DELETE par pk. */
-  serverId: number | null;
-  /** Cible nichée pour rendre la card (l'une des deux selon `type`). */
-  game: FavoriteGame | null;
-  video: FavoriteVideo | null;
-}
+// Les types (`FavoriteEntry`, `FavoriteGame`, `FavoriteVideo`) et helpers purs
+// (`favoriteKey`, validation, mapping API → entry) sont désormais centralisés
+// dans `@gamestackr/api-client` (favorites/favoritesLocal), partageables avec
+// le mobile. Ré-exportés ici pour préserver les imports existants.
+export type { FavoriteEntry, FavoriteGame, FavoriteVideo } from "@gamestackr/api-client";
+export { favoriteKey } from "@gamestackr/api-client";
 
 const STORAGE_KEY = STORAGE_KEYS.favorites;
-/** Garde-fou : un localStorage anonyme borné évite un payload de migration absurde. */
-const MAX_ENTRIES = 500;
+const MAX_ENTRIES = LOCAL_FAVORITES_MAX_ENTRIES;
 
-/** Clé de membership `type:id` (un jeu et une vidéo de même id ne collisionnent pas). */
-export function favoriteKey(type: FavoriteType, targetId: number): string {
-  return `${type}:${targetId}`;
-}
-
-function isValidEntry(it: unknown): it is FavoriteEntry {
-  if (typeof it !== "object" || it === null) return false;
-  const e = it as Partial<FavoriteEntry>;
-  return (
-    (e.type === "game" || e.type === "video") &&
-    typeof e.targetId === "number" &&
-    typeof e.addedAt === "string" &&
-    (e.type === "game" ? e.game != null : e.video != null)
-  );
-}
-
-function readStorage(): FavoriteEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isValidEntry).map((e) => ({ ...e, serverId: null }));
-  } catch {
-    return [];
-  }
-}
-
-function writeStorage(items: FavoriteEntry[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // localStorage plein/désactivé (mode privé) — échec silencieux.
-  }
-}
-
-function remoteToEntry(f: Favorite): FavoriteEntry {
-  const targetId = f.game ? f.game.id : (f.video?.id ?? 0);
-  return {
-    type: f.type as FavoriteType,
-    targetId,
-    addedAt: f.created_at,
-    serverId: f.id,
-    game: f.game ?? null,
-    video: f.video ?? null,
-  };
+/** Validation métier des entrées parsées. `serverId` est forcé à `null` :
+ *  une entrée locale n'a jamais de pk backend. Module-level (stabilité
+ *  requise par `usePersistedList`). */
+function sanitize(parsed: unknown[]): FavoriteEntry[] {
+  return parsed.filter(isValidFavoriteEntry).map((e) => ({ ...e, serverId: null }));
 }
 
 export interface FavoritesApi {
@@ -94,17 +43,10 @@ export interface FavoritesApi {
   clear(type?: FavoriteType): void;
 }
 
-/** Implémentation localStorage — visiteur anonyme (StorageEvent cross-tab). */
+/** Implémentation localStorage — visiteur anonyme (StorageEvent cross-tab via
+ *  `usePersistedList`). */
 export function useLocalFavorites(): FavoritesApi {
-  const [items, setItems] = useState<FavoriteEntry[]>(() => readStorage());
-
-  useEffect(() => {
-    const handler = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setItems(readStorage());
-    };
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, []);
+  const [items, setItems] = usePersistedList<FavoriteEntry>(STORAGE_KEY, sanitize);
 
   const keys = useMemo(
     () => new Set(items.map((it) => favoriteKey(it.type, it.targetId))),
@@ -116,37 +58,38 @@ export function useLocalFavorites(): FavoritesApi {
     [keys],
   );
 
-  const toggle = useCallback((entry: FavoriteEntry) => {
-    setItems((current) => {
-      const k = favoriteKey(entry.type, entry.targetId);
-      const exists = current.some((it) => favoriteKey(it.type, it.targetId) === k);
-      const next = exists
-        ? current.filter((it) => favoriteKey(it.type, it.targetId) !== k)
-        : [{ ...entry, serverId: null, addedAt: new Date().toISOString() }, ...current].slice(
-            0,
-            MAX_ENTRIES,
-          );
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(
+    (entry: FavoriteEntry) => {
+      setItems((current) => {
+        const k = favoriteKey(entry.type, entry.targetId);
+        const exists = current.some((it) => favoriteKey(it.type, it.targetId) === k);
+        return exists
+          ? current.filter((it) => favoriteKey(it.type, it.targetId) !== k)
+          : [{ ...entry, serverId: null, addedAt: new Date().toISOString() }, ...current].slice(
+              0,
+              MAX_ENTRIES,
+            );
+      });
+    },
+    [setItems],
+  );
 
-  const remove = useCallback((type: FavoriteType, targetId: number) => {
-    setItems((current) => {
-      const k = favoriteKey(type, targetId);
-      const next = current.filter((it) => favoriteKey(it.type, it.targetId) !== k);
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const remove = useCallback(
+    (type: FavoriteType, targetId: number) => {
+      setItems((current) => {
+        const k = favoriteKey(type, targetId);
+        return current.filter((it) => favoriteKey(it.type, it.targetId) !== k);
+      });
+    },
+    [setItems],
+  );
 
-  const clear = useCallback((type?: FavoriteType) => {
-    setItems((current) => {
-      const next = type ? current.filter((it) => it.type !== type) : [];
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const clear = useCallback(
+    (type?: FavoriteType) => {
+      setItems((current) => (type ? current.filter((it) => it.type !== type) : []));
+    },
+    [setItems],
+  );
 
   return { items, isLoading: false, isFavorite, toggle, remove, clear };
 }
@@ -158,7 +101,10 @@ function useRemoteFavorites(enabled: boolean): FavoritesApi {
   const { mutate: deleteMutate } = api.useDeleteFavorite();
   const { mutate: clearMutate } = api.useClearFavorites();
 
-  const items = useMemo<FavoriteEntry[]>(() => (data?.results ?? []).map(remoteToEntry), [data]);
+  const items = useMemo<FavoriteEntry[]>(
+    () => (data?.results ?? []).map(remoteToFavoriteEntry),
+    [data],
+  );
 
   const keys = useMemo(
     () => new Set(items.map((it) => favoriteKey(it.type, it.targetId))),

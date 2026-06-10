@@ -8,8 +8,9 @@
  *   pour éviter de dupliquer l'algorithme — seule la fonction de match diffère
  *   d'une taxonomie à l'autre (injectée via `matcher`).
  * STRUCTURE : voir le type `TaxonomyIndexFilter`. Les clés sont neutres
- *   (`top`, `grouped[].items`) ; les hooks spécifiques (useStudiosFilter,
- *   useFranchisesFilter) les ré-exposent sous des noms métier pour la compat.
+ *   (`top`, `grouped[].items`) ; les pages (`StudiosIndexPage`,
+ *   `FranchisesIndexPage`) branchent le hook directement avec leur matcher
+ *   défini au niveau module (référence stable).
  */
 
 import { useDeferredValue, useMemo, useState } from "react";

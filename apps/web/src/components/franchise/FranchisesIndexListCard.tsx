@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { Link } from "react-router";
 
 type Franchise = components["schemas"]["Franchise"];
@@ -46,7 +47,7 @@ export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardPr
           ) : null}
           {franchise.games_count > 0 ? (
             <span>
-              {franchise.games_count} jeu{franchise.games_count > 1 ? "x" : ""}
+              {franchise.games_count} {pluralize(franchise.games_count, "jeu", "jeux")}
             </span>
           ) : null}
         </p>

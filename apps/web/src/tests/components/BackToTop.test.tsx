@@ -1,52 +1,75 @@
 /**
  * Tests BackToTop — visibilité au scroll + click scroll-to-top.
+ *
+ * Depuis le passage en transition CSS pure (sans framer-motion), le bouton
+ * reste monté en permanence : « invisible » = hors de l'arbre d'accessibilité
+ * (`aria-hidden` + `tabIndex=-1`) + non cliquable (`pointer-events-none`).
+ * Les queries ByRole excluent les éléments aria-hidden → le contrat testé
+ * reste le même : aucun bouton atteignable sous le seuil de scroll.
  */
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BackToTop } from "@/components/BackToTop";
 
+/** Simule un scroll vertical (jsdom ne scrolle pas vraiment). */
+const scrollWindowTo = (y: number) => {
+  Object.defineProperty(window, "scrollY", { value: y, writable: true });
+  window.dispatchEvent(new Event("scroll"));
+};
+
 describe("BackToTop", () => {
-  it("ne rend rien tant que scroll < seuil", () => {
+  beforeEach(() => {
+    // `scrollY` persiste entre les tests (defineProperty sur window) — on
+    // repart toujours d'un viewport en haut de page.
+    Object.defineProperty(window, "scrollY", { value: 0, writable: true });
+  });
+
+  it("n'est pas accessible tant que scroll < seuil (aria-hidden + non focusable)", () => {
     render(<BackToTop />);
     expect(screen.queryByRole("button", { name: /retour en haut/i })).not.toBeInTheDocument();
+    // Le bouton est monté (transition CSS) mais hors arbre a11y, hors tab
+    // order et non cliquable. Pas de `name` dans la query : l'accessible name
+    // d'un élément aria-hidden est vide par spec (accname), on vérifie
+    // l'aria-label séparément.
+    const hidden = screen.getByRole("button", { hidden: true });
+    expect(hidden).toHaveAttribute("aria-label", "Retour en haut");
+    expect(hidden).toHaveAttribute("aria-hidden", "true");
+    expect(hidden).toHaveAttribute("tabindex", "-1");
+    expect(hidden.className).toContain("pointer-events-none");
   });
 
   it("apparaît au scroll > seuil et scroll-to-top au click", async () => {
     const user = userEvent.setup();
     render(<BackToTop />);
-    // Simule le scroll
-    Object.defineProperty(window, "scrollY", { value: 1000, writable: true });
-    window.dispatchEvent(new Event("scroll"));
+    scrollWindowTo(1000);
     const btn = await screen.findByRole("button", { name: /retour en haut/i });
-    // window.scrollTo n'est pas implémenté dans jsdom, on mock
-    window.scrollTo = (() => {}) as typeof window.scrollTo;
-    const scrollSpy = window.scrollTo;
+    expect(btn).toHaveAttribute("tabindex", "0");
+    // window.scrollTo n'est pas implémenté dans jsdom, on mock.
+    const scrollSpy = vi.fn();
+    window.scrollTo = scrollSpy as unknown as typeof window.scrollTo;
     await user.click(btn);
-    expect(scrollSpy).toBeDefined();
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 
-  it("respecte prefers-reduced-motion (apparaît et reste cliquable)", async () => {
-    // Override le stub matchMedia du setup pour activer prefers-reduced-motion.
-    vi.mocked(window.matchMedia).mockImplementation(
-      (query: string) =>
-        ({
-          matches: query.includes("prefers-reduced-motion"),
-          media: query,
-          onchange: null,
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }) as unknown as MediaQueryList,
-    );
+  it("redevient inaccessible quand on remonte sous le seuil", async () => {
     render(<BackToTop />);
-    Object.defineProperty(window, "scrollY", { value: 1000, writable: true });
-    window.dispatchEvent(new Event("scroll"));
-    // Sous reduced-motion le bouton apparaît toujours (animation neutralisée,
-    // pas supprimée) — garde-fou de non-régression du chemin useReducedMotion.
-    expect(await screen.findByRole("button", { name: /retour en haut/i })).toBeInTheDocument();
+    scrollWindowTo(1000);
+    await screen.findByRole("button", { name: /retour en haut/i });
+    scrollWindowTo(0);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /retour en haut/i })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("respecte prefers-reduced-motion (transition neutralisée en CSS)", async () => {
+    // Le reduced-motion est délégué au CSS (`motion-reduce:transition-none`),
+    // plus de useReducedMotion JS — garde-fou de non-régression : la classe
+    // doit rester posée et le bouton apparaître normalement.
+    render(<BackToTop />);
+    scrollWindowTo(1000);
+    const btn = await screen.findByRole("button", { name: /retour en haut/i });
+    expect(btn.className).toContain("motion-reduce:transition-none");
   });
 });

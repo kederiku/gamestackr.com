@@ -200,7 +200,7 @@ describe("GameCardList — catégorie et status", () => {
     expect(container.querySelector(".eyebrow")).toBeNull();
   });
 
-  it("rend le badge Early Access quand status=EARLY_ACCESS", () => {
+  it("rend le badge Accès anticipé quand status=EARLY_ACCESS", () => {
     render(
       withQueryClientAndRouter(
         <GameCardList
@@ -219,7 +219,7 @@ describe("GameCardList — catégorie et status", () => {
         />,
       ),
     );
-    expect(screen.getByText("Early Access")).toBeInTheDocument();
+    expect(screen.getByText("Accès anticipé")).toBeInTheDocument();
   });
 
   it("ne rend pas de badge status pour RELEASED", () => {

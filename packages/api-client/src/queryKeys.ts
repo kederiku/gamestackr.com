@@ -78,6 +78,17 @@ export const queryKeys = {
     detail: (id: number | undefined) => ["playlists", "detail", id] as const,
   },
 
+  /** Recherche globale (modal) — 4 endpoints en parallèle. Préfixe
+   *  `global-search` (≠ des domaines catalogue) : cache distinct par query
+   *  tapée, invalidable d'un bloc via `all()`. */
+  search: {
+    all: () => ["global-search"] as const,
+    games: (q: string) => ["global-search", "games", q] as const,
+    companies: (q: string) => ["global-search", "companies", q] as const,
+    creators: (q: string) => ["global-search", "creators", q] as const,
+    franchises: (q: string) => ["global-search", "franchises", q] as const,
+  },
+
   /** Document légal par clé (`confidentialite`, `cgu`, …). */
   legal: (key: string) => ["legal", key] as const,
 

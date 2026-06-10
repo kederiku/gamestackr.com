@@ -2,7 +2,8 @@
  * Tests pour la page d'index `/franchises` refactorée (Phase post-audit).
  *
  * Couvre FranchisesIndexPage + sous-composants (TopCard, ListCard,
- * LetterSection) + hook useFranchisesFilter. Pattern identique aux tests
+ * IndexLetterSection en variante franchises) + le hook générique
+ * useTaxonomyIndexFilter via l'orchestrateur. Pattern identique aux tests
  * de StudiosIndexPage (jumeau).
  */
 
@@ -10,9 +11,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
-import { FranchisesIndexLetterSection } from "@/components/franchise/FranchisesIndexLetterSection";
 import { FranchisesIndexListCard } from "@/components/franchise/FranchisesIndexListCard";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
+import { IndexLetterSection } from "@/components/taxonomy/IndexLetterSection";
 import { withQueryClientAndRouter } from "../utils";
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture minimale
@@ -94,7 +95,7 @@ describe("FranchisesIndexListCard", () => {
   });
 });
 
-describe("FranchisesIndexLetterSection", () => {
+describe("IndexLetterSection (variante franchises)", () => {
   const franchises = [
     buildFranchise({ id: 1, name: "Halo", slug: "halo" }),
     buildFranchise({ id: 2, name: "Hollow Knight", slug: "hollow-knight" }),
@@ -103,11 +104,13 @@ describe("FranchisesIndexLetterSection", () => {
   it("rend la lettre header + les cards", () => {
     render(
       withQueryClientAndRouter(
-        <FranchisesIndexLetterSection
+        <IndexLetterSection
           letter="H"
-          franchises={franchises}
+          items={franchises}
           matchesSearch={() => true}
           hasSearch={false}
+          countLabel="franchise"
+          renderCard={(franchise) => <FranchisesIndexListCard franchise={franchise} />}
         />,
       ),
     );
@@ -119,11 +122,13 @@ describe("FranchisesIndexLetterSection", () => {
   it("masque la section si zéro match dans le groupe avec hasSearch=true", () => {
     const { container } = render(
       withQueryClientAndRouter(
-        <FranchisesIndexLetterSection
+        <IndexLetterSection
           letter="H"
-          franchises={franchises}
+          items={franchises}
           matchesSearch={() => false}
           hasSearch={true}
+          countLabel="franchise"
+          renderCard={(franchise) => <FranchisesIndexListCard franchise={franchise} />}
         />,
       ),
     );

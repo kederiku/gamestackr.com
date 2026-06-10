@@ -10,6 +10,7 @@ import {
   toggleId,
   useDebounced,
 } from "@gamestackr/api-client";
+import { SEARCH_DEBOUNCE_MS } from "@gamestackr/constants";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
@@ -134,9 +135,9 @@ export function useBrowseFilters(options: UseBrowseFiltersOptions = {}): UseBrow
     }
   }, [params.studio, onParamsHydrated]);
 
-  // Search en local state (debounce 500ms avant d'alimenter `filters`).
+  // Search en local state (debounce SEARCH_DEBOUNCE_MS avant d'alimenter `filters`).
   const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounced(search, 500);
+  const debouncedSearch = useDebounced(search, SEARCH_DEBOUNCE_MS);
 
   // Live mutators
   const toggleGenre = useCallback((id: number) => {

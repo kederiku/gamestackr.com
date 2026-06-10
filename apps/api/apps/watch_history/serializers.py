@@ -10,6 +10,17 @@ from .models import WatchSession
 MAX_PROGRESS_SECONDS = 86_400
 
 
+def _video_id_field(**kwargs) -> serializers.PrimaryKeyRelatedField:
+    """Champ `video_id` partagé (WatchSessionSerializer + bulk).
+
+    Restreint aux vidéos de playlists visibles : sans ce filtre, un user
+    connaissant l'id d'une vidéo d'une playlist masquée (is_visible=False)
+    pouvait créer une session dessus et en lire game/creator/playlist —
+    cohérent avec le filtrage de tous les endpoints streaming.
+    """
+    return serializers.PrimaryKeyRelatedField(queryset=Video.objects.visible(), **kwargs)
+
+
 class WatchSessionSerializer(serializers.ModelSerializer):
     """Serializer principal — exposition d'une session enrichie.
 
@@ -22,15 +33,8 @@ class WatchSessionSerializer(serializers.ModelSerializer):
     `completed` est dérivé côté serveur (cf. `WatchSession.recompute_completed`).
     """
 
-    video_id = serializers.PrimaryKeyRelatedField(
-        source="video",
-        # Restreint aux vidéos de playlists visibles : sans ce filtre, un user
-        # connaissant l'id d'une vidéo d'une playlist masquée (is_visible=False)
-        # pouvait créer une session dessus et en lire game/creator/playlist —
-        # cohérent avec le filtrage de tous les endpoints streaming.
-        queryset=Video.objects.filter(playlist__is_visible=True),
-        write_only=True,
-    )
+    # Restreint aux vidéos de playlists visibles — cf. `_video_id_field`.
+    video_id = _video_id_field(source="video", write_only=True)
     # Le YouTube IFrame Player API renvoie `getCurrentTime()` en flottant
     # (ex: 6.939036). Le `PositiveIntegerField` côté model rejetterait un
     # float (-> 400). On override le serializer pour accepter un float côté
@@ -135,11 +139,9 @@ class WatchSessionBulkItemSerializer(serializers.Serializer):
     par (user, video). On accepte juste `video_id` + `progress_seconds`.
     """
 
-    # Restreint aux vidéos de playlists visibles (cf. WatchSessionSerializer) :
+    # Restreint aux vidéos de playlists visibles — cf. `_video_id_field` :
     # pas d'écriture de session sur une vidéo de playlist masquée.
-    video_id = serializers.PrimaryKeyRelatedField(
-        queryset=Video.objects.filter(playlist__is_visible=True)
-    )
+    video_id = _video_id_field()
     # Idem `WatchSessionSerializer.progress_seconds` : accepte un float et le
     # coerce en int dans la view (le model est `PositiveIntegerField`).
     progress_seconds = serializers.FloatField(min_value=0, max_value=MAX_PROGRESS_SECONDS)

@@ -1,5 +1,6 @@
 import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
@@ -50,7 +51,7 @@ function AgeRatingHubContent() {
   const subtitleParts: string[] = [];
   if (rating?.organization) subtitleParts.push(rating.organization.code);
   if (rating?.games_count !== undefined) {
-    subtitleParts.push(`${rating.games_count} jeu${rating.games_count > 1 ? "x" : ""}`);
+    subtitleParts.push(`${rating.games_count} ${pluralize(rating.games_count, "jeu", "jeux")}`);
   }
 
   return (

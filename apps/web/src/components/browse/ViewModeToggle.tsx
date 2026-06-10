@@ -20,7 +20,7 @@ interface ViewModeToggleProps {
  *     (studio, année, plateformes, tags). Optimal pour les power-users qui
  *     filtrent finement et veulent voir plus d'info sans cliquer sur chaque
  *     fiche. Pattern Letterboxd liste / IMDb advanced search.
- *   Le mode est persisté en localStorage (`gamestackr.browse.view-mode`) car
+ *   Le mode est persisté via `useDisplayPrefsStore` (prefs/store.ts) car
  *   c'est une préférence UI personnelle, pas un filtre partagé via URL.
  *   Décision : ne pas écraser le scroll quand on toggle le mode (l'utilisateur
  *   peut basculer en milieu de scroll sans perdre sa position).

@@ -1,4 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
+import { queryKeys, resumeStartSeconds } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
@@ -232,14 +232,13 @@ function VideoPlayerContent() {
   // YouTube" pour les users qui préfèrent l'app YT native (mobile / app TV).
   const youtubeUrl = `https://www.youtube.com/watch?v=${currentVideo.youtube_id}`;
   // Reprend la lecture à la position sauvée si on a déjà vu une partie de
-  // cette vidéo. 0 = lecture depuis le début.
-  // EXCEPTION : une vidéo DÉJÀ TERMINÉE repart de 0 (re-visionnage). Sinon on
-  // reprendrait à ~95% → la vidéo atteindrait la fin en ~1s → `YT_ENDED` →
-  // auto-advance immédiat, rendant impossible de revoir une vidéo terminée.
-  const isCurrentCompleted = watchedIds.has(currentVideo.youtube_id);
-  const startSeconds = isCurrentCompleted
-    ? 0
-    : (progressByYoutubeId.get(currentVideo.youtube_id) ?? 0);
+  // cette vidéo. 0 = lecture depuis le début. La règle « vidéo terminée →
+  // repart de 0 » (anti `YT_ENDED` immédiat) vit dans `resumeStartSeconds`
+  // (api-client, partagée avec le mobile).
+  const startSeconds = resumeStartSeconds(
+    progressByYoutubeId.get(currentVideo.youtube_id) ?? 0,
+    watchedIds.has(currentVideo.youtube_id),
+  );
   // Beacon de flush final activé UNIQUEMENT pour les users connectés — le
   // path localStorage est synchrone, donc la dernière propagation
   // `onProgress` est déjà persistée. Pour les users connectés, le POST

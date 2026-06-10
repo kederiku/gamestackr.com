@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from core.models import TimeStampedModel
+
 # Fraction de la durée totale au-delà de laquelle la vidéo est considérée
 # « vue en entier ». 95% — laisse passer les outros, les coupures de fin de
 # session par YouTube, etc., sans exiger d'avoir tenu jusqu'à la dernière
@@ -8,7 +10,7 @@ from django.db import models
 COMPLETION_THRESHOLD = 0.95
 
 
-class WatchSession(models.Model):
+class WatchSession(TimeStampedModel):
     """Progression d'un utilisateur sur une vidéo d'une playlist.
 
     Une row par (user, video). `progress_seconds` est mis à jour à chaque
@@ -30,8 +32,6 @@ class WatchSession(models.Model):
     )
     progress_seconds = models.PositiveIntegerField(default=0)
     completed = models.BooleanField(default=False, db_index=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = (

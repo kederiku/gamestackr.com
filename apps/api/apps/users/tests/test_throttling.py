@@ -11,6 +11,8 @@ from django.core.cache import cache
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from users.auth.views import WebLoginView
 
+from core.urls import _ThrottledTokenObtainPairView
+
 # `api_client` : voir le conftest racine apps/api/conftest.py.
 
 
@@ -49,6 +51,24 @@ def _force_username_throttle():
     SimpleRateThrottle.THROTTLE_RATES = original_rates
 
 
+@pytest.fixture
+def _force_username_throttle_on_token_view():
+    """Active uniquement LoginUsernameRateThrottle (3/min) sur le login mobile.
+
+    Même mécanique que `_force_username_throttle` : `throttle_classes` vidé,
+    le throttle par-username est ajouté par
+    `_ThrottledTokenObtainPairView.get_throttles()` dès que son rate est
+    configuré.
+    """
+    original_classes = _ThrottledTokenObtainPairView.throttle_classes
+    original_rates = SimpleRateThrottle.THROTTLE_RATES
+    _ThrottledTokenObtainPairView.throttle_classes = []
+    SimpleRateThrottle.THROTTLE_RATES = {"login_username": "3/min"}
+    yield
+    _ThrottledTokenObtainPairView.throttle_classes = original_classes
+    SimpleRateThrottle.THROTTLE_RATES = original_rates
+
+
 @pytest.mark.django_db
 def test_login_endpoint_throttles_after_five_attempts(api_client, _force_auth_throttle):
     payload = {"username": "ghost", "password": "wrong"}
@@ -67,6 +87,23 @@ def test_login_throttles_per_username(api_client, _force_username_throttle):
     statuses = [
         api_client.post(
             "/v1/auth/web/login/", {"username": "victim", "password": "x"}, format="json"
+        ).status_code
+        for _ in range(4)
+    ]
+    assert statuses == [401, 401, 401, 429]
+
+
+@pytest.mark.django_db
+def test_token_obtain_throttles_per_username(api_client, _force_username_throttle_on_token_view):
+    """`/v1/auth/token/` (login mobile) borne aussi le brute-force par-username.
+
+    Non-régression : la vue SimpleJWT doit appliquer LoginUsernameRateThrottle
+    exactement comme WebLoginView — sinon le login mobile reste brute-forçable
+    en distribué (plusieurs IP visant le même compte).
+    """
+    statuses = [
+        api_client.post(
+            "/v1/auth/token/", {"username": "victim", "password": "x"}, format="json"
         ).status_code
         for _ in range(4)
     ]

@@ -13,6 +13,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
 
@@ -66,7 +67,7 @@ function StudiosIndexTopCardImpl({ studio }: StudiosIndexTopCardProps) {
           {studio.games_count}
         </span>
         <span className="font-medium font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
-          {studio.games_count > 1 ? "jeux" : "jeu"}
+          {pluralize(studio.games_count, "jeu", "jeux")}
         </span>
       </div>
     </Link>

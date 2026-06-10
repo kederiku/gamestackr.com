@@ -5,7 +5,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from .cache import LEGAL_DOC_TTL, cache_get, cache_set, doc_cache_key
+from core.cache import safe_cache_get, safe_cache_set
+
+from .cache import LEGAL_DOC_TTL, doc_cache_key
 from .models import LegalDocument, LegalVariable
 from .serializers import LegalDocumentSerializer
 
@@ -48,9 +50,9 @@ class LegalDocumentViewSet(
         # query DB (le set de clés valides est fixe). Préserve la réponse 404.
         if key not in _VALID_KEYS:
             raise Http404
-        cached = cache_get(doc_cache_key(key))
+        cached = safe_cache_get(doc_cache_key(key))
         if cached is not None:
             return Response(cached)
         response = super().retrieve(request, *args, **kwargs)
-        cache_set(doc_cache_key(key), response.data, timeout=LEGAL_DOC_TTL)
+        safe_cache_set(doc_cache_key(key), response.data, timeout=LEGAL_DOC_TTL)
         return response

@@ -11,9 +11,9 @@ import contextlib
 import pytest
 from catalogs.cache import (
     GAME_YEAR_RANGE_CACHE_KEY,
-    SITEMAP_INDEX_KEY,
     invalidate_sitemap_cache,
     invalidate_year_range_cache,
+    sitemap_cache_key,
 )
 from catalogs.models import Game, Tag
 from django.core.cache import cache
@@ -31,10 +31,10 @@ def _clear_app_caches():
             cache.delete(key)
 
     _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
-    _safe_delete(SITEMAP_INDEX_KEY)
+    _safe_delete(sitemap_cache_key("index"))
     yield
     _safe_delete(GAME_YEAR_RANGE_CACHE_KEY)
-    _safe_delete(SITEMAP_INDEX_KEY)
+    _safe_delete(sitemap_cache_key("index"))
 
 
 @pytest.mark.django_db
@@ -89,24 +89,26 @@ def test_sitemap_index_second_hit_uses_cache(api_client, game_witcher_3):
 @pytest.mark.django_db
 def test_sitemap_invalidated_on_catalog_change(api_client, game_witcher_3):
     api_client.get("/sitemap.xml")
-    assert cache.get(SITEMAP_INDEX_KEY) is not None
+    assert cache.get(sitemap_cache_key("index")) is not None
 
-    # Création d'un Tag → signal catch sender app_label="catalogs" → invalidation
-    # en bloc du préfixe `sitemap:*` (index + enfants).
+    # Création d'un Tag → receiver enregistré sur le sender catalogs → bump de
+    # la version sitemap → toutes les clés `sitemap:*` (index + enfants)
+    # deviennent inaccessibles d'un coup.
     Tag.objects.create(name="Action")
-    assert cache.get(SITEMAP_INDEX_KEY) is None
+    assert cache.get(sitemap_cache_key("index")) is None
 
 
 @pytest.mark.django_db
 def test_explicit_invalidation_helpers():
     cache.set(GAME_YEAR_RANGE_CACHE_KEY, {"min": 1, "max": 2}, 60)
-    cache.set(SITEMAP_INDEX_KEY, "<xml/>", 60)
-    cache.set("sitemap:videos:1", "<xml/>", 60)  # un enfant paginé
+    cache.set(sitemap_cache_key("index"), "<xml/>", 60)
+    cache.set(sitemap_cache_key("videos:1"), "<xml/>", 60)  # un enfant paginé
     invalidate_year_range_cache()
     invalidate_sitemap_cache()
     assert cache.get(GAME_YEAR_RANGE_CACHE_KEY) is None
-    assert cache.get(SITEMAP_INDEX_KEY) is None
-    assert cache.get("sitemap:videos:1") is None  # purge en bloc du préfixe
+    # Bump de version → les clés recomposées pointent ailleurs (invalidation en bloc).
+    assert cache.get(sitemap_cache_key("index")) is None
+    assert cache.get(sitemap_cache_key("videos:1")) is None
 
 
 @pytest.mark.django_db
@@ -146,14 +148,15 @@ def test_filter_query_for_cache_key_strips_pagination():
 def test_list_last_updated_cache_shared_across_pages(api_client):
     """K4 : deux pages du même filtre écrivent la MÊME entrée `etag:list:*`
     (avant le fix, le cursor était dans la clé → une entrée par page)."""
-    from catalogs.cache import ETAG_LIST_KEY_PREFIX
+    from catalogs.cache import list_etag_cache_key
 
     for i in range(25):  # > page_size (20) → 2 pages cursor
         Game.objects.create(name=f"Game {i:02d}", first_release_year=2000 + i)
 
     cache.clear()
     # Clé déterministe attendue : pagination strippée → seul `year_min` reste.
-    shared_key = f"{ETAG_LIST_KEY_PREFIX}GameViewSet:year_min=2000"
+    # (Aucune écriture entre les requêtes → la version du namespace est stable.)
+    shared_key = list_etag_cache_key("GameViewSet", "year_min=2000")
 
     r1 = api_client.get("/v1/games/?year_min=2000")
     assert r1.status_code == 200
@@ -169,34 +172,100 @@ def test_list_last_updated_cache_shared_across_pages(api_client):
 
     # Un filtre DIFFÉRENT crée bien une entrée distincte.
     api_client.get("/v1/games/?year_min=2010")
-    assert cache.get(f"{ETAG_LIST_KEY_PREFIX}GameViewSet:year_min=2010") is not None
+    assert cache.get(list_etag_cache_key("GameViewSet", "year_min=2010")) is not None
 
 
 @pytest.mark.django_db
 def test_save_doesnt_break_when_cache_backend_is_down(monkeypatch, game_witcher_3):
-    """Régression : si Redis est down (`cache.delete_pattern` raise), un save()
-    sur un modèle catalogs/streaming ne doit PAS faire planter l'app. Sans le
-    wrapper `_safe_cache_*`, le signal `post_save` propagerait l'exception et
-    rendrait toute l'app HS pendant une coupure Redis.
+    """Régression : si Redis est down, un save() sur un modèle catalogs/streaming
+    ne doit PAS faire planter l'app. Sans les wrappers best-effort de
+    `core.cache`, le signal `post_save` propagerait l'exception et rendrait
+    toute l'app HS pendant une coupure Redis.
 
-    On simule la panne en patchant `cache.delete_pattern` pour qu'elle raise
-    une `ConnectionError` — comportement réel quand Redis est arrêté."""
+    On simule la panne en patchant les opérations cache utilisées par
+    l'invalidation (`incr`/`add` pour les bumps de version, `delete` pour les
+    invalidations ciblées) pour qu'elles raise une `ConnectionError` —
+    comportement réel quand Redis est arrêté."""
     from catalogs.models import Genre
     from django.core.cache import cache as default_cache
 
     def boom(*args, **kwargs):
         raise ConnectionError("simulated redis down")
 
-    # LocMemCache n'a pas `delete_pattern` → on patch `delete` qui est appelé
-    # via `_safe_cache_delete` pour les autres invalidations. Pour le pattern
-    # delete, on patch aussi sur le cache directement.
     monkeypatch.setattr(default_cache, "delete", boom)
-    if hasattr(default_cache, "delete_pattern"):
-        monkeypatch.setattr(default_cache, "delete_pattern", boom)
-    else:
-        # LocMem n'a pas delete_pattern donc on tombe sur cache.clear() en
-        # fallback dans `invalidate_list_etag_cache` — patch clear aussi.
-        monkeypatch.setattr(default_cache, "clear", boom)
+    monkeypatch.setattr(default_cache, "incr", boom)
+    monkeypatch.setattr(default_cache, "add", boom)
 
     # Un save() doit passer même avec Redis HS — best-effort sur l'invalidation.
     Genre.objects.create(name="Test Resilience")  # déclenche post_save signal
+
+
+# ---------------------------------------------------------------------------
+# Receivers d'invalidation enregistrés PAR SENDER (catalogs/streaming) +
+# suspension pendant les imports en lot (seed).
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_streaming_write_bumps_etag_and_sitemap_versions():
+    """Les modèles streaming sont couverts par l'enregistrement par-sender."""
+    from catalogs.cache import ETAG_LIST_VERSION_KEY, SITEMAP_VERSION_KEY
+    from streaming.models import Creator
+
+    from core.cache import get_cache_version
+
+    cache.clear()
+    Creator.objects.create(name="Test Creator", channel_url="https://youtube.com/@test")
+    assert get_cache_version(ETAG_LIST_VERSION_KEY) >= 1
+    assert get_cache_version(SITEMAP_VERSION_KEY) >= 1
+
+
+@pytest.mark.django_db
+def test_non_catalog_write_does_not_bump_versions():
+    """Une écriture hors catalogs/streaming (ex: legal) ne dispatch plus le
+    receiver d'invalidation : zéro bump de version (avant : dispatch global
+    sur CHAQUE post_save du projet, filtré en Python après coup)."""
+    from catalogs.cache import ETAG_LIST_VERSION_KEY, SITEMAP_VERSION_KEY
+    from legal.models import LegalVariable
+
+    from core.cache import get_cache_version
+
+    cache.clear()
+    LegalVariable.objects.create(key="test_key", label="Test", value="test")
+    assert get_cache_version(ETAG_LIST_VERSION_KEY) == 0
+    assert get_cache_version(SITEMAP_VERSION_KEY) == 0
+
+
+@pytest.mark.django_db
+def test_suspend_catalog_cache_invalidation_bumps_once():
+    """Pendant un import en lot (seed), les invalidations sont suspendues puis
+    déclenchées UNE seule fois à la sortie du bloc."""
+    from catalogs.cache import ETAG_LIST_VERSION_KEY, SITEMAP_VERSION_KEY
+    from catalogs.signals import suspend_catalog_cache_invalidation
+
+    from core.cache import get_cache_version
+
+    cache.clear()
+    with suspend_catalog_cache_invalidation():
+        Game.objects.create(name="Batch Game A")
+        Game.objects.create(name="Batch Game B")
+        # Aucun bump pendant le bloc.
+        assert get_cache_version(ETAG_LIST_VERSION_KEY) == 0
+        assert get_cache_version(SITEMAP_VERSION_KEY) == 0
+    # Un seul bump à la sortie, malgré N écritures.
+    assert get_cache_version(ETAG_LIST_VERSION_KEY) == 1
+    assert get_cache_version(SITEMAP_VERSION_KEY) == 1
+
+
+@pytest.mark.django_db
+def test_suspend_catalog_cache_invalidation_skips_bump_without_writes():
+    """Bloc suspendu sans écriture catalogs/streaming → aucune invalidation."""
+    from catalogs.cache import ETAG_LIST_VERSION_KEY
+    from catalogs.signals import suspend_catalog_cache_invalidation
+
+    from core.cache import get_cache_version
+
+    cache.clear()
+    with suspend_catalog_cache_invalidation():
+        pass
+    assert get_cache_version(ETAG_LIST_VERSION_KEY) == 0

@@ -1,6 +1,6 @@
 import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { RELEASE_STATUS_LABELS } from "@gamestackr/constants";
+import { RELEASE_STATUS_LABELS } from "@gamestackr/utils";
 import { Image } from "expo-image";
 import { Pressable, Text, View } from "react-native";
 import { RADIUS } from "@/lib/theme";

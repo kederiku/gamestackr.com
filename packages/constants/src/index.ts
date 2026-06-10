@@ -61,25 +61,29 @@ export const COVER_TYPE_LABELS: Record<string, string> = {
   COVER_DISC: "Disque",
 };
 
-/** Libellés FR pour les statuts de release (GameRelease.status / Game.status). */
-export const RELEASE_STATUS_LABELS: Record<string, string> = {
-  RELEASED: "Sortie",
-  EARLY_ACCESS: "Accès anticipé",
-  TBA: "À venir",
-  CANCELLED: "Annulé",
-  BETA: "Bêta",
-  ALPHA: "Alpha",
-  RUMORED: "Rumeur",
-};
+// NOTE : les libellés/couleurs de statut de jeu (RELEASE_STATUS_LABELS,
+// RELEASE_STATUS_COLORS) vivent dans `@gamestackr/utils` (gameLabels.ts),
+// typés sur les enums OpenAPI générés — pas ici (ce package n'a pas de
+// dépendance vers `@gamestackr/api-types`).
 
-/** Classes Tailwind par statut de release pour l'affichage de badges
- * (utilisé sur le web — sur mobile NativeWind résout les mêmes classes). */
-export const RELEASE_STATUS_COLORS: Record<string, string> = {
-  RELEASED: "bg-green-500/15 text-green-400",
-  EARLY_ACCESS: "bg-amber-500/15 text-amber-400",
-  TBA: "bg-blue-500/15 text-blue-400",
-  CANCELLED: "bg-red-500/15 text-red-400",
-  BETA: "bg-purple-500/15 text-purple-400",
-  ALPHA: "bg-purple-500/15 text-purple-400",
-  RUMORED: "bg-zinc-500/15 text-zinc-400",
+/** Kinds de taxonomies indexables — segments d'URL des hubs web
+ * (`/genres/:slug`, `/franchises/:slug`, …) et écrans miroir mobile. */
+export type TaxonomyKind =
+  | "genres"
+  | "franchises"
+  | "tags"
+  | "studios"
+  | "platforms"
+  | "age-ratings";
+
+/** Libellés FR singuliers par kind de taxonomy — eyebrow des hubs web
+ * (`TaxonomyHubPage`) et mobile (`TaxonomyHubScreen`). Ne pas confondre avec
+ * `KIND_LABELS` de `@gamestackr/utils` (kinds de noms alternatifs). */
+export const TAXONOMY_KIND_LABELS: Record<TaxonomyKind, string> = {
+  genres: "Genre",
+  franchises: "Franchise",
+  tags: "Tag",
+  studios: "Studio",
+  platforms: "Plateforme",
+  "age-ratings": "Classification",
 };

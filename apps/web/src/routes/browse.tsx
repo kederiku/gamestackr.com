@@ -1,7 +1,8 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -10,7 +11,7 @@ import { GameCardList } from "@/components/browse/GameCardList";
 import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
-import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
+import { ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
@@ -18,11 +19,9 @@ import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
 import { pageMeta } from "@/lib/routeMeta";
-import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
-
-const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
+import { useDisplayPrefsStore } from "@/prefs/store";
 
 /**
  * Page catalogue — grille filtrable de tous les jeux.
@@ -45,7 +44,7 @@ const VIEW_MODE_STORAGE_KEY = STORAGE_KEYS.browseViewMode;
  *   - `api.useGamesInfinite(filters)` (TanStack Query infinite)
  *   - `ContinueWatching` (section partagée avec la home — affiche les épisodes en cours)
  *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
- *   - localStorage `gamestackr.browse.view-mode` (préférence UI grid/list)
+ *   - `useDisplayPrefsStore` (préférence UI grid/list persistée)
  */
 /**
  * Head au build. Canonique figée sur /browse sans query : toutes les variantes
@@ -64,28 +63,11 @@ export default function BrowseRoute() {
   const filters = useBrowseFilters();
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Mode d'affichage (grille vs liste). Préférence UI persistée en
-  // localStorage — pas un filtre URL (ne fait pas partie du deep-link).
-  // try/catch : Safari en navigation privée throw QuotaExceededError sur
-  // toute opération localStorage ; on dégrade silencieusement à "grid"
-  // plutôt que de crasher la route.
-  const [viewMode, setViewMode] = useState<BrowseViewMode>(() => {
-    if (typeof window === "undefined") return "grid";
-    try {
-      return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list" ? "list" : "grid";
-    } catch {
-      return "grid";
-    }
-  });
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
-    } catch {
-      // Mode privé / quota plein — pas de persistance possible, on
-      // continue sans bloquer l'utilisateur.
-    }
-  }, [viewMode]);
+  // Mode d'affichage (grille vs liste). Préférence UI persistée via le store
+  // `prefs` (Zustand persist, garde mode privé incluse) — pas un filtre URL
+  // (ne fait pas partie du deep-link). Selectors ciblés (re-render minimal).
+  const viewMode = useDisplayPrefsStore((s) => s.browseViewMode);
+  const setViewMode = useDisplayPrefsStore((s) => s.setBrowseViewMode);
 
   // "Continue à regarder" — uniquement quand aucun filtre actif (sinon ça
   // parasite les résultats filtrés). Le composant gère lui-même son empty
@@ -239,7 +221,7 @@ export default function BrowseRoute() {
         {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
         <div className="flex items-center justify-between gap-3">
           <p className="shrink-0 text-sm text-text-muted tabular-nums">
-            {games.length} jeu{games.length > 1 ? "x" : ""}
+            {games.length} {pluralize(games.length, "jeu", "jeux")}
             {hasNextPage ? "+" : ""}
           </p>
           <div className="flex items-center gap-2 sm:gap-3">
