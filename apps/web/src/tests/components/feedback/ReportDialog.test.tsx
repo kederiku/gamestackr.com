@@ -52,6 +52,17 @@ describe("ReportDialog", () => {
     expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
   });
 
+  it("est portalée dans document.body (non piégée par les transforms des heros)", async () => {
+    // Régression : montée dans GameHero/StudioHero (ancêtres transformés par
+    // framer-motion), une modale non-portalée voit son `fixed` + z-index
+    // piégés dans le stacking context du hero — la nav sticky de la page
+    // passait au-dessus. Pattern CoverLightbox : portal body + z-[100].
+    await setup("game");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog.className).toContain("z-[100]");
+  });
+
   it("fiche (game) : propose les catégories info incorrecte / manquante / autre", async () => {
     await setup("game");
     expect(screen.getByRole("radio", { name: "Information incorrecte" })).toBeInTheDocument();
@@ -266,8 +277,10 @@ describe("ReportDialog", () => {
   });
 
   it("honeypot : input website caché présent dans le form", async () => {
-    const { container } = await setup("game");
-    const honeypot = container.querySelector<HTMLInputElement>('input[name="website"]');
+    // document.body (pas `container`) : la modale est portalée hors du nœud
+    // de render RTL.
+    await setup("game");
+    const honeypot = document.body.querySelector<HTMLInputElement>('input[name="website"]');
     expect(honeypot).not.toBeNull();
     expect(honeypot).toHaveAttribute("tabindex", "-1");
     expect(honeypot?.parentElement).toHaveAttribute("aria-hidden", "true");

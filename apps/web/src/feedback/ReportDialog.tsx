@@ -8,6 +8,7 @@ import {
 } from "@gamestackr/utils";
 import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { HoneypotField } from "@/feedback/HoneypotField";
@@ -51,6 +52,11 @@ function targetPayload(target: ReportTarget): Pick<ReportInput, "game" | "compan
  *   backdrop cliquable hors focus-trap) ; radios catégories, message
  *   (obligatoire si « Autre »), e-mail optionnel (pré-rempli si connecté),
  *   honeypot. Succès : message de confirmation + bouton « Fermer ».
+ *   **Portal vers document.body obligatoire** (pattern CoverLightbox) : les
+ *   déclencheurs vivent dans les heros qui appliquent des transforms
+ *   framer-motion — un ancêtre transformé piégerait le `fixed` + z-index dans
+ *   son stacking context, et les barres sticky de la page (nav z-40)
+ *   passeraient au-dessus de la modale. `z-[100]` = niveau overlay du repo.
  * DEPS : `useFocusTrap`, `useFeedbackSubmission`, `api.useSubmitReport()`,
  *   `api.useMe()`, labels @gamestackr/utils.
  */
@@ -128,13 +134,13 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
   const displayedError = validationError ?? submitError;
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
     >
       {/* Backdrop hors focus-trap (div non focusable + aria-hidden) — la
           fermeture au clic reste assurée ; ESC et « Annuler » couvrent l'a11y. */}
@@ -260,6 +266,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
