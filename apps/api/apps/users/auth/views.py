@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
+from users.models import EmailCode
 from users.serializers import (
     EmailInputSerializer,
     RegisterSerializer,
@@ -25,9 +26,13 @@ from users.serializers import (
 from users.services import record_initial_consent
 from users.utils import get_client_ip
 
+from .codes import issue_code
 from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, clear_auth_cookies
-from .email_verification import read_email_verification_token, send_verification_email
+from .email_verification import read_email_verification_token
+from .emails import send_verification_code_email
+from .pending import issue_pending_token
 from .throttling import LoginUsernameRateThrottle
+from .totp_service import confirmed_device_for
 
 logger = structlog.get_logger(__name__)
 User = get_user_model()
@@ -57,8 +62,10 @@ class RegisterView(APIView):
             record_initial_consent(user, ip=get_client_ip(request))
         # Hors transaction : un échec d'envoi d'e-mail ne doit pas annuler la
         # création (l'utilisateur peut demander un renvoi). On loggue l'échec.
+        # Vérification par CODE (le code est saisi dans l'UI, plus de lien).
         try:
-            send_verification_email(user)
+            code = issue_code(user, EmailCode.Purpose.VERIFY_EMAIL)
+            send_verification_code_email(user, code)
         except Exception:
             logger.warning("verification_email_failed", user_id=user.id)
         logger.info("account_registered", user_id=user.id)
@@ -97,12 +104,13 @@ class VerifyEmailView(APIView):
 
 
 class ResendVerificationView(APIView):
-    """`POST /v1/auth/resend-verification/` — renvoie l'e-mail de vérification.
+    """Renvoie un code de vérification à un compte non encore activé.
 
-    Réponse toujours 200 (anti-énumération) : on ne révèle pas si l'e-mail
-    correspond à un compte. Throttlé.
+    Conservé comme alias de `auth/verify-email/request/` pour les clients
+    déployés ; les nouveaux clients utilisent `verify-email/request/`.
     """
 
+    # Réponse toujours 200 même si l'e-mail est inconnu (anti-énumération).
     permission_classes = (AllowAny,)
     authentication_classes = ()
     throttle_scope = "register"
@@ -112,12 +120,13 @@ class ResendVerificationView(APIView):
         serializer = EmailInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip()
-        # Uniquement les comptes encore inactifs : inutile de renvoyer un lien
+        # Uniquement les comptes encore inactifs : inutile de renvoyer un code
         # à un compte déjà vérifié.
         user = User.objects.filter(email__iexact=email, is_active=False).first()
         if user is not None:
             with contextlib.suppress(Exception):
-                send_verification_email(user)
+                code = issue_code(user, EmailCode.Purpose.VERIFY_EMAIL)
+                send_verification_code_email(user, code)
         return Response(
             {
                 "detail": "Si un compte non vérifié correspond à cette adresse, un e-mail a été envoyé."
@@ -134,6 +143,23 @@ def _cookie_kwargs(max_age: int) -> dict:
         "max_age": max_age,
         "path": "/",
     }
+
+
+def set_auth_cookies(response: Response, user) -> Response:
+    """Émet une paire access+refresh fraîche en cookies httpOnly pour `user`.
+
+    Factorisé : utilisé par le login web standard, la complétion 2FA web, et le
+    changement de mot de passe (ré-émission de la session courante après la
+    révocation globale)."""
+    refresh = RefreshToken.for_user(user)
+    access = refresh.access_token
+    response.set_cookie(
+        ACCESS_COOKIE_NAME, str(access), **_cookie_kwargs(int(access.lifetime.total_seconds()))
+    )
+    response.set_cookie(
+        REFRESH_COOKIE_NAME, str(refresh), **_cookie_kwargs(int(refresh.lifetime.total_seconds()))
+    )
+    return response
 
 
 class LoginInputSerializer(serializers.Serializer):
@@ -165,7 +191,14 @@ class WebLoginView(APIView):
     @extend_schema(
         request=LoginInputSerializer,
         responses={
-            200: inline_serializer(name="WebLoginResponse", fields={"user": UserSerializer()}),
+            200: inline_serializer(
+                name="WebLoginResponse",
+                fields={
+                    "user": UserSerializer(required=False),
+                    "two_factor_required": serializers.BooleanField(required=False),
+                    "pending_token": serializers.CharField(required=False),
+                },
+            ),
             401: OpenApiResponse(description="Identifiants invalides."),
         },
     )
@@ -184,21 +217,15 @@ class WebLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        refresh = RefreshToken.for_user(user)
-        access = refresh.access_token
+        # 2FA active : on N'ÉMET AUCUN cookie. On retourne un jeton éphémère
+        # qui ne donne accès qu'à /v1/auth/2fa/login/ (cf. pending.py).
+        if confirmed_device_for(user) is not None:
+            return Response(
+                {"two_factor_required": True, "pending_token": issue_pending_token(user)}
+            )
 
         response = Response({"user": UserSerializer(user).data}, status=status.HTTP_200_OK)
-        response.set_cookie(
-            ACCESS_COOKIE_NAME,
-            str(access),
-            **_cookie_kwargs(int(access.lifetime.total_seconds())),
-        )
-        response.set_cookie(
-            REFRESH_COOKIE_NAME,
-            str(refresh),
-            **_cookie_kwargs(int(refresh.lifetime.total_seconds())),
-        )
-        return response
+        return set_auth_cookies(response, user)
 
 
 class WebLogoutView(APIView):

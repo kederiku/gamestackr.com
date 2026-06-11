@@ -1,0 +1,11 @@
+Bonjour {{ username }},
+
+Ton code de vérification Gamestackr :
+
+    {{ code }}
+
+Saisis-le dans l'application pour activer ton compte. Il expire dans {{ ttl_minutes }} minutes.
+
+Si tu n'es pas à l'origine de cette inscription, ignore cet e-mail.
+
+— L'équipe Gamestackr

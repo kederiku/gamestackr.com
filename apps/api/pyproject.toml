@@ -26,6 +26,9 @@ dependencies = [
     "redis>=5.2.0",
     "sentry-sdk[django]>=2.18",
     "structlog>=25.1.0",
+    "pyotp>=2.9.0",
+    "qrcode>=8.2",
+    "cryptography>=48.0.1",
 ]
 
 [dependency-groups]

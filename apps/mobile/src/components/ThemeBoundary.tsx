@@ -29,6 +29,7 @@ function paletteToVars(p: Palette) {
     "--color-text-dim": hexToRgb(p.textDim),
     "--color-success": hexToRgb(p.success),
     "--color-danger": hexToRgb(p.danger),
+    "--color-warning": hexToRgb(p.warning),
   });
 }
 

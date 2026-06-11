@@ -54,6 +54,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/2fa/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Confirme l'activation de la 2FA avec un premier code, retourne les codes de secours. */
+        post: operations["auth_2fa_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/2fa/disable/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Désactive la 2FA (mot de passe + code TOTP ou code de secours requis). */
+        post: operations["auth_2fa_disable_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/2fa/login/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Complète un login en attente de 2FA (code TOTP ou code de secours). */
+        post: operations["auth_2fa_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/2fa/recovery-codes/regenerate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Régénère les codes de secours (mot de passe + code valide requis). */
+        post: operations["auth_2fa_recovery_codes_regenerate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/2fa/setup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Démarre l'activation de la 2FA : retourne le secret + QR à scanner. */
+        post: operations["auth_2fa_setup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Change le mot de passe d'un utilisateur connecté (mot de passe actuel requis). */
+        post: operations["auth_password_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/reset/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Définit un nouveau mot de passe via le code reçu par e-mail.
+         *
+         *     N'ouvre PAS de session : après succès, l'utilisateur se reconnecte
+         *     normalement (et repasse par la 2FA si elle est active).
+         */
+        post: operations["auth_password_reset_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/reset/request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Envoie un code de réinitialisation de mot de passe. */
+        post: operations["auth_password_reset_request_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register/": {
         parameters: {
             query?: never;
@@ -90,10 +231,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description `POST /v1/auth/resend-verification/` — renvoie l'e-mail de vérification.
+         * @description Renvoie un code de vérification à un compte non encore activé.
          *
-         *     Réponse toujours 200 (anti-énumération) : on ne révèle pas si l'e-mail
-         *     correspond à un compte. Throttlé.
+         *     Conservé comme alias de `auth/verify-email/request/` pour les clients
+         *     déployés ; les nouveaux clients utilisent `verify-email/request/`.
          */
         post: operations["auth_resend_verification_create"];
         delete?: never;
@@ -173,6 +314,40 @@ export interface paths {
         put?: never;
         /** @description `POST /v1/auth/verify-email/` — active le compte via le token signé. */
         post: operations["auth_verify_email_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Active un compte via le code reçu par e-mail. */
+        post: operations["auth_verify_email_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email/request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Envoie un code de vérification à un compte non encore activé. */
+        post: operations["auth_verify_email_request_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1680,6 +1855,12 @@ export interface components {
          * @enum {string}
          */
         DocumentTypeEnum: "terms" | "privacy";
+        /** @description Entrée de `POST /v1/auth/verify-email/confirm/` — code à 6 chiffres. */
+        EmailCodeInputRequest: {
+            /** Format: email */
+            email: string;
+            code: string;
+        };
         /** @description Entrée de `POST /v1/auth/resend-verification/`. */
         EmailInputRequest: {
             /** Format: email */
@@ -1998,6 +2179,12 @@ export interface components {
          * @enum {string}
          */
         MacroRegionEnum: "EUROPE" | "NORTH_AMERICA" | "SOUTH_AMERICA" | "ASIA" | "OCEANIA" | "AFRICA" | "MIDDLE_EAST";
+        /**
+         * @description * `web` - web
+         *     * `bearer` - bearer
+         * @enum {string}
+         */
+        ModeEnum: "web" | "bearer";
         PaginatedAgeRatingList: {
             /** @example 123 */
             count: number;
@@ -2232,16 +2419,35 @@ export interface components {
          * @enum {string}
          */
         ParentRelationEnum: "OWNED_BY" | "SUBSIDIARY_OF" | "ACQUIRED_BY" | "DIVISION_OF" | "PUBLISHED_BY";
+        /** @description Entrée de `POST /v1/auth/password/change/` (connecté). */
+        PasswordChangeRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        PasswordChangeResponse: {
+            user: components["schemas"]["User"];
+        };
+        PasswordResetConfirm: {
+            detail: string;
+        };
+        /** @description Entrée de `POST /v1/auth/password/reset/confirm/`. */
+        PasswordResetConfirmRequest: {
+            /** Format: email */
+            email: string;
+            code: string;
+            new_password: string;
+        };
+        PasswordResetRequest: {
+            detail: string;
+        };
         /**
          * @description Rectification du profil (`PATCH /v1/me/`, RGPD art. 16).
          *
-         *     `username` reste non modifiable (identifiant de connexion). `email` est
-         *     éditable mais SANS re-vérification : la vérification d'e-mail existe à
-         *     l'inscription (double opt-in, cf. `auth.VerifyEmailView`) mais PAS sur la
-         *     modification ici — un e-mail changé via cette route n'est donc pas
-         *     re-vérifié. Il n'existe pas (encore) de reset de mot de passe par e-mail,
-         *     ce qui borne le risque, mais ce flux est à ré-encadrer (re-vérification du
-         *     nouvel e-mail) le jour où un reset par e-mail est ajouté.
+         *     `username` reste non modifiable (identifiant de connexion). **Changer
+         *     l'email exige le mot de passe courant** (`current_password`) : l'email est
+         *     le canal du reset de mot de passe — sans ce garde-fou, un accès temporaire
+         *     à une session suffirait à détourner le compte (changer l'email puis reset
+         *     par e-mail = takeover complet).
          */
         PatchedUserUpdateRequest: {
             /** Prénom */
@@ -2253,6 +2459,7 @@ export interface components {
              * Format: email
              */
             email?: string;
+            current_password?: string;
         };
         Platform: {
             readonly id: number;
@@ -2324,6 +2531,9 @@ export interface components {
             code: string;
             name: string;
             slug?: string;
+        };
+        RecoveryRegenerate: {
+            recovery_codes: string[];
         };
         RegionGroup: {
             slug: string;
@@ -2490,14 +2700,6 @@ export interface components {
             document_type: components["schemas"]["DocumentTypeEnum"];
             version?: string;
         };
-        TokenObtainPair: {
-            readonly access: string;
-            readonly refresh: string;
-        };
-        TokenObtainPairRequest: {
-            username: string;
-            password: string;
-        };
         TokenRefresh: {
             readonly access: string;
             refresh: string;
@@ -2507,6 +2709,60 @@ export interface components {
         };
         TokenVerifyRequest: {
             token: string;
+        };
+        /**
+         * @description Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP + mot de passe.
+         *
+         *     Le mot de passe est exigé pour ACTIVER la 2FA : sans cette réauthentification,
+         *     une session volée pourrait activer un authenticator contrôlé par l'attaquant
+         *     et verrouiller le propriétaire du compte (symétrique de la désactivation).
+         */
+        TwoFactorCodeRequest: {
+            code: string;
+            password: string;
+        };
+        TwoFactorConfirm: {
+            recovery_codes: string[];
+        };
+        TwoFactorDisable: {
+            detail: string;
+        };
+        /**
+         * @description Entrée de `POST /v1/auth/2fa/disable/` et `2fa/recovery-codes/regenerate/`.
+         *
+         *     Réauthentification complète exigée (mot de passe + code TOTP ou recovery) :
+         *     une session volée ne suffit pas à désactiver le second facteur (anti-downgrade).
+         */
+        TwoFactorDisableRequest: {
+            password: string;
+            code?: string;
+            recovery_code?: string;
+        };
+        /**
+         * @description Entrée de `POST /v1/auth/2fa/login/` — complète un login en attente de 2FA.
+         *
+         *     `mode` pilote la forme de la réponse : `web` → cookies httpOnly,
+         *     `bearer` → paire access/refresh dans le body (mobile).
+         */
+        TwoFactorLoginRequest: {
+            pending_token: string;
+            code?: string;
+            recovery_code?: string;
+            mode: components["schemas"]["ModeEnum"];
+        };
+        TwoFactorLoginResponse: {
+            user?: components["schemas"]["User"];
+            access?: string;
+            refresh?: string;
+        };
+        TwoFactorSetup: {
+            secret: string;
+            provisioning_uri: string;
+            qr_png: string;
+        };
+        TwoFactorTokenObtainPairRequest: {
+            username: string;
+            password: string;
         };
         /** @description Serializer de lecture standard (`GET /v1/me/`, réponses d'auth). */
         User: {
@@ -2535,6 +2791,7 @@ export interface components {
              * @description Précise si l’utilisateur peut se connecter à ce site d'administration.
              */
             readonly is_staff: boolean;
+            readonly two_factor_enabled: boolean;
         };
         /**
          * @description Export RGPD du profil (art. 15/20) — exhaustif, sans le hash du mot de passe.
@@ -2575,6 +2832,9 @@ export interface components {
              * @description Précise si l’utilisateur peut se connecter à ce site d'administration.
              */
             readonly is_staff: boolean;
+        };
+        VerifyEmailConfirm: {
+            detail: string;
         };
         /** @description Entrée de `POST /v1/auth/verify-email/` — token signé reçu par e-mail. */
         VerifyEmailRequest: {
@@ -2676,7 +2936,9 @@ export interface components {
             progress_seconds: number;
         };
         WebLoginResponse: {
-            user: components["schemas"]["User"];
+            user?: components["schemas"]["User"];
+            two_factor_required?: boolean;
+            pending_token?: string;
         };
         /** @description Schéma de réponse de l'export (documentation OpenAPI / gen-types). */
         _UserDataExportResponse: {
@@ -2741,6 +3003,200 @@ export interface operations {
             };
         };
     };
+    auth_2fa_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCodeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TwoFactorCodeRequest"];
+                "multipart/form-data": components["schemas"]["TwoFactorCodeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorConfirm"];
+                };
+            };
+        };
+    };
+    auth_2fa_disable_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorDisableRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TwoFactorDisableRequest"];
+                "multipart/form-data": components["schemas"]["TwoFactorDisableRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorDisable"];
+                };
+            };
+        };
+    };
+    auth_2fa_login_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorLoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TwoFactorLoginRequest"];
+                "multipart/form-data": components["schemas"]["TwoFactorLoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorLoginResponse"];
+                };
+            };
+        };
+    };
+    auth_2fa_recovery_codes_regenerate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorDisableRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TwoFactorDisableRequest"];
+                "multipart/form-data": components["schemas"]["TwoFactorDisableRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryRegenerate"];
+                };
+            };
+        };
+    };
+    auth_2fa_setup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetup"];
+                };
+            };
+        };
+    };
+    auth_password_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordChangeRequest"];
+                "multipart/form-data": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordChangeResponse"];
+                };
+            };
+        };
+    };
+    auth_password_reset_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirmRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordResetConfirmRequest"];
+                "multipart/form-data": components["schemas"]["PasswordResetConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetConfirm"];
+                };
+            };
+        };
+    };
+    auth_password_reset_request_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EmailInputRequest"];
+                "multipart/form-data": components["schemas"]["EmailInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequest"];
+                };
+            };
+        };
+    };
     auth_register_create: {
         parameters: {
             query?: never;
@@ -2799,19 +3255,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TokenObtainPairRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["TokenObtainPairRequest"];
-                "multipart/form-data": components["schemas"]["TokenObtainPairRequest"];
+                "application/json": components["schemas"]["TwoFactorTokenObtainPairRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TwoFactorTokenObtainPairRequest"];
+                "multipart/form-data": components["schemas"]["TwoFactorTokenObtainPairRequest"];
             };
         };
         responses: {
+            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["TokenObtainPair"];
-                };
+                content?: never;
             };
         };
     };
@@ -2885,6 +3340,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    auth_verify_email_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EmailCodeInputRequest"];
+                "multipart/form-data": components["schemas"]["EmailCodeInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailConfirm"];
+                };
+            };
+        };
+    };
+    auth_verify_email_request_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EmailInputRequest"];
+                "multipart/form-data": components["schemas"]["EmailInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailRequest"];
+                };
             };
         };
     };

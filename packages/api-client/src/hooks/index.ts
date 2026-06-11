@@ -7,6 +7,7 @@ import { createFavoriteHooks } from "./favorites";
 import { createFeedbackHooks } from "./feedback";
 import { createLegalHooks } from "./legal";
 import { createSearchHooks } from "./search";
+import { createSecurityHooks } from "./security";
 import { createStreamingHooks } from "./streaming";
 import { createTaxonomyHooks } from "./taxonomies";
 import { createWatchSessionHooks } from "./watchSessions";
@@ -39,5 +40,6 @@ export function createApiHooks(deps: CreateApiHooksOptions) {
     ...createWatchSessionHooks(deps),
     ...createFavoriteHooks(deps),
     ...createFeedbackHooks(deps),
+    ...createSecurityHooks(deps),
   };
 }

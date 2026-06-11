@@ -32,10 +32,24 @@
      cards hover, glow autour des CTAs. Plus marqué que `accent-muted`. */
   --color-accent-ring: rgba(124, 58, 237, 0.4);
 
-  /* Status — succès (badge "vu", chips success) + erreur. */
+  /* Status — succès (badge "vu", chips success) + erreur + avertissement. */
   --color-success: #10b981;
   --color-success-bg: rgba(16, 185, 129, 0.14);
   --color-danger: #ef4444;
+  /* `warning` : ambre pour les indicateurs non critiques (force de mot de
+     passe "moyen", badges "en attente"). Distinct de `danger` (erreur
+     bloquante) et du violet brand. Ratio #f59e0b / #0a0a0a ≈ 9:1 (AAA).
+     Usage : PasswordStrengthMeter level='medium', badges statut en attente. */
+  --color-warning: #f59e0b;
+
+  /* Status inline — rouge/vert/ambre doux pour les messages de statut sur
+     fond dark (bg-bg-card / bg-bg-elevated). DISTINCTS des tokens success /
+     danger qui couvrent les surfaces et borders. Usage : text-status-error,
+     text-status-success, text-status-warning UNIQUEMENT pour du texte inline
+     (erreurs de formulaire, indicateurs d'état). Contraste ≥ 4.5:1 sur bg-bg-card (#1a1a1d). */
+  --color-status-error: #f87171; /* ratio ~5.8:1 sur bg-bg-card */
+  --color-status-success: #4ade80; /* ratio ~8.6:1 sur bg-bg-card */
+  --color-status-warning: #fde68a; /* ratio ~11.2:1 sur bg-bg-card */
 
   /* Studio mark — gradient chaud orange→rouge du placeholder de logo studio
      (StudioHero quand `logo_url` est absent). Tokenisé pour éviter les hex
@@ -222,6 +236,18 @@ input:focus-visible,
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
+/* Keyframe pour le shake d'erreur sur les champs OTP auth.
+   Utilisé par AuthOtpInput quand un code invalide est soumis.
+   Amplitude délibérément courte (±6px) — signal clair sans
+   être agressif. Durée 0.35 s, 4 oscillations. */
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  15%       { transform: translateX(-6px); }
+  40%       { transform: translateX(6px); }
+  65%       { transform: translateX(-4px); }
+  85%       { transform: translateX(4px); }
+}
+
 /* Utilities typographiques du design system — `eyebrow` (label mono
    uppercase au-dessus d'une section), `h-display` (titres Geist tight),
    `text-meta` (méta mono courte). Réutilisés sur 7 pages, donc factorisés
@@ -298,5 +324,17 @@ input:focus-visible,
      dupliquées par card. */
   .card-interactive {
     @apply rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color,transform] duration-200 hover:border-white/10 hover:bg-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60;
+  }
+
+  /* Carte glass des pages auth (login, register, verifier-email,
+     mot-de-passe-oublie). Semi-transparente + backdrop-blur pour l'effet
+     verre premium — les halos d'AuthBackdrop passent SOUS la carte, c'est
+     eux que le blur floute (sans eux l'effet serait invisible). Le fond
+     `bg-bg-elevated/55` + le blur fort maintiennent le contraste texte/fond
+     au-dessus de 4.5:1 (WCAG AA) : les halos sont à ~15 % d'opacité sur fond
+     quasi noir, le fond effectif reste très sombre. Le liseré `border-white/15`
+     marque l'arête du verre. */
+  .auth-glass-card {
+    @apply rounded-modal border border-white/15 bg-bg-elevated/55 px-6 py-8 shadow-popover backdrop-blur-xl backdrop-saturate-150 sm:px-8;
   }
 }

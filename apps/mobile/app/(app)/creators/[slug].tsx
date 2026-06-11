@@ -78,7 +78,7 @@ export default function CreatorScreen() {
   if (isError || !creator) {
     return (
       <View className="flex-1 bg-bg">
-        <ScreenHeader transparent showBack />
+        <ScreenHeader transparent showBack backVariant="overlay" />
         <View className="flex-1 items-center justify-center">
           <EmptyState
             icon={PackageX}
@@ -146,6 +146,7 @@ export default function CreatorScreen() {
       <ScreenHeader
         transparent
         showBack
+        backVariant="overlay"
         scrollY={scrollY}
         revealAt={HERO_REVEAL_AT}
         titleNode={stickyTitleNode}
@@ -198,7 +199,7 @@ export default function CreatorScreen() {
 function CreatorSkeleton() {
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader transparent showBack />
+      <ScreenHeader transparent showBack backVariant="overlay" />
       <View className="items-center px-4 pt-20 pb-6">
         <Skeleton style={{ width: 96, height: 96, borderRadius: 48 }} />
         <Skeleton style={{ marginTop: 16, width: 180, height: 24, borderRadius: 6 }} />

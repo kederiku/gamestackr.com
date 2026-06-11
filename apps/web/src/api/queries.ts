@@ -19,6 +19,7 @@
 
 import { type AuthAdapter, createApiHooks } from "@gamestackr/api-client";
 import {
+  completeTwoFactorLoginRequest,
   deleteAccountRequest,
   fetchCurrentUser,
   loginRequest,
@@ -30,6 +31,7 @@ import { apiFetch } from "./client";
 const auth: AuthAdapter = {
   fetchCurrentUser,
   login: loginRequest,
+  completeTwoFactorLogin: completeTwoFactorLoginRequest,
   register: registerRequest,
   logout: logoutRequest,
   deleteAccount: deleteAccountRequest,

@@ -65,7 +65,7 @@ describe("RegisterScreen", () => {
     expect(screen.getByText(/ne correspondent pas/i)).toBeTruthy();
   });
 
-  it("crée le compte puis renvoie vers le login (pas d'auto-login)", () => {
+  it("crée le compte puis dirige vers la vérification par code (pas d'auto-login)", () => {
     mockMutate.mockImplementation((_payload, opts) => opts?.onSuccess?.());
     render(<RegisterScreen />, { wrapper });
     fillValidForm();
@@ -76,6 +76,11 @@ describe("RegisterScreen", () => {
       expect.objectContaining({ username: "newuser", accept_terms: true }),
       expect.any(Object),
     );
-    expect(mockReplace).toHaveBeenCalledWith("/login");
+    // Double opt-in : on envoie l'utilisateur saisir le code reçu, avec son
+    // e-mail en paramètre de navigation (pas en SecureStore).
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/verify-email",
+      params: { email: "new@example.com" },
+    });
   });
 });

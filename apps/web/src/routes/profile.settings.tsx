@@ -2,6 +2,8 @@ import { ChevronLeft, Download, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "@/api/queries";
+import { ChangePasswordForm } from "@/auth/ChangePasswordForm";
+import { TwoFactorSection } from "@/auth/TwoFactorSection";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { pageMeta } from "@/lib/routeMeta";
@@ -166,6 +168,24 @@ export default function ProfileSettingsRoute() {
                 <span>Enregistrer</span>
               </button>
             </form>
+          </section>
+
+          {/* Sécurité du compte : mot de passe + 2FA. */}
+          <section className="rounded-card border border-bg-divider bg-bg-elevated p-5">
+            <h2 className="font-display font-semibold text-lg text-text">Sécurité</h2>
+            <p className="mt-1 text-sm text-text-muted">
+              Gère ton mot de passe et la double authentification.
+            </p>
+
+            <div className="mt-5">
+              <h3 className="font-medium text-sm text-text">Mot de passe</h3>
+              <ChangePasswordForm />
+            </div>
+
+            <div className="mt-8 border-bg-divider border-t pt-5">
+              <h3 className="font-medium text-sm text-text">Double authentification (2FA)</h3>
+              <TwoFactorSection enabled={Boolean(user?.two_factor_enabled)} />
+            </div>
           </section>
 
           {/* Export (art. 15 / 20) */}

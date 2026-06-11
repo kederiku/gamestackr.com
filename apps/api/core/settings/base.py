@@ -55,7 +55,26 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Gamestackr <no-reply@gamestackr.com>")
 
 # Durée de validité (secondes) du lien de vérification d'e-mail — 3 jours.
+# DÉPRÉCIÉ : la vérification passe désormais par code (cf. EMAIL_CODE_*) ;
+# conservé le temps que les liens déjà envoyés expirent.
 EMAIL_VERIFICATION_MAX_AGE = 60 * 60 * 24 * 3
+
+# Codes à 6 chiffres envoyés par e-mail (vérification de compte, reset mot de
+# passe — cf. users/auth/codes.py) : TTL court + essais plafonnés (OWASP ASVS).
+EMAIL_CODE_TTL_SECONDS = 60 * 15
+EMAIL_CODE_MAX_ATTEMPTS = 5
+
+# Login 2FA en deux temps (cf. users/auth/pending.py) : TTL du jeton éphémère
+# émis après le mot de passe, et plafond d'essais de code TOTP/recovery par
+# jeton (au-delà : re-prouver le mot de passe).
+TWO_FACTOR_PENDING_TTL_SECONDS = 60 * 5
+TWO_FACTOR_MAX_ATTEMPTS = 5
+
+# Clé de chiffrement au repos des secrets TOTP (users/auth/totp_service.py).
+# Vide → dérivée de SECRET_KEY. ⚠️ Dans ce cas, une rotation de SECRET_KEY
+# rend tous les secrets TOTP illisibles (re-enrollment 2FA forcé pour tous) :
+# poser une clé dédiée en prod pour découpler les deux rotations.
+TOTP_ENCRYPTION_KEY = env.str("TOTP_ENCRYPTION_KEY", default="")
 
 # Destinataire des notifications de feedback (contact + signalements, cf.
 # apps/feedback/notifications.py). Vide par défaut = notifications désactivées
@@ -405,6 +424,11 @@ REST_FRAMEWORK = {
         # Création de compte publique : borne basse anti-spam / création
         # massive de comptes (RGPD : minimisation + sécurité).
         "register": "5/min",
+        # Reset de mot de passe (demande = envoi d'e-mail, confirmation =
+        # essai de code) : borne horaire par IP. Le plafond d'essais par code
+        # (EMAIL_CODE_MAX_ATTEMPTS, porté en DB) borne le brute-force
+        # distribué indépendamment de l'IP.
+        "password_reset": "10/hour",
         # Droits RGPD sensibles/coûteux : suppression de compte et export de
         # données. Volontairement très bas — ce sont des actions ponctuelles.
         "account_deletion": "3/min",

@@ -62,6 +62,7 @@ jest.mock("react-native-reanimated", () => {
     FadeOut: { duration: () => ({}) },
     FadeInDown: { duration: () => ({}) },
     FadeOutDown: { duration: () => ({}) },
+    FadeOutUp: { duration: () => ({}) },
     Easing: {
       linear: () => undefined,
       inOut: () => () => undefined,
@@ -100,6 +101,25 @@ jest.mock("react-native-youtube-iframe", () => {
     return React.createElement(View, { testID: "youtube-iframe" });
   });
   return { __esModule: true, default: YoutubeIframe };
+});
+
+// expo-blur : BlurView utilise un binding natif (NativeBlurView) inexistant en
+// Jest. Mock = View simple transparent qui rend ses enfants — suffisant pour
+// valider la logique des écrans auth qui l'utilisent comme surface décorative.
+jest.mock("expo-blur", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { View } = require("react-native") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  return {
+    __esModule: true,
+    BlurView: React.forwardRef(
+      (
+        { children, style }: { children?: React.ReactNode; style?: unknown },
+        ref: React.Ref<unknown>,
+      ) => React.createElement(View, { ref, style, testID: "blur-view" }, children),
+    ),
+  };
 });
 
 // NetInfo : module natif. addEventListener retourne un unsubscribe no-op pour

@@ -5,6 +5,7 @@ const baseUser = {
   username: "admin",
   email: "admin@example.com",
   is_staff: true,
+  two_factor_enabled: false,
 };
 
 const fakeGames = [
@@ -150,6 +151,11 @@ export const handlers = [
     if (body.password === "wrong") {
       return HttpResponse.json({ detail: "Identifiants invalides" }, { status: 401 });
     }
+    // Mot de passe `2fa` → identifiants valides mais 2FA active : aucune
+    // session posée, l'UI bascule sur l'écran de code avec le pending token.
+    if (body.password === "2fa") {
+      return HttpResponse.json({ two_factor_required: true, pending_token: "pending-xyz" });
+    }
     return HttpResponse.json({ user: baseUser });
   }),
   http.post("*/v1/auth/web/logout/", () => HttpResponse.json({})),
@@ -161,12 +167,89 @@ export const handlers = [
       { status: 201 },
     );
   }),
-  http.post("*/v1/auth/verify-email/", () =>
-    HttpResponse.json({ detail: "Adresse e-mail vérifiée." }),
+  // Vérification d'e-mail PAR CODE (remplace le lien tokenisé).
+  http.post("*/v1/auth/verify-email/confirm/", async ({ request }) => {
+    const body = (await request.json()) as { email: string; code: string };
+    if (body.code !== "123456") {
+      return HttpResponse.json({ detail: "Code invalide ou expiré." }, { status: 400 });
+    }
+    return HttpResponse.json({ detail: "Adresse e-mail vérifiée." });
+  }),
+  http.post("*/v1/auth/verify-email/request/", () =>
+    HttpResponse.json({ detail: "Si un compte existe, un code a été envoyé." }),
   ),
   http.post("*/v1/auth/resend-verification/", () =>
     HttpResponse.json({ detail: "E-mail renvoyé si le compte existe." }),
   ),
+
+  // 2FA login (deux temps) : le mot de passe `2fa` déclenche la branche
+  // `2fa_required` côté login plus haut ; ici on complète avec le code.
+  http.post("*/v1/auth/2fa/login/", async ({ request }) => {
+    const body = (await request.json()) as { code?: string; recovery_code?: string };
+    if (body.code === "123456" || body.recovery_code === "recovery-1") {
+      return HttpResponse.json({ user: baseUser });
+    }
+    return HttpResponse.json({ detail: "Code invalide." }, { status: 400 });
+  }),
+
+  // Réinitialisation de mot de passe par code (anti-énumération : 200 neutre).
+  http.post("*/v1/auth/password/reset/request/", () =>
+    HttpResponse.json({ detail: "Si un compte existe, un code a été envoyé." }),
+  ),
+  http.post("*/v1/auth/password/reset/confirm/", async ({ request }) => {
+    const body = (await request.json()) as { code: string; new_password: string };
+    if (body.code !== "123456") {
+      return HttpResponse.json({ detail: "Code invalide." }, { status: 400 });
+    }
+    if (body.new_password === "weak") {
+      return HttpResponse.json({ new_password: ["Mot de passe trop faible."] }, { status: 400 });
+    }
+    return HttpResponse.json({ detail: "Mot de passe réinitialisé." });
+  }),
+
+  // Changement de mot de passe (connecté) — 400 si mauvais mdp actuel.
+  http.post("*/v1/auth/password/change/", async ({ request }) => {
+    const body = (await request.json()) as { current_password: string };
+    if (body.current_password === "wrong") {
+      return HttpResponse.json({ current_password: ["Mot de passe incorrect."] }, { status: 400 });
+    }
+    return HttpResponse.json({ user: baseUser });
+  }),
+
+  // 2FA TOTP : setup / confirm / disable / regenerate.
+  http.post("*/v1/auth/2fa/setup/", () =>
+    HttpResponse.json({
+      secret: "JBSWY3DPEHPK3PXP",
+      provisioning_uri: "otpauth://totp/Gamestackr:admin?secret=JBSWY3DPEHPK3PXP",
+      qr_png: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+    }),
+  ),
+  // La confirmation 2FA exige le mot de passe (réauthentification anti-verrouillage).
+  // `wrong` → 400 mot de passe incorrect ; code != 123456 → 400 code invalide.
+  http.post("*/v1/auth/2fa/confirm/", async ({ request }) => {
+    const body = (await request.json()) as { code: string; password: string };
+    if (body.password === "wrong") {
+      return HttpResponse.json({ detail: "Mot de passe incorrect." }, { status: 400 });
+    }
+    if (body.code !== "123456") {
+      return HttpResponse.json({ detail: "Code invalide." }, { status: 400 });
+    }
+    return HttpResponse.json({ recovery_codes: ["aaaa-1111", "bbbb-2222", "cccc-3333"] });
+  }),
+  http.post("*/v1/auth/2fa/disable/", async ({ request }) => {
+    const body = (await request.json()) as { password: string };
+    if (body.password === "wrong") {
+      return HttpResponse.json({ detail: "Vérification échouée." }, { status: 400 });
+    }
+    return HttpResponse.json({ detail: "2FA désactivée." });
+  }),
+  http.post("*/v1/auth/2fa/recovery-codes/regenerate/", async ({ request }) => {
+    const body = (await request.json()) as { password: string };
+    if (body.password === "wrong") {
+      return HttpResponse.json({ detail: "Vérification échouée." }, { status: 400 });
+    }
+    return HttpResponse.json({ recovery_codes: ["dddd-4444", "eeee-5555", "ffff-6666"] });
+  }),
   http.post("*/v1/me/terms-acceptance/", () =>
     HttpResponse.json({ document_type: "terms", version: "2026-06-02" }, { status: 201 }),
   ),

@@ -16,6 +16,7 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
     TokenVerifyView,
 )
+from users.auth.jwt_serializers import TwoFactorTokenObtainPairSerializer
 from users.auth.throttling import LoginUsernameRateThrottle
 
 from core.health import liveness, readiness
@@ -70,6 +71,9 @@ class _ThrottledTokenObtainPairView(TokenObtainPairView):
     # SimpleJWT lit `request.data["username"]` (User.USERNAME_FIELD par
     # défaut), exactement le champ que LoginUsernameRateThrottle scope.
     throttle_scope = "auth"
+    # Intercepte le cas 2FA AVANT l'émission des tokens (mobile Bearer) :
+    # un compte 2FA ne reçoit qu'un pending_token, jamais access/refresh.
+    serializer_class = TwoFactorTokenObtainPairSerializer
 
     def get_throttles(self):
         # Même modèle que WebLoginView (users/auth/views.py) : on conserve les

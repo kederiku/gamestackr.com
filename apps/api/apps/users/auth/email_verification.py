@@ -1,15 +1,17 @@
-"""Vérification d'adresse e-mail à l'inscription (double opt-in).
+"""Token signé de vérification d'e-mail — DÉPRÉCIÉ (remplacé par les codes).
+
+La vérification de compte passe désormais par un code à 6 chiffres
+(`users/auth/codes.py` + `emails.py`). Ce module ne subsiste QUE pour honorer
+les anciens liens `?token=` encore en circulation, via le endpoint déprécié
+`POST /v1/auth/verify-email/` (cf. `VerifyEmailView`). À supprimer une fois
+`EMAIL_VERIFICATION_MAX_AGE` (3 j) écoulé après le déploiement.
 
 Token SANS état : `django.core.signing` signe l'`id` de l'utilisateur avec une
-durée de validité (`EMAIL_VERIFICATION_MAX_AGE`). Pas de modèle ni de job de
-nettoyage — le token est auto-expirant et la vérification est idempotente
-(une fois `is_active=True`, re-cliquer ne change rien).
+durée de validité — auto-expirant, vérification idempotente.
 """
 
 from django.conf import settings
 from django.core import signing
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
 
 _SALT = "users.email-verification"
 
@@ -27,35 +29,3 @@ def read_email_verification_token(token: str) -> int:
     """
     data = signing.loads(token, salt=_SALT, max_age=settings.EMAIL_VERIFICATION_MAX_AGE)
     return int(data["uid"])
-
-
-def build_verification_url(token: str) -> str:
-    return f"{settings.FRONTEND_URL.rstrip('/')}/verifier-email?token={token}"
-
-
-def send_verification_email(user) -> None:
-    """Envoie l'e-mail de vérification à l'utilisateur (no-op si pas d'e-mail)."""
-    if not user.email:
-        return
-    token = generate_email_verification_token(user)
-    url = build_verification_url(token)
-    context = {"username": user.username, "verification_url": url}
-    # Template texte simple (pas de dépendance HTML). Fallback inline si le
-    # template n'est pas résolu (sécurité : on n'échoue jamais l'inscription).
-    try:
-        body = render_to_string("users/email_verification.txt", context)
-    except Exception:
-        body = (
-            f"Bonjour {user.username},\n\n"
-            "Confirme ton adresse e-mail pour activer ton compte Gamestackr :\n"
-            f"{url}\n\n"
-            "Ce lien expire dans 3 jours. Si tu n'es pas à l'origine de cette "
-            "inscription, ignore cet e-mail.\n"
-        )
-    send_mail(
-        subject="Confirme ton adresse e-mail — Gamestackr",
-        message=body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )

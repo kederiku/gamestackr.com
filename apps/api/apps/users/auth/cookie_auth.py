@@ -25,7 +25,27 @@ def clear_auth_cookies(response: Response) -> None:
 
 
 class JWTCookieAuthentication(JWTAuthentication):
-    """Lit le JWT depuis un cookie httpOnly avant de tenter le header Authorization."""
+    """Lit le JWT depuis un cookie httpOnly avant de tenter le header Authorization.
+
+    Vérifie en plus la borne de révocation `sessions_invalidated_at`
+    (users/auth/sessions.py) : un reset/changement de mot de passe doit
+    révoquer IMMÉDIATEMENT les access déjà émis — la blacklist SimpleJWT ne
+    couvre que les refresh. Tout access dont l'`iat` est strictement antérieur
+    à la borne est rejeté (coût : 1 GET cache par requête authentifiée).
+    """
+
+    def get_user(self, validated_token):
+        from users.auth.sessions import sessions_invalidated_ts
+
+        user = super().get_user(validated_token)
+        revoked_ts = sessions_invalidated_ts(user.pk)
+        token_iat = validated_token.get("iat")
+        if revoked_ts is not None and token_iat is not None and token_iat < int(revoked_ts):
+            # Chemin Bearer : 401 franc (le mobile tente un refresh → refresh
+            # blacklisté → logout). Chemin cookie : rattrapé dans authenticate()
+            # → requête anonyme (même philosophie que le cookie expiré).
+            raise InvalidToken("Session révoquée — reconnecte-toi.")
+        return user
 
     def authenticate(self, request):
         raw_token = request.COOKIES.get(ACCESS_COOKIE_NAME)
@@ -34,16 +54,16 @@ class JWTCookieAuthentication(JWTAuthentication):
 
         try:
             validated_token = self.get_validated_token(raw_token)
+            # Le cookie access est expiré/invalide/révoqué. Il est envoyé
+            # PASSIVEMENT par le navigateur (httpOnly → le front ne peut pas
+            # l'effacer lui-même), donc le traiter comme une erreur dure ferait
+            # remonter un 401 AVANT l'évaluation des permissions — y compris sur
+            # les endpoints publics (AllowAny), cassant l'affichage du catalogue
+            # pour un visiteur dont la session a expiré. On retombe sur le
+            # comportement standard : un Bearer header valide est toujours
+            # honoré, sinon la requête est anonyme (AllowAny passe, les endpoints
+            # protégés renvoient 401 via la permission, et le client déclenche
+            # /v1/auth/web/refresh/ — refresh blacklisté → logout côté client).
+            return self.get_user(validated_token), validated_token
         except (InvalidToken, TokenError):
-            # Le cookie access est expiré/invalide. Il est envoyé PASSIVEMENT par
-            # le navigateur (httpOnly → le front ne peut pas l'effacer lui-même),
-            # donc le traiter comme une erreur dure ferait remonter un 401 AVANT
-            # l'évaluation des permissions — y compris sur les endpoints publics
-            # (AllowAny), cassant l'affichage du catalogue pour un visiteur dont
-            # la session a expiré. On retombe sur le comportement standard : un
-            # Bearer header valide est toujours honoré, sinon la requête est
-            # anonyme (AllowAny passe, les endpoints protégés renvoient 401 via la
-            # permission, et le client déclenche /v1/auth/web/refresh/).
             return super().authenticate(request)
-
-        return self.get_user(validated_token), validated_token

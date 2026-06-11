@@ -85,7 +85,13 @@ def test_register_sends_verification_email(api_client):
     api_client.post("/v1/auth/register/", VALID_PAYLOAD, format="json")
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["new@example.com"]
-    assert "/verifier-email?token=" in mail.outbox[0].body
+    # La branche auth-improvements a remplacé l'e-mail par lien par un code à
+    # 6 chiffres (cf. users/auth/codes.py + send_verification_code_email).
+    # On vérifie que l'e-mail contient un code numérique à 6 chiffres.
+    import re
+
+    body = mail.outbox[0].body
+    assert re.search(r"\b\d{6}\b", body), f"Aucun code à 6 chiffres dans le corps : {body!r}"
 
 
 @pytest.mark.django_db

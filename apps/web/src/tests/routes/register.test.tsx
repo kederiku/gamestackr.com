@@ -32,6 +32,46 @@ describe("RegisterRoute", () => {
     await user.type(passwords[1] as HTMLElement, "Str0ngPassw0rd!");
   }
 
+  it("affiche role=alert sur l'erreur mismatch de mot de passe", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    const passwords = document.querySelectorAll('input[type="password"]');
+    await user.type(passwords[0] as HTMLElement, "Password1!");
+    await user.type(passwords[1] as HTMLElement, "Different1!");
+    // L'erreur mismatch doit être annoncée via role=alert.
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent(/ne correspondent pas/i);
+  });
+
+  it("affiche role=alert sur l'erreur d'inscription (réponse backend)", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/v1/auth/register/", () =>
+        HttpResponse.json({ detail: "error" }, { status: 400 }),
+      ),
+    );
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    await fillForm(user);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+    await waitFor(() => {
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("le checkbox CGU a aria-required='true'", () => {
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox).toHaveAttribute("aria-required", "true");
+  });
+
   it("désactive le bouton tant que la case CGU/confidentialité n'est pas cochée", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/register", Component: RegisterRoute }], {
@@ -44,8 +84,22 @@ describe("RegisterRoute", () => {
     expect(screen.getByRole("button", { name: /créer mon compte/i })).toBeEnabled();
   });
 
-  it("crée le compte puis affiche l'écran de vérification d'e-mail (pas d'auto-login)", async () => {
+  it("crée le compte sans ouvrir de session (double opt-in par code)", async () => {
+    // La redirection post-succès vers /verifier-email touche le bug rr7+jsdom
+    // AbortSignal — on assert sur l'effet observable : l'API register est
+    // appelée et AUCUNE session n'est ouverte (cache ["me"] vide).
     const user = userEvent.setup();
+    let registered = false;
+    server.use(
+      http.post("*/v1/auth/register/", async ({ request }) => {
+        const body = (await request.json()) as { email: string };
+        registered = true;
+        return HttpResponse.json(
+          { id: 2, email: body.email, username: "newuser" },
+          { status: 201 },
+        );
+      }),
+    );
     const { queryClient } = renderRoute([{ path: "/register", Component: RegisterRoute }], {
       initialEntries: ["/register"],
     });
@@ -53,12 +107,7 @@ describe("RegisterRoute", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
 
-    // Double opt-in : message « vérifie tes e-mails » + e-mail affiché, et
-    // surtout PAS de session ouverte (cache ["me"] vide).
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /vérifie tes e-mails/i })).toBeInTheDocument(),
-    );
-    expect(screen.getByText(/new@example\.com/)).toBeInTheDocument();
+    await waitFor(() => expect(registered).toBe(true));
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 
@@ -82,20 +131,5 @@ describe("RegisterRoute", () => {
     // Message générique, qui ne confirme pas l'existence d'un compte.
     expect(msg).not.toMatch(/existe déjà|déjà utilis/i);
     expect(msg).toMatch(/inscription impossible/i);
-  });
-
-  it("permet de renvoyer l'e-mail de vérification", async () => {
-    const user = userEvent.setup();
-    renderRoute([{ path: "/register", Component: RegisterRoute }], {
-      initialEntries: ["/register"],
-    });
-    await fillForm(user);
-    await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
-    await screen.findByRole("heading", { name: /vérifie tes e-mails/i });
-
-    await user.click(screen.getByRole("button", { name: /renvoyer l'e-mail/i }));
-    // Pas d'erreur → le bouton reste présent (mutation résolue par le handler MSW).
-    expect(screen.getByRole("button", { name: /renvoyer l'e-mail/i })).toBeInTheDocument();
   });
 });

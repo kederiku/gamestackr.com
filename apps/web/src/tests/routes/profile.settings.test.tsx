@@ -2,7 +2,7 @@
  * Tests des droits RGPD côté UI — export, rectification, suppression de compte.
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,7 +43,9 @@ describe("ProfileSettingsRoute — droits RGPD", () => {
     // Le bouton de confirmation est désactivé tant que le mot de passe est vide.
     expect(screen.getByRole("button", { name: /supprimer définitivement/i })).toBeDisabled();
 
-    await user.type(screen.getByLabelText(/mot de passe/i), "pw");
+    // Scoper la requête à la modale : la section sécurité de la page contient
+    // aussi des champs « Mot de passe » (changement de mdp).
+    await user.type(within(dialog).getByLabelText(/mot de passe/i), "pw");
     await user.click(screen.getByRole("button", { name: /supprimer définitivement/i }));
 
     // L'API DELETE est appelée (le teardown cache + navigation post-succès sont

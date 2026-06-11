@@ -8,20 +8,47 @@ interface TokenPair {
   refresh: string;
 }
 
+/** Pose les tokens en SecureStore, charge le `me` avec le Bearer, et hydrate
+ *  le store. Factorisé entre le login direct et la complétion 2FA. */
+async function establishSession(access: string, refresh: string): Promise<User> {
+  await setTokens(access, refresh);
+  const user = await apiFetch<User>("/v1/me/");
+  await useAuthStore.getState().setSession(access, refresh, user);
+  return user;
+}
+
 const auth: AuthAdapter = {
   fetchCurrentUser: () => apiFetch<User>("/v1/me/"),
 
   login: async ({ username, password }) => {
-    const tokens = await apiFetch<TokenPair>("/v1/auth/token/", {
+    const data = await apiFetch<
+      TokenPair & { two_factor_required?: boolean; pending_token?: string }
+    >("/v1/auth/token/", {
       method: "POST",
       body: JSON.stringify({ username, password }),
       auth: false,
     });
-    // setTokens en storage d'abord, puis /me/ avec le bearer désormais disponible.
-    await setTokens(tokens.access, tokens.refresh);
-    const user = await apiFetch<User>("/v1/me/");
-    await useAuthStore.getState().setSession(tokens.access, tokens.refresh, user);
-    return { user };
+    // 2FA active : le backend n'émet AUCUN token, seulement un pending token.
+    // On ne touche pas au SecureStore — l'UI bascule sur l'étape code.
+    if (data.two_factor_required && data.pending_token) {
+      return { status: "2fa_required", pendingToken: data.pending_token };
+    }
+    const user = await establishSession(data.access, data.refresh);
+    return { status: "authenticated", user };
+  },
+
+  completeTwoFactorLogin: async ({ pendingToken, code, recoveryCode }) => {
+    const tokens = await apiFetch<TokenPair>("/v1/auth/2fa/login/", {
+      method: "POST",
+      body: JSON.stringify({
+        pending_token: pendingToken,
+        code,
+        recovery_code: recoveryCode,
+        mode: "bearer",
+      }),
+      auth: false,
+    });
+    return establishSession(tokens.access, tokens.refresh);
   },
 
   register: async ({ username, email, password, accept_terms }) => {

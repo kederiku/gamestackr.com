@@ -22,6 +22,14 @@ interface ScreenHeaderProps {
    *  même animation parallax que le titre (fade in à `revealAt`). */
   trailingNode?: ReactNode;
   showBack?: boolean;
+  /**
+   * Style du bouton retour :
+   * - 'solid' (défaut) : fond `bg-bg-chip` arrondi — adapté aux fonds bg-bg
+   *   solides (écrans auth, listes, modales).
+   * - 'overlay' : fond `bg-black/50` — adapté aux fonds hero immersifs
+   *   (game detail, studio hero). Utilisé en parallax avec `transparent`.
+   */
+  backVariant?: "solid" | "overlay";
   transparent?: boolean;
   /** Si fourni (avec `transparent`), le header devient parallax : fond
    *  transparent en haut (zone hero) puis fade vers `bg-bg` + apparition du
@@ -43,6 +51,7 @@ export function ScreenHeader({
   titleNode,
   trailingNode,
   showBack = false,
+  backVariant = "solid",
   transparent = false,
   scrollY,
   revealAt = REVEAL_AT_DEFAULT,
@@ -137,9 +146,15 @@ export function ScreenHeader({
               router.replace("/(app)/(tabs)");
             }
           }}
-          className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-black/50 active:opacity-70"
+          className={`mr-3 h-11 w-11 items-center justify-center rounded-full active:opacity-70 ${
+            backVariant === "overlay" ? "bg-black/50" : "bg-bg-chip"
+          }`}
         >
-          <ChevronLeft size={24} color="white" strokeWidth={2.5} />
+          <ChevronLeft
+            size={24}
+            color={backVariant === "overlay" ? "white" : colors.textMuted}
+            strokeWidth={2.5}
+          />
         </Pressable>
       ) : null}
 
