@@ -34,13 +34,14 @@ interface FranchiseHubPageProps {
  *   tags. Pattern Letterboxd "Director page" — l'identité de l'entité est
  *   mise en avant en hero, la grille de jeux suit en dessous.
  * STRUCTURE :
- *   - StructuredData : CollectionPage + BreadcrumbList JSON-LD
+ *   - Head SEO (CollectionPage + BreadcrumbList JSON-LD) émis côté serveur via
+ *     le `meta` export de la route franchises.$slug (cf. `taxonomyHubMeta`)
  *   - Breadcrumbs (Home → Catalogue → Franchises → nom)
  *   - Hero éditorial 2-col : badge gradient brand 140×140 + bloc texte
  *     (eyebrow "Franchise" + h-display + meta enrichie + description)
  *   - Section "Jeux de la franchise" : eyebrow + count + grille
  * DEPS : Props uniquement (route fait le fetch). Sous-composants partagés
- *   `Breadcrumbs`, `EmptyState`, `GameCardGrid`, `StructuredData`.
+ *   `Breadcrumbs`, `EmptyState`, `GameCardGrid`.
  */
 export function FranchiseHubPage({
   franchise,

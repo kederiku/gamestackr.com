@@ -43,7 +43,8 @@ interface TaxonomyHubPageProps {
  *   d'appels (entity → games) puis délègue le rendu ici. Garantit cohérence
  *   visuelle et SEO across toutes les taxonomies.
  * STRUCTURE :
- *   - StructuredData : CollectionPage + BreadcrumbList JSON-LD
+ *   - Head SEO (CollectionPage + BreadcrumbList JSON-LD) émis côté serveur via
+ *     le `meta` export de chaque route hub (cf. `taxonomyHubMeta`)
  *   - Breadcrumbs (Home → Index taxonomy → page courante)
  *   - Header : h1 (name) + subtitle (count ou prop) + description optionnelle
  *   - headerExtra slot (logo studio, drapeau plateforme, etc.)

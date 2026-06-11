@@ -63,7 +63,8 @@ export function meta({ data }: Route.MetaArgs) {
  *   pour les studios non-enrichis, les sections vides se retirent et la
  *   page tombe sur "hero minimal + liste de jeux".
  * STRUCTURE :
- *   - StructuredData : Organization + BreadcrumbList JSON-LD
+ *   - Head SEO (Organization + BreadcrumbList JSON-LD) émis côté serveur via
+ *     le `meta` export de la route
  *   - StudioHero (logo + pays + dates + statut)
  *   - StudioStatBanner (signal de richesse compact)
  *   - Description courte (si présente)

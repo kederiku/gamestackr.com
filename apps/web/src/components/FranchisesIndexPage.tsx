@@ -43,7 +43,8 @@ const matchFranchise = (f: Franchise & { slug: string }, q: string): boolean =>
  *   `useTaxonomyIndexFilter` ; seules les leaves restent spécifiques (pas de
  *   logo/country pour les franchises, mais year range + initiale gradient).
  * STRUCTURE :
- *   - StructuredData : CollectionPage + ItemList JSON-LD
+ *   - Head SEO (CollectionPage + ItemList JSON-LD) émis côté serveur via le
+ *     `meta` export de la route `/franchises` (cf. `taxonomyIndexMeta`)
  *   - Hero : eyebrow "Univers" + titre display + sous-titre + stats row
  *     (franchises / jeux / années couvertes)
  *   - Search refondue (border subtle + bg-card)

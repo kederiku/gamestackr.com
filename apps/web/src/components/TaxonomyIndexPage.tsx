@@ -39,7 +39,6 @@ interface TaxonomyIndexPageProps {
  *     - `/platforms` → layout par constructeur (Sony, MS, Nintendo)
  *     - `/age-ratings` → layout par organisme (PEGI, ESRB, USK)
  * STRUCTURE :
- *   - StructuredData : CollectionPage + ItemList JSON-LD (rich results)
  *   - Breadcrumbs (Home → index)
  *   - Header h1 + description (libellés mappés par `KIND_*` constants)
  *   - Grille de pills cliquables (`<Link>` vers `/{kind}/{slug}`)
@@ -47,8 +46,9 @@ interface TaxonomyIndexPageProps {
  * DEPS :
  *   - Props : `taxonomyKind` ("genres" | "franchises" | "tags" | "studios"),
  *     `items`, `isLoading`, `isError`
- *   - Sous-composants : Breadcrumbs, EmptyState, LoadingSpinner, StructuredData
- *   - Head SEO (title + description + JSON-LD) via le `meta` export de la route
+ *   - Sous-composants : Breadcrumbs, EmptyState, LoadingSpinner
+ *   - Head SEO (title + description + CollectionPage/ItemList JSON-LD) émis
+ *     côté serveur via le `meta` export de la route (cf. `taxonomyIndexMeta`)
  */
 export function TaxonomyIndexPage({
   taxonomyKind,
