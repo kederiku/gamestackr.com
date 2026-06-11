@@ -7,9 +7,9 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import RegisterScreen from "@/../app/register";
+import { mockRouter, SAFE_AREA_METRICS } from "./test-utils";
 
 const mockMutate = jest.fn();
-const mockReplace = jest.fn();
 const mockShow = jest.fn();
 
 jest.mock("@/api/queries", () => ({
@@ -18,23 +18,15 @@ jest.mock("@/api/queries", () => ({
   },
 }));
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
-}));
-
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
+// expo-router, expo-web-browser : mocks globaux de jest.setup.ts
+// (mockRouter.replace est accessible depuis test-utils pour les assertions).
 
 jest.mock("@/components/Toast", () => ({
   useToast: () => ({ show: mockShow }),
 }));
 
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
 function wrapper({ children }: { children: ReactNode }) {
-  return <SafeAreaProvider initialMetrics={SAFE_AREA}>{children}</SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>{children}</SafeAreaProvider>;
 }
 
 function fillValidForm() {
@@ -47,7 +39,7 @@ function fillValidForm() {
 describe("RegisterScreen", () => {
   beforeEach(() => {
     mockMutate.mockClear();
-    mockReplace.mockClear();
+    // mockRouter.replace est remis à zéro automatiquement par jest.setup.ts
     mockShow.mockClear();
   });
 
@@ -78,7 +70,7 @@ describe("RegisterScreen", () => {
     );
     // Double opt-in : on envoie l'utilisateur saisir le code reçu, avec son
     // e-mail en paramètre de navigation (pas en SecureStore).
-    expect(mockReplace).toHaveBeenCalledWith({
+    expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: "/verify-email",
       params: { email: "new@example.com" },
     });

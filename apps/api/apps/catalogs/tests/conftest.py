@@ -20,6 +20,28 @@ from PIL import Image
 # `api_client` : voir le conftest racine apps/api/conftest.py.
 
 
+@pytest.fixture(autouse=True)
+def _isolated_media_root(settings, tmp_path):
+    """Redirige MEDIA_ROOT vers un répertoire temporaire pour toute la suite
+    catalogs.
+
+    Sans cet override, les tests qui créent de vrais fichiers (Asset.image,
+    AgeRating.image, etc.) écrivent dans apps/api/media/ — le MEDIA_ROOT réel
+    de l'application. Avec @pytest.mark.django_db(transaction=True), la DB est
+    flushée mais les fichiers restent sur disque entre les tests (pas de
+    post_delete sur TRUNCATE), ce qui provoque une pollution croisée.
+
+    `asset_storage = OverwriteStorage()` est instancié au niveau module mais
+    sa propriété `location` est un `cached_property` invalidé par le signal
+    `setting_changed` que Django envoie quand `settings.MEDIA_ROOT` change
+    via la fixture `settings` de pytest-django — pas besoin de patcher manuellement
+    `asset_storage.location`.
+
+    Inspiré de core/tests/test_media_serving.py (fixture locale `media_root`).
+    """
+    settings.MEDIA_ROOT = tmp_path
+
+
 def _make_image_file(
     name: str = "test.png",
     color: str = "red",

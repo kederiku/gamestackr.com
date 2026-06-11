@@ -1,0 +1,552 @@
+/**
+ * Tests interactifs du modal `GlobalSearch` (Phase 5 coverage).
+ *
+ * Couvre GlobalSearch.tsx + components/search/* (panel lazy, modal, empty
+ * state, results, internals). Un seul test "ouvre + tape + voit résultats"
+ * couvre la majeure partie de la branche modal qui était à 16% avant.
+ *
+ * NOTE lazy : depuis le split perf, le panneau (GlobalSearchPanel) est chargé
+ * via React.lazy à la première ouverture — toute query post-ouverture passe
+ * par `findBy*` / `waitFor` (jamais `getBy*` synchrone) pour attendre la
+ * résolution du chunk dynamique.
+ */
+
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { GlobalSearch } from "@/components/GlobalSearch";
+import { mockApiError, renderRoute } from "../utils";
+
+// jsdom ne fournit pas scrollIntoView — le useEffect d'auto-scroll du modal
+// (GlobalSearchPanel ligne 176) appelle el?.scrollIntoView() quand highlightedIdx
+// change. Sans ce stub, chaque ArrowDown crashe React avec TypeError.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+/** Ouvre le modal + tape la query + attend les résultats (facteur commun). */
+async function openModalAndSearch(
+  user: ReturnType<typeof userEvent.setup>,
+  query: string,
+  routes: Parameters<typeof renderRoute>[0] = [],
+) {
+  const result = renderRoute([{ path: "/", element: <GlobalSearch /> }, ...routes]);
+  await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+  const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+  await user.type(input, query);
+  // Attend que les résultats soient rendus (la section "Jeux" apparaît).
+  await waitFor(() => expect(screen.getByText("Jeux")).toBeInTheDocument(), { timeout: 3000 });
+  return result;
+}
+
+describe("GlobalSearch — interaction modal", () => {
+  it("clic sur le trigger ouvre le modal centré", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    await user.click(trigger);
+    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+  });
+
+  it("affiche l'empty state au mount (pas de query, pas d'historique)", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    expect(await screen.findByText(/que cherches-tu/i)).toBeInTheDocument();
+  });
+
+  it("taper dans l'input déclenche la recherche et affiche des résultats", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+    await waitFor(
+      () => {
+        // "Jeux" est le label de la section results — apparaît quand on a des matches
+        expect(screen.getByText("Jeux")).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("erreur sur les endpoints de recherche → message d'erreur dans le corps du modal", async () => {
+    // Tous les endpoints de recherche échouent → ni résultats ni no-results :
+    // sans feedback d'erreur, le corps du modal serait entièrement vide.
+    mockApiError("get", "/v1/games/", 500);
+    mockApiError("get", "/v1/companies/", 500);
+    mockApiError("get", "/v1/creators/", 500);
+    mockApiError("get", "/v1/franchises/", 500);
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+    await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+  });
+
+  it("Escape ferme le modal", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("bouton clear vide la query quand non-vide", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = (await screen.findByRole("searchbox", {
+      name: /recherche globale/i,
+    })) as HTMLInputElement;
+    await user.type(input, "test");
+    expect(input.value).toBe("test");
+    await user.click(screen.getByRole("button", { name: /effacer la recherche/i }));
+    expect(input.value).toBe("");
+  });
+});
+
+describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
+  it("clic sur résultat ferme le modal", async () => {
+    const user = userEvent.setup();
+    // Routes avec destination existante /games/:slug pour que navigate ne
+    // crash pas (sinon "No route matches URL").
+    renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/games/:slug", element: <div>Page jeu</div> },
+    ]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+
+    // Attendre les résultats. "Hollow Knight" apparaît à la fois dans la
+    // section Jeux et dans Franchises (cf. MSW handlers), donc on a 2+
+    // options avec ce nom. On click la première (le jeu).
+    await waitFor(
+      () =>
+        expect(screen.getAllByRole("option", { name: /hollow knight/i }).length).toBeGreaterThan(0),
+      { timeout: 3000 },
+    );
+
+    // Click sur le 1er résultat — onMouseDown préventDefault sert à éviter
+    // blur de l'input avant le navigate. userEvent.click déclenche
+    // mousedown + click, donc le flux fonctionne en test.
+    const firstOption = screen.getAllByRole("option", { name: /hollow knight/i })[0];
+    if (firstOption) await user.click(firstOption);
+
+    // Le modal doit se fermer après navigation (close() interne).
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByRole("dialog", { name: /recherche globale/i }),
+        ).not.toBeInTheDocument(),
+      { timeout: 2000 },
+    );
+  });
+
+  it("Ctrl+K ouvre le modal depuis n'importe où", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    // Le keyboard handler est attaché à window — fonctionne sans focus initial.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+  });
+
+  it("⌘K (Meta) ouvre aussi le modal", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.keyboard("{Meta>}k{/Meta}");
+    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+  });
+});
+
+describe("GlobalSearch — focus management (P1)", () => {
+  it("input search reçoit le focus à l'ouverture du modal", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+
+    // Focus management : l'input search est focusé au mount (cf. useEffect
+    // setTimeout 50ms dans GlobalSearchModal).
+    await waitFor(() => {
+      const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  it("Escape ferme et restaure le focus au trigger", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Le previousActiveRef du modal capture le trigger à l'ouverture et
+    // le restaure au démontage (cleanup du useEffect).
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("verrouille le scroll du body à l'ouverture, le restaure à la fermeture", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await screen.findByRole("dialog", { name: /recherche globale/i });
+    expect(document.body.style.overflow).toBe("hidden");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument(),
+    );
+    // La restauration de l'overflow se fait dans le cleanup d'un useEffect au
+    // démontage du modal, qui peut se flusher un tick APRÈS le retrait du dialog
+    // du DOM → assertion en waitFor (sinon flaky en CI, plus lente).
+    await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
+  });
+
+  it("focus trap garde le focus dans le dialog au Tab", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+
+    // Tape qq chars pour faire apparaître le bouton clear (focusable de plus
+    // dans le dialog, garantit >= 2 focusables).
+    await user.type(input, "x");
+
+    // Tab depuis input. Le focus trap garantit qu'on reste dans le dialog
+    // (jamais sur body ou un élément externe au modal).
+    await user.tab();
+    const dialog = screen.getByRole("dialog");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+});
+
+describe("GlobalSearch — navigation clavier dans les résultats", () => {
+  /**
+   * Les tests de navigation clavier vérifient le handler window keydown
+   * (GlobalSearchModal, lignes 199-234) : ArrowDown/Up déplacent
+   * highlightedIdx, Enter navigue ou lance la recherche globale.
+   * aria-activedescendant + aria-selected sont les signaux accessibles.
+   */
+
+  it("ArrowDown déplace le highlight vers le bas (aria-activedescendant + aria-selected)", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    // Avant navigation : pas d'item highlighted.
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+
+    // Première flèche bas : highlight sur le 1er item (index 0).
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
+      const firstOption = screen.getAllByRole("option")[0];
+      expect(firstOption?.getAttribute("aria-selected")).toBe("true");
+    });
+  });
+
+  it("ArrowDown clampé à flatItems.length-1 : ne dépasse pas le dernier item", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const options = screen.getAllByRole("option");
+    const lastIdx = options.length - 1;
+
+    // Descend bien au-delà du nombre d'items.
+    for (let i = 0; i <= lastIdx + 5; i++) {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    }
+
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toMatch(
+        new RegExp(`-option-${lastIdx}$`),
+      );
+    });
+  });
+
+  it("ArrowUp depuis -1 reste à -1 (clamp bas)", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    // Pas de descente préalable : on est à -1.
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+
+    // Un tick après, aria-activedescendant doit rester absent (idx reste à -1).
+    await new Promise((r) => setTimeout(r, 50));
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+  });
+
+  it("ArrowDown puis ArrowUp revient sur le premier item", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+
+    // Descend de deux crans.
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-1$/);
+    });
+
+    // Remonte d'un cran.
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
+    });
+  });
+
+  it("Enter avec item highlighted déclenche la navigation (modal se ferme, recent-search ajouté)", async () => {
+    /**
+     * NOTE rr7+jsdom : navigate() via window.keydown handler déclenche bien
+     * navigateTo() (close() + navigate()) mais le routeur jsdom peut jeter
+     * un AbortSignal avant de mettre à jour location. On asserte donc les
+     * effets observables sans router.state.location :
+     *   1. Le modal se ferme → prouve que close() a été appelé (donc navigateTo OK)
+     *   2. La query est ajoutée aux recherches récentes → prouve addRecent()
+     */
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [
+      { path: "/games/:slug", element: <div data-testid="game-page" /> },
+      { path: "/browse", element: <div data-testid="browse-page" /> },
+    ]);
+
+    // Descend sur le 1er item (Hollow Knight — kind=game).
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await waitFor(() => {
+      const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+      expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
+    });
+
+    // Enter → navigateTo() → close() + navigate(). Le modal doit se fermer.
+    fireEvent.keyDown(window, { key: "Enter" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
+    });
+    // La query "hollow" a été ajoutée dans les recherches récentes.
+    const raw = localStorage.getItem("gamestackr.recent-searches");
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw as string) as Array<{ query: string }>;
+    expect(parsed.some((e) => e.query === "hollow")).toBe(true);
+  });
+
+  it("Enter sans highlight (idx=-1) avec query → ferme le modal et ajoute la query en recent", async () => {
+    /**
+     * NOTE rr7+jsdom : même contrainte que le test précédent.
+     * submitGlobalSearch appelle navigate() AVANT onClose() (ordre inverse de
+     * navigateTo) mais le bug jsdom empêche quand même la mise à jour de
+     * router.state.location. On valide les effets de bord fiables :
+     *   1. Modal fermé → prouve submitGlobalSearch a été appelé
+     *   2. Recent search ajouté → prouve addRecent() dans submitGlobalSearch
+     */
+    const user = userEvent.setup();
+    renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/browse", element: <div data-testid="browse-page" /> },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+
+    // Attend que le footer "Voir tous les résultats" soit visible (signe que
+    // hasAnyResult=true et la query est active).
+    await waitFor(() => expect(screen.getByText(/voir tous les résultats/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+
+    // idx=-1 (pas de ArrowDown) → Enter soumet la recherche globale.
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    // Le modal se ferme.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
+    });
+    // La query est persistée dans les recherches récentes.
+    await waitFor(() => {
+      const raw = localStorage.getItem("gamestackr.recent-searches");
+      expect(raw).not.toBeNull();
+      const parsed = JSON.parse(raw as string) as Array<{ query: string }>;
+      expect(parsed.some((e) => e.query === "hollow")).toBe(true);
+    });
+  });
+
+  it("Enter sans highlight ajoute la query dans les recherches récentes (localStorage)", async () => {
+    const user = userEvent.setup();
+    renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/browse", element: <div /> },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "celeste");
+
+    await waitFor(() => expect(screen.getByText(/voir tous les résultats/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    // La query doit être persistée dans le localStorage (useRecentSearches).
+    await waitFor(() => {
+      const raw = localStorage.getItem("gamestackr.recent-searches");
+      expect(raw).not.toBeNull();
+      const parsed = JSON.parse(raw as string) as Array<{ query: string }>;
+      expect(parsed.some((e) => e.query === "celeste")).toBe(true);
+    });
+  });
+
+  it("bouton 'Voir tous les résultats' ferme le modal et ajoute la query en recent", async () => {
+    /**
+     * NOTE rr7+jsdom : navigate() depuis submitGlobalSearch a le même comportement
+     * que les autres navigations impératives — router.state.location ne se met
+     * pas à jour à cause du bug AbortSignal. On asserte les effets observables :
+     *   1. Modal fermé → prouve que submitGlobalSearch (click handler) a été appelé
+     *   2. Recent search ajouté → prouve addRecent() dans submitGlobalSearch
+     */
+    const user = userEvent.setup();
+    renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/browse", element: <div data-testid="browse-page" /> },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "hollow");
+
+    const voirBtn = await screen.findByRole("button", { name: /voir tous les résultats/i });
+    await user.click(voirBtn);
+
+    // Le modal se ferme après navigate + onClose().
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
+    });
+    // La query est persistée dans les recherches récentes (addRecent dans submitGlobalSearch).
+    const raw = localStorage.getItem("gamestackr.recent-searches");
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw as string) as Array<{ query: string }>;
+    expect(parsed.some((e) => e.query === "hollow")).toBe(true);
+  });
+
+  it("reset du highlight quand la query change (aria-activedescendant disparaît)", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+
+    // Highlight un item.
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
+    });
+
+    // Retape dans l'input → la query debouncée change → highlight réinitialisé.
+    await user.type(input, "x");
+    await waitFor(
+      () => {
+        // Quand debouncedQuery change, highlightedIdx repasse à -1.
+        expect(input.getAttribute("aria-activedescendant")).toBeNull();
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it("état 'Aucun résultat' quand MSW renvoie des listes vides pour tous les endpoints", async () => {
+    // Tous les endpoints retournent des résultats vides.
+    const { server: mswServer } = await import("../msw/server");
+    const { HttpResponse, http } = await import("msw");
+    mswServer.use(
+      http.get("*/v1/games/", () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+      http.get("*/v1/companies/", () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+      http.get("*/v1/creators/", () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+      http.get("*/v1/franchises/", () =>
+        HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.type(input, "zzznomatch");
+
+    await waitFor(() => expect(screen.getByText(/aucun résultat/i)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
+    // La query est affichée dans le message.
+    expect(screen.getByText(/zzznomatch/)).toBeInTheDocument();
+  });
+
+  it("empty state initial : pick d'une recherche récente remplit l'input", async () => {
+    // Précharge une recherche récente dans le localStorage.
+    const key = "gamestackr.recent-searches";
+    localStorage.setItem(
+      key,
+      JSON.stringify([{ query: "witcher", searchedAt: new Date().toISOString() }]),
+    );
+
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+
+    // Attend l'empty state avec les recherches récentes.
+    await screen.findByText("witcher");
+
+    // Click sur la recherche récente → onPickQuery → setQuery → input rempli.
+    await user.click(screen.getByText("witcher"));
+
+    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    expect((input as HTMLInputElement).value).toBe("witcher");
+  });
+
+  it("empty state initial : croix retire la recherche récente du localStorage", async () => {
+    const key = "gamestackr.recent-searches";
+    localStorage.setItem(
+      key,
+      JSON.stringify([{ query: "witcher", searchedAt: new Date().toISOString() }]),
+    );
+
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+
+    await screen.findByText("witcher");
+
+    // Supprime via le bouton X de la recherche récente.
+    await user.click(screen.getByRole("button", { name: /supprimer la recherche/i }));
+
+    await waitFor(() => {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Array<{ query: string }>;
+        expect(parsed.some((e) => e.query === "witcher")).toBe(false);
+      } else {
+        // Clé absente = liste vide = entrée bien supprimée.
+        expect(raw).toBeNull();
+      }
+    });
+    // La recherche n'est plus visible dans l'UI.
+    expect(screen.queryByText("witcher")).not.toBeInTheDocument();
+  });
+});

@@ -24,6 +24,11 @@ import { fileURLToPath } from "node:url";
 import { createRequestHandler } from "@react-router/express";
 import compression from "compression";
 import express from "express";
+import {
+  createHtmlCacheMiddleware,
+  createSitemapHandler,
+  SITEMAP_PATH_RE,
+} from "./server/htmlCache.mjs";
 
 // `import.meta.dirname` n'existe qu'à partir de Node 20.11 ; fallback universel
 // (Node 18+) via fileURLToPath pour ne jamais throw au chargement si la version
@@ -74,34 +79,14 @@ app.use(express.static(path.join(root, "build/client"), { maxAge: "1h" }));
 // (zéro cross-host à vérifier en Search Console). DOIT précéder le handler SSR
 // catch-all, sinon `/sitemap*.xml` renvoie le HTML React. `X-Render-Token`
 // exempte la requête first-party des throttles DRF (cf. core/throttling.py).
-const SITEMAP_API_ORIGIN = (process.env.SITEMAP_API_ORIGIN ?? "https://api.gamestackr.com").replace(
-  /\/$/,
-  "",
+// La logique est dans server/htmlCache.mjs (importable + testable séparément).
+app.get(
+  SITEMAP_PATH_RE,
+  createSitemapHandler({
+    apiOrigin: process.env.SITEMAP_API_ORIGIN ?? "https://api.gamestackr.com",
+    renderBypassToken: process.env.RENDER_BYPASS_TOKEN ?? "",
+  }),
 );
-const RENDER_BYPASS_TOKEN = process.env.RENDER_BYPASS_TOKEN ?? "";
-// Index (`/sitemap.xml`) + enfants (`/sitemap-genres-1.xml`, `/sitemap-age-ratings-2.xml`…).
-const SITEMAP_PATH_RE = /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/;
-
-app.get(SITEMAP_PATH_RE, async (req, res) => {
-  try {
-    const upstream = await fetch(`${SITEMAP_API_ORIGIN}${req.path}`, {
-      headers: RENDER_BYPASS_TOKEN ? { "X-Render-Token": RENDER_BYPASS_TOKEN } : {},
-    });
-    if (!upstream.ok) {
-      // 404 API (section vide / page hors borne) → 404 ; autre → 502.
-      res.status(upstream.status === 404 ? 404 : 502).end();
-      return;
-    }
-    const xml = await upstream.text();
-    res.set("Content-Type", "application/xml; charset=utf-8");
-    res.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
-    res.send(xml);
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("[server.mjs] proxy sitemap échoué:", error);
-    res.status(502).end();
-  }
-});
 
 /**
  * Micro-cache HTML in-process (#7) — borne le CPU de rendu SSR sous le crawl.
@@ -120,99 +105,14 @@ app.get(SITEMAP_PATH_RE, async (req, res) => {
  *   - clé = URL complète ; bornes mémoire (LRU + taille max par entrée).
  * Best-effort : toute anomalie retombe silencieusement sur le rendu SSR normal.
  * Désactivable via `SSR_HTML_CACHE_DISABLED=1` (ex. debug en prod).
+ * La logique est dans server/htmlCache.mjs (importable + testable séparément).
  */
-const HTML_CACHE_ENABLED = process.env.SSR_HTML_CACHE_DISABLED !== "1";
-const HTML_CACHE_TTL_MS = Number(process.env.SSR_HTML_CACHE_TTL_MS) || 60_000;
-const HTML_CACHE_MAX_ENTRIES = Number(process.env.SSR_HTML_CACHE_MAX_ENTRIES) || 300;
-const HTML_CACHE_MAX_BYTES = 1_000_000; // 1 Mo/entrée : au-delà, on ne cache pas.
-// Cookies d'auth web (cf. apps/api/apps/users/auth/cookie_auth.py) : leur
-// présence signe une session → on ne touche jamais au cache pour ces requêtes.
-const SESSION_COOKIE_RE = /(?:^|;\s*)(?:access_token|refresh_token)=/;
-// `Map` = LRU naturel (ordre d'insertion préservé) : sur un hit on delete+set
-// pour « rajeunir » l'entrée, et on évince depuis la tête (la plus ancienne).
-const htmlCache = new Map();
-
-const isAnonGet = (req) =>
-  req.method === "GET" && !SESSION_COOKIE_RE.test(req.headers.cookie ?? "");
-
-app.use((req, res, next) => {
-  if (!HTML_CACHE_ENABLED || !isAnonGet(req)) return next();
-  const key = req.originalUrl;
-
-  const hit = htmlCache.get(key);
-  if (hit) {
-    if (hit.expiry > Date.now()) {
-      htmlCache.delete(key);
-      htmlCache.set(key, hit); // LRU touch
-      res.setHeader("X-SSR-Cache", "HIT");
-      if (hit.contentType) res.setHeader("Content-Type", hit.contentType);
-      // Rejoue le Cache-Control posé par le `headers` export de la route (sinon
-      // une réponse servie depuis le cache perdrait ses directives navigateur/amont).
-      if (hit.cacheControl) res.setHeader("Cache-Control", hit.cacheControl);
-      res.statusCode = 200;
-      res.end(hit.body);
-      return;
-    }
-    htmlCache.delete(key); // expiré
-  }
-
-  res.setHeader("X-SSR-Cache", "MISS");
-  const chunks = [];
-  const originalWrite = res.write.bind(res);
-  const originalEnd = res.end.bind(res);
-
-  res.write = (chunk, encoding, cb) => {
-    if (typeof encoding === "function") {
-      cb = encoding;
-      encoding = undefined;
-    }
-    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-    return originalWrite(chunk, encoding, cb);
-  };
-
-  res.end = (chunk, encoding, cb) => {
-    if (typeof chunk === "function") {
-      cb = chunk;
-      chunk = undefined;
-      encoding = undefined;
-    } else if (typeof encoding === "function") {
-      cb = encoding;
-      encoding = undefined;
-    }
-    if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-    try {
-      const contentType = res.getHeader("content-type");
-      const cacheControl = String(res.getHeader("cache-control") ?? "");
-      const cacheable =
-        res.statusCode === 200 &&
-        !res.getHeader("set-cookie") &&
-        typeof contentType === "string" &&
-        contentType.includes("text/html") &&
-        !/\b(?:private|no-store)\b/.test(cacheControl);
-      if (cacheable) {
-        const body = Buffer.concat(chunks);
-        if (body.length > 0 && body.length <= HTML_CACHE_MAX_BYTES) {
-          htmlCache.set(key, {
-            body,
-            contentType,
-            cacheControl: cacheControl || undefined,
-            expiry: Date.now() + HTML_CACHE_TTL_MS,
-          });
-          while (htmlCache.size > HTML_CACHE_MAX_ENTRIES) {
-            const oldest = htmlCache.keys().next().value;
-            if (oldest === undefined) break;
-            htmlCache.delete(oldest);
-          }
-        }
-      }
-    } catch {
-      // Best-effort : on n'empêche jamais l'envoi de la réponse.
-    }
-    return originalEnd(chunk, encoding, cb);
-  };
-
-  next();
+const { middleware: htmlCacheMiddleware } = createHtmlCacheMiddleware({
+  enabled: process.env.SSR_HTML_CACHE_DISABLED !== "1",
+  ttlMs: Number(process.env.SSR_HTML_CACHE_TTL_MS) || 60_000,
+  maxEntries: Number(process.env.SSR_HTML_CACHE_MAX_ENTRIES) || 300,
 });
+app.use(htmlCacheMiddleware);
 
 // Tout le reste → handler SSR React Router (rend la route demandée). On utilise
 // `app.use` sans chemin (catch-all) plutôt que `app.all("*")` : compatible

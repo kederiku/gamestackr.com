@@ -156,4 +156,79 @@ describe("apiFetch — branches", () => {
     await apiFetch("/v1/h/", { method: "POST", body: JSON.stringify({ a: 1 }) });
     expect(received.headers?.get("content-type")).toContain("application/json");
   });
+
+  it("refresh concurrent : N requêtes 401 simultanées → UN SEUL POST refresh", async () => {
+    // refreshInFlight déduplique les refresh parallèles. Si 3 appels reçoivent
+    // tous un 401, un seul POST /v1/auth/web/refresh/ doit partir.
+    let mainCalls = 0;
+    let refreshCalls = 0;
+    server.use(
+      http.get("*/v1/concurrent/", () => {
+        mainCalls++;
+        if (mainCalls <= 3) return HttpResponse.json({ detail: "expired" }, { status: 401 });
+        return HttpResponse.json({ ok: true });
+      }),
+      http.post("*/v1/auth/web/refresh/", () => {
+        refreshCalls++;
+        return HttpResponse.json({ access: "new" });
+      }),
+    );
+    // Lancer 3 appels en parallèle — tous reçoivent 401, un seul refresh part.
+    const results = await Promise.all([
+      apiFetch<{ ok: boolean }>("/v1/concurrent/"),
+      apiFetch<{ ok: boolean }>("/v1/concurrent/"),
+      apiFetch<{ ok: boolean }>("/v1/concurrent/"),
+    ]);
+    expect(refreshCalls).toBe(1);
+    // Toutes les requêtes retried avec succès.
+    for (const result of results) {
+      expect(result.ok).toBe(true);
+    }
+  });
+
+  it("refresh erreur réseau → refreshAccessToken retourne false, signal émis, ApiError 401", async () => {
+    // Couvre le catch (ligne 65-66) de refreshAccessToken : si le fetch throw
+    // (pas de réponse HTTP), la promise retourne false et on émet emitSessionExpired.
+    server.use(
+      http.get("*/v1/guarded/", () => HttpResponse.json({ detail: "expired" }, { status: 401 })),
+      // Erreur réseau côté refresh (pas de réponse du tout).
+      http.post("*/v1/auth/web/refresh/", () => HttpResponse.error()),
+    );
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    await expect(apiFetch("/v1/guarded/")).rejects.toBeInstanceOf(ApiError);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("retry après refresh préserve method + body + headers de la requête originale", async () => {
+    // Vérifie que le retry ne perd pas les données de la requête originale.
+    let mainCalls = 0;
+    const receivedOnRetry: { method: string; body: string | null; header: string | null } = {
+      method: "",
+      body: null,
+      header: null,
+    };
+    server.use(
+      http.post("*/v1/resource/", async ({ request }) => {
+        mainCalls++;
+        if (mainCalls === 1) return HttpResponse.json({ detail: "expired" }, { status: 401 });
+        receivedOnRetry.method = request.method;
+        receivedOnRetry.body = await request.text();
+        receivedOnRetry.header = request.headers.get("x-custom");
+        return HttpResponse.json({ saved: true });
+      }),
+      http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({ access: "new" })),
+    );
+    const payload = JSON.stringify({ name: "test" });
+    const result = await apiFetch<{ saved: boolean }>("/v1/resource/", {
+      method: "POST",
+      body: payload,
+      headers: { "X-Custom": "original-header" },
+    });
+    expect(result.saved).toBe(true);
+    expect(receivedOnRetry.method).toBe("POST");
+    expect(receivedOnRetry.body).toBe(payload);
+    expect(receivedOnRetry.header).toBe("original-header");
+  });
 });

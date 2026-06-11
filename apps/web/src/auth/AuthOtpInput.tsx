@@ -57,6 +57,7 @@ export function AuthOtpInput({
         type="text"
         inputMode="numeric"
         autoComplete="one-time-code"
+        aria-invalid={hasError}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, maxLength))}
         maxLength={maxLength}

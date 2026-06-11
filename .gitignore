@@ -108,3 +108,7 @@ apps/api/.release
 Thumbs.db
 ehthumbs.db
 desktop.ini
+
+# ---- Claude Code ----
+# Worktrees temporaires des agents (jamais a committer)
+.claude/worktrees/

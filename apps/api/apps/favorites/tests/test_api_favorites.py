@@ -190,3 +190,69 @@ def test_rgpd_export_includes_favorites(api_client, user_alice, game, video):
     assert "favorites" in data
     types = {f["type"] for f in data["favorites"]}
     assert types == {"game", "video"}
+
+
+# ─── pagination ───────────────────────────────────────────────────────────────
+@pytest.mark.django_db
+def test_favorites_page_size_param_is_honored(api_client, user_alice):
+    """?page_size=N retourne exactement N favoris si plus de N existent.
+
+    FavoritePagination expose page_size au client (défaut 100, max 200).
+    Ce test verrouille la correction symétrique de WatchSessionPagination :
+    sans page_size_query_param, le front ne peut pas paginer l'historique.
+    """
+    from django.utils import timezone
+
+    from testing.factories import GameFactory
+
+    n = 5
+    games = [GameFactory(published_at=timezone.now()) for _ in range(n + 1)]
+    for g in games:
+        Favorite.objects.create(user=user_alice, game=g)
+
+    api_client.force_authenticate(user_alice)
+    response = api_client.get(f"/v1/me/favorites/?page_size={n}")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["results"]) == n
+    assert body["next"] is not None
+
+
+@pytest.mark.django_db
+def test_favorites_page_size_above_max_is_clamped(api_client, user_alice):
+    """?page_size au-delà de max_page_size (200) est plafonné sans erreur."""
+    from django.utils import timezone
+
+    from testing.factories import GameFactory
+
+    for _ in range(3):
+        Favorite.objects.create(user=user_alice, game=GameFactory(published_at=timezone.now()))
+
+    api_client.force_authenticate(user_alice)
+    response = api_client.get("/v1/me/favorites/?page_size=99999")
+    assert response.status_code == 200
+    # 3 favoris < max réel 200 → tous retournés, pas d'erreur.
+    assert len(response.json()["results"]) == 3
+
+
+@pytest.mark.django_db
+def test_favorites_default_page_size_is_100(api_client, user_alice):
+    """Sans ?page_size, le défaut (100) s'applique.
+
+    50 favoris < 100 → une seule page, next == null.
+    """
+    from django.utils import timezone
+
+    from testing.factories import GameFactory
+
+    count = 50
+    for _ in range(count):
+        Favorite.objects.create(user=user_alice, game=GameFactory(published_at=timezone.now()))
+
+    api_client.force_authenticate(user_alice)
+    response = api_client.get("/v1/me/favorites/")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == count
+    assert len(body["results"]) == count
+    assert body["next"] is None

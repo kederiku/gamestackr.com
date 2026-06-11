@@ -1,0 +1,294 @@
+/**
+ * Tests StudiosIndexPage — filtrage client-side, stats hero, états.
+ *
+ * La page est testée en props directes (pas via la route) pour éviter la
+ * dépendance MSW et les loaders SSR — la logique à couvrir est entièrement
+ * côté client (useTaxonomyIndexFilter + matchStudio + deferredValue).
+ *
+ * Cas couverts :
+ *  1. Recherche → compteur « N résultat(s) pour « q » » affiché dans la sticky bar
+ *  2. Les cards non-matchées sont hidden mais toujours dans le DOM (SEO-friendly)
+ *  3. Match sur le PAYS (matchStudio cherche aussi country.name)
+ *  4. Zéro match → EmptyState « Aucun studio trouvé » avec la query
+ *  5. Recherche active → section « Top studios » masquée
+ *  6. Recherche active → header « Tous les studios » masqué
+ *  7. availableLetters filtrées : lettre sans match = <span> désactivé (pas de lien)
+ *  8. État isLoading → spinner
+ *  9. État isError → EmptyState erreur
+ * 10. Stats hero : totalGames = somme games_count, compteur pays uniques
+ */
+
+import type { components } from "@gamestackr/api-types";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { StudiosIndexPage } from "@/components/StudiosIndexPage";
+
+type Company = components["schemas"]["Company"];
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+function makeStudio(overrides: Partial<Company> & { id: number; name: string }): Company {
+  return {
+    id: overrides.id,
+    name: overrides.name,
+    slug: overrides.slug ?? `studio-${overrides.id}`,
+    logo_url: null,
+    status: "ACTIVE",
+    country: overrides.country ?? null,
+    founded_year: null,
+    games_count: overrides.games_count ?? 1,
+  } as Company;
+}
+
+const studioFromSoftware = makeStudio({
+  id: 1,
+  name: "FromSoftware",
+  slug: "fromsoftware",
+  games_count: 20,
+  country: { name: "Japon", slug: "jp", code: "JP", flag_url: null },
+});
+
+const studioAtlus = makeStudio({
+  id: 2,
+  name: "Atlus",
+  slug: "atlus",
+  games_count: 15,
+  country: { name: "Japon", slug: "jp", code: "JP", flag_url: null },
+});
+
+const studioNaughtyDog = makeStudio({
+  id: 3,
+  name: "Naughty Dog",
+  slug: "naughty-dog",
+  games_count: 10,
+  country: { name: "USA", slug: "us", code: "US", flag_url: null },
+});
+
+const studioCD = makeStudio({
+  id: 4,
+  name: "CD Projekt",
+  slug: "cd-projekt",
+  games_count: 5,
+  country: { name: "Pologne", slug: "pl", code: "PL", flag_url: null },
+});
+
+const defaultStudios: Company[] = [studioFromSoftware, studioAtlus, studioNaughtyDog, studioCD];
+
+/** Rend StudiosIndexPage avec MemoryRouter (nécessaire pour les <Link>). */
+function renderStudiosPage(props: { items?: Company[]; isLoading?: boolean; isError?: boolean }) {
+  return render(
+    <MemoryRouter>
+      <StudiosIndexPage
+        items={props.items ?? defaultStudios}
+        isLoading={props.isLoading ?? false}
+        isError={props.isError ?? false}
+      />
+    </MemoryRouter>,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cas 8 — isLoading
+// ---------------------------------------------------------------------------
+
+describe("StudiosIndexPage — états chargement/erreur", () => {
+  it("isLoading=true → spinner affiché, pas de contenu", () => {
+    renderStudiosPage({ isLoading: true, items: undefined });
+    // LoadingSpinner expose un role="status" ou au minimum un élément SVG animé.
+    // On vérifie l'absence du titre h1.
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it("isError=true → EmptyState 'Erreur de chargement'", () => {
+    renderStudiosPage({ isError: true, items: undefined });
+    expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Cas 10 — stats hero
+// ---------------------------------------------------------------------------
+
+describe("StudiosIndexPage — stats hero", () => {
+  it("totalGames = somme des games_count des studios (20+15+10+5=50)", () => {
+    renderStudiosPage({});
+    // La stat totalGames est rendue par HeroStat en 2 noeuds séparés : chiffre + label.
+    expect(screen.getByText("50")).toBeInTheDocument();
+    expect(screen.getByText(/jeux référencés/i)).toBeInTheDocument();
+  });
+
+  it("compteur pays uniques (Japon + USA + Pologne = 3)", () => {
+    renderStudiosPage({});
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText(/pays/i)).toBeInTheDocument();
+  });
+
+  it("nombre de studios affiché dans la HeroStat (4)", () => {
+    renderStudiosPage({});
+    // HeroStat rend le chiffre dans un <dd> et le label dans un <dt>.
+    // La valeur 4 correspond au nombre de studios (getAllByText car le chiffre
+    // peut aussi apparaître ailleurs — ex. "(4)" dans le compteur A-Z).
+    expect(screen.getAllByText("4").length).toBeGreaterThan(0);
+    // Le label exact "Studios" (terme dt) est présent dans les stats hero.
+    // getAllByText car il peut apparaître en majuscules dans un span eyebrow.
+    const studiosTerms = screen.getAllByText(/^studios$/i);
+    expect(studiosTerms.length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Cas 1 — recherche → compteur de résultats
+// ---------------------------------------------------------------------------
+
+describe("StudiosIndexPage — recherche client-side", () => {
+  it("saisir une query affiche le compteur 'N résultat(s) pour « q »'", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "atlus");
+
+    // useDeferredValue peut décaler le rendu — on attend le compteur.
+    // Le <p> du compteur contient à la fois "résultat" et la query : on
+    // utilise une regex qui cible le tout pour éviter les faux positifs
+    // (les cards "Atlus" dans le DOM contiennent aussi le mot "atlus").
+    await waitFor(() => {
+      expect(
+        screen.getByText((content) => content.includes("résultat") && content.includes("atlus")),
+      ).toBeInTheDocument();
+    });
+  });
+
+  // Cas 2 — cards non-matchées hidden mais dans le DOM
+  it("cards non-matchées sont hidden mais restent dans le DOM", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "atlus");
+
+    await waitFor(() => {
+      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+    });
+
+    // "Atlus" doit être visible
+    const atlusCard = screen.getByText("Atlus");
+    expect(atlusCard).toBeVisible();
+
+    // "Naughty Dog" doit être dans le DOM mais invisible (classe `hidden`)
+    const naughtyCard = screen.getByText("Naughty Dog");
+    expect(naughtyCard).toBeInTheDocument();
+    // L'élément <li> parent porte la classe `hidden`
+    const listItem = naughtyCard.closest("li");
+    expect(listItem).not.toBeNull();
+    expect(listItem).toHaveClass("hidden");
+  });
+
+  // Cas 3 — match sur le pays
+  it("match sur le pays — 'japon' remonte FromSoftware et Atlus", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "japon");
+
+    await waitFor(() => {
+      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+    });
+
+    // Les deux studios japonais doivent être visibles
+    expect(screen.getByText("FromSoftware")).toBeVisible();
+    expect(screen.getByText("Atlus")).toBeVisible();
+
+    // Les studios non-japonais doivent être cachés
+    const ndItem = screen.getByText("Naughty Dog").closest("li");
+    expect(ndItem).toHaveClass("hidden");
+  });
+
+  // Cas 4 — zéro match → EmptyState
+  it("zéro match → EmptyState 'Aucun studio trouvé'", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "xyzqkwobviously");
+
+    await waitFor(() => {
+      expect(screen.getByText(/aucun studio trouvé/i)).toBeInTheDocument();
+    });
+  });
+
+  // Cas 5 — section Top masquée lors de la recherche
+  it("section 'Top studios' masquée quand une recherche est active", async () => {
+    const user = userEvent.setup();
+
+    // Pour que le top s'affiche, on a besoin de > TOP_COUNT × 1.5 studios
+    // (TOP_COUNT = 12 → 19 studios minimum). Avec seulement 4 studios,
+    // showTopSection = false → le top n'est jamais affiché. On vérifie
+    // simplement que le titre "Les plus prolifiques" est absent.
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "atlus");
+
+    await waitFor(() => {
+      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+    });
+
+    // "Top studios" (eyebrow de IndexTopPanel) ne doit pas être présent pendant
+    // une recherche active (comportement documenté dans le composant)
+    expect(screen.queryByText(/top studios/i)).not.toBeInTheDocument();
+  });
+
+  // Cas 6 — header "Tous les studios" masqué lors de la recherche
+  it("header 'Tous les studios' masqué quand une recherche est active", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    // Sans recherche : le header est visible
+    expect(screen.getByRole("heading", { name: /tous les studios/i })).toBeInTheDocument();
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    await user.type(searchInput, "atlus");
+
+    await waitFor(() => {
+      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+    });
+
+    // Après recherche : le header disparaît (conditionné par !deferredSearch dans le JSX)
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: /tous les studios/i })).not.toBeInTheDocument();
+    });
+  });
+
+  // Cas 7 — availableLetters filtrées : lettre sans match = span désactivé
+  it("lettre sans match devient un span désactivé (pas un lien) dans TaxonomyLetterNav", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+
+    const searchInput = screen.getByRole("searchbox", { name: /rechercher un studio/i });
+    // "atlus" → uniquement le groupe "A" a un match
+    await user.type(searchInput, "atlus");
+
+    await waitFor(() => {
+      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+    });
+
+    // La lettre "N" (Naughty Dog) ne doit plus être un lien dans la nav alphabétique
+    await waitFor(() => {
+      const nav = screen.getByRole("navigation", { name: /navigation alphabétique/i });
+      // Un lien cliquable vers #section-N ne doit pas exister
+      const linkN = within(nav).queryByRole("link", { name: "N" });
+      expect(linkN).not.toBeInTheDocument();
+    });
+
+    // En revanche la lettre "A" (Atlus) est un lien disponible
+    const nav = screen.getByRole("navigation", { name: /navigation alphabétique/i });
+    const linkA = within(nav).getByRole("link", { name: "A" });
+    expect(linkA).toBeInTheDocument();
+  });
+});

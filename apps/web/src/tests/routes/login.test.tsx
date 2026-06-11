@@ -8,7 +8,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import LoginRoute from "@/routes/login";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { fillLoginForm, renderRoute } from "../utils";
 
 describe("LoginRoute — consentement", () => {
   beforeEach(() => {
@@ -49,8 +49,7 @@ describe("LoginRoute — consentement", () => {
     );
 
     renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
-    await user.type(screen.getByPlaceholderText("admin"), "admin");
-    await user.type(screen.getByPlaceholderText("••••••••"), "secret");
+    await fillLoginForm(user, { username: "admin", password: "secret" });
     await user.click(screen.getByRole("button", { name: /se connecter/i }));
 
     // CGU + confidentialité enregistrées (fire-and-forget).
@@ -74,8 +73,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
     const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
       initialEntries: ["/login"],
     });
-    await user.type(screen.getByPlaceholderText("admin"), "admin");
-    await user.type(screen.getByPlaceholderText("••••••••"), "2fa");
+    await fillLoginForm(user, { username: "admin", password: "2fa" });
     await user.click(screen.getByRole("button", { name: /se connecter/i }));
     await screen.findByRole("heading", { name: /vérification en deux étapes/i });
     return { user, queryClient };

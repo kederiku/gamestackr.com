@@ -1,0 +1,149 @@
+/**
+ * Tests ContinueWatching — empty, rendu, bouton remove.
+ */
+
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ContinueWatching } from "@/components/home/ContinueWatching";
+import type { ContinueWatchingEntry } from "@/lib/useContinueWatching";
+import { mockApiError, withQueryClientAndRouter } from "../../utils";
+
+const STORAGE_KEY = "gamestackr.continue-watching";
+
+function buildEntry(overrides: Partial<ContinueWatchingEntry> = {}): ContinueWatchingEntry {
+  return {
+    videoId: 1,
+    youtubeId: "abc123",
+    playlistId: 1,
+    videoTitle: "Episode 1",
+    videoThumbnail: "https://i.ytimg.com/vi/abc123/hqdefault.jpg",
+    videoDurationSeconds: 600,
+    epNum: 1,
+    totalEpisodes: 12,
+    gameSlug: "hollow-knight",
+    gameName: "Hollow Knight",
+    creatorName: "Vykker",
+    creatorSlug: "vykker",
+    creatorAvatarUrl: null,
+    progressSeconds: 0,
+    watchedAt: new Date().toISOString(),
+    completed: false,
+    ...overrides,
+  };
+}
+
+function seed(entries: ContinueWatchingEntry[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  // Force le path « visiteur anonyme » du hook unifié — sans 401 sur /v1/me/,
+  // les handlers MSW retournent un user mocké et `useContinueWatching` bascule
+  // sur l'implémentation API (qui demanderait d'autres mocks).
+  mockApiError("get", "/v1/me/", 401);
+});
+
+afterEach(() => {
+  localStorage.clear();
+});
+
+describe("ContinueWatching", () => {
+  it("ne rend rien quand l'historique est vide", () => {
+    const { container } = render(withQueryClientAndRouter(<ContinueWatching />));
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("affiche une card par item du store, avec EP / titre / pourcentage", () => {
+    seed([
+      buildEntry({
+        youtubeId: "a",
+        playlistId: 1,
+        gameName: "Hollow Knight",
+        epNum: 3,
+        progressSeconds: 150,
+      }),
+      buildEntry({ youtubeId: "b", playlistId: 2, gameName: "Celeste", epNum: 1 }),
+    ]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
+    expect(screen.getByText("Celeste")).toBeInTheDocument();
+    expect(screen.getByText("EP 03")).toBeInTheDocument();
+    // 150 / 600 = 25%
+    expect(screen.getByText(/25% · Reprendre/)).toBeInTheDocument();
+  });
+
+  it("le lien d'une card pointe vers le lecteur /playlists/:id/videos/:youtubeId", () => {
+    seed([buildEntry({ youtubeId: "abc123", playlistId: 42 })]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    const link = screen.getByRole("link", { name: /Hollow Knight/ });
+    expect(link.getAttribute("href")).toBe("/playlists/42/videos/abc123");
+  });
+
+  it("le menu kebab > Retirer enlève la card sans naviguer", () => {
+    seed([
+      buildEntry({ youtubeId: "a", playlistId: 1, gameName: "Hollow Knight" }),
+      buildEntry({ youtubeId: "b", playlistId: 2, gameName: "Celeste" }),
+    ]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    // Ouvre le menu kebab de la card Hollow Knight.
+    const menuBtn = screen.getByRole("button", { name: /Plus d'actions pour Hollow Knight/ });
+    fireEvent.click(menuBtn);
+    // Clique sur l'item « Retirer de la liste » dans le dropdown.
+    const removeItem = screen.getByRole("menuitem", { name: /Retirer de la liste/ });
+    fireEvent.click(removeItem);
+    expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
+    expect(screen.getByText("Celeste")).toBeInTheDocument();
+  });
+
+  it("le menu kebab > Recommencer reset la progress et navigue vers le lecteur", () => {
+    seed([
+      buildEntry({
+        youtubeId: "a",
+        playlistId: 7,
+        gameName: "Hollow Knight",
+        progressSeconds: 300,
+      }),
+    ]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    const menuBtn = screen.getByRole("button", { name: /Plus d'actions pour Hollow Knight/ });
+    fireEvent.click(menuBtn);
+    const resetItem = screen.getByRole("menuitem", { name: /Recommencer du début/ });
+    fireEvent.click(resetItem);
+    // Côté local : la progress passe à 0 — donc le pourcentage affiché
+    // côté card devient 0% (la section est encore là, juste réinitialisée).
+    // Note : ce test couvre uniquement le path local (mockApiError force /v1/me/
+    // à 401 dans beforeEach). La navigation est testée via les routes
+    // d'intégration.
+    expect(screen.getByText(/0% · Reprendre/)).toBeInTheDocument();
+  });
+
+  it("ne garde que l'épisode le plus élevé par playlist (dédoublonnage)", () => {
+    // Une seule playlist (id=1) avec 3 épisodes en cours — on ne doit voir
+    // que celui avec le `epNum` max (EP 05).
+    seed([
+      buildEntry({ youtubeId: "a", playlistId: 1, epNum: 3, gameName: "Hollow Knight" }),
+      buildEntry({ youtubeId: "b", playlistId: 1, epNum: 5, gameName: "Hollow Knight" }),
+      buildEntry({ youtubeId: "c", playlistId: 1, epNum: 1, gameName: "Hollow Knight" }),
+      // Autre playlist : indépendante du dédoublonnage.
+      buildEntry({ youtubeId: "d", playlistId: 2, epNum: 2, gameName: "Celeste" }),
+    ]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    // 2 cards visibles : EP 05 de Hollow Knight + EP 02 de Celeste.
+    expect(screen.getByText("EP 05")).toBeInTheDocument();
+    expect(screen.getByText("EP 02")).toBeInTheDocument();
+    expect(screen.queryByText("EP 03")).not.toBeInTheDocument();
+    expect(screen.queryByText("EP 01")).not.toBeInTheDocument();
+  });
+
+  it("affiche un compteur du nombre d'épisodes (après dédoublonnage par playlist)", () => {
+    // 3 playlists distinctes → 3 cards visibles.
+    seed([
+      buildEntry({ youtubeId: "a", playlistId: 1 }),
+      buildEntry({ youtubeId: "b", playlistId: 2 }),
+      buildEntry({ youtubeId: "c", playlistId: 3 }),
+    ]);
+    render(withQueryClientAndRouter(<ContinueWatching />));
+    expect(screen.getByText("3")).toBeInTheDocument();
+  });
+});

@@ -11,12 +11,14 @@
  *   - age-ratings.tsx        → meta({ data })
  *   - franchises.tsx         → meta({ data })
  *   - studios.tsx            → meta({ data })
+ *   - games.$slug.tsx        → meta({ data })
  */
 
 import { SITE_URL } from "@gamestackr/constants";
 import { describe, expect, it } from "vitest";
 import { meta as ageRatingsMeta } from "@/routes/age-ratings";
 import { meta as franchisesMeta } from "@/routes/franchises";
+import { meta as gameSlugMeta } from "@/routes/games.$slug";
 import { meta as notFoundMeta } from "@/routes/not-found";
 import { meta as platformsMeta } from "@/routes/platforms";
 import { meta as studiosMeta } from "@/routes/studios";
@@ -192,5 +194,210 @@ describe("studios meta({ data })", () => {
     const types = findJsonLdTypes(descriptors);
     expect(types).toContain("CollectionPage");
     expect(types).toContain("BreadcrumbList");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// games.$slug.tsx  (fiche jeu — page la plus crawlée)
+// ---------------------------------------------------------------------------
+
+describe("games.$slug meta({ data })", () => {
+  /**
+   * Jeu vraiment minimal : aucune donnée qui génère une FAQ
+   * (pas de first_release_year, pas de genres, pas de studios, pas de releases).
+   * buildGameFAQ retourne [] → pas de FAQPage JSON-LD.
+   */
+  const minimalGame = {
+    id: 1,
+    name: "Hollow Knight",
+    slug: "hollow-knight",
+    description: null,
+    category: "MAIN_GAME",
+    first_release_year: null,
+    genres: [],
+    franchises: [],
+    assets: [],
+    companies: [],
+    releases: [],
+    age_ratings: [],
+    tags: [],
+    external_links: [],
+    children: [],
+    included_games: [],
+    part_of_collections: [],
+    playlists_count: 0,
+    total_playlists_duration_seconds: 0,
+    parent_game: null,
+    created_at: "2017-02-24T00:00:00Z",
+  };
+
+  it("data absent → fallback 'Jeu introuvable — Gamestackr' sans canonical", () => {
+    const descriptors = gameSlugMeta({ data: undefined } as never);
+    expect(findTitle(descriptors)).toBe("Jeu introuvable — Gamestackr");
+    expect(findCanonical(descriptors)).toBeUndefined();
+  });
+
+  it("jeu null → fallback 'Jeu introuvable — Gamestackr'", () => {
+    const descriptors = gameSlugMeta({ data: { game: null, dehydratedState: undefined } } as never);
+    expect(findTitle(descriptors)).toBe("Jeu introuvable — Gamestackr");
+  });
+
+  it("cas nominal → title = nom du jeu suffixé", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    expect(findTitle(descriptors)).toBe("Hollow Knight — Gamestackr");
+  });
+
+  it("cas nominal → canonical /games/<slug>", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    expect(findCanonical(descriptors)).toBe(`${SITE_URL}/games/hollow-knight`);
+  });
+
+  it("cas nominal → ogType article", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    const ogType = descriptors.find((d) => (d as { property?: string }).property === "og:type") as
+      | { content?: string }
+      | undefined;
+    expect(ogType?.content).toBe("article");
+  });
+
+  it("image OG : asset type HERO prioritaire", () => {
+    const gameWithAssets = {
+      ...minimalGame,
+      assets: [
+        { type: "COVER", image: "https://cdn.example.com/cover.jpg" },
+        { type: "HERO", image: "https://cdn.example.com/hero.jpg" },
+      ],
+    };
+    const descriptors = gameSlugMeta({
+      data: { game: gameWithAssets, dehydratedState: undefined },
+    } as never);
+    const ogImage = descriptors.find((d) => (d as { property?: string }).property === "og:image") as
+      | { content?: string }
+      | undefined;
+    expect(ogImage?.content).toBe("https://cdn.example.com/hero.jpg");
+  });
+
+  it("image OG : premier asset quand pas de HERO", () => {
+    const gameWithCoverOnly = {
+      ...minimalGame,
+      assets: [{ type: "COVER", image: "https://cdn.example.com/cover.jpg" }],
+    };
+    const descriptors = gameSlugMeta({
+      data: { game: gameWithCoverOnly, dehydratedState: undefined },
+    } as never);
+    const ogImage = descriptors.find((d) => (d as { property?: string }).property === "og:image") as
+      | { content?: string }
+      | undefined;
+    expect(ogImage?.content).toBe("https://cdn.example.com/cover.jpg");
+  });
+
+  it("image OG : image de marque par défaut quand aucun asset", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    const ogImage = descriptors.find((d) => (d as { property?: string }).property === "og:image") as
+      | { content?: string }
+      | undefined;
+    // Image de marque par défaut (og-default.png).
+    expect(ogImage?.content).toContain("og-default.png");
+    // Les dimensions déclarées uniquement pour l'image par défaut.
+    const ogWidth = descriptors.find(
+      (d) => (d as { property?: string }).property === "og:image:width",
+    );
+    expect(ogWidth).toBeDefined();
+  });
+
+  it("description null → fallback '<nom> — fiche, plateformes et Let's Play'", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: { ...minimalGame, description: null }, dehydratedState: undefined },
+    } as never);
+    const desc = descriptors.find((d) => (d as { name?: string }).name === "description") as
+      | { content?: string }
+      | undefined;
+    expect(desc?.content).toBe("Hollow Knight — fiche, plateformes et Let's Play sur Gamestackr.");
+  });
+
+  it("description fournie → utilisée telle quelle", () => {
+    const gameWithDesc = { ...minimalGame, description: "Un metroidvania indé légendaire." };
+    const descriptors = gameSlugMeta({
+      data: { game: gameWithDesc, dehydratedState: undefined },
+    } as never);
+    const desc = descriptors.find((d) => (d as { name?: string }).name === "description") as
+      | { content?: string }
+      | undefined;
+    expect(desc?.content).toBe("Un metroidvania indé légendaire.");
+  });
+
+  it("breadcrumb sans franchise : Accueil > Catalogue > Jeu", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    const ldJsons = descriptors
+      .filter((d) => "script:ld+json" in d)
+      .map((d) => (d as Record<string, unknown>)["script:ld+json"] as Record<string, unknown>);
+    const breadcrumb = ldJsons.find((ld) => ld["@type"] === "BreadcrumbList");
+    expect(breadcrumb).toBeDefined();
+    const items = breadcrumb?.itemListElement as Array<{ name: string }>;
+    expect(items.map((i) => i.name)).toEqual(["Accueil", "Catalogue", "Hollow Knight"]);
+  });
+
+  it("breadcrumb avec franchise : franchise insérée entre Catalogue et le jeu", () => {
+    const gameWithFranchise = {
+      ...minimalGame,
+      franchises: [{ id: 1, name: "Hollow Knight", slug: "hollow-knight" }],
+    };
+    const descriptors = gameSlugMeta({
+      data: { game: gameWithFranchise, dehydratedState: undefined },
+    } as never);
+    const ldJsons = descriptors
+      .filter((d) => "script:ld+json" in d)
+      .map((d) => (d as Record<string, unknown>)["script:ld+json"] as Record<string, unknown>);
+    const breadcrumb = ldJsons.find((ld) => ld["@type"] === "BreadcrumbList");
+    const items = breadcrumb?.itemListElement as Array<{ name: string }>;
+    expect(items.map((i) => i.name)).toEqual([
+      "Accueil",
+      "Catalogue",
+      "Hollow Knight",
+      "Hollow Knight",
+    ]);
+  });
+
+  it("JSON-LD : VideoGame + BreadcrumbList toujours présents", () => {
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    const types = findJsonLdTypes(descriptors);
+    expect(types).toContain("VideoGame");
+    expect(types).toContain("BreadcrumbList");
+  });
+
+  it("JSON-LD : FAQPage absente pour un jeu minimal sans données FAQ", () => {
+    // buildGameFAQ retourne [] si aucune donnée (pas de release_date, de
+    // plateformes, de studios, de genres, de classifications) → pas de FAQPage.
+    const descriptors = gameSlugMeta({
+      data: { game: minimalGame, dehydratedState: undefined },
+    } as never);
+    const types = findJsonLdTypes(descriptors);
+    expect(types).not.toContain("FAQPage");
+  });
+
+  it("JSON-LD : FAQPage présente quand le jeu a des données FAQ (ex: first_release_year)", () => {
+    // first_release_year + genres génèrent des Q/R → FAQPage doit apparaître.
+    const gameWithFaqData = {
+      ...minimalGame,
+      first_release_year: 2017,
+      genres: [{ id: 1, name: "Metroidvania", slug: "metroidvania" }],
+    };
+    const descriptors = gameSlugMeta({
+      data: { game: gameWithFaqData, dehydratedState: undefined },
+    } as never);
+    const types = findJsonLdTypes(descriptors);
+    expect(types).toContain("FAQPage");
   });
 });

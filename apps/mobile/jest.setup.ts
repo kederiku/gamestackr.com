@@ -5,11 +5,42 @@ import "@testing-library/jest-native/extend-expect";
 // Une URL bidon suffit pour franchir la validation au load des modules.
 process.env.EXPO_PUBLIC_API_URL ??= "http://localhost:8000";
 
+// ─── expo-secure-store : mock STATEFUL ──────────────────────────────────────
+// Le mock officiel est stateless (getItemAsync → null, setItemAsync → no-op),
+// ce qui force chaque test à dupliquer une Map locale pour simuler le
+// comportement set-puis-get. On centralise ici un stockage en mémoire réel
+// qui se comporte comme le vrai SecureStore.
+//
+// La Map est stockée sur globalThis AVANT la déclaration jest.mock : la factory
+// de jest.mock ne peut pas accéder à des variables locales (restriction Babel),
+// mais globalThis fait partie des objets autorisés dans les factories.
+//
+// Pattern calqué sur @react-native-async-storage (déjà stateful + resetable).
+(globalThis as Record<string, unknown>).__secureStoreMap = new Map<string, string>();
+
+// Alias local pour rendre le code lisible hors de la factory.
+const _store = () =>
+  (globalThis as Record<string, unknown>).__secureStoreMap as Map<string, string>;
+
 jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn().mockResolvedValue(null),
-  setItemAsync: jest.fn().mockResolvedValue(undefined),
-  deleteItemAsync: jest.fn().mockResolvedValue(undefined),
+  getItemAsync: jest.fn(async (k: string) => {
+    const map = (globalThis as Record<string, unknown>).__secureStoreMap as Map<string, string>;
+    return map.get(k) ?? null;
+  }),
+  setItemAsync: jest.fn(async (k: string, v: string) => {
+    const map = (globalThis as Record<string, unknown>).__secureStoreMap as Map<string, string>;
+    map.set(k, v);
+  }),
+  deleteItemAsync: jest.fn(async (k: string) => {
+    const map = (globalThis as Record<string, unknown>).__secureStoreMap as Map<string, string>;
+    map.delete(k);
+  }),
 }));
+
+// Reset automatique entre chaque test pour garantir l'isolation.
+beforeEach(() => {
+  _store().clear();
+});
 
 jest.mock(
   "@react-native-async-storage/async-storage",
@@ -132,4 +163,88 @@ jest.mock("@react-native-community/netinfo", () => ({
   },
   addEventListener: jest.fn(() => () => undefined),
   fetch: jest.fn().mockResolvedValue({ isConnected: true, isInternetReachable: true }),
+}));
+
+// ─── expo-router : mock partagé avec spies réutilisables ────────────────────
+// useRouter() retourne un objet mockRouter unique dont les spies (push,
+// replace, back, canGoBack) sont accessibles depuis test-utils.tsx.
+// Les tests qui ont besoin d'un useLocalSearchParams ou useSegments
+// spécifique surchargent jest.mock('expo-router', ...) localement — le mock
+// local écrase ce mock global pour le fichier concerné.
+// Les spies sont exposés sur globalThis pour que test-utils.tsx puisse les
+// ré-exporter sans dépendance circulaire.
+const _routerPush = jest.fn();
+const _routerReplace = jest.fn();
+const _routerBack = jest.fn();
+const _routerCanGoBack = jest.fn(() => false);
+
+(globalThis as Record<string, unknown>).__mockRouter = {
+  push: _routerPush,
+  replace: _routerReplace,
+  back: _routerBack,
+  canGoBack: _routerCanGoBack,
+};
+
+// Reset automatique : les spies sont remis à zéro entre chaque test.
+beforeEach(() => {
+  _routerPush.mockReset();
+  _routerReplace.mockReset();
+  _routerBack.mockReset();
+  _routerCanGoBack.mockReset();
+  _routerCanGoBack.mockReturnValue(false);
+});
+
+jest.mock("expo-router", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { Text } = require("react-native") as any;
+  return {
+    __esModule: true,
+    // useRouter : retourne les spies globaux. Les tests qui veulent asserter
+    // sur push/replace importent mockRouter depuis test-utils.
+    useRouter: () => (globalThis as Record<string, unknown>).__mockRouter,
+    // Redirect : composant de redirection côté test — rend un Text marqueur
+    // pour que les tests puissent asserter le href cible.
+    Redirect: ({ href }: { href: string }) =>
+      React.createElement(Text, { testID: `redirect-${href}` }, `Redirect:${href}`),
+    // Link : rend ses enfants directement (pas de navigation réelle en test).
+    Link: ({ children }: { children?: React.ReactNode }) => children ?? null,
+    // Hooks sans valeur par défaut : les tests qui en ont besoin surcharge
+    // jest.mock('expo-router') localement.
+    useLocalSearchParams: jest.fn(() => ({})),
+    useSegments: jest.fn(() => [] as string[]),
+    useFocusEffect: jest.fn(),
+    usePathname: jest.fn(() => "/"),
+  };
+});
+
+// ─── expo-image : mock partagé ───────────────────────────────────────────────
+// Image → View passthrough qui propage les props (testID, accessibilityLabel,
+// style) pour que les tests puissent inspecter le composant.
+// prefetch → jest.fn() espionnable (utilisé par carousel-prefetch.test.tsx).
+// Les tests qui ont besoin d'un comportement plus précis surchargent localement.
+jest.mock("expo-image", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { View } = require("react-native") as any;
+  const ImageMock = (props: Record<string, unknown>) =>
+    React.createElement(View, { testID: "expo-image", ...props });
+  ImageMock.prefetch = jest.fn();
+  return { __esModule: true, Image: ImageMock };
+});
+
+// ─── expo-web-browser : mock partagé ─────────────────────────────────────────
+// openBrowserAsync → jest.fn() espionnable.
+jest.mock("expo-web-browser", () => ({
+  __esModule: true,
+  openBrowserAsync: jest.fn(),
+}));
+
+// ─── expo-constants : mock partagé ───────────────────────────────────────────
+// expoConfig.version retourne une valeur sentinelle lisible.
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { expoConfig: { version: "0.0.0-test" } },
 }));

@@ -301,36 +301,23 @@ def test_2fa_login_attempt_limit_exhausted_returns_401(api_client, user_with_2fa
 
 @pytest.mark.django_db
 def test_2fa_login_expired_pending_token_returns_401(api_client, user_with_2fa):
-    """Un pending token émis normalement est rejeté quand le TTL est réduit à 0
-    au moment de la vérification (simule un token dont l'âge dépasse le TTL).
+    """Un pending token est rejeté quand le TTL est dépassé.
 
-    On émet le token d'abord, puis on vérifie avec TWO_FACTOR_PENDING_TTL_SECONDS=0
-    — signing.loads lève SignatureExpired car age(token) ≥ 0 > 0 n'est pas vrai,
-    mais age(token) >= 0 == max_age (0) → Django traite max_age=0 comme expiré.
-    Si ce mécanisme de signing ne permet pas de tester l'expiration de façon
-    déterministe en test, on vérifie à la place qu'un token forgé (BadSignature)
-    est bien rejeté, ce qui couvre le même chemin de code (handling signing errors).
+    On utilise TWO_FACTOR_PENDING_TTL_SECONDS=-1 : signing.loads avec max_age=-1
+    est toujours expiré (age ≥ 0 > -1), ce qui garantit SignatureExpired de façon
+    déterministe même en sous-seconde (plus de pytest.skip conditionnel).
+
+    Ce pattern est identique à FEEDBACK_FORM_TOKEN_MAX_AGE=-1 dans
+    feedback/test_spam_protection.py.
     """
-    from django.core import signing
-    from users.auth.pending import _SALT, issue_pending_token
+    from users.auth.pending import issue_pending_token
 
     user, secret, _codes = user_with_2fa
-
-    # Émettre un token normal.
     pending_token = issue_pending_token(user)
 
-    # Vérifier que read_pending_token avec max_age=0 lève bien SignatureExpired.
-    try:
-        signing.loads(pending_token, salt=_SALT, max_age=0)
-        # Si signing n'a pas levé → le test n'est pas fiable en sous-seconde,
-        # on saute la vérification de comportement (token pas encore expiré).
-        pytest.skip("Token pas encore expiré à max_age=0 (même seconde)")
-    except signing.SignatureExpired:
-        pass  # Comportement attendu : le token est considéré expiré.
-
     code = pyotp.TOTP(secret).now()
-    # Avec TWO_FACTOR_PENDING_TTL_SECONDS=0, la vue doit rejeter le token.
-    with override_settings(TWO_FACTOR_PENDING_TTL_SECONDS=0):
+    # TTL de -1 → tout token est immédiatement considéré expiré.
+    with override_settings(TWO_FACTOR_PENDING_TTL_SECONDS=-1):
         response = api_client.post(
             "/v1/auth/2fa/login/",
             {"pending_token": pending_token, "code": code, "mode": "web"},

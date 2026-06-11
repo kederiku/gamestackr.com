@@ -13,11 +13,12 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
+      "@server/*": ["./server/*"],
       "@gamestackr/api-types": ["../../packages/api-types/src"]
     },
     // Types générés par `react-router typegen` (.react-router/types) — exposent
     // les helpers `Route.*` des modules de route. rootDirs les fusionne avec src.
     "rootDirs": [".", "./.react-router/types"]
   },
-  "include": ["src", ".react-router/types/**/*"]
+  "include": ["src", "server", ".react-router/types/**/*"]
 }

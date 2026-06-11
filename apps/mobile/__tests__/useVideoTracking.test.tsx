@@ -132,3 +132,184 @@ describe("useVideoTracking", () => {
     addSpy.mockRestore();
   });
 });
+
+// ─── Polling via fake timers ──────────────────────────────────────────────────
+//
+// Le hook installe un `setInterval` (PROGRESS_POLL_MS = 5000 ms) pendant la
+// lecture. Ces tests vérifient la boucle de polling — cœur du tracking
+// cross-device — avec jest.useFakeTimers + jest.advanceTimersByTimeAsync pour
+// gérer le mélange fake-timers / Promises (getCurrentTime async).
+//
+// Note : jest.advanceTimersByTimeAsync flush à la fois les timers ET la
+// microtask queue, ce qui permet d'attendre la résolution de getCurrentTime()
+// sans setTimeout explicite.
+
+describe("useVideoTracking — polling (fake timers)", () => {
+  // AppState.addEventListener retourne un objet { remove() } côté RN natif,
+  // mais le mock Jest du module natif ne garantit pas ce retour. On le spy ici
+  // pour que le cleanup useEffect (sub.remove()) ne plante pas.
+  let appStateAddSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    appStateAddSpy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockReturnValue({ remove: jest.fn() } as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >);
+  });
+
+  afterEach(() => {
+    appStateAddSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it("déclenche onProgress à chaque tick PROGRESS_POLL_MS en état 'playing'", async () => {
+    const onProgress = jest.fn();
+    // Position ≥ 15 s (seuil) ET delta ≥ 15 s par rapport au flush précédent (0).
+    const player = makePlayer(30);
+    const { result } = renderHook(() =>
+      useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", onProgress }),
+    );
+
+    // Démarre la lecture → startPolling.
+    await act(async () => {
+      result.current.onChangeState("playing");
+    });
+    // Le flush immédiat au passage en 'playing' compte déjà.
+    const countAfterStart = onProgress.mock.calls.length;
+
+    // Avance d'un tick complet (5000 ms) → un flush supplémentaire.
+    // La position du player n'a pas changé : +0 s depuis lastFlushed = 30.
+    // shouldFlush(30, 30) → delta = 0 < 15 → PAS de flush (non-force).
+    // On ajuste la position pour avoir un delta suffisant.
+    player.getCurrentTime.mockResolvedValue(50); // +20 s depuis 30
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+
+    // Au moins un appel supplémentaire après l'avance du timer.
+    expect(onProgress.mock.calls.length).toBeGreaterThan(countAfterStart);
+    expect(onProgress).toHaveBeenCalledWith(50);
+  });
+
+  it("stoppe le polling à 'paused' — aucun onProgress après avance des timers", async () => {
+    const onProgress = jest.fn();
+    const player = makePlayer(30);
+    const { result } = renderHook(() =>
+      useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", onProgress }),
+    );
+
+    await act(async () => {
+      result.current.onChangeState("playing");
+    });
+    await act(async () => {
+      result.current.onChangeState("paused");
+    });
+
+    const countAfterPause = onProgress.mock.calls.length;
+
+    // Avance plusieurs ticks — le polling doit être stoppé, pas de nouveaux appels.
+    player.getCurrentTime.mockResolvedValue(50);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(15_000);
+    });
+
+    expect(onProgress.mock.calls.length).toBe(countAfterPause);
+  });
+
+  it("deux appels 'playing' consécutifs n'empilent PAS deux intervals (un seul flush par tick)", async () => {
+    const onProgress = jest.fn();
+    const player = makePlayer(30);
+    const { result } = renderHook(() =>
+      useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", onProgress }),
+    );
+
+    // Double 'playing' → startPolling est appelé deux fois mais le guard
+    // `if (pollRef.current) return;` empêche l'empilement.
+    await act(async () => {
+      result.current.onChangeState("playing");
+      result.current.onChangeState("playing");
+    });
+
+    onProgress.mockClear();
+    player.getCurrentTime.mockResolvedValue(50); // delta +20 depuis lastFlushed ≈ 30
+
+    // Avance d'un seul tick : si deux intervals étaient actifs, onProgress
+    // serait appelé deux fois par tick.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+
+    // Un seul flush attendu (pas de doublon d'interval).
+    expect(onProgress.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it("unmount force un flush final puis arrête le polling", async () => {
+    const onProgress = jest.fn();
+    const player = makePlayer(30);
+    const { result, unmount } = renderHook(() =>
+      useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", onProgress }),
+    );
+
+    await act(async () => {
+      result.current.onChangeState("playing");
+    });
+
+    onProgress.mockClear();
+    // Position avancée pour que le flush forcé au cleanup passe shouldFlush.
+    player.getCurrentTime.mockResolvedValue(55); // > 15 s (seuil) + force=true
+
+    await act(async () => {
+      unmount();
+      // Laisse les microtasks (getCurrentTime Promise) se résoudre.
+      await jest.advanceTimersByTimeAsync(0);
+    });
+
+    // Flush final au cleanup.
+    expect(onProgress).toHaveBeenCalledWith(55);
+
+    // Après unmount + flush, plus aucun nouveau appel même avec avance du timer.
+    onProgress.mockClear();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it("changement de youtubeId remet lastFlushedRef à 0 et force un flush du cleanup", async () => {
+    const onProgress = jest.fn();
+    const player = makePlayer(30);
+    const { result, rerender } = renderHook(
+      ({ ytId }: { ytId: string }) =>
+        useVideoTracking({ playerRef: refOf(player), youtubeId: ytId, onProgress }),
+      { initialProps: { ytId: "yt-1" } },
+    );
+
+    await act(async () => {
+      result.current.onChangeState("playing");
+    });
+    onProgress.mockClear();
+
+    // Nouvelle vidéo : le flush du cleanup de yt-1 + reset de lastFlushed.
+    player.getCurrentTime.mockResolvedValue(30);
+    await act(async () => {
+      rerender({ ytId: "yt-2" });
+      await jest.advanceTimersByTimeAsync(0);
+    });
+
+    // Le flush forcé du cleanup (force=true) doit avoir été émis.
+    expect(onProgress).toHaveBeenCalledWith(30);
+
+    // Après le changement, lastFlushedRef a été mis à jour par le flush du
+    // cleanup (→ 30). En avançant le player à 50 s (delta = 20 ≥ 15), le
+    // prochain tick du polling doit propager la progression.
+    onProgress.mockClear();
+    player.getCurrentTime.mockResolvedValue(50); // delta +20 depuis lastFlushed=30
+    await act(async () => {
+      result.current.onChangeState("playing");
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(onProgress).toHaveBeenCalledWith(50);
+  });
+});

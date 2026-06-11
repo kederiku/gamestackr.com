@@ -119,3 +119,95 @@ def test_contact_throttled_after_limit(api_client, settings, _force_contact_thro
     ]
     assert statuses[:2] == [201, 201]
     assert statuses[2] == 429
+
+
+# ---------------------------------------------------------------------------
+# Protection anti-spam sur /v1/feedback/reports/ (scope `report`).
+#
+# Le scope `contact` est déjà couvert ci-dessus ; le scope `report` utilise la
+# même mécanique (FormTokenMixin + ScopedRateThrottle) mais via ReportCreateView.
+# Un retrait accidentel du mixin sur ReportSerializer ou du throttle_scope sur
+# ReportCreateView doit faire échouer ces tests.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def _force_report_throttle():
+    """Même pattern que _force_contact_throttle, appliqué à ReportCreateView.
+
+    DRF lie THROTTLE_RATES à l'import — on patch directement la classe et les
+    rates pour forcer le throttle dès la 3e requête dans ce test.
+    """
+    from feedback.views import ReportCreateView
+
+    original_classes = ReportCreateView.throttle_classes
+    original_rates = SimpleRateThrottle.THROTTLE_RATES
+    ReportCreateView.throttle_classes = [ScopedRateThrottle]
+    SimpleRateThrottle.THROTTLE_RATES = {"report": "2/hour"}
+    yield
+    ReportCreateView.throttle_classes = original_classes
+    SimpleRateThrottle.THROTTLE_RATES = original_rates
+
+
+def test_report_throttled_after_limit(api_client, settings, game, _force_report_throttle):
+    """POST /v1/feedback/reports/ ×3 → [201, 201, 429].
+
+    Vérifie que ReportCreateView porte bien un throttle_scope 'report' actif.
+    """
+    settings.FEEDBACK_FORM_TOKEN_MIN_AGE = 0
+
+    def _post():
+        return api_client.post(
+            REPORTS_URL,
+            {
+                "game": game.id,
+                "category": Report.Category.INCORRECT_INFO,
+                "form_token": generate_form_token(),
+                "website": "",
+            },
+        ).status_code
+
+    statuses = [_post() for _ in range(3)]
+    assert statuses[:2] == [201, 201]
+    assert statuses[2] == 429
+
+
+def test_report_missing_token_rejected(api_client, settings, game):
+    """POST /v1/feedback/reports/ sans form_token → 400 avec clé 'form_token'.
+
+    Vérifie que ReportSerializer hérite bien de FormTokenMixin : un retrait
+    accidentel du mixin laisserait passer la requête sans contrôle.
+    """
+    settings.FEEDBACK_FORM_TOKEN_MIN_AGE = 0
+    response = api_client.post(
+        REPORTS_URL,
+        {
+            "game": game.id,
+            "category": Report.Category.INCORRECT_INFO,
+            "website": "",
+            # form_token intentionnellement absent
+        },
+    )
+    assert response.status_code == 400
+    assert "form_token" in response.json()
+    assert Report.objects.count() == 0
+
+
+def test_report_forged_token_rejected(api_client, settings, game):
+    """POST /v1/feedback/reports/ avec un token forgé → 400 avec clé 'form_token'.
+
+    Verrouille le câblage validate_form_token de FormTokenMixin sur ReportSerializer.
+    """
+    settings.FEEDBACK_FORM_TOKEN_MIN_AGE = 0
+    response = api_client.post(
+        REPORTS_URL,
+        {
+            "game": game.id,
+            "category": Report.Category.INCORRECT_INFO,
+            "form_token": "token-totalement-forge",
+            "website": "",
+        },
+    )
+    assert response.status_code == 400
+    assert "form_token" in response.json()
+    assert Report.objects.count() == 0
