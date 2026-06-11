@@ -117,8 +117,9 @@ export function HeroContent({
           </Link>
         )}
         {/* Bouton favori icon-only — sauvegarde le jeu à l'affiche (anonyme via
-         *  localStorage, migré au login). */}
-        <FavoriteButton entry={gameFavorite} variant="icon" />
+         *  localStorage, migré au login). size-[52px] : aligné sur la hauteur
+         *  des CTA de cette rangée (le variant icon fait size-11 par défaut). */}
+        <FavoriteButton entry={gameFavorite} variant="icon" className="size-[52px]" />
       </div>
     </>
   );
