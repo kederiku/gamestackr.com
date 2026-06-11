@@ -17,9 +17,17 @@ def test_patch_updates_first_and_last_name(api_client, user_alice):
 
 
 def test_patch_updates_email(api_client, user_alice):
+    # La branche auth-improvements exige current_password pour changer l'email
+    # (guard anti-takeover : cf. UserUpdateSerializer). Sans mot de passe → 400.
     api_client.force_authenticate(user=user_alice)
-    response = api_client.patch("/v1/me/", {"email": "new@example.com"}, format="json")
-    assert response.status_code == 200
+    response_no_pw = api_client.patch("/v1/me/", {"email": "new@example.com"}, format="json")
+    assert response_no_pw.status_code == 400
+
+    # Avec le bon mot de passe → 200 et email mis à jour.
+    response_ok = api_client.patch(
+        "/v1/me/", {"email": "new@example.com", "current_password": "pw"}, format="json"
+    )
+    assert response_ok.status_code == 200
     user_alice.refresh_from_db()
     assert user_alice.email == "new@example.com"
 

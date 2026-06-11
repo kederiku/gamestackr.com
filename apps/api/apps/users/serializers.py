@@ -10,6 +10,8 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     """Serializer de lecture standard (`GET /v1/me/`, réponses d'auth)."""
 
+    two_factor_enabled = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -20,25 +22,32 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "date_joined",
             "is_staff",
+            "two_factor_enabled",
         )
         read_only_fields = fields
+
+    def get_two_factor_enabled(self, user) -> bool:
+        device = getattr(user, "totp_device", None)
+        return bool(device and device.confirmed)
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):
     """Rectification du profil (`PATCH /v1/me/`, RGPD art. 16).
 
-    `username` reste non modifiable (identifiant de connexion). `email` est
-    éditable mais SANS re-vérification : la vérification d'e-mail existe à
-    l'inscription (double opt-in, cf. `auth.VerifyEmailView`) mais PAS sur la
-    modification ici — un e-mail changé via cette route n'est donc pas
-    re-vérifié. Il n'existe pas (encore) de reset de mot de passe par e-mail,
-    ce qui borne le risque, mais ce flux est à ré-encadrer (re-vérification du
-    nouvel e-mail) le jour où un reset par e-mail est ajouté.
+    `username` reste non modifiable (identifiant de connexion). **Changer
+    l'email exige le mot de passe courant** (`current_password`) : l'email est
+    le canal du reset de mot de passe — sans ce garde-fou, un accès temporaire
+    à une session suffirait à détourner le compte (changer l'email puis reset
+    par e-mail = takeover complet).
     """
+
+    current_password = serializers.CharField(
+        write_only=True, required=False, style={"input_type": "password"}
+    )
 
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "email")
+        fields = ("first_name", "last_name", "email", "current_password")
 
     def validate_email(self, value: str) -> str:
         value = value.strip()
@@ -48,6 +57,25 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         if value and qs.exists():
             raise serializers.ValidationError("Un compte existe déjà avec cet e-mail.")
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        new_email = attrs.get("email")
+        email_changes = (
+            new_email is not None
+            and self.instance is not None
+            and new_email.lower() != (self.instance.email or "").lower()
+        )
+        if email_changes:
+            password = attrs.get("current_password") or ""
+            if not self.instance.check_password(password):
+                raise serializers.ValidationError(
+                    {"current_password": "Mot de passe requis pour modifier l'e-mail."}
+                )
+        return attrs
+
+    def update(self, instance, validated_data: dict):
+        validated_data.pop("current_password", None)
+        return super().update(instance, validated_data)
 
 
 class UserExportSerializer(serializers.ModelSerializer):
@@ -142,6 +170,78 @@ class EmailInputSerializer(serializers.Serializer):
     """Entrée de `POST /v1/auth/resend-verification/`."""
 
     email = serializers.EmailField()
+
+
+class EmailCodeInputSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/verify-email/confirm/` — code à 6 chiffres."""
+
+    email = serializers.EmailField()
+    code = serializers.CharField(min_length=6, max_length=6)
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/password/reset/confirm/`."""
+
+    email = serializers.EmailField()
+    code = serializers.CharField(min_length=6, max_length=6)
+    new_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/password/change/` (connecté)."""
+
+    current_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    new_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+    def validate(self, attrs: dict) -> dict:
+        user = self.context["request"].user
+        if not user.check_password(attrs["current_password"]):
+            raise serializers.ValidationError(
+                {"current_password": "Mot de passe actuel incorrect."}
+            )
+        validate_password(attrs["new_password"], user=user)
+        return attrs
+
+
+class TwoFactorCodeSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP."""
+
+    code = serializers.CharField(min_length=6, max_length=6)
+
+
+class TwoFactorDisableSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/2fa/disable/` et `2fa/recovery-codes/regenerate/`.
+
+    Réauthentification complète exigée (mot de passe + code TOTP ou recovery) :
+    une session volée ne suffit pas à désactiver le second facteur (anti-downgrade).
+    """
+
+    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+
+    def validate(self, attrs: dict) -> dict:
+        if not (attrs.get("code") or "").strip() and not (attrs.get("recovery_code") or "").strip():
+            raise serializers.ValidationError({"code": "Code TOTP ou code de récupération requis."})
+        return attrs
+
+
+class TwoFactorLoginSerializer(serializers.Serializer):
+    """Entrée de `POST /v1/auth/2fa/login/` — complète un login en attente de 2FA.
+
+    `mode` pilote la forme de la réponse : `web` → cookies httpOnly,
+    `bearer` → paire access/refresh dans le body (mobile).
+    """
+
+    pending_token = serializers.CharField()
+    code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    mode = serializers.ChoiceField(choices=("web", "bearer"))
+
+    def validate(self, attrs: dict) -> dict:
+        if not (attrs.get("code") or "").strip() and not (attrs.get("recovery_code") or "").strip():
+            raise serializers.ValidationError({"code": "Code TOTP ou code de récupération requis."})
+        return attrs
 
 
 class TermsAcceptanceSerializer(serializers.ModelSerializer):

@@ -11,7 +11,7 @@ from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.decorators import display
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
-from .models import TermsAcceptance
+from .models import TermsAcceptance, TOTPDevice
 
 User = get_user_model()  # = django.contrib.auth.User (AUTH_USER_MODEL non override)
 
@@ -105,4 +105,26 @@ class TermsAcceptanceAdmin(UnfoldModelAdmin):
     def has_delete_permission(self, request, obj=None) -> bool:
         # On ne supprime pas une preuve de consentement à la main : elle ne
         # disparaît qu'avec le compte (CASCADE). Préserve l'intégrité du registre.
+        return False
+
+
+@admin.register(TOTPDevice)
+class TOTPDeviceAdmin(UnfoldModelAdmin):
+    """État 2FA des comptes — consultation + désactivation de support.
+
+    Le secret chiffré n'est JAMAIS affiché. On autorise la suppression (cas
+    support : utilisateur ayant perdu son authenticator ET ses codes de
+    secours), mais aucune création/édition manuelle."""
+
+    list_display = ("user", "confirmed", "confirmed_at", "created_at")
+    list_filter = ("confirmed",)
+    search_fields = ("user__username", "user__email")
+    ordering = ("-created_at",)
+    readonly_fields = ("user", "confirmed", "confirmed_at", "created_at")
+    fields = ("user", "confirmed", "confirmed_at", "created_at")
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
         return False
