@@ -45,7 +45,8 @@ const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
  *   `taxonomy/` et les leaves spécifiques dans `studio/` :
  *   `StudiosIndexTopCard`, `StudiosIndexListCard`.
  * STRUCTURE :
- *   - StructuredData : CollectionPage + ItemList JSON-LD
+ *   - Head SEO (CollectionPage + ItemList JSON-LD) émis côté serveur via le
+ *     `meta` export de la route `/studios` (cf. `taxonomyIndexMeta`)
  *   - Hero : h1 + intro + compteur + recherche client-side (deferred)
  *   - Section "Top studios" (top 12 par games_count) — masquée si recherche
  *     active ou trop peu de studios pour différencier

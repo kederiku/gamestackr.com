@@ -63,8 +63,8 @@ export function taxonomyHubDescription(
 /**
  * Head au build d'un hub taxonomy (genres/franchises/tags/platforms/age-ratings) :
  * title/description/canonical/OG + JSON-LD CollectionPage(+ItemList) + BreadcrumbList.
- * Partagé par toutes les routes hub — la logique était auparavant dans
- * `TaxonomyHubPage` (useDocumentMeta + StructuredData, injectés en client).
+ * Partagé par toutes les routes hub — cette logique vivait auparavant côté
+ * client dans `TaxonomyHubPage` (head muté en useEffect, invisible sans JS).
  */
 export function taxonomyHubMeta({
   taxonomyKind,
