@@ -52,6 +52,19 @@ DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Gamestackr <no-reply
 # Durée de validité (secondes) du lien de vérification d'e-mail — 3 jours.
 EMAIL_VERIFICATION_MAX_AGE = 60 * 60 * 24 * 3
 
+# Destinataire des notifications de feedback (contact + signalements, cf.
+# apps/feedback/notifications.py). Vide par défaut = notifications désactivées
+# (les objets restent visibles dans l'admin, source de vérité du traitement).
+FEEDBACK_NOTIFICATION_EMAIL = env.str("FEEDBACK_NOTIFICATION_EMAIL", default="")
+
+# Time-trap anti-spam des formulaires publics (cf. apps/feedback/spam.py) :
+# âge minimal d'un token signé avant acceptation du POST (un humain met
+# plusieurs secondes à remplir un formulaire ; les clients attendent ce délai
+# avant de POSTer — miroir FEEDBACK_FORM_MIN_AGE_MS dans packages/constants)
+# et TTL max (un token moissonné ne sert pas indéfiniment).
+FEEDBACK_FORM_TOKEN_MIN_AGE = 3
+FEEDBACK_FORM_TOKEN_MAX_AGE = 60 * 60 * 2
+
 # Clé API YouTube Data v3 utilisée par l'admin pour pré-générer les Video
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
@@ -101,6 +114,7 @@ LOCAL_APPS: list[str] = [
     "watch_history",
     "favorites",
     "legal",
+    "feedback",
 ]
 
 # Doit être listé en DERNIER d'INSTALLED_APPS (cf. doc django-cleanup).
@@ -390,6 +404,11 @@ REST_FRAMEWORK = {
         # données. Volontairement très bas — ce sont des actions ponctuelles.
         "account_deletion": "3/min",
         "data_export": "3/min",
+        # Soumissions publiques anonymes (page contact + signalements) : borne
+        # horaire basse anti-spam, en complément du honeypot + time-trap
+        # (cf. apps/feedback/spam.py). Jamais exemptées SSR (POST).
+        "contact": "5/hour",
+        "report": "10/hour",
     },
 }
 

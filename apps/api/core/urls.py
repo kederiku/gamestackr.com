@@ -131,6 +131,7 @@ urlpatterns = [
     path("v1/", include("watch_history.urls")),
     path("v1/", include("favorites.urls")),
     path("v1/", include("legal.urls")),
+    path("v1/", include("feedback.urls")),
 ]
 
 if settings.DEBUG:

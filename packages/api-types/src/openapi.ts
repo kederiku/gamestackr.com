@@ -509,6 +509,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/feedback/contact/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Envoie un message à l'équipe du site (page contact). */
+        post: operations["feedback_contact_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/feedback/form-token/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Jeton de formulaire à récupérer à l'affichage d'un formulaire de
+         *     contact ou de signalement, et à renvoyer dans `form_token` au POST.
+         */
+        get: operations["feedback_form_token_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/feedback/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Signale une erreur sur une fiche jeu/studio ou une vidéo en panne. */
+        post: operations["feedback_reports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/franchises/": {
         parameters: {
             query?: never;
@@ -1415,7 +1469,7 @@ export interface components {
          *     * `COLLECTION` - Collection
          * @enum {string}
          */
-        CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
+        Category3dcEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
         /**
          * @description Forme liste — minimaliste + signal status + meta pour pages d'index.
          *
@@ -1549,6 +1603,25 @@ export interface components {
             valid_to_year?: number | null;
             comment?: string;
         };
+        /** @description Message envoyé à l'équipe du site via la page contact. */
+        ContactMessage: {
+            readonly id: number;
+            name: string;
+            /** Format: email */
+            email: string;
+            subject?: string;
+            message: string;
+        };
+        /** @description Message envoyé à l'équipe du site via la page contact. */
+        ContactMessageRequest: {
+            name: string;
+            /** Format: email */
+            email: string;
+            subject?: string;
+            message: string;
+            form_token: string;
+            website?: string;
+        };
         ContentDescriptor: {
             readonly id: number;
             readonly organization: components["schemas"]["RatingOrganizationMini"];
@@ -1679,6 +1752,9 @@ export interface components {
             readonly game_name: string;
             readonly game_slug: string;
         };
+        FeedbackFormToken: {
+            token: string;
+        };
         /**
          * @description Forme liste — minimaliste + meta de portée temporelle pour pages d'index.
          *
@@ -1714,7 +1790,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            category?: components["schemas"]["CategoryEnum"];
+            category?: components["schemas"]["Category3dcEnum"];
             status?: components["schemas"]["Status359Enum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
@@ -1769,7 +1845,7 @@ export interface components {
             name: string;
             slug?: string;
             description?: string;
-            category?: components["schemas"]["CategoryEnum"];
+            category?: components["schemas"]["Category3dcEnum"];
             status?: components["schemas"]["Status359Enum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
@@ -1832,7 +1908,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            category?: components["schemas"]["CategoryEnum"];
+            category?: components["schemas"]["Category3dcEnum"];
             readonly assets: components["schemas"]["Asset"][];
         };
         /**
@@ -2325,6 +2401,38 @@ export interface components {
          * @enum {string}
          */
         ReleaseAssetTypeEnum: "COVER_FRONT" | "COVER_BACK" | "COVER_SLIPCASE" | "COVER_DISC";
+        /** @description Signalement d'une erreur sur une fiche jeu/studio ou d'une vidéo en panne. */
+        Report: {
+            readonly id: number;
+            game?: number | null;
+            company?: number | null;
+            video?: number | null;
+            category: components["schemas"]["ReportCategoryEnum"];
+            message?: string;
+            /** Format: email */
+            email?: string;
+        };
+        /**
+         * @description * `INCORRECT_INFO` - Information incorrecte
+         *     * `MISSING_INFO` - Information manquante
+         *     * `VIDEO_BROKEN` - La vidéo ne se lance pas
+         *     * `VIDEO_UNAVAILABLE` - Vidéo supprimée ou indisponible
+         *     * `OTHER` - Autre
+         * @enum {string}
+         */
+        ReportCategoryEnum: "INCORRECT_INFO" | "MISSING_INFO" | "VIDEO_BROKEN" | "VIDEO_UNAVAILABLE" | "OTHER";
+        /** @description Signalement d'une erreur sur une fiche jeu/studio ou d'une vidéo en panne. */
+        ReportRequest: {
+            game?: number | null;
+            company?: number | null;
+            video?: number | null;
+            category: components["schemas"]["ReportCategoryEnum"];
+            message?: string;
+            /** Format: email */
+            email?: string;
+            form_token: string;
+            website?: string;
+        };
         /**
          * @description * `DEVELOPER` - Developer
          *     * `PUBLISHER` - Publisher
@@ -3169,6 +3277,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaylistRow"][];
+                };
+            };
+        };
+    };
+    feedback_contact_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactMessageRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ContactMessageRequest"];
+                "multipart/form-data": components["schemas"]["ContactMessageRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessage"];
+                };
+            };
+        };
+    };
+    feedback_form_token_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackFormToken"];
+                };
+            };
+        };
+    };
+    feedback_reports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportRequest"];
+                "multipart/form-data": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
                 };
             };
         };
