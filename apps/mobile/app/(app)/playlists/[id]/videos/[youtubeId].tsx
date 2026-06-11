@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { ReportButton } from "@/feedback/ReportButton";
 import { PLAYER_RATIO } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
 import { useResumePosition } from "@/watch/useResumePosition";
@@ -173,6 +174,11 @@ export default function VideoPlayerScreen() {
       </Text>
       <View className="mt-2">
         <FavoriteButton target={{ type: "video", id: currentVideo.id }} variant="pill" />
+      </View>
+      {/* Signalement vidéo (lecture impossible, vidéo supprimée…) — près des
+          métadonnées, sous le player. */}
+      <View className="mt-2">
+        <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
       </View>
     </View>
   );

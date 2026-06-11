@@ -1,4 +1,4 @@
-import { LEGAL_URLS } from "@gamestackr/constants";
+import { CONTACT_PATH, LEGAL_URLS } from "@gamestackr/constants";
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -256,15 +256,28 @@ export default function ProfileScreen() {
                 <Text className="font-medium text-base text-text">Version</Text>
                 <Text className="text-sm text-text-muted">{APP_VERSION}</Text>
               </View>
-              {LEGAL_LINKS.map((link, i) => (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Contact"
+                onPress={() => {
+                  tapLight();
+                  router.push(CONTACT_PATH);
+                }}
+                className="flex-row items-center justify-between px-4 py-3.5 active:bg-bg-chip"
+              >
+                <View className="flex-row items-center gap-3">
+                  <Mail size={18} color={colors.textMuted} strokeWidth={2} />
+                  <Text className="font-medium text-base text-text">Contact</Text>
+                </View>
+                <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+              </Pressable>
+              {LEGAL_LINKS.map((link) => (
                 <Pressable
                   key={link.url}
                   accessibilityRole="link"
                   accessibilityLabel={link.label}
                   onPress={() => openLegal(link.url)}
-                  className={`flex-row items-center justify-between px-4 py-3.5 active:bg-bg-chip ${
-                    i > 0 ? "border-bg-divider border-t" : ""
-                  }`}
+                  className="flex-row items-center justify-between border-bg-divider border-t px-4 py-3.5 active:bg-bg-chip"
                 >
                   <Text className="font-medium text-base text-text">{link.label}</Text>
                   <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />

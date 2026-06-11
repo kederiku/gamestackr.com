@@ -3,6 +3,7 @@ import { groupAlternativeNames, hasAnyAlternativeName, KIND_LABELS } from "@game
 import { useRouter } from "expo-router";
 import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
+import { ReportButton } from "@/feedback/ReportButton";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -232,6 +233,12 @@ export function TabAbout({ game }: TabAboutProps) {
           </View>
         </View>
       ) : null}
+
+      {/* Signalement d'erreur sur la fiche — en bas de l'onglet « À propos »,
+          là où l'utilisateur vient de lire les infos potentiellement fausses. */}
+      <View className="mt-8">
+        <ReportButton target={{ kind: "game", id: game.id, label: game.name }} />
+      </View>
     </View>
   );
 }
