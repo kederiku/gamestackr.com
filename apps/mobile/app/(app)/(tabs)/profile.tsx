@@ -27,6 +27,7 @@ import { notifyError, notifySuccess, tapLight, tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
 import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
 import { useColors } from "@/lib/useThemeSync";
+import { SecuritySection } from "@/security/SecuritySection";
 
 const APP_VERSION = Constants.expoConfig?.version ?? "—";
 
@@ -217,6 +218,9 @@ export default function ProfileScreen() {
               </View>
             </View>
           ) : null}
+
+          {/* Section sécurité — mot de passe + 2FA (connecté uniquement). */}
+          {!isAnonymous && user ? <SecuritySection /> : null}
 
           {/* Section paramètres */}
           <View className="mt-10">

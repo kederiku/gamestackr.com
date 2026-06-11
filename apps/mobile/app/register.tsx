@@ -48,10 +48,11 @@ export default function RegisterScreen() {
       {
         onSuccess: () => {
           // Double opt-in : compte inactif tant que l'e-mail n'est pas vérifié.
-          // Pas d'auto-login → on renvoie vers le login avec un message.
+          // Pas d'auto-login → on dirige vers l'écran de saisie du code de
+          // vérification (le code part par e-mail à l'inscription).
           notifySuccess();
-          toast.show("Compte créé — vérifie tes e-mails pour l'activer", "success");
-          router.replace("/login");
+          toast.show("Compte créé — saisis le code reçu par e-mail", "success");
+          router.replace({ pathname: "/verify-email", params: { email } });
         },
         onError: () => {
           notifyError();

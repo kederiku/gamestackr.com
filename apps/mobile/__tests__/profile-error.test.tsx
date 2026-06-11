@@ -8,10 +8,18 @@ import { ToastProvider } from "@/components/Toast";
 const mockRefetch = jest.fn();
 const mockUseMe = jest.fn();
 
+const noopMutation = () => ({ mutate: jest.fn(), isPending: false });
+
 jest.mock("@/api/queries", () => ({
   api: {
     useMe: () => mockUseMe(),
     useDeleteAccount: () => ({ mutate: jest.fn(), isPending: false }),
+    // Hooks consommés par <SecuritySection /> (rendu dès qu'un user est chargé).
+    useChangePassword: noopMutation,
+    useTotpSetup: noopMutation,
+    useTotpConfirm: noopMutation,
+    useTotpDisable: noopMutation,
+    useRegenerateRecoveryCodes: noopMutation,
   },
 }));
 
