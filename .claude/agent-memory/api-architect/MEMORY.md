@@ -1,0 +1,1 @@
+- [App feedback (contact + reports)](feedback-app-design.md) — design app feedback, anti-spam time-trap signing, IP non stockée, throttle scopes dédiés

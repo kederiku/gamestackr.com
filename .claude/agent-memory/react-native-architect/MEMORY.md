@@ -1,0 +1,2 @@
+- [Patterns modale & mutation mobile](mobile-modal-mutation-patterns.md) — RN Modal natif + GestureHandlerRootView, surface `api.useX`, Toast/Alert pour feedback
+- [Feature feedback (contact + reports)](feature-feedback-contact-reports.md) — cadrage 2026-06-11 d'une app Django feedback partagée web+mobile, greenfield côté packages/
