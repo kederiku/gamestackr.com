@@ -16,6 +16,7 @@ lisible dans l'admin. Ajoute :
 
 from django.core.exceptions import FieldDoesNotExist
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 
 def _format_field_value(model, field_name: str, value):
@@ -72,13 +73,15 @@ class HistoryReadabilityMixin:
         `obj` est ici une instance Historical* (ex: HistoricalGame).
         On compare avec `prev_record` pour produire « name, status, +2 ».
         """
+        # mark_safe : HTML 100 % statique (aucune interpolation) — format_html
+        # sans args est déprécié depuis Django 6.0.
         if obj.history_type == "+":
-            return format_html(
+            return mark_safe(
                 '<span style="background:#16a34a22;color:#16a34a;padding:2px 8px;'
                 'border-radius:4px;font-size:.85em">✦ Création</span>'
             )
         if obj.history_type == "-":
-            return format_html(
+            return mark_safe(
                 '<span style="background:#dc262622;color:#dc2626;padding:2px 8px;'
                 'border-radius:4px;font-size:.85em">🗑 Suppression</span>'
             )
@@ -87,7 +90,7 @@ class HistoryReadabilityMixin:
             return "—"
         delta = obj.diff_against(prev)
         if not delta.changes:
-            return format_html('<span style="color:#71717a;font-size:.85em">✏ (aucun champ)</span>')
+            return mark_safe('<span style="color:#71717a;font-size:.85em">✏ (aucun champ)</span>')
         fields = [c.field for c in delta.changes]
         head, rest = fields[:3], fields[3:]
         suffix = f" +{len(rest)}" if rest else ""
