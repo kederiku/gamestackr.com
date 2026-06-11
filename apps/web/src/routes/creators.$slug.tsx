@@ -82,7 +82,8 @@ function sortToOrdering(sort: SortKey): string | undefined {
  *   tri et le filtre paramètrent la requête backend (pas un slice client),
  *   donc lifted ici pour passer à la query.
  * STRUCTURE :
- *   - StructuredData : Person + BreadcrumbList JSON-LD
+ *   - Head SEO (Person + BreadcrumbList + FAQPage JSON-LD) émis côté serveur
+ *     via le `meta` export de la route
  *   - Breadcrumbs
  *   - CreatorHero (avatar + nom + bio + CTA YouTube)
  *   - CreatorPlaylistsSection (sort/filtre/scroll infini, mode contrôlé)

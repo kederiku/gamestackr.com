@@ -98,7 +98,8 @@ export function meta({ data, params }: Route.MetaArgs) {
  *   linkable (`/playlists/:id/videos/:youtubeId`). Switch de vidéo utilise
  *   `navigate(..., { replace: true })` — pas de pollution de l'historique.
  * STRUCTURE :
- *   - StructuredData : VideoObject JSON-LD (rich snippet vidéo)
+ *   - Head SEO (VideoObject + BreadcrumbList JSON-LD, rich snippet vidéo)
+ *     émis côté serveur via le `meta` export de la route
  *   - Bouton retour "Retour à la fiche" (cible la fiche jeu de la playlist)
  *   - Layout 2 cols desktop : main (player + info bloc) + aside sidebar
  *     - Main : VideoEmbed + eyebrow méta + h1 titre + description + actions

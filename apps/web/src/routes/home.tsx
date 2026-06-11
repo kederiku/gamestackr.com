@@ -25,7 +25,8 @@ import type { Route } from "./+types/home";
  *   chargées progressivement au scroll infini. Pas de greeting personnalisé
  *   (l'app reste consultable sans login).
  * STRUCTURE :
- *   - StructuredData (WebSite + Organization → entités knowledge graph)
+ *   - Head SEO (WebSite + Organization JSON-LD → entités knowledge graph)
+ *     émis côté serveur via le `meta` export ci-dessous
  *   - HomeHero (cover featured rotatif)
  *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
  *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
