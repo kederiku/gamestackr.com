@@ -15,6 +15,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ShareButton } from "@/components/ShareButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { makeLoaderClient, ssrFetch } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -359,6 +360,14 @@ function VideoPlayerContent() {
                 <Youtube size={15} strokeWidth={2} aria-hidden="true" />
                 <span>Sur YouTube</span>
               </a>
+            </div>
+
+            {/* Signalement — discret sous les actions, près du player. Id
+             *  NUMÉRIQUE de la Video en base (pas le youtube_id d'URL). */}
+            <div className="mt-4">
+              <ReportTrigger
+                target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }}
+              />
             </div>
           </div>
         </div>
