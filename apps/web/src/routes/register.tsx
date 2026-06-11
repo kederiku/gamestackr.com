@@ -1,7 +1,7 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
-import { Gamepad2, MailCheck } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
@@ -19,9 +19,9 @@ function safeNext(raw: string | null): string {
 /**
  * Page d'inscription publique — username/e-mail/mot de passe + acceptation
  * obligatoire des CGU et de la politique de confidentialité (RGPD art. 7 :
- * consentement actif). `useRegister` crée un compte INACTIF puis on affiche un
- * écran « vérifie tes e-mails » : l'activation passe par le lien de confirmation
- * (double opt-in). Pas d'auto-login.
+ * consentement actif). `useRegister` crée un compte INACTIF puis on redirige
+ * vers `/verifier-email?email=...` : l'activation passe par un code à 6 chiffres
+ * reçu par e-mail (double opt-in). Pas d'auto-login.
  */
 /** Auth/transactionnel → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -36,6 +36,7 @@ export function meta() {
 }
 
 export default function RegisterRoute() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get("next"));
   const { data: user } = api.useMe();
@@ -44,53 +45,10 @@ export default function RegisterRoute() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
-  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const register = api.useRegister();
-  const resend = api.useResendVerification();
 
   if (user) {
     return <Navigate to={next} replace />;
-  }
-
-  // Écran de confirmation après inscription : l'utilisateur doit vérifier son
-  // e-mail avant de pouvoir se connecter.
-  if (registeredEmail) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
-        <div className="w-full max-w-sm text-center">
-          <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <MailCheck size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-2xl text-text">Vérifie tes e-mails</h1>
-          <p className="mt-2 text-sm text-text-muted">
-            On a envoyé un lien de confirmation à{" "}
-            <strong className="text-text">{registeredEmail}</strong>. Clique dessus pour activer ton
-            compte, puis connecte-toi.
-          </p>
-          <button
-            type="button"
-            disabled={resend.isPending}
-            onClick={() =>
-              resend.mutate(
-                { email: registeredEmail },
-                {
-                  onSuccess: () => notify.success("E-mail renvoyé (si le compte existe)."),
-                  onError: (err) => notify.error(err),
-                },
-              )
-            }
-            className="mt-6 text-accent-to text-sm underline-offset-2 hover:underline disabled:opacity-50"
-          >
-            Renvoyer l'e-mail
-          </button>
-          <p className="mt-6 text-sm text-text-muted">
-            <Link to="/login" className="text-accent-to underline-offset-2 hover:underline">
-              Retour à la connexion
-            </Link>
-          </p>
-        </div>
-      </div>
-    );
   }
 
   const passwordsMismatch = confirm.length > 0 && password !== confirm;
@@ -106,10 +64,14 @@ export default function RegisterRoute() {
     register.mutate(
       { username, email, password, accept_terms: accepted },
       {
-        onSuccess: () => setRegisteredEmail(email),
+        onSuccess: () => {
+          notify.success("Compte créé. Vérifie ton e-mail pour l'activer.");
+          // Redirection vers l'écran de saisie de code (l'e-mail est pré-rempli) :
+          // l'activation se fait par code à 6 chiffres, plus par lien.
+          navigate(`/verifier-email?email=${encodeURIComponent(email)}`);
+        },
         // Message générique : ne PAS surfacer l'erreur backend brute, qui
         // peut révéler qu'un compte existe déjà pour cet e-mail (énumération).
-        // Aligné sur le wording anti-énumération du resend.
         onError: () =>
           notify.error("Inscription impossible. Vérifie tes informations et réessaie."),
       },

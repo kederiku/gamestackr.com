@@ -1,96 +1,167 @@
-import { CircleCheck, CircleX, Gamepad2 } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Gamepad2 } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
+import { notify } from "@/lib/toast";
+
+/** Durée du cooldown avant de pouvoir renvoyer un code (anti-spam UI). */
+const RESEND_COOLDOWN_SECONDS = 30;
 
 /**
- * Landing de vérification d'e-mail : `/verifier-email?token=...`. Au montage,
- * appelle l'API pour activer le compte (double opt-in), puis affiche le résultat
- * + un lien de connexion. Le lien provient de l'e-mail envoyé à l'inscription.
+ * Écran de vérification d'e-mail PAR CODE : `/verifier-email?email=...`.
+ *
+ * WHY : l'activation ne passe plus par un lien tokenisé mais par un code à 6
+ *   chiffres envoyé par e-mail (cf. `useRequestEmailCode` / `useVerifyEmail`).
+ *   L'utilisateur saisit son e-mail (pré-rempli depuis le query param) + le
+ *   code reçu. Le succès redirige vers la connexion. Un éventuel `?token=`
+ *   legacy est ignoré.
+ * STRUCTURE : carte centrée (hors AppLayout, comme login/register), champ
+ *   e-mail + champ code, bouton Vérifier, lien « renvoyer un code » avec
+ *   cooldown UI (~30 s).
  */
-/** Landing tokenisée → jamais de cache partagé. */
+/** Landing transactionnelle → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
 
-/** Landing tokenisée (`?token=`) → noindex, follow. */
+/** Écran transactionnel (vérification) → noindex, follow. */
 export function meta() {
-  return pageMeta({ title: "Vérification de l'e-mail", noindex: true });
+  return pageMeta({ title: "Vérifier mon e-mail", noindex: true });
 }
 
 export default function VerifierEmailRoute() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
+  const [code, setCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
   const verify = api.useVerifyEmail();
-  // Garde StrictMode : ne déclenche la mutation qu'une fois.
-  const firedRef = useRef(false);
+  const requestCode = api.useRequestEmailCode();
 
+  // Décrémente le cooldown chaque seconde tant qu'il est actif.
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
-    if (firedRef.current || !token) return;
-    firedRef.current = true;
-    verify.mutate({ token });
-  }, [token, verify]);
+    if (cooldown <= 0) return;
+    intervalRef.current = setInterval(() => {
+      setCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [cooldown]);
 
-  const status = !token
-    ? "missing"
-    : verify.isPending || verify.isIdle
-      ? "pending"
-      : verify.isSuccess
-        ? "success"
-        : "error";
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || code.length !== 6) return;
+    verify.mutate(
+      { email: email.trim(), code },
+      {
+        onSuccess: () => {
+          notify.success("Adresse vérifiée. Tu peux te connecter.");
+          navigate("/login", { replace: true });
+        },
+        onError: () => notify.error("Code invalide ou expiré."),
+      },
+    );
+  };
+
+  const handleResend = () => {
+    if (!email.trim() || cooldown > 0) return;
+    requestCode.mutate(
+      { email: email.trim() },
+      {
+        // Réponse anti-énumération côté serveur : message neutre.
+        onSuccess: () => {
+          notify.success("Si un compte existe, un nouveau code a été envoyé.");
+          setCooldown(RESEND_COOLDOWN_SECONDS);
+        },
+        onError: () => notify.error("Impossible d'envoyer le code. Réessaie."),
+      },
+    );
+  };
+
+  const canSubmit = Boolean(email.trim()) && code.length === 6 && !verify.isPending;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-          {status === "success" ? (
-            <CircleCheck size={ICON_SIZE.hero} className="text-green-400" strokeWidth={2} />
-          ) : status === "error" || status === "missing" ? (
-            <CircleX size={ICON_SIZE.hero} className="text-red-400" strokeWidth={2} />
-          ) : (
+      <form onSubmit={handleSubmit} className="w-full max-w-sm">
+        <div className="mb-8 flex flex-col items-center">
+          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
             <Gamepad2 size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          )}
+          </div>
+          <h1 className="font-bold text-2xl text-text">Vérifie ton e-mail</h1>
+          <p className="mt-2 text-center text-sm text-text-muted">
+            Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte.
+          </p>
         </div>
 
-        {status === "pending" ? (
-          <>
-            <h1 className="font-bold text-2xl text-text">Vérification en cours…</h1>
-            <div className="mt-4 flex justify-center">
-              <LoadingSpinner size="md" />
-            </div>
-          </>
-        ) : status === "success" ? (
-          <>
-            <h1 className="font-bold text-2xl text-text">Adresse vérifiée 🎉</h1>
-            <p className="mt-2 text-sm text-text-muted">
-              Ton compte est activé. Tu peux maintenant te connecter.
-            </p>
-            <p className="mt-6">
-              <Link
-                to="/login"
-                className="inline-flex h-11 items-center rounded-xl bg-accent-to px-5 font-semibold text-sm text-white transition-opacity hover:opacity-90"
-              >
-                Se connecter
-              </Link>
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-bold text-2xl text-text">Lien invalide ou expiré</h1>
-            <p className="mt-2 text-sm text-text-muted">
-              Ce lien de vérification n'est plus valide. Demande un nouvel e-mail depuis la page
-              d'inscription.
-            </p>
-            <p className="mt-6 text-sm text-text-muted">
-              <Link to="/register" className="text-accent-to underline-offset-2 hover:underline">
-                Retour à l'inscription
-              </Link>
-            </p>
-          </>
-        )}
-      </div>
+        <label className="mb-4 block">
+          <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="email"
+            placeholder="toi@exemple.fr"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+          />
+        </label>
+
+        <label className="block">
+          <span className="mb-2 block font-medium text-sm text-text-muted">
+            Code de vérification
+          </span>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+              if (verify.isError) verify.reset();
+            }}
+            maxLength={6}
+            placeholder="123456"
+            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
+          />
+        </label>
+
+        {verify.isError ? (
+          <p className="mt-3 text-red-400 text-sm">Code invalide ou expiré. Vérifie ta saisie.</p>
+        ) : null}
+
+        <div className="mt-8">
+          <GradientButton
+            type="submit"
+            label="Vérifier"
+            loading={verify.isPending}
+            disabled={!canSubmit}
+          />
+        </div>
+
+        <p className="mt-6 text-center text-sm text-text-muted">
+          Pas reçu de code ?{" "}
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={!email.trim() || cooldown > 0 || requestCode.isPending}
+            className="text-accent-to underline-offset-2 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
+          >
+            {cooldown > 0 ? `Renvoyer un code (${cooldown}s)` : "Renvoyer un code"}
+          </button>
+        </p>
+
+        <p className="mt-4 text-center text-sm text-text-muted">
+          <Link to="/login" className="text-accent-to underline-offset-2 hover:underline">
+            Retour à la connexion
+          </Link>
+        </p>
+      </form>
     </div>
   );
 }
