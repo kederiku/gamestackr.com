@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.8.1...mobile-v0.9.0) (2026-06-11)
+
+
+### Features
+
+* page contact anti-spam + signalements d'erreur (web + mobile) ([#70](https://github.com/kederiku/gamestackr.com/issues/70)) ([ef39a70](https://github.com/kederiku/gamestackr.com/commit/ef39a70d1679320eafc98988972d9579de447702))
+
 ## [0.8.1](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.8.0...mobile-v0.8.1) (2026-06-10)
 
 
