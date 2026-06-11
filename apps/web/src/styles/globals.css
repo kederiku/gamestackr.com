@@ -328,11 +328,13 @@ input:focus-visible,
 
   /* Carte glass des pages auth (login, register, verifier-email,
      mot-de-passe-oublie). Semi-transparente + backdrop-blur pour l'effet
-     verre premium. La couleur `bg-bg-elevated/70` garantit un fond suffisant
-     pour maintenir le contraste texte/fond au-dessus de 4.5:1 (WCAG AA) même
-     avec le backdrop animé des halos. La bordure `border-white/10` crée le
-     liseré de séparation verre / fond sans alourdir. */
+     verre premium — les halos d'AuthBackdrop passent SOUS la carte, c'est
+     eux que le blur floute (sans eux l'effet serait invisible). Le fond
+     `bg-bg-elevated/55` + le blur fort maintiennent le contraste texte/fond
+     au-dessus de 4.5:1 (WCAG AA) : les halos sont à ~15 % d'opacité sur fond
+     quasi noir, le fond effectif reste très sombre. Le liseré `border-white/15`
+     marque l'arête du verre. */
   .auth-glass-card {
-    @apply rounded-modal border border-white/10 bg-bg-elevated/70 px-6 py-8 shadow-popover backdrop-blur-xl sm:px-8;
+    @apply rounded-modal border border-white/15 bg-bg-elevated/55 px-6 py-8 shadow-popover backdrop-blur-xl backdrop-saturate-150 sm:px-8;
   }
 }

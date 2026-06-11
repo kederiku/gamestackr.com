@@ -136,7 +136,7 @@ export default function MotDePasseOublieRoute() {
     <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
       <AuthBackdrop />
 
-      <div className="auth-glass-card relative z-10 w-full max-w-sm">
+      <div className="auth-glass-card relative z-10 w-full max-w-md">
         <AnimatePresence mode="wait">
           {isConfirm ? (
             <motion.div

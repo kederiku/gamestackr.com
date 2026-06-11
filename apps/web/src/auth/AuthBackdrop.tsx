@@ -14,18 +14,23 @@
 export function AuthBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-      {/* Halo haut-gauche — bleu dominant (accent-from) */}
+      {/* Halos ANCRÉS AU CENTRE de l'écran (pas aux coins) : ils restent
+          accrochés à la carte quel que soit le viewport — sur grand écran,
+          des halos en coins seraient déconnectés du formulaire. Ils débordent
+          volontairement SOUS la carte : c'est ce que son backdrop-blur floute,
+          ce qui rend l'effet verre réellement perceptible. */}
+      {/* Halo haut-gauche de la carte — bleu dominant (accent-from) */}
       <div
-        className="absolute -top-32 -left-32 size-[600px] rounded-full opacity-[0.12]"
+        className="-translate-x-[88%] -translate-y-[85%] absolute top-1/2 left-1/2 size-[640px] rounded-full opacity-[0.16]"
         style={{
           background:
             "radial-gradient(circle at center, var(--color-accent-from) 0%, transparent 70%)",
           filter: "blur(48px)",
         }}
       />
-      {/* Halo bas-droite — violet dominant (accent-to) */}
+      {/* Halo bas-droite de la carte — violet dominant (accent-to) */}
       <div
-        className="absolute -right-32 -bottom-32 size-[500px] rounded-full opacity-[0.10]"
+        className="-translate-x-[12%] -translate-y-[15%] absolute top-1/2 left-1/2 size-[560px] rounded-full opacity-[0.14]"
         style={{
           background:
             "radial-gradient(circle at center, var(--color-accent-to) 0%, transparent 70%)",
