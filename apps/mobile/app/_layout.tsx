@@ -14,10 +14,12 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { RootErrorBoundary } from "@/components/RootErrorBoundary";
 import { ThemeBoundary } from "@/components/ThemeBoundary";
 import { ToastProvider, useToast } from "@/components/Toast";
+import { useMigrateLocalFavoritesOnLogin } from "@/favorites/useMigrateLocalFavoritesOnLogin";
 import { setupOnlineManager } from "@/lib/network";
 import { usePreferencesStore } from "@/lib/preferences";
 import { useEffectiveColorScheme, useThemeSync } from "@/lib/useThemeSync";
 import { OnboardingGate } from "@/onboarding/OnboardingGate";
+import { useMigrateLocalWatchOnLogin } from "@/watch/useMigrateLocalWatchOnLogin";
 
 // Bootstrap : applique dark immédiatement (avant hydration des prefs) pour
 // éviter un flash light. useThemeSync prend ensuite le relais selon le réglage
@@ -38,6 +40,17 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+/** Migration des données locales anonymes → compte au login (favoris +
+ *  historique de visionnage AsyncStorage poussés en bulk, puis purgés). No-op
+ *  si non connecté ou si le storage est vide. 1 run par session — équivalent
+ *  mobile du montage des hooks `useMigrateLocal*OnLogin` dans le `_layout`
+ *  web. Doit vivre sous le QueryClientProvider (mutations api). */
+function LocalDataMigrations() {
+  useMigrateLocalFavoritesOnLogin();
+  useMigrateLocalWatchOnLogin();
+  return null;
+}
 
 function SessionExpiredToast() {
   const toast = useToast();
@@ -94,6 +107,7 @@ export default function RootLayout() {
               <OfflineBanner />
               <OnboardingGate />
               <SessionExpiredToast />
+              <LocalDataMigrations />
             </ToastProvider>
           </QueryClientProvider>
         </RootErrorBoundary>

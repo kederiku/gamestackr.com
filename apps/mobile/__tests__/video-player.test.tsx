@@ -38,12 +38,18 @@ jest.mock("@/components/FavoriteButton", () => ({
 }));
 
 const mockUsePlaylist = jest.fn();
+const mockUpsertMutate = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     usePlaylist: () => mockUsePlaylist(),
-    // Suivi de lecture : useResumePosition lit by-playlist, le player upsert.
+    // Suivi de lecture : useResumePosition lit by-playlist ; le player écrit
+    // via le hook unifié useContinueWatching (continue + mutations watch).
     useWatchSessionsByPlaylist: () => ({ data: undefined }),
-    useUpsertWatchSession: () => ({ mutate: jest.fn() }),
+    useWatchSessionsContinue: () => ({ data: undefined, isLoading: false }),
+    useUpsertWatchSession: () => ({ mutate: mockUpsertMutate }),
+    useDeleteWatchSession: () => ({ mutate: jest.fn() }),
+    useResetWatchSession: () => ({ mutate: jest.fn() }),
+    useClearAllWatchSessions: () => ({ mutate: jest.fn() }),
   },
 }));
 

@@ -1,9 +1,10 @@
+import type { FavoriteEntry } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong } from "@gamestackr/utils";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { ChevronLeft, PackageX } from "lucide-react-native";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -23,6 +24,7 @@ import { VideoStackedList } from "@/components/VideoStackedList";
 import { ReportButton } from "@/feedback/ReportButton";
 import { PLAYER_RATIO } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
+import { useContinueWatching } from "@/watch/useContinueWatching";
 import { useResumePosition } from "@/watch/useResumePosition";
 import { useVideoTracking } from "@/watch/useVideoTracking";
 
@@ -42,23 +44,64 @@ export default function VideoPlayerScreen() {
   // Vidéo courante — peut être undefined avant le chargement / si introuvable.
   const currentVideo = playlist?.videos.find((v) => v.youtube_id === youtubeId);
 
-  // Suivi de lecture (progression upsert + reprise au bon timestamp). Hooks
-  // appelés INCONDITIONNELLEMENT (avant les early-returns) → ordre stable.
-  // L'id Django de la vidéo courante passe par une ref pour rester juste au
-  // switch d'épisode (le callback de progression ne se reconstruit pas).
+  // Suivi de lecture (progression + reprise au bon timestamp). Hooks appelés
+  // INCONDITIONNELLEMENT (avant les early-returns) → ordre stable. Les
+  // écritures passent par le hook unifié `useContinueWatching` qui bascule
+  // AsyncStorage (anonyme) ↔ API (connecté) — un visiteur jamais connecté ne
+  // génère AUCUN appel réseau watch-sessions (même câblage que la route web
+  // `playlists.$id.videos.$youtubeId`).
   const playerRef = useRef<YoutubeIframeRef | null>(null);
-  const currentVideoIdRef = useRef<number | undefined>(undefined);
-  currentVideoIdRef.current = currentVideo?.id;
   const resumeFor = useResumePosition(playlistId);
-  const { mutate: upsertSession } = api.useUpsertWatchSession();
+  const { add, updateProgress } = useContinueWatching();
+  // On N'OUVRE PAS de session au mount — la première propagation de
+  // `onProgress` arrive après 15 s de lecture (seuil `useVideoTracking`).
+  // C'est à ce moment-là qu'on crée la session via `add({...snapshot})` :
+  // évite de polluer l'historique avec des visites éclair.
+  const hasTrackedRef = useRef(false);
+  // Reset du flag au switch de vidéo — chaque nouvelle vidéo doit pouvoir
+  // déclencher son propre `add` initial.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `youtubeId` est le trigger volontaire.
+  useEffect(() => {
+    hasTrackedRef.current = false;
+  }, [youtubeId]);
+
+  const handleProgress = useCallback(
+    (currentSeconds: number) => {
+      if (!playlist || !currentVideo) return;
+      if (!hasTrackedRef.current) {
+        // Premier passage du seuil : on crée la session avec le snapshot
+        // complet (utile pour le rendu local sans re-fetch).
+        const videoIndex =
+          playlist.videos.findIndex((v) => v.youtube_id === currentVideo.youtube_id) + 1;
+        add({
+          videoId: currentVideo.id,
+          youtubeId: currentVideo.youtube_id,
+          playlistId: playlist.id,
+          videoTitle: currentVideo.title,
+          videoThumbnail: currentVideo.thumbnail_url ?? "",
+          videoDurationSeconds: currentVideo.duration_seconds,
+          epNum: videoIndex,
+          totalEpisodes: playlist.videos.length,
+          gameSlug: playlist.game.slug ?? "",
+          gameName: playlist.game.name,
+          creatorName: playlist.creator.name,
+          creatorSlug: playlist.creator.slug ?? "",
+          creatorAvatarUrl: playlist.creator.avatar_url ?? null,
+          progressSeconds: currentSeconds,
+        });
+        hasTrackedRef.current = true;
+        return;
+      }
+      updateProgress(currentVideo.id, currentVideo.youtube_id, currentSeconds);
+    },
+    [playlist, currentVideo, add, updateProgress],
+  );
+
   const { onChangeState, onReady } = useVideoTracking({
     playerRef,
     youtubeId: youtubeId ?? "",
     startSeconds: currentVideo ? resumeFor(currentVideo.youtube_id) : 0,
-    onProgress: (seconds) => {
-      const videoId = currentVideoIdRef.current;
-      if (videoId) upsertSession({ video_id: videoId, progress_seconds: seconds });
-    },
+    onProgress: handleProgress,
   });
 
   // Au mount : autoriser toutes les orientations (l'app est verrouillée en
@@ -139,6 +182,28 @@ export default function VideoPlayerScreen() {
     );
   }
 
+  // Snapshot favori (bouton « Ajouter à ma file ») — sauve LA VIDÉO COURANTE
+  // (l'épisode regardé), pas la playlist. Forme FavoriteVideo pour rendre la
+  // card de l'écran favoris sans re-fetch (path local anonyme) — même
+  // construction que la route web `playlists.$id.videos.$youtubeId`.
+  const videoFavorite: FavoriteEntry = {
+    type: "video",
+    targetId: currentVideo.id,
+    addedAt: "",
+    serverId: null,
+    game: null,
+    video: {
+      id: currentVideo.id,
+      youtube_id: currentVideo.youtube_id,
+      // Nom de la vidéo = titre YouTube (subtitle) ; fallback title « Épisode N ».
+      name: currentVideo.subtitle || currentVideo.title,
+      thumbnail_url: currentVideo.thumbnail_url ?? "",
+      playlist_id: playlist.id,
+      game_name: playlist.game.name,
+      game_slug: playlist.game.slug ?? "",
+    },
+  };
+
   const isLandscape = windowWidth > windowHeight;
   const backButton = (
     <Pressable
@@ -176,7 +241,7 @@ export default function VideoPlayerScreen() {
           immédiatement sous le player, cohérent avec le web (même rangée).
           Signalement discret mais découvrable (objectif produit). */}
       <View className="mt-2 flex-row flex-wrap items-center gap-2">
-        <FavoriteButton target={{ type: "video", id: currentVideo.id }} variant="pill" />
+        <FavoriteButton entry={videoFavorite} variant="pill" />
         <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
       </View>
     </View>

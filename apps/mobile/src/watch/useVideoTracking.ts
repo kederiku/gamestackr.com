@@ -25,8 +25,10 @@ interface UseVideoTrackingOptions {
  *   sans timestamp). On lit donc `ref.getCurrentTime()` (une Promise) en polling
  *   pendant la lecture, on throttle la propagation (`shouldFlush` partagé avec le
  *   web), et on force un flush au pause / fin / passage en arrière-plan / unmount
- *   pour capturer la position exacte du moment. C'est ce qui fait remonter les
- *   sessions mobile dans l'historique web (parité cross-device).
+ *   pour capturer la position exacte du moment. Le hook est agnostique de la
+ *   destination : le caller (route lecteur) branche `onProgress` sur
+ *   `useContinueWatching` qui écrit en AsyncStorage (anonyme) ou en API
+ *   (connecté — parité cross-device avec l'historique web).
  * SEUILS : centralisés dans `@gamestackr/api-client` (watch/watchTracking) —
  *   identiques au web (`PROGRESS_POLL_MS`, seuil 15 s, delta 15 s).
  * RETOUR : `{ onChangeState, onReady }` à brancher sur `<YoutubeIframe>`.
