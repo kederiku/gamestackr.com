@@ -1,6 +1,8 @@
 import type { components } from "@gamestackr/api-types";
 import { Compass, Disc3, Film, LayoutGrid } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
+import { FavoriteButton } from "@/components/FavoriteButton";
+import type { FavoriteEntry } from "@/lib/useFavorites";
 
 type GameDetail = components["schemas"]["GameDetail"];
 
@@ -9,21 +11,29 @@ interface HeroPrimaryCTAProps {
 }
 
 /**
- * CTA du hero — bouton primaire dynamique selon la valeur produit + ghost secondaire.
+ * Rangée d'actions du hero — CTA primaire dynamique + ghost secondaire +
+ * bouton favori (même bouton icon-only que le hero de la home).
  *
  * WHY : adapte le CTA au type de fiche pour pousser la valeur principale :
  *   COLLECTION → "Explorer les N jeux", sinon Let's Play présent → "Voir
  *   les Let's Play", sinon franchise → "Découvrir la franchise", sinon
  *   versions. Ghost secondaire "Découvrir la franchise" si franchise existe
- *   ET primaire ne pointe pas déjà dessus.
+ *   ET primaire ne pointe pas déjà dessus. Le bouton favori est TOUJOURS
+ *   rendu, même sans CTA primaire (fiche sans playlists/franchise/versions) —
+ *   sauvegarder un jeu ne dépend pas de son contenu.
  * STRUCTURE :
  *   - `pickPrimaryCta()` : règles de priorité
  *   - `pickSecondaryCta()` : franchise si non-duplicate
+ *   - `toFavoriteEntry()` : snapshot FavoriteEntry depuis le GameDetail
+ *     (GameDetail n'expose pas `platforms`/`primary_age_rating` du serializer
+ *     liste — platforms dérivées des releases, age rating à null : la card
+ *     favoris ne rend ni l'un ni l'autre)
  *   - Actions : "scroll-to-section" (URL sync `?tab=` + smooth scroll) ou
  *     "navigate" (out-page vers franchise hub)
  *   - subLabel discret sous le CTA pour contextualiser ("par des creators
  *     YouTube" sous "Voir les Let's Play")
- * DEPS : `useNavigate`, `useSearchParams`, types `GameDetail`.
+ * DEPS : `useNavigate`, `useSearchParams`, `FavoriteButton` (useFavorites —
+ *   localStorage anonyme / API connecté), types `GameDetail`.
  */
 export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
   const navigate = useNavigate();
@@ -31,8 +41,16 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
 
   const primary = pickPrimaryCta(game);
   const secondary = primary ? pickSecondaryCta(game, primary) : null;
+  const favoriteEntry = toFavoriteEntry(game);
 
-  if (!primary) return null;
+  // Pas de CTA primaire (fiche minimale) : la rangée ne porte que le favori.
+  if (!primary) {
+    return (
+      <div className="mt-5">
+        <FavoriteButton entry={favoriteEntry} variant="icon" />
+      </div>
+    );
+  }
 
   const triggerAction = (action: CtaAction) => {
     if (action.type === "scroll-to-section") {
@@ -83,6 +101,9 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
             <span>{secondary.label}</span>
           </button>
         ) : null}
+        {/* Bouton favori icon-only — même bouton que le hero de la home
+         *  (anonyme via localStorage, migré au login). */}
+        <FavoriteButton entry={favoriteEntry} variant="icon" />
       </div>
       {primary.subLabel ? <p className="mt-1.5 text-text-dim text-xs">{primary.subLabel}</p> : null}
     </div>
@@ -149,6 +170,42 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   }
 
   return null;
+}
+
+/**
+ * Snapshot `FavoriteEntry` depuis le `GameDetail` de la fiche.
+ *
+ * Le serializer liste (`Game`) expose `platforms: string[]` et
+ * `primary_age_rating` que le détail n'a pas : on dérive les plateformes des
+ * releases (mêmes noms) et on laisse l'age rating à null — la card favoris
+ * ne rend que slug/name/assets/year/category, le snapshot reste honnête pour
+ * un éventuel usage futur des plateformes.
+ */
+function toFavoriteEntry(game: GameDetail): FavoriteEntry {
+  const platforms = [
+    ...new Set((game.releases ?? []).map((release) => release.platform?.name).filter(Boolean)),
+  ] as string[];
+  return {
+    type: "game",
+    targetId: game.id,
+    addedAt: "",
+    serverId: null,
+    game: {
+      id: game.id,
+      name: game.name,
+      slug: game.slug,
+      category: game.category,
+      status: game.status,
+      first_release_year: game.first_release_year,
+      genres: game.genres,
+      assets: game.assets,
+      platforms,
+      primary_age_rating: null,
+      created_at: game.created_at,
+      updated_at: game.updated_at,
+    },
+    video: null,
+  };
 }
 
 function pickSecondaryCta(game: GameDetail, primary: CtaConfig): CtaConfig | null {
