@@ -224,6 +224,9 @@ def _build_static_urlset() -> str:
     # Pages légales — contenu quasi statique.
     for path in _LEGAL_SITEMAP_PATHS:
         entries.append(_url_entry(f"{base}{path}", None, "yearly", "0.3"))
+    # Page contact (indexable). Miroir de CONTACT_PATH (packages/constants) —
+    # même contrainte de synchro que _LEGAL_SITEMAP_PATHS.
+    entries.append(_url_entry(f"{base}/contact", None, "yearly", "0.3"))
     return _wrap_urlset(entries)
 
 

@@ -32,8 +32,10 @@ export const LEGAL_URLS = {
   cookies: `${LEGAL_BASE_URL}${LEGAL_PATHS.cookies}`,
 } as const;
 
-/** Chemin relatif de la page contact — consommé par le router web et le
- * footer. Ne jamais hardcoder `/contact` ailleurs (même règle que LEGAL_PATHS). */
+/** Chemin relatif de la page contact — consommé par le Footer web et l'écran
+ * Profil mobile (router.push). Comme pour LEGAL_PATHS, routes.ts garde son
+ * littéral ; partout ailleurs, importer cette constante (pas de `/contact`
+ * hardcodé). Miroir Python : sitemap statique (apps/catalogs/sitemap.py). */
 export const CONTACT_PATH = "/contact";
 
 /** URL absolue de la page contact (canonical SEO, liens externes). */

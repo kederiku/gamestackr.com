@@ -4,6 +4,8 @@ import pytest
 from django.core import mail
 from feedback.models import Report
 
+from testing.factories import GameFactory, PlaylistFactory, VideoFactory
+
 pytestmark = pytest.mark.django_db
 
 URL = "/v1/feedback/reports/"
@@ -71,6 +73,34 @@ def test_multiple_targets_rejected(api_client, game, video, form_token):
 
 def test_unknown_target_rejected(api_client, form_token):
     assert api_client.post(URL, _payload(form_token, game=999999)).status_code == 400
+
+
+def test_unpublished_game_indistinguishable_from_unknown(api_client, form_token):
+    # Anti-oracle : un jeu dépublié (brouillon) doit produire EXACTEMENT la
+    # même réponse qu'un PK inexistant — l'endpoint anonyme ne révèle pas
+    # l'existence de contenu non public.
+    draft = GameFactory(published_at=None)
+    draft_response = api_client.post(URL, _payload(form_token, game=draft.id))
+    unknown_response = api_client.post(URL, _payload(form_token, game=999999))
+    assert draft_response.status_code == 400
+    # Même message « n'existe pas » (DRF y échoit le PK soumis — on compare
+    # la forme, pas l'égalité stricte) : aucun signal distinctif.
+    assert "n'existe pas" in draft_response.json()["game"][0]
+    assert "n'existe pas" in unknown_response.json()["game"][0]
+    assert Report.objects.count() == 0
+
+
+def test_hidden_video_indistinguishable_from_unknown(api_client, form_token):
+    hidden = VideoFactory(playlist=PlaylistFactory(is_visible=False))
+    payload = _payload(form_token, video=hidden.id, category=Report.Category.VIDEO_BROKEN)
+    hidden_response = api_client.post(URL, payload)
+    unknown_response = api_client.post(
+        URL, _payload(form_token, video=999999, category=Report.Category.VIDEO_BROKEN)
+    )
+    assert hidden_response.status_code == 400
+    assert "n'existe pas" in hidden_response.json()["video"][0]
+    assert "n'existe pas" in unknown_response.json()["video"][0]
+    assert Report.objects.count() == 0
 
 
 def test_video_category_invalid_on_game(api_client, game, form_token):

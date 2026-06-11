@@ -36,6 +36,13 @@ def test_form_token_endpoint_returns_token(api_client):
     assert response.json()["token"]
 
 
+def test_non_object_json_body_returns_400(api_client):
+    # Un body JSON tableau/scalaire ne doit pas crasher le court-circuit
+    # honeypot (pas de .get sur une liste) : 400 propre via le serializer.
+    assert api_client.post(CONTACT_URL, ["spam"], format="json").status_code == 400
+    assert api_client.post(REPORTS_URL, "spam", format="json").status_code == 400
+
+
 def test_honeypot_filled_fakes_success_and_saves_nothing(api_client, form_token):
     # 201 plausible : le bot ne doit pas savoir qu'il est détecté.
     response = api_client.post(CONTACT_URL, _payload(form_token, website="https://spam.example"))

@@ -2,8 +2,8 @@
  * Tests de l'écran Contact mobile — rendu du formulaire, validation des
  * requis (pas de soumission incomplète) et soumission heureuse → état succès.
  *
- * `waitForFormTokenAge` est mocké (partiel, requireActual) pour ne pas
- * attendre les 3 s du time-trap anti-spam en test.
+ * Pas de mock du time-trap anti-spam : `dataUpdatedAt: 1_000` (epoch 1970)
+ * rend l'attente d'âge minimal du token immédiatement écoulée.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
@@ -14,11 +14,6 @@ import ContactScreen from "@/../app/(app)/contact";
 const mockMutateAsync = jest.fn();
 const mockShow = jest.fn();
 const mockTokenRefetch = jest.fn();
-
-jest.mock("@gamestackr/api-client", () => ({
-  ...jest.requireActual("@gamestackr/api-client"),
-  waitForFormTokenAge: jest.fn().mockResolvedValue(undefined),
-}));
 
 jest.mock("@/api/queries", () => ({
   api: {

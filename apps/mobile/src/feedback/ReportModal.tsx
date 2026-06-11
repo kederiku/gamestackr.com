@@ -1,4 +1,8 @@
-import type { ReportInput } from "@gamestackr/api-client";
+import {
+  feedbackErrorMessage,
+  type ReportInput,
+  submitWithFormToken,
+} from "@gamestackr/api-client";
 import {
   REPORT_CATEGORIES_BY_TARGET,
   REPORT_CATEGORY_LABELS,
@@ -22,7 +26,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { useToast } from "@/components/Toast";
-import { feedbackErrorMessage, submitWithFormToken } from "@/feedback/formTokenSubmit";
 import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -61,18 +64,33 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Reset du formulaire à chaque ouverture (pattern CoverLightbox) ; l'email
-  // de l'utilisateur connecté est pré-rempli mais reste éditable.
+  // Reset du formulaire à chaque ouverture (pattern CoverLightbox) — déps
+  // limitées à `visible` pour ne pas effacer une saisie en cours si `me`
+  // change pendant que la modale est ouverte.
   useEffect(() => {
     if (!visible) return;
     setCategory(null);
     setMessage("");
-    setEmail(me?.email ?? "");
     setErrorMessage(null);
-  }, [visible, me]);
+  }, [visible]);
+
+  // Pré-remplissage NON destructif de l'e-mail pour l'utilisateur connecté —
+  // champ restant éditable, on ne touche pas à une saisie déjà commencée
+  // (même pattern que ContactForm).
+  useEffect(() => {
+    if (!me) return;
+    setEmail((prev) => (prev ? prev : me.email));
+  }, [me]);
 
   const categories = REPORT_CATEGORIES_BY_TARGET[target.kind];
   const messageRequired = category === "OTHER";
+
+  // Fermeture inerte pendant la soumission (backdrop, bouton, back Android) :
+  // fermer en plein POST perdrait l'issue de l'envoi (succès comme erreur).
+  const handleClose = () => {
+    if (submitting) return;
+    onClose();
+  };
 
   const handleSubmit = async () => {
     if (category === null) {
@@ -119,7 +137,7 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
       statusBarTranslucent
     >
       <KeyboardAvoidingView
@@ -127,7 +145,7 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
         className="flex-1 justify-end"
       >
         <Pressable
-          onPress={onClose}
+          onPress={handleClose}
           accessibilityRole="button"
           accessibilityLabel="Fermer le signalement"
           className="absolute inset-0 bg-black/60"
@@ -152,10 +170,11 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
               </View>
               <Pressable
                 testID="report-close"
-                onPress={onClose}
+                onPress={handleClose}
                 hitSlop={12}
                 accessibilityRole="button"
                 accessibilityLabel="Fermer"
+                accessibilityState={{ disabled: submitting }}
                 className="size-9 items-center justify-center rounded-full bg-bg-chip active:opacity-70"
               >
                 <X size={18} color={colors.textMuted} strokeWidth={2.5} />
@@ -204,8 +223,10 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
               </Text>
               <TextInput
                 testID="report-message"
+                accessibilityLabel={messageRequired ? "Message" : "Message (optionnel)"}
                 value={message}
                 onChangeText={setMessage}
+                maxLength={2000}
                 multiline
                 numberOfLines={4}
                 textAlignVertical="top"
@@ -219,6 +240,7 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
               <Text className="mb-2 font-medium text-sm text-text-muted">E-mail (optionnel)</Text>
               <TextInput
                 testID="report-email"
+                accessibilityLabel="E-mail (optionnel)"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -232,7 +254,11 @@ export function ReportModal({ target, visible, onClose }: ReportModalProps) {
             </View>
 
             {errorMessage ? (
-              <Text testID="report-error" className="mt-3 text-danger text-sm">
+              <Text
+                testID="report-error"
+                accessibilityLiveRegion="polite"
+                className="mt-3 text-danger text-sm"
+              >
                 {errorMessage}
               </Text>
             ) : null}

@@ -24,7 +24,13 @@ export {
   remoteToFavoriteEntry,
 } from "./favorites/favoritesLocal";
 export { createApiHooks, type GameYearRange } from "./hooks";
-export { isFormTokenError, waitForFormTokenAge } from "./hooks/feedback";
+export {
+  type FormTokenQueryLike,
+  feedbackErrorMessage,
+  isFormTokenError,
+  submitWithFormToken,
+  waitForFormTokenAge,
+} from "./hooks/feedback";
 export { queryKeys } from "./queryKeys";
 export type {
   AcceptTermsInput,

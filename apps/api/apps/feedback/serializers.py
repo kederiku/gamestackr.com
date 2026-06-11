@@ -6,9 +6,11 @@ re-soumission automatique). Les messages restent génériques — cf. spam.py,
 ne pas détailler les mécaniques anti-spam dans le schéma public.
 """
 
+from catalogs.models import Game
 from django.conf import settings
 from django.core import signing
 from rest_framework import serializers
+from streaming.models import Video
 
 from .models import CATEGORIES_BY_TARGET, ContactMessage, Report
 from .spam import read_form_token_age
@@ -58,6 +60,17 @@ class ContactMessageSerializer(FormTokenMixin, serializers.ModelSerializer):
 
 class ReportSerializer(FormTokenMixin, serializers.ModelSerializer):
     """Signalement d'une erreur sur une fiche jeu/studio ou d'une vidéo en panne."""
+
+    # Querysets restreints aux objets PUBLIQUEMENT visibles : un PK de jeu
+    # dépublié ou de vidéo masquée renvoie le MÊME 400 qu'un PK inexistant —
+    # l'endpoint anonyme ne sert pas d'oracle d'existence pour le contenu
+    # non publié. (Company n'a pas de notion de brouillon : tout est public.)
+    game = serializers.PrimaryKeyRelatedField(
+        queryset=Game.objects.published(), required=False, allow_null=True
+    )
+    video = serializers.PrimaryKeyRelatedField(
+        queryset=Video.objects.visible(), required=False, allow_null=True
+    )
 
     class Meta:
         model = Report

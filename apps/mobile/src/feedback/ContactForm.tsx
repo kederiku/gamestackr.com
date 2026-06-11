@@ -1,11 +1,14 @@
-import type { ContactMessageInput } from "@gamestackr/api-client";
+import {
+  type ContactMessageInput,
+  feedbackErrorMessage,
+  submitWithFormToken,
+} from "@gamestackr/api-client";
 import { CheckCircle2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { useToast } from "@/components/Toast";
-import { feedbackErrorMessage, submitWithFormToken } from "@/feedback/formTokenSubmit";
 import { notifyError, notifySuccess } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
@@ -80,7 +83,9 @@ export function ContactForm() {
         <View className="mb-3 size-14 items-center justify-center rounded-full bg-bg-chip">
           <CheckCircle2 size={28} color={colors.success} strokeWidth={1.8} />
         </View>
-        <Text className="text-center font-bold text-lg text-text">Merci pour ton message !</Text>
+        <Text accessibilityLiveRegion="polite" className="text-center font-bold text-lg text-text">
+          Merci pour ton message !
+        </Text>
         <Text className="mt-2 text-center text-sm text-text-muted">
           On te répond dès que possible à l'adresse indiquée.
         </Text>
@@ -105,8 +110,10 @@ export function ContactForm() {
           <Text className="mb-2 font-medium text-sm text-text-muted">Nom</Text>
           <TextInput
             testID="contact-name"
+            accessibilityLabel="Nom"
             value={name}
             onChangeText={setName}
+            maxLength={100}
             autoComplete="name"
             returnKeyType="next"
             blurOnSubmit={false}
@@ -122,6 +129,7 @@ export function ContactForm() {
           <TextInput
             ref={emailRef}
             testID="contact-email"
+            accessibilityLabel="Adresse e-mail"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -142,8 +150,10 @@ export function ContactForm() {
           <TextInput
             ref={subjectRef}
             testID="contact-subject"
+            accessibilityLabel="Sujet (optionnel)"
             value={subject}
             onChangeText={setSubject}
+            maxLength={200}
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => messageRef.current?.focus()}
@@ -158,8 +168,10 @@ export function ContactForm() {
           <TextInput
             ref={messageRef}
             testID="contact-message"
+            accessibilityLabel="Message"
             value={message}
             onChangeText={setMessage}
+            maxLength={5000}
             multiline
             numberOfLines={6}
             textAlignVertical="top"
@@ -170,7 +182,11 @@ export function ContactForm() {
         </View>
 
         {errorMessage ? (
-          <Text testID="contact-error" className="mt-3 text-danger text-sm">
+          <Text
+            testID="contact-error"
+            accessibilityLiveRegion="polite"
+            className="mt-3 text-danger text-sm"
+          >
             {errorMessage}
           </Text>
         ) : null}

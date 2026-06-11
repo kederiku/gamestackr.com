@@ -7,7 +7,7 @@ import {
   type ReportTargetKind,
 } from "@gamestackr/utils";
 import { CheckCircle2 } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { HoneypotField } from "@/feedback/HoneypotField";
@@ -29,6 +29,9 @@ interface ReportDialogProps {
   target: ReportTarget;
   onClose: () => void;
 }
+
+/** Format e-mail minimal côté client (le serveur reste l'autorité). */
+const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 /** Payload FK : EXACTEMENT une cible non-nulle selon le kind. */
 function targetPayload(target: ReportTarget): Pick<ReportInput, "game" | "company" | "video"> {
@@ -73,9 +76,24 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
     if (user) setEmail((prev) => prev || user.email);
   }, [user]);
 
+  // Fermeture bloquée pendant la soumission : aligne ESC et clic backdrop sur
+  // le bouton « Annuler » (déjà désactivé) — évite de démonter la modale en
+  // plein POST.
+  const requestClose = () => {
+    if (!isSubmitting) onClose();
+  };
+
   // Focus trap a11y : focus initial sur le 1er focusable (1ʳᵉ radio), Tab
   // cyclique, ESC ferme, restauration du focus au déclencheur au démontage.
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onClose });
+  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: requestClose });
+
+  // A11y : au passage à l'état succès, focus le bouton « Fermer » — le contenu
+  // de la modale est remplacé et le focus serait sinon perdu (un role=status
+  // fraîchement monté n'est pas annoncé par les lecteurs d'écran).
+  const successCloseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (submitted) successCloseRef.current?.focus();
+  }, [submitted]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,6 +104,10 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
     }
     if (category === "OTHER" && !message.trim()) {
       setValidationError("Décris le problème pour un signalement « Autre ».");
+      return;
+    }
+    if (email.trim() && !EMAIL_RE.test(email.trim())) {
+      setValidationError("Adresse e-mail invalide.");
       return;
     }
     setValidationError(null);
@@ -118,7 +140,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
           fermeture au clic reste assurée ; ESC et « Annuler » couvrent l'a11y. */}
       <div
         aria-hidden="true"
-        onClick={onClose}
+        onClick={requestClose}
         className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
       />
       <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-6 shadow-2xl">
@@ -134,6 +156,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
               On va vérifier ça rapidement. Merci de nous aider à garder le catalogue fiable.
             </p>
             <button
+              ref={successCloseRef}
               type="button"
               onClick={onClose}
               className="mt-6 inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
@@ -186,10 +209,10 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  maxLength={5000}
+                  maxLength={2000}
                   rows={3}
                   placeholder="Détaille ce qui ne va pas…"
-                  className="w-full resize-y rounded-xl bg-bg-card px-4 py-3 text-sm text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+                  className="w-full resize-y rounded-xl bg-bg-card px-4 py-3 text-sm text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
                 />
               </label>
 
@@ -203,7 +226,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   placeholder="toi@exemple.fr"
-                  className="h-11 w-full rounded-xl bg-bg-card px-4 text-sm text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+                  className="h-11 w-full rounded-xl bg-bg-card px-4 text-sm text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
                 />
               </label>
 

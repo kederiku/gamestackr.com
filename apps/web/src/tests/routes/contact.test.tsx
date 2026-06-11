@@ -13,11 +13,11 @@ import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
 // Le time-trap anti-spam attendrait jusqu'à 3 s l'âge minimal du token —
-// neutralisé en test (partial mock : le reste du module, dont createApiHooks
-// et isFormTokenError, reste réel).
-vi.mock("@gamestackr/api-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@gamestackr/api-client")>();
-  return { ...actual, waitForFormTokenAge: () => Promise.resolve() };
+// neutralisé en test via la CONSTANTE (l'attente vit dans submitWithFormToken,
+// qui appelle waitForFormTokenAge en interne : mocker l'export ne suffit pas).
+vi.mock("@gamestackr/constants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@gamestackr/constants")>();
+  return { ...actual, FEEDBACK_FORM_MIN_AGE_MS: 0 };
 });
 
 function renderContact() {
@@ -47,12 +47,12 @@ describe("ContactRoute", () => {
     expect(descriptors.find((d) => (d as { name?: string }).name === "robots")).toBeUndefined();
   });
 
-  it("rend le heading + les champs du formulaire", () => {
+  it("rend le heading + les champs du formulaire (maxLength alignés serveur)", () => {
     renderContact();
     expect(screen.getByRole("heading", { level: 1, name: "Contact" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Nom")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nom")).toHaveAttribute("maxlength", "100");
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
-    expect(screen.getByLabelText("Sujet (optionnel)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sujet (optionnel)")).toHaveAttribute("maxlength", "200");
     expect(screen.getByLabelText("Message")).toHaveAttribute("maxlength", "5000");
   });
 
@@ -85,6 +85,8 @@ describe("ContactRoute", () => {
 
     await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
     expect(screen.getByText(/merci pour ton message/i)).toBeInTheDocument();
+    // A11y : le conteneur succès reçoit le focus (annonce lecteur d'écran).
+    await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
     // Le formulaire est remplacé par l'état de confirmation.
     expect(screen.queryByLabelText("Nom")).not.toBeInTheDocument();
     expect(received).toEqual({
@@ -114,6 +116,26 @@ describe("ContactRoute", () => {
     expect(posted).toBe(false);
   });
 
+  it("validation locale : e-mail mal formé → message ciblé, pas de POST", async () => {
+    const user = userEvent.setup();
+    let posted = false;
+    server.use(
+      http.post("*/v1/feedback/contact/", () => {
+        posted = true;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+
+    renderContact();
+    await user.type(screen.getByLabelText("Nom"), "Cédric");
+    await user.type(screen.getByLabelText("E-mail"), "pas-un-email");
+    await user.type(screen.getByLabelText("Message"), "Bonjour !");
+    await user.click(screen.getByRole("button", { name: /envoyer/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/adresse e-mail invalide/i);
+    expect(posted).toBe(false);
+  });
+
   it("erreur serveur (500) → message générique, le formulaire reste affiché", async () => {
     const user = userEvent.setup();
     server.use(
@@ -125,7 +147,7 @@ describe("ContactRoute", () => {
     renderContact();
     await fillAndSubmit(user);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/une erreur est survenue/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/l'envoi a échoué/i);
     expect(screen.getByLabelText("Nom")).toBeInTheDocument();
   });
 

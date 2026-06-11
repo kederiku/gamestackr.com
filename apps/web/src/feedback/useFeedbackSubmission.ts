@@ -1,15 +1,6 @@
-import { ApiError, isFormTokenError, waitForFormTokenAge } from "@gamestackr/api-client";
+import { feedbackErrorMessage, submitWithFormToken } from "@gamestackr/api-client";
 import { useState } from "react";
 import { api } from "@/api/queries";
-
-const RATE_LIMITED_MESSAGE = "Trop de tentatives. Réessaie dans un moment.";
-const GENERIC_MESSAGE = "Une erreur est survenue. Réessaie dans un moment.";
-
-/** Mappe une erreur de soumission vers le message UI (429 = throttle dédié). */
-function messageFor(error: unknown): string {
-  if (error instanceof ApiError && error.status === 429) return RATE_LIMITED_MESSAGE;
-  return GENERIC_MESSAGE;
-}
 
 interface FeedbackSubmission {
   /**
@@ -34,16 +25,20 @@ interface FeedbackSubmission {
  * signalement.
  *
  * WHY : les deux formulaires suivent EXACTEMENT le même protocole côté API
- *   (apps/feedback/spam.py) : token de formulaire frais par montage +
- *   time-trap d'âge minimal + honeypot. Centraliser ici évite de dupliquer la
- *   séquence token → attente → POST → retry unique.
+ *   (apps/feedback/spam.py). La séquence token → attente d'âge → POST → retry
+ *   unique vit dans `submitWithFormToken` (@gamestackr/api-client, partagée
+ *   web + mobile) — ce hook n'ajoute que l'adaptation React : état
+ *   `isSubmitting` + mapping erreur → message FR (`feedbackErrorMessage`).
  * STRUCTURE :
  *   - `api.useFeedbackFormToken(enabled)` : un token frais par montage
  *     (staleTime Infinity + gcTime 0) ; `dataUpdatedAt` = instant d'émission.
  *   - `submit(mutateAsync, buildInput)` : générique sur le type d'input
  *     (ContactMessageInput / ReportInput), `buildInput` reçoit le token.
- * DEPS : `isFormTokenError` / `waitForFormTokenAge` / `ApiError`
- *   (@gamestackr/api-client), `api.useFeedbackFormToken`.
+ *   - token indisponible (helper jette `Error("Form token unavailable")`) ou
+ *     toute autre erreur → `feedbackErrorMessage` (429 / 400 de champ ciblés,
+ *     générique sinon).
+ * DEPS : `submitWithFormToken` / `feedbackErrorMessage` (@gamestackr/api-client),
+ *   `api.useFeedbackFormToken`.
  */
 export function useFeedbackSubmission(enabled = true): FeedbackSubmission {
   const tokenQuery = api.useFeedbackFormToken(enabled);
@@ -57,46 +52,11 @@ export function useFeedbackSubmission(enabled = true): FeedbackSubmission {
     setSubmitError(null);
     setIsSubmitting(true);
     try {
-      // Token pas encore disponible (réseau lent / erreur au montage) :
-      // dernière tentative de fetch avant d'abandonner.
-      let token = tokenQuery.data?.token;
-      let issuedAt = tokenQuery.dataUpdatedAt;
-      if (!token) {
-        const refetched = await tokenQuery.refetch();
-        token = refetched.data?.token;
-        issuedAt = refetched.dataUpdatedAt || Date.now();
-        if (!token) {
-          setSubmitError(GENERIC_MESSAGE);
-          return false;
-        }
-      }
-
-      try {
-        await waitForFormTokenAge(issuedAt);
-        await mutateAsync(buildInput(token));
-        return true;
-      } catch (error) {
-        if (!isFormTokenError(error)) {
-          setSubmitError(messageFor(error));
-          return false;
-        }
-        // Token périmé/invalide : re-fetch, attente d'âge minimal du NOUVEAU
-        // token, puis UNE re-soumission automatique. Re-échec → erreur UI.
-        const refetched = await tokenQuery.refetch();
-        const freshToken = refetched.data?.token;
-        if (!freshToken) {
-          setSubmitError(GENERIC_MESSAGE);
-          return false;
-        }
-        try {
-          await waitForFormTokenAge(refetched.dataUpdatedAt || Date.now());
-          await mutateAsync(buildInput(freshToken));
-          return true;
-        } catch (retryError) {
-          setSubmitError(messageFor(retryError));
-          return false;
-        }
-      }
+      await submitWithFormToken(tokenQuery, (formToken) => mutateAsync(buildInput(formToken)));
+      return true;
+    } catch (error) {
+      setSubmitError(feedbackErrorMessage(error));
+      return false;
     } finally {
       setIsSubmitting(false);
     }

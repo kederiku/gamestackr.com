@@ -33,6 +33,11 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # en preview/staging.
 FRONTEND_URL = env("FRONTEND_URL")
 
+# URL publique de l'API (ex: https://api.gamestackr.com) — sert à construire
+# des liens absolus vers l'admin dans les emails de notification feedback.
+# Vide par défaut : les liens restent relatifs (utilisables comme repère).
+API_PUBLIC_URL = env.str("API_PUBLIC_URL", default="")
+
 # Secret partagé serveur SSR (web) ↔ API : le serveur de rendu first-party joint
 # `X-Render-Token: <ce token>` → exempté du throttle (cf. core/throttling.py).
 # Vide par défaut = exemption inactive (le public n'est jamais exempté).

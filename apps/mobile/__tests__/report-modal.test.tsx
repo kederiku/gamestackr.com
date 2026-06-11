@@ -1,10 +1,11 @@
 /**
  * Tests de la modale de signalement — catégories proposées selon la cible,
  * message obligatoire pour « Autre », soumission heureuse (cible unique +
- * form_token + website vide) et fermeture.
+ * form_token + website vide), fermeture (inerte pendant la soumission) et
+ * pré-remplissage non destructif de l'e-mail.
  *
- * `waitForFormTokenAge` est mocké (partiel, requireActual) pour ne pas
- * attendre les 3 s du time-trap anti-spam en test.
+ * Pas de mock du time-trap anti-spam : `dataUpdatedAt: 1_000` (epoch 1970)
+ * rend l'attente d'âge minimal du token immédiatement écoulée.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
@@ -15,15 +16,11 @@ import { ReportModal } from "@/feedback/ReportModal";
 const mockMutateAsync = jest.fn();
 const mockShow = jest.fn();
 const mockTokenRefetch = jest.fn();
-
-jest.mock("@gamestackr/api-client", () => ({
-  ...jest.requireActual("@gamestackr/api-client"),
-  waitForFormTokenAge: jest.fn().mockResolvedValue(undefined),
-}));
+let mockMe: { email: string } | undefined;
 
 jest.mock("@/api/queries", () => ({
   api: {
-    useMe: () => ({ data: undefined }),
+    useMe: () => ({ data: mockMe }),
     useFeedbackFormToken: () => ({
       data: { token: "tok-1" },
       dataUpdatedAt: 1_000,
@@ -54,6 +51,7 @@ describe("ReportModal", () => {
     mockMutateAsync.mockReset().mockResolvedValue({ id: 1 });
     mockShow.mockClear();
     mockTokenRefetch.mockClear();
+    mockMe = undefined;
   });
 
   it("propose les catégories fiche pour un jeu (pas les catégories vidéo)", () => {
@@ -111,5 +109,57 @@ describe("ReportModal", () => {
     render(<ReportModal target={GAME_TARGET} visible onClose={onClose} />, { wrapper });
     fireEvent.press(screen.getByTestId("report-close"));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("ignore la fermeture pendant la soumission, puis ferme au succès", async () => {
+    let resolveSubmit: (value: { id: number }) => void = () => {};
+    mockMutateAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+    const onClose = jest.fn();
+    render(<ReportModal target={GAME_TARGET} visible onClose={onClose} />, { wrapper });
+    fireEvent.press(screen.getByTestId("report-category-INCORRECT_INFO"));
+    fireEvent.press(screen.getByTestId("report-submit"));
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalled();
+    });
+
+    // Soumission en cours : bouton fermer et backdrop sont inertes.
+    fireEvent.press(screen.getByTestId("report-close"));
+    fireEvent.press(screen.getByLabelText("Fermer le signalement"));
+    expect(onClose).not.toHaveBeenCalled();
+
+    resolveSubmit({ id: 1 });
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("pré-remplit l'e-mail à l'arrivée de `me` sans écraser une saisie en cours", () => {
+    const onClose = jest.fn();
+    const { rerender } = render(<ReportModal target={GAME_TARGET} visible onClose={onClose} />, {
+      wrapper,
+    });
+    fireEvent.changeText(screen.getByTestId("report-email"), "saisie@exemple.com");
+
+    mockMe = { email: "moi@exemple.com" };
+    rerender(<ReportModal target={GAME_TARGET} visible onClose={onClose} />);
+
+    expect(screen.getByTestId("report-email").props.value).toBe("saisie@exemple.com");
+  });
+
+  it("pré-remplit l'e-mail depuis `me` quand le champ est vide", () => {
+    const onClose = jest.fn();
+    const { rerender } = render(<ReportModal target={GAME_TARGET} visible onClose={onClose} />, {
+      wrapper,
+    });
+
+    mockMe = { email: "moi@exemple.com" };
+    rerender(<ReportModal target={GAME_TARGET} visible onClose={onClose} />);
+
+    expect(screen.getByTestId("report-email").props.value).toBe("moi@exemple.com");
   });
 });

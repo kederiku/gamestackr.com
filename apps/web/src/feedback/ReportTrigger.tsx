@@ -15,7 +15,8 @@ interface ReportTriggerProps {
  * WHY : point d'entrée unique posé en bas des fiches (jeu / studio) et près
  *   du player vidéo. Libellé selon la cible : « Signaler une erreur »
  *   (fiches) / « Signaler un problème » (vidéo).
- * STRUCTURE : bouton texte dim + icône drapeau ; montage CONDITIONNEL de la
+ * STRUCTURE : bouton texte muted (AA 4.5:1) + icône drapeau dim (décorative,
+ *   `aria-hidden`) ; montage CONDITIONNEL de la
  *   modale (`open ? <ReportDialog/> : null`) — prérequis du focus-trap
  *   (focus initial au montage, restauration au déclencheur au démontage).
  * DEPS : `ReportDialog`, `Flag` (lucide-react).
@@ -30,11 +31,11 @@ export function ReportTrigger({ target, className }: ReportTriggerProps) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "inline-flex items-center gap-1.5 text-[13px] text-text-dim transition-colors hover:text-text-muted",
+          "inline-flex items-center gap-1.5 text-[13px] text-text-muted transition-colors hover:text-text",
           className,
         )}
       >
-        <Flag size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
+        <Flag size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" className="text-text-dim" />
         <span>{label}</span>
       </button>
       {open ? <ReportDialog target={target} onClose={() => setOpen(false)} /> : null}

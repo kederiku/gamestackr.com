@@ -16,6 +16,13 @@ from .models import ContactMessage, Report
 logger = structlog.get_logger(__name__)
 
 
+def _admin_url(path: str) -> str:
+    # Lien cliquable si API_PUBLIC_URL est configurée (prod) ; sinon le chemin
+    # relatif reste utile comme repère. reverse() en amont respecte ADMIN_URL.
+    base = settings.API_PUBLIC_URL.rstrip("/")
+    return f"{base}{path}" if base else path
+
+
 def _send(subject: str, body: str) -> None:
     recipient = settings.FEEDBACK_NOTIFICATION_EMAIL
     if not recipient:
@@ -33,7 +40,7 @@ def _send(subject: str, body: str) -> None:
 
 
 def notify_new_contact_message(instance: ContactMessage) -> None:
-    admin_path = reverse("admin:feedback_contactmessage_change", args=[instance.pk])
+    admin_path = _admin_url(reverse("admin:feedback_contactmessage_change", args=[instance.pk]))
     account = instance.user.username if instance.user else "anonyme"
     body = (
         f"De : {instance.name} <{instance.email}>\n"
@@ -46,7 +53,7 @@ def notify_new_contact_message(instance: ContactMessage) -> None:
 
 
 def notify_new_report(instance: Report) -> None:
-    admin_path = reverse("admin:feedback_report_change", args=[instance.pk])
+    admin_path = _admin_url(reverse("admin:feedback_report_change", args=[instance.pk]))
     account = instance.user.username if instance.user else "anonyme"
     body = (
         f"Cible : {instance.target}\n"

@@ -12,11 +12,12 @@ import { ReportDialog } from "@/feedback/ReportDialog";
 import { server } from "../../msw/server";
 import { withQueryClient } from "../../utils";
 
-// Neutralise le time-trap (3 s d'âge minimal du token) — partial mock, le
-// reste du module (createApiHooks, isFormTokenError…) reste réel.
-vi.mock("@gamestackr/api-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@gamestackr/api-client")>();
-  return { ...actual, waitForFormTokenAge: () => Promise.resolve() };
+// Neutralise le time-trap (3 s d'âge minimal du token) via la CONSTANTE —
+// l'attente vit dans submitWithFormToken, qui appelle waitForFormTokenAge en
+// interne : mocker l'export de @gamestackr/api-client ne suffirait pas.
+vi.mock("@gamestackr/constants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@gamestackr/constants")>();
+  return { ...actual, FEEDBACK_FORM_MIN_AGE_MS: 0 };
 });
 
 async function setup(kind: ReportTargetKind = "game") {
@@ -130,9 +131,34 @@ describe("ReportDialog", () => {
       form_token: "test-form-token",
       website: "",
     });
-    // L'état succès remplace le form (bouton « Fermer » disponible).
+    // L'état succès remplace le form, et le bouton « Fermer » reçoit le focus
+    // (a11y : le focusable précédent a disparu du DOM).
     expect(screen.queryByRole("button", { name: /envoyer/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /fermer/i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /fermer/i })).toHaveFocus());
+  });
+
+  it("e-mail renseigné mais mal formé → validation, pas de POST", async () => {
+    const user = userEvent.setup();
+    let posted = false;
+    server.use(
+      http.post("*/v1/feedback/reports/", () => {
+        posted = true;
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    await setup("game");
+
+    await user.click(screen.getByRole("radio", { name: "Information incorrecte" }));
+    await user.type(screen.getByLabelText(/e-mail/i), "pas-un-email");
+    await user.click(screen.getByRole("button", { name: /envoyer/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/adresse e-mail invalide/i);
+    expect(posted).toBe(false);
+  });
+
+  it("borne le message à 2000 caractères (limite serveur Report.message)", async () => {
+    await setup("game");
+    expect(screen.getByLabelText(/message/i)).toHaveAttribute("maxlength", "2000");
   });
 
   it("cible vidéo → POST avec la FK video", async () => {
@@ -167,7 +193,7 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("radio", { name: "Information manquante" }));
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/une erreur est survenue/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/l'envoi a échoué/i);
     expect(screen.getByRole("button", { name: /envoyer/i })).toBeInTheDocument();
   });
 
@@ -190,6 +216,38 @@ describe("ReportDialog", () => {
     expect(backdrop).toHaveAttribute("aria-hidden", "true");
     await user.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("ESC et clic backdrop ignorés pendant la soumission", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post("*/v1/feedback/reports/", async () => {
+        await gate;
+        return HttpResponse.json({ id: 1 }, { status: 201 });
+      }),
+    );
+    const { onClose } = await setup("game");
+
+    await user.click(screen.getByRole("radio", { name: "Information manquante" }));
+    await user.click(screen.getByRole("button", { name: /envoyer/i }));
+    // Soumission en cours : « Annuler » désactivé, ESC + backdrop no-op.
+    await waitFor(() => expect(screen.getByRole("button", { name: /annuler/i })).toBeDisabled());
+
+    // Focus explicite dans la modale (le submit désactivé a pu perdre le
+    // focus) pour que l'Escape bubble jusqu'au listener du dialog.
+    screen.getByLabelText(/message/i).focus();
+    await user.keyboard("{Escape}");
+    const backdrop = screen.getByRole("dialog").firstElementChild as HTMLElement;
+    await user.click(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Fin du POST : l'état succès s'affiche, la fermeture redevient possible.
+    release();
+    await waitFor(() => expect(screen.getByText(/merci pour ton signalement/i)).toBeVisible());
   });
 
   it("focus trap basique : Tab reste dans la modale", async () => {

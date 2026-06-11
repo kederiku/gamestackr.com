@@ -10,9 +10,9 @@ import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { withQueryClient } from "../../utils";
 
 // Neutralise le time-trap du token (cf. ReportDialog.test.tsx).
-vi.mock("@gamestackr/api-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@gamestackr/api-client")>();
-  return { ...actual, waitForFormTokenAge: () => Promise.resolve() };
+vi.mock("@gamestackr/constants", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@gamestackr/constants")>();
+  return { ...actual, FEEDBACK_FORM_MIN_AGE_MS: 0 };
 });
 
 describe("ReportTrigger", () => {

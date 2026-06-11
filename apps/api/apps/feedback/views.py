@@ -26,12 +26,15 @@ logger = structlog.get_logger(__name__)
 
 
 def _honeypot_filled(request: Request) -> bool:
+    # Un body JSON non-objet (tableau, scalaire) n'a pas de .get → on le laisse
+    # au serializer, qui renverra un 400 propre au lieu d'un 500 ici.
+    if not isinstance(request.data, dict):
+        return False
     # Pas de strip : aucun client légitime n'écrit quoi que ce soit ici.
-    value = request.data.get(HONEYPOT_FIELD)
-    return bool(value)
+    return bool(request.data.get(HONEYPOT_FIELD))
 
 
-def _fake_created_response(data, echo_fields: tuple[str, ...]) -> Response:
+def _fake_created_response(data: dict, echo_fields: tuple[str, ...]) -> Response:
     # Faux succès anti-bot : 201 plausible (echo des champs soumis), rien n'est
     # persisté et le bot ne sait pas qu'il est détecté.
     fake = {field: str(data.get(field, ""))[:200] for field in echo_fields}
