@@ -1,10 +1,11 @@
 /**
- * Tests de `computeWatchProgress` — clamp, ratio, restant, pourcentage.
- * Calcul partagé entre ContinueWatching (home) et HistoryRow (/profile/history).
+ * Tests de `computeWatchProgress` (@gamestackr/utils) — clamp, ratio,
+ * restant, pourcentage. Calcul partagé entre ContinueWatching (home),
+ * HistoryRow (/profile/history) et l'écran /history mobile.
  */
 
+import { computeWatchProgress } from "@gamestackr/utils";
 import { describe, expect, it } from "vitest";
-import { computeWatchProgress } from "@/lib/watchProgress";
 
 describe("computeWatchProgress", () => {
   it("cas nominal : 150s sur 600s → 25%", () => {

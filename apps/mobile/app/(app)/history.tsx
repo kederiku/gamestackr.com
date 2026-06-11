@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { CheckCircle2, MoreVertical, PackageOpen } from "lucide-react-native";
@@ -195,11 +195,10 @@ function HistoryRow({ session, onPress }: HistoryRowProps) {
   const reset = api.useResetWatchSession();
   const remove = api.useDeleteWatchSession();
 
-  const progress = session.progress_seconds ?? 0;
-  const safeProgress = Math.min(Math.max(progress, 0), session.duration_seconds);
-  const progressRatio = session.duration_seconds > 0 ? safeProgress / session.duration_seconds : 0;
-  const remainingSeconds = Math.max(session.duration_seconds - safeProgress, 0);
-  const percent = Math.round(progressRatio * 100);
+  const { progressRatio, remainingSeconds, percent } = computeWatchProgress(
+    session.progress_seconds ?? 0,
+    session.duration_seconds,
+  );
 
   const openMenu = () => {
     tapMedium();

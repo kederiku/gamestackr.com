@@ -13,10 +13,11 @@ export interface WatchProgress {
 /**
  * Normalise la progression d'une vidéo pour l'affichage des cards de reprise.
  *
- * WHY : calcul dupliqué verbatim entre `ContinueWatching` (home) et
- *   `HistoryRow` (/profile/history). Le clamp évite les artefacts visuels
- *   quand le player YouTube dépasse légèrement la durée annoncée (barre
- *   > 100 %) ou renvoie une progression négative.
+ * WHY : calcul UNIQUE web + mobile — `ContinueWatching` (home web),
+ *   `HistoryRow` (/profile/history web) et l'écran `/history` mobile. Le
+ *   clamp évite les artefacts visuels quand le player YouTube dépasse
+ *   légèrement la durée annoncée (barre > 100 %) ou renvoie une progression
+ *   négative.
  */
 export function computeWatchProgress(
   progressSeconds: number,

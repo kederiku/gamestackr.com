@@ -1,12 +1,11 @@
 import { formatEpisodeLabel } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
 import { CheckCircle2, Play } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { CreatorChip } from "@/components/CreatorChip";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
-import { computeWatchProgress } from "@/lib/watchProgress";
 
 type WatchSession = components["schemas"]["WatchSession"];
 

@@ -20,6 +20,12 @@ jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
 }));
 
+// TaxonomyHubScreen rend de vraies GameCardGrid → GameCard, qui appelle
+// api.usePrefetchGame() au rendu. Stub pour éviter un QueryClientProvider.
+jest.mock("@/api/queries", () => ({
+  api: { usePrefetchGame: () => jest.fn() },
+}));
+
 // ScreenHeader (rendu par les deux écrans) utilise useSafeAreaInsets → besoin
 // d'un SafeAreaProvider avec une frame initiale (SAFE_AREA_METRICS partagé).
 function render(ui: ReactElement) {

@@ -97,7 +97,8 @@
             "gradleVersion": "8.13"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

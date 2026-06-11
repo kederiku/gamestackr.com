@@ -29,6 +29,8 @@ let mockQuery: Record<string, unknown> = {};
 jest.mock("@/api/queries", () => ({
   api: {
     useGamesInfinite: () => mockQuery,
+    // GameCardGrid (rendu réel ici) appelle usePrefetchGame au rendu.
+    usePrefetchGame: () => jest.fn(),
   },
 }));
 

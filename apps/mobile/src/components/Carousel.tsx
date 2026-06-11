@@ -30,7 +30,14 @@ const carouselGetItemLayout = (_: ArrayLike<Game> | null | undefined, index: num
 });
 const CarouselItemSeparator = () => <View style={{ width: CARD_GAP }} />;
 const carouselRenderItem = ({ item }: { item: Game }) => (
-  <GameCard slug={requireSlug(item)} name={item.name} assets={item.assets} width={CARD_WIDTH} />
+  <GameCard
+    slug={requireSlug(item)}
+    name={item.name}
+    assets={item.assets}
+    year={item.first_release_year}
+    category={item.category}
+    width={CARD_WIDTH}
+  />
 );
 
 interface CarouselProps {

@@ -3,11 +3,16 @@ import { memo } from "react";
 import { GameCard } from "./GameCard";
 
 type Asset = components["schemas"]["Asset"];
+type CategoryEnum = components["schemas"]["CategoryEnum"];
 
 interface GameCardGridProps {
   slug: string;
   name: string;
   assets?: Asset[];
+  /** Année de sortie — strip bas-gauche du poster (cf. GameCard). */
+  year?: number | null;
+  /** Catégorie — chip haut-droite si ≠ MAIN_GAME (cf. GameCard). */
+  category?: CategoryEnum | null;
   width: number;
 }
 
