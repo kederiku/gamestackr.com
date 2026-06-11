@@ -34,7 +34,8 @@ interface LetsPlayCardProps {
  *   coexistent dans une même grille (ex: page favoris).
  * STRUCTURE :
  *   - Link vers `/playlists/:id/videos/:youtubeId` (aria-label explicite)
- *   - Poster 2:3 + pastille play centrée (accentuée au survol)
+ *   - Poster 2:3 + pastille play centrée (révélée au survol/focus sur desktop,
+ *     toujours visible en touch)
  *   - Chip catégorie top-right + strip année bottom-left (idem GameCard)
  *   - Titre = nom du jeu (l'utilisateur reconnaît le jeu)
  */
@@ -83,7 +84,8 @@ function LetsPlayCardImpl({
 
         {/* Pastille de lecture — signale que cette card est une VIDÉO (Let's
          *  Play), à la différence d'une GameCard (fiche jeu) qui n'en a pas.
-         *  Centrée, toujours visible, accentuée au survol. */}
+         *  Révélée au survol/focus sur les appareils à pointeur ; toujours
+         *  visible en touch (pas de hover → seul indice qu'on ouvre une vidéo). */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center"
@@ -92,8 +94,10 @@ function LetsPlayCardImpl({
             className={cn(
               "flex size-11 items-center justify-center rounded-full",
               "bg-black/55 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm",
-              "transition-[transform,background-color] duration-200 ease-[var(--ease-out)]",
-              "group-hover/card:scale-110 group-hover/card:bg-accent-to/85",
+              "transition-[transform,background-color,opacity] duration-200 ease-[var(--ease-out)]",
+              "[@media(hover:hover)]:opacity-0",
+              "group-hover/card:scale-110 group-hover/card:bg-accent-to/85 group-hover/card:opacity-100",
+              "group-focus-visible/card:opacity-100",
             )}
           >
             <Play size={18} strokeWidth={0} fill="currentColor" className="ml-0.5" />
