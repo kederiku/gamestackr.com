@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.12.0...api-v0.13.0) (2026-06-11)
+
+
+### Features
+
+* refonte auth — reset/changement mdp, vérification par code, 2FA TOTP ([#72](https://github.com/kederiku/gamestackr.com/issues/72)) ([92240f4](https://github.com/kederiku/gamestackr.com/commit/92240f4ed00da139658da47d4798e9e460e6b43b))
+
 ## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.4...api-v0.12.0) (2026-06-11)
 
 
