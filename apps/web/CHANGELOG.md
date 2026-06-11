@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.20.0...web-v0.20.1) (2026-06-11)
+
+
+### Refactor
+
+* **web:** supprime le composant mort StructuredData ([#78](https://github.com/kederiku/gamestackr.com/issues/78)) ([239a67b](https://github.com/kederiku/gamestackr.com/commit/239a67b4c52d65472b984dd7ac8ff4dd5b6d1cfd))
+
 ## [0.20.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.19.0...web-v0.20.0) (2026-06-11)
 
 
