@@ -156,6 +156,12 @@ describe("StudioHero — variants complets", () => {
     expect(img).toBeTruthy();
     expect(img.getAttribute("loading")).toBe("eager");
   });
+
+  it("rend le bouton 'Signaler une erreur' dans le hero (visible sans scroll)", () => {
+    const company = buildFakeStudio({ name: "Test Studio" });
+    render(withQueryClientAndRouter(<StudioHero company={company} />));
+    expect(screen.getByRole("button", { name: /signaler une erreur/i })).toBeInTheDocument();
+  });
 });
 
 // ---------------------------------------------------------------------------

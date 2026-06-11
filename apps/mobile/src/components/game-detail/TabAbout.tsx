@@ -3,6 +3,7 @@ import { groupAlternativeNames, hasAnyAlternativeName, KIND_LABELS } from "@game
 import { useRouter } from "expo-router";
 import { memo, useCallback, useState } from "react";
 import { Text, View } from "react-native";
+import { ReportButton } from "@/feedback/ReportButton";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
 
@@ -54,6 +55,13 @@ export function TabAbout({ game }: TabAboutProps) {
 
   return (
     <View>
+      {/* Signalement — en haut de l'onglet, visible sans scroll. Action
+          secondaire (style discret) mais placée en tête pour découvrabilité
+          immédiate (objectif produit). L'utilisateur n'a pas à scroller
+          jusqu'en bas après avoir lu les infos potentiellement incorrectes. */}
+      <View className="mb-4">
+        <ReportButton target={{ kind: "game", id: game.id, label: game.name }} />
+      </View>
       <ChipsSection
         title="Genres"
         items={(game.genres ?? []).map((g) => ({ id: g.id, slug: g.slug, label: g.name }))}

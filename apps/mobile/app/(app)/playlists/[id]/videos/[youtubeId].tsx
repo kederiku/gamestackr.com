@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { ReportButton } from "@/feedback/ReportButton";
 import { PLAYER_RATIO } from "@/lib/dimensions";
 import { useColors } from "@/lib/useThemeSync";
 import { useResumePosition } from "@/watch/useResumePosition";
@@ -171,8 +172,12 @@ export default function VideoPlayerScreen() {
         {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
         {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
       </Text>
-      <View className="mt-2">
+      {/* Actions row : Favoris + Signalement côte à côte — visible sans scroll
+          immédiatement sous le player, cohérent avec le web (même rangée).
+          Signalement discret mais découvrable (objectif produit). */}
+      <View className="mt-2 flex-row flex-wrap items-center gap-2">
         <FavoriteButton target={{ type: "video", id: currentVideo.id }} variant="pill" />
+        <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
       </View>
     </View>
   );

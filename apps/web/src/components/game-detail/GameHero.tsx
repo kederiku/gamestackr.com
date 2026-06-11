@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 import { ChevronLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { HERO_HEIGHT } from "@/lib/dimensions";
 import { GameImage } from "../GameImage";
@@ -276,6 +277,13 @@ export function GameHero({ game }: GameHeroProps) {
               ) : null}
             </div>
           ) : null}
+
+          {/* Signalement — dans le hero, visible sans scroll. Action secondaire
+           *  (style discret) mais placée dans la zone d'identité principale
+           *  pour une découvrabilité immédiate (objectif produit). */}
+          <div className="mt-4">
+            <ReportTrigger target={{ kind: "game", id: game.id, label: game.name }} />
+          </div>
         </div>
       </motion.div>
     </>

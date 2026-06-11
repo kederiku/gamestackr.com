@@ -46,6 +46,9 @@ export default [
 
     route("playlists/:id/videos/:youtubeId", "routes/playlists.$id.videos.$youtubeId.tsx"),
 
+    // Contact — publique + indexable (formulaire ouvert aux anonymes).
+    route("contact", "routes/contact.tsx"),
+
     // Pages légales (RGPD / LCEN) — publiques + indexables.
     route("confidentialite", "routes/confidentialite.tsx"),
     route("mentions-legales", "routes/mentions-legales.tsx"),

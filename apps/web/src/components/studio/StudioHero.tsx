@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ExternalLink } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 import { StudioStatusBadge } from "./StudioStatusBadge";
@@ -195,6 +196,13 @@ export function StudioHero({ company }: StudioHeroProps) {
             ) : null}
           </div>
         ) : null}
+
+        {/* Signalement — dans le hero, visible sans scroll. Action secondaire
+         *  (style discret) mais placée dans la zone d'identité principale
+         *  pour une découvrabilité immédiate (objectif produit). */}
+        <div className="mt-6">
+          <ReportTrigger target={{ kind: "company", id: company.id, label: company.name }} />
+        </div>
       </div>
     </header>
   );

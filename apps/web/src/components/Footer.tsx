@@ -1,4 +1,4 @@
-import { LEGAL_PATHS } from "@gamestackr/constants";
+import { CONTACT_PATH, LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2 } from "lucide-react";
 import { Link } from "react-router";
 import { ICON_SIZE } from "@/lib/icons";
@@ -8,6 +8,9 @@ const NAV_LINKS = [
   { to: "/browse", label: "Catalogue" },
   { to: "/studios", label: "Studios" },
   { to: "/franchises", label: "Franchises" },
+  // Contact — URL centralisée dans @gamestackr/constants (même pattern que
+  // LEGAL_PATHS) pour rester synchro avec le router et le mobile.
+  { to: CONTACT_PATH, label: "Contact" },
 ] as const;
 
 // Index taxonomies — donnent aux bots un point d'entrée vers tous les hubs

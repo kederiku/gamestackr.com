@@ -75,6 +75,9 @@ const EXPECTED_HOOKS = [
   "useDeleteFavorite",
   "useClearFavorites",
   "useBulkUpsertFavorites",
+  "useFeedbackFormToken",
+  "useSubmitContact",
+  "useSubmitReport",
 ].sort();
 
 describe("createApiHooks — contrat de surface", () => {

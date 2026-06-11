@@ -1,5 +1,5 @@
 /**
- * Tests GradientButton — label / loading / disabled.
+ * Tests GradientButton — label / loading / disabled / a11y du loading.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -10,11 +10,22 @@ describe("GradientButton", () => {
   it("affiche le label par défaut", () => {
     render(<GradientButton label="Se connecter" />);
     expect(screen.getByRole("button", { name: "Se connecter" })).toBeInTheDocument();
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-busy");
   });
 
-  it("masque le label en loading", () => {
+  it("loading : garde le nom accessible (label sr-only + aria-busy)", () => {
     render(<GradientButton label="Se connecter" loading />);
-    expect(screen.queryByText("Se connecter")).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Se connecter" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    // Label visuellement masqué mais présent pour les lecteurs d'écran.
+    expect(screen.getByText("Se connecter")).toHaveClass("sr-only");
+  });
+
+  it("loading : le spinner est décoratif (aria-hidden)", () => {
+    const { container } = render(<GradientButton label="Se connecter" loading />);
+    const spinner = container.querySelector(".animate-spin");
+    expect(spinner).not.toBeNull();
+    expect(spinner).toHaveAttribute("aria-hidden", "true");
   });
 
   it("est désactivé en loading", () => {

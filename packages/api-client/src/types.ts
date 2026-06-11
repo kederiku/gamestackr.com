@@ -154,6 +154,20 @@ export interface AcceptTermsInput {
 /** Réponse de l'export RGPD (`GET /v1/me/export/`). */
 export type DataExport = components["schemas"]["_UserDataExportResponse"];
 
+/** Message de contact créé (`POST /v1/feedback/contact/`). */
+export type ContactMessage = components["schemas"]["ContactMessage"];
+/** Entrée de la page contact — inclut `form_token` (+ `website`, honeypot à
+ *  laisser vide côté clients légitimes). */
+export type ContactMessageInput = components["schemas"]["ContactMessageRequest"];
+/** Signalement créé (`POST /v1/feedback/reports/`). */
+export type Report = components["schemas"]["Report"];
+/** Entrée d'un signalement : exactement UNE cible (`game` | `company` |
+ *  `video`, PK numérique) + catégorie cohérente avec la cible (cf.
+ *  REPORT_CATEGORIES_BY_TARGET dans @gamestackr/utils). */
+export type ReportInput = components["schemas"]["ReportRequest"];
+/** Réponse de `GET /v1/feedback/form-token/`. */
+export type FeedbackFormToken = components["schemas"]["FeedbackFormToken"];
+
 /** Document légal rendu (`GET /v1/legal/{key}/`) — variables déjà substituées. */
 export type LegalDoc = components["schemas"]["LegalDocument"];
 export type LegalSection = components["schemas"]["LegalSection"];

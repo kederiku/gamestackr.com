@@ -20,6 +20,8 @@ interface GradientButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  *   - `w-full` par défaut (occupe le parent — pratique dans les forms)
  *   - Gradient bg-gradient-to-br + opacity hover/active subtile
  *   - Spinner CSS pur (border accent + animate-spin) quand `loading`
+ *   - A11y loading : `aria-busy`, spinner `aria-hidden`, label conservé en
+ *     `sr-only` (le bouton garde son nom accessible pendant le chargement)
  *   - Auto-disable quand `loading` ou `disabled` (évite les double-clicks)
  *   - Hérite `ButtonHTMLAttributes` → accepte `type`, `onClick`, `form`, etc.
  * USAGE : `<GradientButton type="submit" label="Se connecter" loading={isPending} />`.
@@ -38,6 +40,7 @@ export function GradientButton({
     <button
       type="button"
       disabled={isDisabled}
+      aria-busy={loading || undefined}
       className={cn(
         "h-12 w-full rounded-xl px-4 font-semibold text-base text-white",
         "bg-gradient-to-br from-accent-from to-accent-to",
@@ -48,10 +51,12 @@ export function GradientButton({
       {...rest}
     >
       {loading ? (
-        <span className="inline-block size-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-      ) : (
-        label
-      )}
+        <span
+          aria-hidden="true"
+          className="inline-block size-5 animate-spin rounded-full border-2 border-white border-t-transparent"
+        />
+      ) : null}
+      <span className={loading ? "sr-only" : undefined}>{label}</span>
     </button>
   );
 }

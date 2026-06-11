@@ -33,6 +33,11 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # en preview/staging.
 FRONTEND_URL = env("FRONTEND_URL")
 
+# URL publique de l'API (ex: https://api.gamestackr.com) — sert à construire
+# des liens absolus vers l'admin dans les emails de notification feedback.
+# Vide par défaut : les liens restent relatifs (utilisables comme repère).
+API_PUBLIC_URL = env.str("API_PUBLIC_URL", default="")
+
 # Secret partagé serveur SSR (web) ↔ API : le serveur de rendu first-party joint
 # `X-Render-Token: <ce token>` → exempté du throttle (cf. core/throttling.py).
 # Vide par défaut = exemption inactive (le public n'est jamais exempté).
@@ -51,6 +56,19 @@ DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Gamestackr <no-reply
 
 # Durée de validité (secondes) du lien de vérification d'e-mail — 3 jours.
 EMAIL_VERIFICATION_MAX_AGE = 60 * 60 * 24 * 3
+
+# Destinataire des notifications de feedback (contact + signalements, cf.
+# apps/feedback/notifications.py). Vide par défaut = notifications désactivées
+# (les objets restent visibles dans l'admin, source de vérité du traitement).
+FEEDBACK_NOTIFICATION_EMAIL = env.str("FEEDBACK_NOTIFICATION_EMAIL", default="")
+
+# Time-trap anti-spam des formulaires publics (cf. apps/feedback/spam.py) :
+# âge minimal d'un token signé avant acceptation du POST (un humain met
+# plusieurs secondes à remplir un formulaire ; les clients attendent ce délai
+# avant de POSTer — miroir FEEDBACK_FORM_MIN_AGE_MS dans packages/constants)
+# et TTL max (un token moissonné ne sert pas indéfiniment).
+FEEDBACK_FORM_TOKEN_MIN_AGE = 3
+FEEDBACK_FORM_TOKEN_MAX_AGE = 60 * 60 * 2
 
 # Clé API YouTube Data v3 utilisée par l'admin pour pré-générer les Video
 # d'une Playlist (cf. apps/streaming/youtube.py). Vide → bouton désactivé.
@@ -101,6 +119,7 @@ LOCAL_APPS: list[str] = [
     "watch_history",
     "favorites",
     "legal",
+    "feedback",
 ]
 
 # Doit être listé en DERNIER d'INSTALLED_APPS (cf. doc django-cleanup).
@@ -390,6 +409,11 @@ REST_FRAMEWORK = {
         # données. Volontairement très bas — ce sont des actions ponctuelles.
         "account_deletion": "3/min",
         "data_export": "3/min",
+        # Soumissions publiques anonymes (page contact + signalements) : borne
+        # horaire basse anti-spam, en complément du honeypot + time-trap
+        # (cf. apps/feedback/spam.py). Jamais exemptées SSR (POST).
+        "contact": "5/hour",
+        "report": "10/hour",
     },
 }
 
@@ -402,6 +426,16 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
     "COMPONENT_SPLIT_REQUEST": True,
+    # Deux champs `category` distincts (Game vs Report) : sans override,
+    # spectacular résout la collision en suffixant par hash (Category3dcEnum…),
+    # ce qui RENOMME l'enum historique CategoryEnum et casse les consommateurs
+    # TS (gameLabels.ts & co). On fige les deux noms explicitement.
+    # NB : chemin de CLASSE (TextChoices), pas `.choices` — deep_import_string
+    # ne résout pas l'attribut du metaclass enum (testé : retourne falsy).
+    "ENUM_NAME_OVERRIDES": {
+        "CategoryEnum": "catalogs.models.Game.Category",
+        "ReportCategoryEnum": "feedback.models.Report.Category",
+    },
 }
 
 SIMPLE_JWT = {

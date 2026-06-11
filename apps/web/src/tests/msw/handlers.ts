@@ -326,4 +326,37 @@ export const handlers = [
 
   // Countries — paginated (api-client utilise fetchAllPages)
   http.get("*/v1/countries/", () => HttpResponse.json(paginated([]))),
+
+  // Feedback — token de formulaire anti-spam + contact + signalements.
+  // Les POST renvoient le payload reçu (forme ContactMessage / Report) pour
+  // que les tests vérifient le câblage form_token / website / cible.
+  http.get("*/v1/feedback/form-token/", () => HttpResponse.json({ token: "test-form-token" })),
+  http.post("*/v1/feedback/contact/", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json(
+      {
+        id: 1,
+        name: body.name,
+        email: body.email,
+        subject: body.subject ?? "",
+        message: body.message,
+      },
+      { status: 201 },
+    );
+  }),
+  http.post("*/v1/feedback/reports/", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json(
+      {
+        id: 1,
+        game: body.game ?? null,
+        company: body.company ?? null,
+        video: body.video ?? null,
+        category: body.category,
+        message: body.message ?? "",
+        email: body.email ?? "",
+      },
+      { status: 201 },
+    );
+  }),
 ];

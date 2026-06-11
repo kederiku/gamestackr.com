@@ -15,6 +15,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ShareButton } from "@/components/ShareButton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
+import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { makeLoaderClient, ssrFetch } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -320,10 +321,11 @@ function VideoPlayerContent() {
               </p>
             ) : null}
 
-            {/* Actions row : Lecture auto / Sauvegarder / Partager / YouTube.
-             *  Lecture auto : toggle réel (persisté localStorage) pilotant
-             *  l'auto-advance. Bookmark + Share : placeholders V2. YouTube :
-             *  vrai lien externe vers la vidéo. */}
+            {/* Actions row : Lecture auto / Sauvegarder / Partager / YouTube /
+             *  Signalement. Signalement intégré à la rangée d'actions pour
+             *  visibilité immédiate sans scroll (objectif produit). Style
+             *  discret conservé (action secondaire) mais positionnement
+             *  proéminent. Id NUMÉRIQUE de la Video en base (pas youtube_id). */}
             <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -359,6 +361,9 @@ function VideoPlayerContent() {
                 <Youtube size={15} strokeWidth={2} aria-hidden="true" />
                 <span>Sur YouTube</span>
               </a>
+              <ReportTrigger
+                target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }}
+              />
             </div>
           </div>
         </div>

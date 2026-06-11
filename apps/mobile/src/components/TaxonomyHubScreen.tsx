@@ -29,6 +29,9 @@ interface TaxonomyHubScreenProps {
   isError: boolean;
   /** Slot pour un bloc custom (ex: avatar, logo). */
   headerExtra?: ReactNode;
+  /** Slot rendu en bas du hero, après la description (ex: bouton de
+   *  signalement sur les fiches studio). */
+  heroFooter?: ReactNode;
 }
 
 /** Offset (px) auquel le sticky header révèle le nom de la taxonomy. Calé
@@ -53,6 +56,7 @@ export function TaxonomyHubScreen({
   isLoading,
   isError,
   headerExtra,
+  heroFooter,
 }: TaxonomyHubScreenProps) {
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
@@ -124,6 +128,7 @@ export function TaxonomyHubScreen({
       {description && description.trim().length > 0 ? (
         <Text className="mt-3 text-sm text-text-muted leading-5">{description}</Text>
       ) : null}
+      {heroFooter ? <View className="mt-4">{heroFooter}</View> : null}
     </View>
   );
 

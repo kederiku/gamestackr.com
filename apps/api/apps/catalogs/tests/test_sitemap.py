@@ -49,7 +49,7 @@ def test_static_child_lists_fixed_routes_and_legal(api_client):
     assert "<urlset" in body
     assert "<loc>https://gamestackr.com/</loc>" in body
     assert "<loc>https://gamestackr.com/browse</loc>" in body
-    for path in ("/confidentialite", "/mentions-legales", "/cgu", "/cookies"):
+    for path in ("/confidentialite", "/mentions-legales", "/cgu", "/cookies", "/contact"):
         assert f"<loc>https://gamestackr.com{path}</loc>" in body
     # Pages index taxonomies.
     for path in ("/genres", "/franchises", "/tags", "/studios", "/platforms"):
