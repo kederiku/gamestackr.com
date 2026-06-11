@@ -134,14 +134,54 @@ export interface UpdateProfileInput {
   last_name?: string;
 }
 
-/** Entrée de la vérification d'e-mail (`POST /v1/auth/verify-email/`). */
+/** Entrée de la vérification d'e-mail par code (`POST /v1/auth/verify-email/confirm/`). */
 export interface VerifyEmailInput {
-  token: string;
+  email: string;
+  code: string;
 }
 
-/** Entrée du renvoi d'e-mail de vérification (`POST /v1/auth/resend-verification/`). */
+/** Entrée du renvoi d'e-mail de vérification (`POST /v1/auth/resend-verification/`)
+ *  et de la demande de code (`POST /v1/auth/verify-email/request/`). */
 export interface ResendVerificationInput {
   email: string;
+}
+
+/** Demande de réinitialisation de mot de passe (`POST /v1/auth/password/reset/request/`). */
+export interface PasswordResetRequestInput {
+  email: string;
+}
+
+/** Confirmation du reset (`POST /v1/auth/password/reset/confirm/`). */
+export interface PasswordResetConfirmInput {
+  email: string;
+  code: string;
+  new_password: string;
+}
+
+/** Changement de mot de passe connecté (`POST /v1/auth/password/change/`). */
+export interface PasswordChangeInput {
+  current_password: string;
+  new_password: string;
+}
+
+/** Réponse `POST /v1/auth/2fa/setup/` — secret + QR à scanner. */
+export interface TwoFactorSetup {
+  secret: string;
+  provisioning_uri: string;
+  /** Data-URL PNG du QR code (généré côté serveur). */
+  qr_png: string;
+}
+
+/** Confirmation de l'activation 2FA (`POST /v1/auth/2fa/confirm/`) — premier code. */
+export interface TwoFactorCodeInput {
+  code: string;
+}
+
+/** Réauthentification pour désactiver la 2FA ou régénérer les codes de secours. */
+export interface TwoFactorDisableInput {
+  password: string;
+  code?: string;
+  recovery_code?: string;
 }
 
 /** Entrée de l'enregistrement de consentement (`POST /v1/me/terms-acceptance/`). */
@@ -174,15 +214,45 @@ export type LegalSection = components["schemas"]["LegalSection"];
 /** Clés des 4 documents légaux fixes. */
 export type LegalDocKey = "privacy" | "terms" | "legal_notice" | "cookies";
 
+/**
+ * Résultat d'un login. Union discriminée par `status` :
+ * - `authenticated` : session établie (cookies posés / tokens stockés), `user` présent.
+ * - `2fa_required` : identifiants valides mais 2FA active — AUCUNE session
+ *   n'est établie. `pendingToken` doit être renvoyé à l'étape 2FA
+ *   (`completeTwoFactorLogin`) avec le code TOTP ou un code de récupération.
+ */
+export type LoginResult =
+  | { status: "authenticated"; user: User }
+  | { status: "2fa_required"; pendingToken: string };
+
+/** Entrée de la complétion d'un login 2FA (`AuthAdapter.completeTwoFactorLogin`). */
+export interface TwoFactorLoginInput {
+  pendingToken: string;
+  /** Code TOTP à 6 chiffres OU code de récupération — l'un des deux. */
+  code?: string;
+  recoveryCode?: string;
+}
+
 export interface AuthAdapter {
   /** Récupère l'utilisateur courant (ou rejette si non authentifié). */
   fetchCurrentUser: () => Promise<User>;
-  /** Connecte l'utilisateur et retourne `{ user }` une fois la session établie. */
-  login: (input: LoginInput) => Promise<{ user: User }>;
+  /**
+   * Connecte l'utilisateur. Retourne une union discriminée : session établie
+   * (`authenticated`) OU 2FA requise (`2fa_required` + pendingToken), auquel
+   * cas AUCUNE session n'est posée tant que `completeTwoFactorLogin` n'a pas
+   * réussi.
+   */
+  login: (input: LoginInput) => Promise<LoginResult>;
+  /**
+   * Complète un login en attente de 2FA : valide le code TOTP (ou de
+   * récupération) contre le `pendingToken` et établit la session
+   * (cookies web / tokens mobile). Retourne le `user` connecté.
+   */
+  completeTwoFactorLogin: (input: TwoFactorLoginInput) => Promise<User>;
   /**
    * Crée un compte (inscription publique) et retourne l'utilisateur créé.
-   * N'établit PAS la session : `useRegister` enchaîne `login` derrière, ce qui
-   * réutilise la stratégie de transport de chaque plateforme (cookies / Bearer).
+   * N'établit PAS la session : le compte est inactif tant que l'e-mail n'est
+   * pas vérifié par code (cf. `useVerifyEmailCode`).
    */
   register: (input: RegisterInput) => Promise<User>;
   /** Déconnecte l'utilisateur (clear cookies / tokens). */

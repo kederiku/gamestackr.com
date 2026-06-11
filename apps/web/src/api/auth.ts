@@ -9,7 +9,12 @@
  *   jamais aux tokens côté JS → pas vulnérable à XSS.
  */
 
-import type { DeleteAccountInput, RegisterInput } from "@gamestackr/api-client";
+import type {
+  DeleteAccountInput,
+  LoginResult,
+  RegisterInput,
+  TwoFactorLoginInput,
+} from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { apiFetch } from "./client";
 
@@ -20,12 +25,38 @@ export interface LoginInput {
   password: string;
 }
 
-/** POST `/v1/auth/web/login/` — pose les cookies auth en HttpOnly. */
-export async function loginRequest(input: LoginInput): Promise<{ user: User }> {
-  return apiFetch<{ user: User }>("/v1/auth/web/login/", {
+/** POST `/v1/auth/web/login/` — pose les cookies auth en HttpOnly, SAUF si la
+ *  2FA est active : la réponse porte alors `{ two_factor_required, pending_token }`
+ *  et aucun cookie n'est posé. On normalise en union discriminée `LoginResult`. */
+export async function loginRequest(input: LoginInput): Promise<LoginResult> {
+  const data = await apiFetch<{
+    user?: User;
+    two_factor_required?: boolean;
+    pending_token?: string;
+  }>("/v1/auth/web/login/", {
     method: "POST",
     body: JSON.stringify(input),
   });
+  if (data.two_factor_required && data.pending_token) {
+    return { status: "2fa_required", pendingToken: data.pending_token };
+  }
+  // `user` est garanti présent dans la branche non-2FA (contrat backend).
+  return { status: "authenticated", user: data.user as User };
+}
+
+/** POST `/v1/auth/2fa/login/` (mode web) — complète un login 2FA : valide le
+ *  code contre le pending token et pose les cookies. */
+export async function completeTwoFactorLoginRequest(input: TwoFactorLoginInput): Promise<User> {
+  const { user } = await apiFetch<{ user: User }>("/v1/auth/2fa/login/", {
+    method: "POST",
+    body: JSON.stringify({
+      pending_token: input.pendingToken,
+      code: input.code,
+      recovery_code: input.recoveryCode,
+      mode: "web",
+    }),
+  });
+  return user;
 }
 
 /** POST `/v1/auth/register/` — crée un compte (sans établir la session ;

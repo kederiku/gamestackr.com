@@ -3,8 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queryKeys";
 import type {
   LoginInput,
+  PasswordResetConfirmInput,
+  PasswordResetRequestInput,
   RegisterInput,
   ResendVerificationInput,
+  TwoFactorLoginInput,
   VerifyEmailInput,
 } from "../types";
 import type { ApiHooksDeps } from "./deps";
@@ -32,7 +35,22 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     const qc = useQueryClient();
     return useMutation({
       mutationFn: (input: LoginInput) => auth.login(input),
-      onSuccess: ({ user }) => {
+      onSuccess: (result) => {
+        // 2FA requise → on n'écrit RIEN dans le cache (aucune session établie) ;
+        // l'UI bascule sur l'étape code avec le pendingToken. Le cache `me`
+        // n'est peuplé que sur `authenticated`.
+        if (result.status === "authenticated") {
+          qc.setQueryData(queryKeys.me(), result.user);
+        }
+      },
+    });
+  }
+
+  function useCompleteTwoFactorLogin() {
+    const qc = useQueryClient();
+    return useMutation({
+      mutationFn: (input: TwoFactorLoginInput) => auth.completeTwoFactorLogin(input),
+      onSuccess: (user) => {
         qc.setQueryData(queryKeys.me(), user);
       },
     });
@@ -63,9 +81,22 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
   }
 
   function useVerifyEmail() {
+    // Vérification par CODE (remplace le token de lien) : { email, code }.
     return useMutation({
       mutationFn: (input: VerifyEmailInput) =>
-        fetcher("/v1/auth/verify-email/", {
+        fetcher("/v1/auth/verify-email/confirm/", {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify(input),
+        }),
+    });
+  }
+
+  function useRequestEmailCode() {
+    // Demande/renvoi d'un code de vérification (anti-énumération côté serveur).
+    return useMutation({
+      mutationFn: (input: ResendVerificationInput) =>
+        fetcher("/v1/auth/verify-email/request/", {
           method: "POST",
           headers: JSON_HEADERS,
           body: JSON.stringify(input),
@@ -84,5 +115,38 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     });
   }
 
-  return { useMe, useLogin, useLogout, useRegister, useVerifyEmail, useResendVerification };
+  function useRequestPasswordReset() {
+    return useMutation({
+      mutationFn: (input: PasswordResetRequestInput) =>
+        fetcher("/v1/auth/password/reset/request/", {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify(input),
+        }),
+    });
+  }
+
+  function useConfirmPasswordReset() {
+    return useMutation({
+      mutationFn: (input: PasswordResetConfirmInput) =>
+        fetcher("/v1/auth/password/reset/confirm/", {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify(input),
+        }),
+    });
+  }
+
+  return {
+    useMe,
+    useLogin,
+    useCompleteTwoFactorLogin,
+    useLogout,
+    useRegister,
+    useVerifyEmail,
+    useRequestEmailCode,
+    useResendVerification,
+    useRequestPasswordReset,
+    useConfirmPasswordReset,
+  };
 }

@@ -31,5 +31,12 @@ export {
   STATUS_TEXT_CLASS,
 } from "./gameLabels";
 export { getGreeting } from "./greeting";
+// Indicateur de force du mot de passe (auth)
+export {
+  PASSWORD_STRENGTH_LABELS,
+  type PasswordStrength,
+  passwordScore,
+  passwordStrength,
+} from "./passwordStrength";
 export { pluralize } from "./pluralize";
 export { shuffle } from "./shuffle";
