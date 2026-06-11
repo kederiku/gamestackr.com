@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.19.0...web-v0.20.0) (2026-06-11)
+
+
+### Features
+
+* **web:** pastille play des cards let's play révélée au survol ([#76](https://github.com/kederiku/gamestackr.com/issues/76)) ([5fe099a](https://github.com/kederiku/gamestackr.com/commit/5fe099accce65397594880fe0b78020d3cd8cda3))
+
 ## [0.19.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.18.0...web-v0.19.0) (2026-06-11)
 
 
