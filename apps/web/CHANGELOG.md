@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.18.0...web-v0.19.0) (2026-06-11)
+
+
+### Features
+
+* **web:** bouton favori sur le hero de la fiche jeu ([#74](https://github.com/kederiku/gamestackr.com/issues/74)) ([5940009](https://github.com/kederiku/gamestackr.com/commit/59400092e64b9cc79e09f5bdbd16be9d8ddc0166))
+
 ## [0.18.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.17.0...web-v0.18.0) (2026-06-11)
 
 
