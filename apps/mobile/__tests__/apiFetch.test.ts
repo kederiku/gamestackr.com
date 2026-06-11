@@ -2,25 +2,13 @@
  *  via refresh, fallback markSessionExpired si le refresh est rejeté.
  *
  *  On mocke globalThis.fetch pour piloter les réponses. Le mock SecureStore
- *  vit dans jest.setup.ts (Map en mémoire). Les tokens sont écrits/lus via
- *  l'API publique storage.ts → on garde le test agnostique de l'impl. */
+ *  est centralisé dans jest.setup.ts (Map stateful — reset auto en beforeEach).
+ *  Les tokens sont écrits/lus via l'API publique storage.ts → on garde le
+ *  test agnostique de l'impl. */
 
-import * as SecureStore from "expo-secure-store";
 import { ApiError, apiFetch } from "@/api/client";
 import { setTokens } from "@/auth/storage";
 import { useAuthStore } from "@/auth/store";
-
-const mockedSecureStore = SecureStore as jest.Mocked<typeof SecureStore>;
-function resetSecureStore() {
-  const map = new Map<string, string>();
-  mockedSecureStore.getItemAsync.mockImplementation(async (k) => map.get(k) ?? null);
-  mockedSecureStore.setItemAsync.mockImplementation(async (k, v) => {
-    map.set(k, v);
-  });
-  mockedSecureStore.deleteItemAsync.mockImplementation(async (k) => {
-    map.delete(k);
-  });
-}
 
 const mockedFetch = jest.fn();
 global.fetch = mockedFetch as unknown as typeof fetch;
@@ -33,7 +21,6 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 beforeEach(() => {
-  resetSecureStore();
   mockedFetch.mockReset();
   useAuthStore.setState({ status: "authenticated", user: null, sessionExpired: false });
 });

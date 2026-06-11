@@ -94,7 +94,7 @@ describe("VideoPlayerRoute — branches", () => {
       }),
     );
     renderAt("abc123");
-    expect(document.querySelector('[role="status"]')).toBeTruthy();
+    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
   it("erreur API → 'Playlist introuvable'", async () => {
@@ -160,9 +160,32 @@ describe("VideoPlayerRoute — branches", () => {
     server.use(http.get("*/v1/me/", () => HttpResponse.json({}, { status: 401 })));
     renderAt("vid-one");
     const trigger = await screen.findByRole("button", { name: "trigger-progress" });
-    // 2 passages : add initial (hasTrackedRef false) puis updateProgress.
+    // 1er click : add initial (hasTrackedRef false) → crée l'entrée continue-watching.
     fireEvent.click(trigger);
+    await waitFor(() => {
+      const raw = localStorage.getItem("gamestackr.continue-watching");
+      if (raw === null) throw new Error("clé continue-watching absente");
+      const entries = JSON.parse(raw) as Array<{
+        youtubeId: string;
+        playlistId: number;
+        progressSeconds: number;
+      }>;
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.youtubeId).toBe("vid-one");
+      expect(entries[0]?.playlistId).toBe(1);
+      expect(entries[0]?.progressSeconds).toBe(20);
+    });
+    // 2e click : updateProgress → met à jour l'entrée existante sans doublon.
     fireEvent.click(trigger);
+    await waitFor(() => {
+      const raw = localStorage.getItem("gamestackr.continue-watching");
+      if (raw === null) throw new Error("clé continue-watching absente");
+      const entries = JSON.parse(raw) as Array<{ youtubeId: string; progressSeconds: number }>;
+      // Toujours 1 seule entrée (pas de doublon) avec la progression à jour.
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.youtubeId).toBe("vid-one");
+      expect(entries[0]?.progressSeconds).toBe(20);
+    });
     // La vidéo reste rendue (aucune exception dans le callback).
     expect(screen.getByRole("heading", { name: "Épisode 1" })).toBeInTheDocument();
   });

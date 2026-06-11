@@ -153,6 +153,7 @@ export default function CreatorScreen() {
         trailingNode={stickyTrailing}
       />
       <Animated.FlatList
+        testID="creator-flatlist"
         data={playlists}
         keyExtractor={keyExtractor}
         ListHeaderComponent={Hero}

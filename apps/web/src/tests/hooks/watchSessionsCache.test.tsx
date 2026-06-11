@@ -9,7 +9,7 @@
  *   - upsert d'une session CONNUE → patch optimiste en place (count préservé).
  */
 
-import { createApiHooks } from "@gamestackr/api-client";
+import { createApiHooks, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -115,6 +115,33 @@ describe("watch-sessions — cache des mutations", () => {
     expect(cache?.results.some((s) => s.id === 99)).toBe(false);
   });
 
+  it("upsert d'une session CONNUE : le cache continue est AUSSI patché en place", async () => {
+    const serverSession = makeSession({ id: 1, playlist_id: 42, progress_seconds: 300 });
+    const { queryClient, hooks, wrapper } = setup(serverSession);
+
+    // La session connue est dans continue/.
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [
+      makeSession({ id: 1, progress_seconds: 120 }),
+    ]);
+    queryClient.setQueryData(["watch-sessions", "by-playlist", 42], {
+      count: 1,
+      next: null,
+      previous: null,
+      results: [makeSession({ id: 1, progress_seconds: 120 })],
+    });
+
+    const { result } = renderHook(() => hooks.useUpsertWatchSession(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ video_id: 100, progress_seconds: 300 });
+    });
+
+    const continueCache = queryClient.getQueryData<WatchSession[]>(
+      queryKeys.watchSessions.continue(),
+    );
+    // La session dans continue/ est patchée en place.
+    expect(continueCache?.find((s) => s.id === 1)?.progress_seconds).toBe(300);
+  });
+
   it("upsert d'une session CONNUE : patch optimiste en place (count préservé)", async () => {
     const serverSession = makeSession({ id: 1, playlist_id: 42, progress_seconds: 300 });
     const { queryClient, hooks, wrapper } = setup(serverSession);
@@ -145,5 +172,172 @@ describe("watch-sessions — cache des mutations", () => {
       expect(cache?.count).toBe(200);
       expect(cache?.results.find((s) => s.id === 1)?.progress_seconds).toBe(300);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Helper setup avec fetcher mockable (pour tester les paths erreur)
+// ---------------------------------------------------------------------------
+
+/** Variante de `setup` qui expose le fetcher brut (vi.fn) pour permettre
+ * mockRejectedValueOnce dans les tests de rollback. */
+function setupWithMockableFetcher() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const fetcher = vi.fn(async (_path: string) => undefined as never);
+  const hooks = createApiHooks({ fetcher: fetcher as never, auth: {} as never });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  return { queryClient, hooks, wrapper, fetcher };
+}
+
+// ---------------------------------------------------------------------------
+// useDeleteWatchSession
+// ---------------------------------------------------------------------------
+
+describe("useDeleteWatchSession — cache des mutations", () => {
+  it("retrait optimiste du cache continue en onMutate", async () => {
+    const { queryClient, hooks, wrapper } = setup(makeSession({ id: 5 }));
+
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [
+      makeSession({ id: 5 }),
+      makeSession({ id: 6 }),
+    ]);
+
+    const { result } = renderHook(() => hooks.useDeleteWatchSession(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(5);
+    });
+
+    const continueCache = queryClient.getQueryData<WatchSession[]>(
+      queryKeys.watchSessions.continue(),
+    );
+    // La session id=5 disparaît immédiatement du cache continue.
+    expect(continueCache?.some((s) => s.id === 5)).toBe(false);
+    expect(continueCache?.some((s) => s.id === 6)).toBe(true);
+  });
+
+  it("restauration du snapshot continue sur erreur fetcher", async () => {
+    const { queryClient, hooks, wrapper, fetcher } = setupWithMockableFetcher();
+
+    const initial = [makeSession({ id: 7 }), makeSession({ id: 8 })];
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), initial);
+
+    fetcher.mockRejectedValueOnce(new Error("Server error"));
+
+    const { result } = renderHook(() => hooks.useDeleteWatchSession(), { wrapper });
+    await act(async () => {
+      try {
+        await result.current.mutateAsync(7);
+      } catch {
+        // erreur attendue
+      }
+    });
+
+    // Le snapshot doit être restauré.
+    const continueCache = queryClient.getQueryData<WatchSession[]>(
+      queryKeys.watchSessions.continue(),
+    );
+    expect(continueCache).toHaveLength(2);
+    expect(continueCache?.some((s) => s.id === 7)).toBe(true);
+  });
+
+  it("invalidation watchSessions.all() en onSettled", async () => {
+    const { queryClient, hooks, wrapper } = setup(makeSession({ id: 9 }));
+
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [makeSession({ id: 9 })]);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const { result } = renderHook(() => hooks.useDeleteWatchSession(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(9);
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.watchSessions.all() });
+  });
+
+  it("cancelQueries sur watchSessions.all() avant la mutation", async () => {
+    const { queryClient, hooks, wrapper } = setup(makeSession({ id: 11 }));
+
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [makeSession({ id: 11 })]);
+    const cancelSpy = vi.spyOn(queryClient, "cancelQueries");
+
+    const { result } = renderHook(() => hooks.useDeleteWatchSession(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync(11);
+    });
+
+    expect(cancelSpy).toHaveBeenCalledWith({ queryKey: queryKeys.watchSessions.all() });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useClearAllWatchSessions
+// ---------------------------------------------------------------------------
+
+describe("useClearAllWatchSessions — cache des mutations", () => {
+  it("removeQueries sur watchSessions.all() au succès — le cache disparaît", async () => {
+    const { queryClient, hooks, wrapper } = setupWithMockableFetcher();
+
+    // Pré-remplir les caches continue et by-playlist.
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [makeSession({ id: 1 })]);
+    queryClient.setQueryData(["watch-sessions", "by-playlist", 42], {
+      count: 1,
+      next: null,
+      previous: null,
+      results: [makeSession({ id: 1 })],
+    });
+    const removeQueriesSpy = vi.spyOn(queryClient, "removeQueries");
+
+    const { result } = renderHook(() => hooks.useClearAllWatchSessions(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    expect(removeQueriesSpy).toHaveBeenCalledWith({ queryKey: queryKeys.watchSessions.all() });
+    // Les deux caches sont vidés.
+    expect(queryClient.getQueryData(queryKeys.watchSessions.continue())).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useBulkUpsertWatchSessions
+// ---------------------------------------------------------------------------
+
+describe("useBulkUpsertWatchSessions — cache des mutations", () => {
+  it("invalidation watchSessions.all() au succès", async () => {
+    const { queryClient, hooks, wrapper } = setupWithMockableFetcher();
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const { result } = renderHook(() => hooks.useBulkUpsertWatchSessions(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync([
+        { video_id: 100, progress_seconds: 30 },
+        { video_id: 200, progress_seconds: 60 },
+      ]);
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.watchSessions.all() });
+  });
+
+  it("aucune modification directe du cache liste au succès (pas d'optimistic insert)", async () => {
+    const { queryClient, hooks, wrapper } = setupWithMockableFetcher();
+
+    queryClient.setQueryData(queryKeys.watchSessions.continue(), [makeSession({ id: 1 })]);
+
+    const { result } = renderHook(() => hooks.useBulkUpsertWatchSessions(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync([{ video_id: 999, progress_seconds: 0 }]);
+    });
+
+    // Le cache continue n'a pas été muté directement — toujours 1 entrée.
+    const continueCache = queryClient.getQueryData<WatchSession[]>(
+      queryKeys.watchSessions.continue(),
+    );
+    expect(continueCache).toHaveLength(1);
+    expect(continueCache?.at(0)?.id).toBe(1);
   });
 });

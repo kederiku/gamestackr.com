@@ -14,9 +14,16 @@ import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
 
-function safeNext(raw: string | null): string {
-  // Refuser les redirections externes ou vides — on accepte uniquement
-  // un chemin interne commençant par "/" et différent de "/login".
+/**
+ * Sanitise le paramètre `?next=` pour prévenir les open-redirects.
+ *
+ * Règles : on accepte uniquement un chemin interne commençant par "/" MAIS
+ * qui ne commence PAS par "//" (URL relative-de-protocole comme //attacker.com)
+ * et différent de "/login" (évite les boucles de redirect).
+ *
+ * Exportée pour tests unitaires directs (src/tests/lib/safeNext.test.ts).
+ */
+export function safeNext(raw: string | null): string {
   if (!raw) return "/";
   if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
   if (raw.startsWith("/login")) return "/";

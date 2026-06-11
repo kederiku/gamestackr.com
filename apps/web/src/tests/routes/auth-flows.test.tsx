@@ -6,6 +6,9 @@
  * - Logout invalide-t-il vraiment le cache TanStack `["me"]` ?
  * - Le `?next=` du LoginRoute est-il bien sanitisé contre les open-redirects ?
  * - Login → setQueryData(["me"]) → header re-render en mode connecté ?
+ *
+ * Les tests de sanitisation pure (safeNext) vivent dans tests/lib/safeNext.test.ts.
+ * Ici on vérifie les comportements de navigation réelle après submit.
  */
 
 import { screen, waitFor } from "@testing-library/react";
@@ -15,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import LoginRoute from "@/routes/login";
 import ProfileRoute from "@/routes/profile";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { fillLoginForm, renderRoute } from "../utils";
 
 describe("Logout flow (P0)", () => {
   it("appelle l'API logout au click sur 'Se déconnecter'", async () => {
@@ -93,48 +96,69 @@ describe("Logout flow (P0)", () => {
   });
 
   it("ne supprime PAS le cache ['me'] si le logout backend retourne 500", async () => {
+    const user = userEvent.setup();
+    let logoutAttempted = false;
     server.use(
-      http.post("*/v1/auth/web/logout/", () =>
-        HttpResponse.json({ detail: "Server error" }, { status: 500 }),
-      ),
+      http.post("*/v1/auth/web/logout/", () => {
+        logoutAttempted = true;
+        return HttpResponse.json({ detail: "Server error" }, { status: 500 });
+      }),
     );
-    const { queryClient } = renderRoute([{ path: "/profile", Component: ProfileRoute }], {
-      initialEntries: ["/profile"],
-    });
 
-    // User connecté au mount.
-    await waitFor(() => {
-      expect(queryClient.getQueryData(["me"])).toBeTruthy();
-    });
+    const { queryClient } = renderRoute(
+      [
+        { path: "/profile", Component: ProfileRoute },
+        { path: "/", element: <div>Home</div> },
+      ],
+      { initialEntries: ["/profile"] },
+    );
 
-    // On NE click PAS — le test précédent couvre le succès. Ici on documente
-    // le contrat backend : si /logout 500, la mutation rejette → onSuccess
-    // ne fire pas → cache ["me"] reste intact (côté useLogout dans api-client).
-    // Le scénario "click + mutateAsync throw non-catché dans Profile.handleLogout"
-    // est un bug applicatif documenté séparément (try/catch manquant dans
-    // profile.tsx:18). Hors scope de ce test d'intégration.
+    // Attendre que le user connecté soit visible (cache hydraté par /me/).
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /se déconnecter/i })).toBeInTheDocument(),
+    );
+
+    // Vérifier que le cache est bien truthy AVANT le click.
+    expect(queryClient.getQueryData(["me"])).toBeTruthy();
+
+    // Cliquer sur "Se déconnecter" — handleLogout appelle mutateAsync() et
+    // attrape l'erreur 500 dans le try/catch (profile.tsx). La mutation
+    // rejette → useLogout.onSuccess ne fire PAS → qc.clear() n'est pas appelé
+    // → le cache ["me"] reste intact.
+    await user.click(screen.getByRole("button", { name: /se déconnecter/i }));
+
+    // Attendre que la requête logout soit effectivement parties (pour être sûr
+    // que le handler 500 a été déclenché).
+    await waitFor(() => expect(logoutAttempted).toBe(true), { timeout: 3000 });
+
+    // Contrat principal : le cache ["me"] reste non-null malgré le 500.
+    // useLogout.onSuccess ne fire jamais → qc.removeQueries(["me"]) non appelé.
     expect(queryClient.getQueryData(["me"])).toBeTruthy();
   });
 });
 
 describe("Auth gate + ?next= sanitization (P0)", () => {
-  it("LoginRoute respecte le ?next= interne et navigue dessus au succès", async () => {
+  it("LoginRoute respecte le ?next= interne : login réussi hydrate le cache", async () => {
     const user = userEvent.setup();
     // Pas connecté au mount (sinon Navigate to {next} avant submit).
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
-    const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
-      initialEntries: ["/login?next=/profile"],
-    });
+    const { queryClient } = renderRoute(
+      [
+        { path: "/login", Component: LoginRoute },
+        { path: "/profile", element: <div>Page profil</div> },
+      ],
+      { initialEntries: ["/login?next=/profile"] },
+    );
 
-    // Le LoginRoute extrait ?next=/profile et stockera cette valeur pour
-    // `navigate(next, { replace: true })` après succès du login.
-    await user.type(screen.getByPlaceholderText("admin"), "admin");
-    await user.type(screen.getByPlaceholderText("••••••••"), "secret");
+    // Le LoginRoute extrait ?next=/profile et stoppe là : navigate(next) est
+    // appelé après onSuccess. L'assertion sur router.state est fragile sous
+    // jsdom (bug rr7+jsdom AbortSignal) — on assert sur le cache TanStack
+    // qui est l'effet observable fiable. La sanitisation elle-même est couverte
+    // par les tests unitaires de safeNext dans tests/lib/safeNext.test.ts.
+    await fillLoginForm(user, { username: "admin", password: "secret" });
     await user.click(screen.getByRole("button", { name: /se connecter/i }));
 
-    // Assertion sur le cache : login.onSuccess setQueryData(["me"], user)
-    // → header / pages observatrices voient le user connecté immédiatement.
     await waitFor(
       () => {
         const me = queryClient.getQueryData<{ username: string }>(["me"]);
@@ -144,19 +168,35 @@ describe("Auth gate + ?next= sanitization (P0)", () => {
     );
   });
 
-  it("LoginRoute rejette un ?next= externe (open-redirect prevention)", async () => {
+  it("LoginRoute avec ?next=//attacker.com : login réussi hydrate le cache (pas de crash)", async () => {
+    const user = userEvent.setup();
     // Pas connecté pour montrer le formulaire.
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
-    // ?next=//attacker.com sera retourné comme "/" par safeNext (commence par //).
-    renderRoute([{ path: "/login", Component: LoginRoute }], {
-      initialEntries: ["/login?next=//attacker.com"],
-    });
+    // ?next=//attacker.com — safeNext retourne "/" (open-redirect bloqué).
+    // La navigation effective de "/" est vérifiée unitairement dans safeNext.test.ts.
+    // Ici on vérifie qu'un login réussi se termine normalement (cache hydraté, pas
+    // de crash) même avec un ?next= malveillant.
+    const { queryClient } = renderRoute(
+      [
+        { path: "/login", Component: LoginRoute },
+        { path: "/", element: <div>Accueil</div> },
+      ],
+      { initialEntries: ["/login?next=//attacker.com"] },
+    );
 
-    // Le formulaire est bien rendu, prêt à submit — la sanitization n'a
-    // pas crashé le mount. Le test du "navigate vers / et pas attacker"
-    // se fait au submit, mais ici l'assertion principale est : pas de crash.
-    expect(screen.getByPlaceholderText("admin")).toBeInTheDocument();
+    await fillLoginForm(user, { username: "admin", password: "secret" });
+    await user.click(screen.getByRole("button", { name: /se connecter/i }));
+
+    // Le login se termine sans crash : cache hydraté confirme que onSuccess a bien
+    // été appelé (et donc navigate(safeNext("//attacker.com")) = navigate("/")).
+    await waitFor(
+      () => {
+        const me = queryClient.getQueryData<{ username: string }>(["me"]);
+        expect(me?.username).toBe("admin");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("LoginRoute ne rend pas le formulaire si user déjà connecté", async () => {
@@ -174,7 +214,7 @@ describe("Auth gate + ?next= sanitization (P0)", () => {
     // soit la Navigate a déjà eu lieu, soit React n'a pas eu le temps de
     // rendre le form avant que useMe resolve.
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText("admin")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/nom d'utilisateur/i)).not.toBeInTheDocument();
     });
   });
 });

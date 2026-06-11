@@ -110,6 +110,15 @@ afterEach(() => {
   // que chaque test démarre avec un body « scrollable », sinon une modale d'un
   // test précédent mal nettoyée polluait `body.style.overflow` et faisait
   // échouer aléatoirement les assertions scroll-lock des autres (flaky).
-  document.body.style.overflow = "";
+  // Garde `typeof document` : les tests @vitest-environment node n'ont pas de DOM.
+  if (typeof document !== "undefined") {
+    document.body.style.overflow = "";
+  }
+  // Nettoyage du localStorage entre chaque test — la discipline de cleanup
+  // par fichier était inconsistante et causait des flakes dépendants de
+  // l'ordre (recently-viewed, continue-watching, recent-searches, etc.).
+  if (typeof localStorage !== "undefined") {
+    localStorage.clear();
+  }
 });
 afterAll(() => server.close());

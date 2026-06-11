@@ -4,6 +4,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import ProfileScreen from "@/../app/(app)/(tabs)/profile";
 import { useAuthStore } from "@/auth/store";
 import { ToastProvider } from "@/components/Toast";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
 const mockRefetch = jest.fn();
 const mockUseMe = jest.fn();
@@ -25,25 +26,12 @@ jest.mock("@/api/queries", () => ({
   },
 }));
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
-}));
-
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: { expoConfig: { version: "0.0.0" } },
-}));
-
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
+// expo-router, expo-web-browser, expo-constants : mocks globaux de jest.setup.ts
+// (push/replace/openBrowserAsync non assertés ici).
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <ToastProvider>{children}</ToastProvider>
     </SafeAreaProvider>
   );

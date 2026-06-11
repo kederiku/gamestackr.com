@@ -1014,6 +1014,138 @@ class TestRegionGroupEndpoint:
         assert set(body["countries"]) == {"DE", "AT", "CH"}
 
 
+# ---------------------------------------------------------------------------
+# countries_hash — transitions is_worldwide et m2m remove/clear
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestCountriesHashTransitions:
+    """Transitions non couvertes par test_dach_release_hash_is_canonical.
+
+    Vérifie que le signal _gamerelease_pre_save_hash et _gamerelease_m2m_hash
+    maintiennent countries_hash cohérent dans tous les sens de basculement.
+    """
+
+    def test_is_worldwide_true_to_false_recalculates_hash_from_countries(
+        self, game_elden_ring, platform_ps5, country_de, country_at
+    ):
+        # Création mondiale (WW), puis on retire is_worldwide et on a des countries.
+        release = GameRelease.objects.create(
+            game=game_elden_ring, platform=platform_ps5, is_worldwide=True
+        )
+        assert release.countries_hash == "WW"
+        # On ajoute les countries AVANT de passer is_worldwide=False pour éviter
+        # la contrainte clean() « non-mondial doit avoir des pays ».
+        release.countries.add(country_de, country_at)
+        release.is_worldwide = False
+        release.save(update_fields=["is_worldwide", "countries_hash"])
+        release.refresh_from_db()
+        # Le signal pre_save recalcule depuis les countries actuelles.
+        assert release.countries_hash == "AT-DE"
+
+    def test_is_worldwide_false_to_true_overwrites_hash_to_ww(
+        self, game_elden_ring, platform_ps5, country_de
+    ):
+        # Release spécifique à DE, puis on passe en worldwide → hash doit devenir WW.
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_de)
+        release.refresh_from_db()
+        assert release.countries_hash == "DE"
+        # Passage en worldwide : les countries en base restent (éventuellement), mais
+        # le hash DOIT être WW.
+        release.is_worldwide = True
+        release.save(update_fields=["is_worldwide", "countries_hash"])
+        release.refresh_from_db()
+        assert release.countries_hash == "WW"
+
+    def test_remove_country_recalculates_hash(
+        self, game_elden_ring, platform_ps5, country_de, country_at, country_ch
+    ):
+        # DACH = AT-CH-DE ; on retire CH → hash devient AT-DE.
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_de, country_at, country_ch)
+        release.refresh_from_db()
+        assert release.countries_hash == "AT-CH-DE"
+
+        release.countries.remove(country_ch)
+        release.refresh_from_db()
+        assert release.countries_hash == "AT-DE"
+
+    def test_clear_countries_sets_hash_to_empty(
+        self, game_elden_ring, platform_ps5, country_de, country_pl
+    ):
+        # clear() → plus aucun pays → hash vide.
+        release = GameRelease.objects.create(game=game_elden_ring, platform=platform_ps5)
+        release.countries.add(country_de, country_pl)
+        release.refresh_from_db()
+        assert release.countries_hash == "DE-PL"
+
+        release.countries.clear()
+        release.refresh_from_db()
+        assert release.countries_hash == ""
+
+    def test_region_group_remove_country_updates_hash_and_cache(
+        self, country_de, country_at, country_ch
+    ):
+        # On crée un RegionGroup DACH-like puis on retire un pays : le signal
+        # _region_group_m2m_hash doit recalculer le hash ET invalider le cache.
+        group = RegionGroup.objects.create(slug="dach-test", name="DACH Test")
+        group.countries.add(country_de, country_at, country_ch)
+        assert group.countries_hash == "AT-CH-DE"
+
+        group.countries.remove(country_ch)
+        group.refresh_from_db()
+        assert group.countries_hash == "AT-DE"
+        # Le cache région doit avoir été invalidé : get_region_groups_by_hash()
+        # relit la DB et voit le nouveau hash.
+        from catalogs.cache import get_region_groups_by_hash
+
+        by_hash = get_region_groups_by_hash()
+        assert group.pk == by_hash.get("AT-DE") or "AT-CH-DE" not in by_hash
+
+    def test_region_group_clear_countries_updates_hash_and_cache(self, country_de, country_pl):
+        # clear() sur RegionGroup.countries → hash vide + cache invalidé.
+        group = RegionGroup.objects.create(slug="eu-test", name="EU Test")
+        group.countries.add(country_de, country_pl)
+        assert group.countries_hash == "DE-PL"
+
+        group.countries.clear()
+        group.refresh_from_db()
+        assert group.countries_hash == ""
+        # Après clear, ce hash ne doit plus pointer vers ce groupe.
+        from catalogs.cache import get_region_groups_by_hash
+
+        by_hash = get_region_groups_by_hash()
+        # Le cache a été purgé : le hash "DE-PL" n'est plus associé à ce groupe.
+        assert by_hash.get("DE-PL") != group.pk or "DE-PL" not in by_hash
+
+
+# ---------------------------------------------------------------------------
+# by-barcode : jeu non publié invisible
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestByBarcodeUnpublishedVisibility:
+    """Un jeu dépublié (published_at=None) ne doit pas être résoluble par
+    scan de code-barre — indistinguable d'un barcode inconnu."""
+
+    def test_unpublished_game_release_returns_404_on_barcode_scan(self, api_client, platform_ps5):
+        draft_game = Game.objects.create(name="Draft Barcode Game", published_at=None)
+        GameRelease.objects.create(
+            game=draft_game,
+            platform=platform_ps5,
+            barcode="9999999000001",
+            is_worldwide=True,
+        )
+        response = api_client.get("/v1/releases/by-barcode/9999999000001/")
+        assert response.status_code == 404
+        # Le corps doit être identique à celui d'un barcode inexistant.
+        unknown_response = api_client.get("/v1/releases/by-barcode/0000000000000/")
+        assert response.json() == unknown_response.json()
+
+
 @pytest.mark.django_db
 class TestPublishedVisibility:
     """Workflow draft→published : un jeu dépublié (`published_at=None`) doit

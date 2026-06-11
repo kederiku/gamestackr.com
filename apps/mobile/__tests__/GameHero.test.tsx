@@ -11,9 +11,7 @@ import { render, screen } from "@testing-library/react-native";
 // le factory du mock. On utilise `require()` à l'intérieur du factory pour
 // résoudre le module au moment de l'appel (lazy).
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
-}));
+// expo-router : le mock global de jest.setup.ts suffit (push/back non assertés ici).
 
 // LinearGradient → on rend juste les enfants (pas de View Wrap nécessaire,
 // le composant attend juste un ReactNode).
@@ -37,7 +35,7 @@ jest.mock("@/components/game-detail/MetaBadges", () => ({
 }));
 
 // FavoriteButton : branche useFavorites (React Query + auth + toast) — hors
-// scope des tests de sous-titre. Couvert par favoris-button.test.tsx.
+// scope des tests de sous-titre. Couvert par favorite-button.test.tsx.
 jest.mock("@/components/FavoriteButton", () => ({
   FavoriteButton: () => null,
 }));

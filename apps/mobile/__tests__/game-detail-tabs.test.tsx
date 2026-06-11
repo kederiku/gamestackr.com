@@ -1,16 +1,25 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TabAbout } from "@/components/game-detail/TabAbout";
+import { TabGames } from "@/components/game-detail/TabGames";
 import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
 import { TabVersions } from "@/components/game-detail/TabVersions";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
-// Mock expo-router : router.push n'est pas testé directement ici (les
-// chips/Link mobile passent par useRouter qu'on stub).
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn() }),
-}));
+// GameCardGrid : stub léger pour ne rendre que le nom du jeu.
+// TabGames l'utilise dans une grille, on veut seulement vérifier la présence
+// et le comptage des cartes rendues.
+jest.mock("@/components/GameCardGrid", () => {
+  const { Text } = require("react-native");
+  return {
+    GameCardGrid: ({ name }: { name: string }) => <Text testID="game-card">{name}</Text>,
+  };
+});
+
+// expo-router : le mock global de jest.setup.ts suffit (useRouter().push n'est
+// pas asserté ici, les chips/Link passent simplement par useRouter).
 
 // Mock @/api/queries : fournit usePlaylistsByGame + useCountries minimaux,
 // sans toucher au fetcher. Les tests qui veulent contrôler le retour
@@ -33,15 +42,10 @@ jest.mock("@/api/queries", () => ({
   },
 }));
 
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
 function wrapper({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     </SafeAreaProvider>
   );
@@ -299,5 +303,106 @@ describe("TabVersions (mobile)", () => {
     expect(screen.getByText("Classification détaillée")).toBeTruthy();
     expect(screen.getByText("PEGI 18")).toBeTruthy();
     expect(screen.getByText("Violence")).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TabGames
+// ---------------------------------------------------------------------------
+//
+// Onglet "Jeux inclus" — logique de pagination par paliers de 24 (INITIAL_VISIBLE).
+// GameCardGrid est stubbé pour isoler la logique de TabGames.
+// ---------------------------------------------------------------------------
+
+// Helper : génère N jeux inclus factices.
+// biome-ignore lint/suspicious/noExplicitAny: helper de fixture
+function makeIncludedGames(count: number): any[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: 100 + i,
+    slug: `game-${i}`,
+    name: `Jeu inclus ${i + 1}`,
+    assets: [],
+  }));
+}
+
+describe("TabGames (mobile)", () => {
+  // (1) included_games vide/undefined → rend null (aucun contenu)
+  it("rend null quand included_games est vide", () => {
+    render(<TabGames game={buildGame({ included_games: [] })} />, { wrapper });
+    // Aucune carte et aucun texte intro
+    expect(screen.queryByTestId("game-card")).toBeNull();
+    expect(screen.queryByText(/compilation/i)).toBeNull();
+  });
+
+  it("rend null quand included_games est undefined", () => {
+    render(<TabGames game={buildGame({ included_games: undefined })} />, { wrapper });
+    expect(screen.queryByTestId("game-card")).toBeNull();
+  });
+
+  // (2) ≤ 24 jeux → tous rendus, pas de bouton "Voir de plus"
+  it("rend tous les jeux quand leur nombre ≤ 24 (pas de bouton 'Voir de plus')", () => {
+    const game = buildGame({ included_games: makeIncludedGames(10) });
+    render(<TabGames game={game} />, { wrapper });
+    expect(screen.getAllByTestId("game-card")).toHaveLength(10);
+    expect(screen.queryByText(/de plus/i)).toBeNull();
+  });
+
+  // (3) > 24 jeux → 24 rendus + bouton "Voir N de plus"
+  it("affiche 24 jeux + bouton 'Voir 6 de plus' quand il y en a 30", () => {
+    const game = buildGame({ included_games: makeIncludedGames(30) });
+    render(<TabGames game={game} />, { wrapper });
+    expect(screen.getAllByTestId("game-card")).toHaveLength(24);
+    // remaining=6 ≤ INITIAL_VISIBLE → "Voir 6 de plus"
+    expect(screen.getByText("Voir 6 de plus")).toBeTruthy();
+  });
+
+  it("révèle les 6 suivants au tap sur 'Voir 6 de plus'", () => {
+    const game = buildGame({ included_games: makeIncludedGames(30) });
+    render(<TabGames game={game} />, { wrapper });
+    fireEvent.press(screen.getByText("Voir 6 de plus"));
+    // Tous les 30 jeux sont maintenant visibles
+    expect(screen.getAllByTestId("game-card")).toHaveLength(30);
+    // Bouton disparu
+    expect(screen.queryByText(/de plus/i)).toBeNull();
+  });
+
+  // (4) > 48 jeux → premier palier révèle 24, bouton "Voir 24 de plus" ensuite
+  it("affiche 24 jeux + bouton 'Voir 24 de plus' quand il y en a 60", () => {
+    const game = buildGame({ included_games: makeIncludedGames(60) });
+    render(<TabGames game={game} />, { wrapper });
+    expect(screen.getAllByTestId("game-card")).toHaveLength(24);
+    // remaining=36 > INITIAL_VISIBLE=24 → Math.min(36,24)=24
+    expect(screen.getByText("Voir 24 de plus")).toBeTruthy();
+  });
+
+  it("révèle 24 jeux supplémentaires au second palier (60 jeux total)", () => {
+    const game = buildGame({ included_games: makeIncludedGames(60) });
+    render(<TabGames game={game} />, { wrapper });
+    fireEvent.press(screen.getByText("Voir 24 de plus"));
+    expect(screen.getAllByTestId("game-card")).toHaveLength(48);
+    // remaining=12 ≤ 24 → "Voir 12 de plus"
+    expect(screen.getByText("Voir 12 de plus")).toBeTruthy();
+  });
+
+  // (5) Phrase d'intro — pluriel/singulier
+  it("affiche le singulier 'jeu accessible' pour une compilation à 1 jeu", () => {
+    const game = buildGame({ included_games: makeIncludedGames(1) });
+    render(<TabGames game={game} />, { wrapper });
+    expect(screen.getByText(/1 jeu accessible individuellement/i)).toBeTruthy();
+  });
+
+  it("affiche le pluriel 'jeux accessibles' pour une compilation à plusieurs jeux", () => {
+    const game = buildGame({ included_games: makeIncludedGames(3) });
+    render(<TabGames game={game} />, { wrapper });
+    expect(screen.getByText(/3 jeux accessibles individuellement/i)).toBeTruthy();
+  });
+
+  // (6) slug null → GameCardGrid reçoit '' sans crash
+  it("passe une chaîne vide comme slug quand game.slug est null", () => {
+    const included = [{ id: 200, slug: null, name: "Jeu sans slug", assets: [] }];
+    const game = buildGame({ included_games: included });
+    render(<TabGames game={game} />, { wrapper });
+    // Pas de crash + la carte est quand même rendue
+    expect(screen.getByText("Jeu sans slug")).toBeTruthy();
   });
 });

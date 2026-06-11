@@ -6,7 +6,7 @@ import BrowseRoute from "@/routes/browse";
 import GameDetailRoute from "@/routes/games.$slug";
 import LoginRoute from "@/routes/login";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { fillLoginForm, renderRoute } from "../utils";
 
 describe("Login flow", () => {
   it("appelle /v1/auth/web/login/ et hydrate ['me'] avec le user au succès", async () => {
@@ -17,8 +17,7 @@ describe("Login flow", () => {
       initialEntries: ["/login"],
     });
 
-    await user.type(screen.getByPlaceholderText("admin"), "admin");
-    await user.type(screen.getByPlaceholderText("••••••••"), "secret");
+    await fillLoginForm(user, { username: "admin", password: "secret" });
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
     // Le useLogin onSuccess fait setQueryData(["me"], user) — vérifions ça plutôt
@@ -38,8 +37,7 @@ describe("Login flow", () => {
 
     renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
 
-    await user.type(screen.getByPlaceholderText("admin"), "admin");
-    await user.type(screen.getByPlaceholderText("••••••••"), "wrong");
+    await fillLoginForm(user, { username: "admin", password: "wrong" });
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
     await waitFor(() => expect(screen.getByText(/échec de la connexion/i)).toBeInTheDocument());

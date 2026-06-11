@@ -12,6 +12,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 import { TaxonomyIndexScreen } from "@/components/TaxonomyIndexScreen";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
@@ -20,13 +21,9 @@ jest.mock("expo-router", () => ({
 }));
 
 // ScreenHeader (rendu par les deux écrans) utilise useSafeAreaInsets → besoin
-// d'un SafeAreaProvider avec une frame initiale.
-const SAFE_AREA_INITIAL = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
+// d'un SafeAreaProvider avec une frame initiale (SAFE_AREA_METRICS partagé).
 function render(ui: ReactElement) {
-  return rtlRender(<SafeAreaProvider initialMetrics={SAFE_AREA_INITIAL}>{ui}</SafeAreaProvider>);
+  return rtlRender(<SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>{ui}</SafeAreaProvider>);
 }
 
 describe("TaxonomyIndexScreen", () => {

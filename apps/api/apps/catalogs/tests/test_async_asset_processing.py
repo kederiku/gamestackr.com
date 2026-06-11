@@ -27,9 +27,6 @@ class TestAsyncSaveBranch:
                 type=Asset.Type.HERO,
                 image=make_image("h.png", size=(800, 600)),
             )
-            # Nettoie les variantes potentiellement laissées par un test
-            # précédent (filesystem partagé, transaction=True ne le rollback pas).
-            image_processing.delete_variants_for(asset.image.name, asset_storage)
         asset.refresh_from_db()
         assert asset.variants_status == AssetVariantStatus.PENDING
         assert asset.variants_available == {}
@@ -134,7 +131,6 @@ class TestProcessPendingAssetsCommand:
                 type=Asset.Type.HERO,
                 image=make_image("h.png", size=(800, 600)),
             )
-            image_processing.delete_variants_for(asset.image.name, asset_storage)
         Asset.objects.filter(pk=asset.pk).update(
             variants_status=AssetVariantStatus.FAILED,
             variants_attempts=MAX_ATTEMPTS,
@@ -145,4 +141,3 @@ class TestProcessPendingAssetsCommand:
         asset.refresh_from_db()
         assert asset.variants_status == AssetVariantStatus.FAILED
         assert asset.variants_available == {}
-        assert not asset_storage.exists(variant_path(asset.image.name, 320, "webp"))

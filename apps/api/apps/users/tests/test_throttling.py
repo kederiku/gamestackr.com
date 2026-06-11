@@ -122,3 +122,91 @@ def test_username_throttle_is_independent_per_account(api_client, _force_usernam
         "/v1/auth/web/login/", {"username": "other", "password": "x"}, format="json"
     )
     assert other.status_code == 401
+
+
+# ---------- Throttle password_reset (gap 8) ----------
+
+
+@pytest.fixture
+def _force_password_reset_throttle():
+    """Active ScopedRateThrottle (2/hour) sur les deux vues de reset de mdp.
+
+    Même pattern que `_force_auth_throttle` : on patch throttle_classes et
+    THROTTLE_RATES directement car override_settings ne propage pas dans les
+    attributs de classe DRF déjà résolus.
+    """
+    from users.auth.security_views import PasswordResetConfirmView, PasswordResetRequestView
+
+    original_request_classes = PasswordResetRequestView.throttle_classes
+    original_confirm_classes = PasswordResetConfirmView.throttle_classes
+    original_rates = SimpleRateThrottle.THROTTLE_RATES
+
+    PasswordResetRequestView.throttle_classes = [ScopedRateThrottle]
+    PasswordResetConfirmView.throttle_classes = [ScopedRateThrottle]
+    SimpleRateThrottle.THROTTLE_RATES = {"password_reset": "2/hour"}
+    yield
+    PasswordResetRequestView.throttle_classes = original_request_classes
+    PasswordResetConfirmView.throttle_classes = original_confirm_classes
+    SimpleRateThrottle.THROTTLE_RATES = original_rates
+
+
+@pytest.mark.django_db
+def test_password_reset_request_throttled_after_limit(api_client, _force_password_reset_throttle):
+    """POST /v1/auth/password/reset/request/ ×3 → [200, 200, 429]."""
+    payload = {"email": "ghost@example.com"}
+    statuses = [
+        api_client.post("/v1/auth/password/reset/request/", payload, format="json").status_code
+        for _ in range(3)
+    ]
+    # Les deux premières répondent 200 (anti-énumération : e-mail inconnu → 200 quand même).
+    assert statuses[:2] == [200, 200]
+    # La 3ᵉ est bloquée par le throttle.
+    assert statuses[2] == 429
+
+
+@pytest.mark.django_db
+def test_password_reset_confirm_throttled_after_limit(api_client, _force_password_reset_throttle):
+    """POST /v1/auth/password/reset/confirm/ ×3 → [400, 400, 429].
+
+    Les deux premières renvoient 400 (code invalide), mais elles comptent
+    dans le quota du scope `password_reset`.
+    """
+    payload = {"email": "ghost@example.com", "code": "000000", "new_password": "Str0ngP@ss!"}
+    statuses = [
+        api_client.post("/v1/auth/password/reset/confirm/", payload, format="json").status_code
+        for _ in range(3)
+    ]
+    # Les deux premières → 400 (code invalide, mais requête traitée).
+    assert statuses[:2] == [400, 400]
+    # La 3ᵉ est bloquée par le throttle.
+    assert statuses[2] == 429
+
+
+@pytest.mark.django_db
+def test_password_reset_request_and_confirm_share_throttle_counter(
+    api_client, _force_password_reset_throttle
+):
+    """Les deux vues partagent le même compteur (scope `password_reset`).
+
+    Une request + une confirm épuisent le quota de 2 : la request suivante
+    renvoie 429 sans avoir atteint 2 appels sur la même vue.
+    """
+    # 1ʳᵉ requête : request (200).
+    r1 = api_client.post(
+        "/v1/auth/password/reset/request/", {"email": "ghost@example.com"}, format="json"
+    )
+    assert r1.status_code == 200
+
+    # 2ᵉ requête : confirm (400 — code invalide).
+    r2 = api_client.post(
+        "/v1/auth/password/reset/confirm/",
+        {"email": "ghost@example.com", "code": "000000", "new_password": "Str0ngP@ss!"},
+        format="json",
+    )
+    assert r2.status_code == 400
+
+    # 3ᵉ requête : peu importe la vue, le quota est épuisé → 429.
+    r3 = api_client.post(
+        "/v1/auth/password/reset/request/", {"email": "ghost@example.com"}, format="json"
+    )
+    assert r3.status_code == 429
