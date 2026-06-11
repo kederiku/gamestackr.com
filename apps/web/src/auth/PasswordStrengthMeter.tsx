@@ -6,20 +6,20 @@ interface PasswordStrengthMeterProps {
   password: string;
 }
 
-/** Couleur de la barre + du libellé par niveau (tokens Tailwind déjà utilisés
- *  ailleurs dans l'app : red-400 / amber-300 / green-400). */
+/** Couleur de la barre + du libellé par niveau — tokens status-* du design
+ *  system (cf. globals.css --color-status-error/success/warning). */
 const LEVEL_COLOR = {
   empty: "bg-bg-divider",
-  weak: "bg-red-400",
-  medium: "bg-amber-300",
-  strong: "bg-green-400",
+  weak: "bg-danger",
+  medium: "bg-warning",
+  strong: "bg-success",
 } as const;
 
 const LABEL_COLOR = {
   empty: "text-text-dim",
-  weak: "text-red-400",
-  medium: "text-amber-300",
-  strong: "text-green-400",
+  weak: "text-status-error",
+  medium: "text-status-warning",
+  strong: "text-status-success",
 } as const;
 
 /**

@@ -2,9 +2,10 @@ import type { TwoFactorSetup } from "@gamestackr/api-client";
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { ExternalLink, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -68,12 +69,17 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
   const totpSetup = api.useTotpSetup();
   const totpConfirm = api.useTotpConfirm();
 
+  const passwordRef = useRef<TextInput>(null);
+
   const [phase, setPhase] = useState<Phase>("loading");
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Indique si l'utilisateur a appuyé sur le CTA "J'ai sauvegardé mes codes" —
+  // utilisé pour conditionner l'alerte de fermeture accidentelle en phase 'done'.
+  const [codesSaved, setCodesSaved] = useState(false);
 
   // Démarre le setup à l'ouverture. 409 = 2FA déjà active (course possible) :
   // on ferme proprement avec un message. `visible` est le seul trigger
@@ -88,6 +94,7 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
     setPassword("");
     setRecoveryCodes([]);
     setErrorMessage(null);
+    setCodesSaved(false);
     totpSetup.mutate(undefined, {
       onSuccess: (data) => {
         setSetup(data);
@@ -101,10 +108,29 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
     });
   }, [visible]);
 
-  // Pendant l'affichage des codes de récupération, la fermeture reste possible
-  // mais on insiste (via le bouton « J'ai sauvegardé mes codes »).
+  // Pendant l'affichage des codes de récupération, si l'utilisateur n'a pas
+  // encore confirmé la sauvegarde, on affiche une alerte pour éviter la perte
+  // accidentelle. Le bouton CTA "J'ai sauvegardé mes codes" bypasse l'alerte.
   const handleClose = () => {
     if (totpSetup.isPending || totpConfirm.isPending) return;
+    if (phase === "done" && !codesSaved) {
+      Alert.alert(
+        "Quitter ?",
+        "Assure-toi d'avoir sauvegardé tes codes de récupération. Ils ne seront plus affichés.",
+        [
+          { text: "Annuler", style: "cancel" },
+          {
+            text: "Quitter",
+            style: "destructive",
+            onPress: () => {
+              setPassword("");
+              onClose();
+            },
+          },
+        ],
+      );
+      return;
+    }
     // On efface le mot de passe explicitement à la fermeture (jamais persisté).
     setPassword("");
     onClose();
@@ -188,21 +214,64 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
               </Pressable>
             </View>
 
+            {/* Indicateur de phase — visible en scan et done.
+                3 étapes : Scan (1) → Confirmer (2) → Codes (3).
+                Étapes complètes = bg-accent-to, futures = bg-bg-chip. */}
+            {phase !== "loading" ? (
+              <View className="mt-4 flex-row gap-2">
+                {/* Étape 1 : Scan — toujours active */}
+                <View className="h-1 flex-1 rounded-full bg-accent-to" />
+                {/* Étape 2 : Confirmer — active en done */}
+                <View
+                  className={`h-1 flex-1 rounded-full ${phase === "done" ? "bg-accent-to" : "bg-bg-chip"}`}
+                />
+                {/* Étape 3 : Codes — active uniquement en done */}
+                <View
+                  className={`h-1 flex-1 rounded-full ${phase === "done" ? "bg-accent-to" : "bg-bg-chip"}`}
+                />
+              </View>
+            ) : null}
+
             {phase === "loading" ? (
               <View testID="totp-setup-loading" className="items-center py-12">
                 <ActivityIndicator color={colors.accentTo} />
-                <Text className="mt-3 text-sm text-text-muted">Préparation…</Text>
+                <Text className="mt-3 text-sm text-text-muted">
+                  Génération de la clé de sécurité…
+                </Text>
               </View>
             ) : null}
 
             {phase === "scan" && setup ? (
               <View className="mt-5">
-                <Text className="text-sm text-text-muted">
-                  Scanne ce QR code avec ton application d'authentification, ou ouvre-la
-                  directement.
+                {/* BLOC 1 : Ajouter à votre application */}
+                <Text className="mb-3 font-semibold text-sm uppercase tracking-wider text-text-muted">
+                  1. Ajouter à votre application
                 </Text>
 
-                <View className="mt-4 items-center">
+                {/* Option A : depuis cet appareil (otpauth://) */}
+                <Pressable
+                  testID="totp-open-authenticator"
+                  accessibilityRole="button"
+                  accessibilityLabel="Ouvrir mon application d'authentification"
+                  onPress={openAuthenticator}
+                  className="flex-row items-center justify-center gap-2 rounded-xl border border-bg-divider bg-bg-elevated py-3 active:opacity-70"
+                >
+                  <ExternalLink size={18} color={colors.accentTo} strokeWidth={2} />
+                  <Text className="font-semibold text-base text-text">Depuis cet appareil</Text>
+                </Pressable>
+
+                {/* Séparateur OU visuel */}
+                <View className="my-4 flex-row items-center gap-3">
+                  <View className="h-px flex-1 bg-bg-divider" />
+                  <Text className="text-xs text-text-dim">ou</Text>
+                  <View className="h-px flex-1 bg-bg-divider" />
+                </View>
+
+                {/* Option B : depuis un autre appareil (QR code) */}
+                <Text className="mb-3 text-sm text-text-muted">
+                  Depuis un autre appareil — scanne ce QR code :
+                </Text>
+                <View className="items-center">
                   <View className="rounded-2xl bg-white p-3">
                     <Image
                       testID="totp-qr"
@@ -214,20 +283,7 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
                   </View>
                 </View>
 
-                <Pressable
-                  testID="totp-open-authenticator"
-                  accessibilityRole="button"
-                  accessibilityLabel="Ouvrir mon application d'authentification"
-                  onPress={openAuthenticator}
-                  className="mt-4 flex-row items-center justify-center gap-2 rounded-xl border border-bg-divider bg-bg-elevated py-3 active:opacity-70"
-                >
-                  <ExternalLink size={18} color={colors.accentTo} strokeWidth={2} />
-                  <Text className="font-semibold text-base text-text">
-                    Ouvrir mon app d'authentification
-                  </Text>
-                </Pressable>
-
-                <Text className="mt-5 mb-2 font-medium text-sm text-text-muted">
+                <Text className="mt-4 mb-2 font-medium text-sm text-text-muted">
                   Ou saisis cette clé manuellement
                 </Text>
                 <CopyableValue
@@ -236,25 +292,34 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
                   copyLabel="Copier la clé secrète"
                 />
 
-                <View className="mt-5">
-                  <OtpField
-                    testID="totp-confirm-code"
-                    label="Code de vérification"
-                    value={code}
-                    hint="Saisis le code à 6 chiffres généré par ton application."
-                    onChangeText={(v) => {
-                      if (errorMessage) setErrorMessage(null);
-                      setCode(v);
-                    }}
-                  />
-                </View>
+                {/* BLOC 2 : Confirmer la configuration */}
+                <Text className="mt-6 mb-3 font-semibold text-sm uppercase tracking-wider text-text-muted">
+                  2. Confirmer la configuration
+                </Text>
+
+                <OtpField
+                  testID="totp-confirm-code"
+                  label="Code de vérification"
+                  value={code}
+                  hint="Saisis le code à 6 chiffres généré par ton application."
+                  returnKeyType="next"
+                  onChangeText={(v) => {
+                    if (errorMessage) setErrorMessage(null);
+                    setCode(v);
+                  }}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                />
 
                 {/* Réauthentification anti-verrouillage : le mot de passe empêche
-                    d'activer la 2FA depuis une session volée (le backend exige
-                    cette confirmation côté serveur). */}
+                    d'activer la 2FA depuis une session volée. Le texte d'aide
+                    explique l'intention sans jargon technique. */}
                 <View className="mt-4">
-                  <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
+                  <Text className="mb-1 font-medium text-sm text-text-muted">Mot de passe</Text>
+                  <Text className="mb-2 text-xs text-text-dim">
+                    Pour confirmer que c'est bien toi qui actives la 2FA.
+                  </Text>
                   <TextInput
+                    ref={passwordRef}
                     testID="totp-confirm-password"
                     accessibilityLabel="Mot de passe"
                     value={password}
@@ -302,7 +367,10 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
                   <GradientButton
                     testID="totp-done"
                     label="J'ai sauvegardé mes codes"
-                    onPress={onClose}
+                    onPress={() => {
+                      setCodesSaved(true);
+                      onClose();
+                    }}
                   />
                 </View>
               </View>

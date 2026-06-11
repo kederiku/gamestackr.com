@@ -1,10 +1,10 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
 import { Gamepad2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
+import { AuthPageHeader } from "@/auth/AuthPageHeader";
 import { GradientButton } from "@/components/GradientButton";
-import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
@@ -46,6 +46,7 @@ export default function RegisterRoute() {
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
   const register = api.useRegister();
+  const mismatchId = useId();
 
   if (user) {
     return <Navigate to={next} replace />;
@@ -81,13 +82,7 @@ export default function RegisterRoute() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center">
-          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <Gamepad2 size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-3xl text-text">Créer un compte</h1>
-          <p className="mt-1 text-sm text-text-muted">Rejoins Gamestackr</p>
-        </div>
+        <AuthPageHeader icon={Gamepad2} title="Créer un compte" subtitle="Rejoins Gamestackr" />
 
         <label className="mb-4 block">
           <span className="mb-2 block font-medium text-sm text-text-muted">Nom d'utilisateur</span>
@@ -97,7 +92,7 @@ export default function RegisterRoute() {
             onChange={(e) => setUsername(e.target.value)}
             autoCapitalize="off"
             autoCorrect="off"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -109,7 +104,7 @@ export default function RegisterRoute() {
             onChange={(e) => setEmail(e.target.value)}
             autoCapitalize="off"
             autoCorrect="off"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -121,7 +116,7 @@ export default function RegisterRoute() {
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
             placeholder="••••••••"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -135,11 +130,15 @@ export default function RegisterRoute() {
             onChange={(e) => setConfirm(e.target.value)}
             autoComplete="new-password"
             placeholder="••••••••"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            aria-invalid={passwordsMismatch}
+            aria-describedby={passwordsMismatch ? mismatchId : undefined}
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
         {passwordsMismatch ? (
-          <p className="mt-2 text-red-400 text-sm">Les mots de passe ne correspondent pas.</p>
+          <p id={mismatchId} role="alert" className="mt-2 text-sm text-status-error">
+            Les mots de passe ne correspondent pas.
+          </p>
         ) : null}
 
         <label className="mt-5 flex items-start gap-2.5 text-sm text-text-muted">
@@ -147,6 +146,7 @@ export default function RegisterRoute() {
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}
+            aria-required="true"
             className="mt-0.5 size-4 shrink-0 rounded border-bg-divider bg-bg-elevated accent-accent-to"
           />
           <span>
@@ -169,7 +169,7 @@ export default function RegisterRoute() {
         </label>
 
         {register.isError ? (
-          <p className="mt-3 text-red-400 text-sm">
+          <p role="alert" className="mt-3 text-sm text-status-error">
             La création du compte a échoué. Vérifie tes informations.
           </p>
         ) : null}

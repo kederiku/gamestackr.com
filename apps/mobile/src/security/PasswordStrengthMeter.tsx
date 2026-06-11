@@ -18,7 +18,10 @@ function strengthColor(level: PasswordStrength, colors: ReturnType<typeof useCol
     case "weak":
       return colors.danger;
     case "medium":
-      return colors.accentTo;
+      // `warning` (ambre) : sémantique "attention" sans alarmer. L'ancien violet
+      // brand (`accentTo`) était trompeur — il évoque les actions validées,
+      // pas un niveau intermédiaire. Token ajouté dans theme.ts + tailwind.config.js.
+      return colors.warning;
     case "strong":
       return colors.success;
     default:

@@ -1,13 +1,17 @@
-import { KeyRound } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { KeyRound, Mail } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
+import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthPageHeader } from "@/auth/AuthPageHeader";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
 import { GradientButton } from "@/components/GradientButton";
-import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
+
+/** Durée du cooldown avant de pouvoir renvoyer un code (anti-spam UI). */
+const RESEND_COOLDOWN_SECONDS = 30;
 
 /**
  * Réinitialisation de mot de passe par code — `/mot-de-passe-oublie`.
@@ -17,8 +21,11 @@ import { notify } from "@/lib/toast";
  *   anti-énumération) puis `confirm` (e-mail pré-rempli + code + nouveau mot de
  *   passe avec indicateur de robustesse). Le succès redirige vers la connexion.
  * STRUCTURE : carte centrée (hors AppLayout, comme login/register). En `request` :
- *   champ e-mail + CTA. En `confirm` : e-mail (modifiable), code 6 chiffres,
- *   nouveau mot de passe + `PasswordStrengthMeter`.
+ *   icône Mail + champ e-mail + CTA. En `confirm` : icône KeyRound + e-mail
+ *   (modifiable), code 6 chiffres (AuthOtpInput), nouveau mot de passe +
+ *   `PasswordStrengthMeter`. Indicateur d'étape (eyebrow "Étape X sur 2")
+ *   transmis à AuthPageHeader pour orienter l'utilisateur dans le flow.
+ *   Bouton "Renvoyer un code" avec cooldown 30 s sur l'étape confirm.
  */
 /** Auth/transactionnel → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -40,9 +47,22 @@ export default function MotDePasseOublieRoute() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
 
   const requestReset = api.useRequestPasswordReset();
   const confirmReset = api.useConfirmPasswordReset();
+
+  // Décrémente le cooldown de renvoi chaque seconde tant qu'il est actif.
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    intervalRef.current = setInterval(() => {
+      setCooldown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [cooldown]);
 
   const handleRequest = (e: FormEvent) => {
     e.preventDefault();
@@ -55,6 +75,21 @@ export default function MotDePasseOublieRoute() {
         onSuccess: () => {
           notify.success("Si un compte existe, un code a été envoyé.");
           setStep("confirm");
+        },
+        onError: () => notify.error("Impossible d'envoyer le code. Réessaie."),
+      },
+    );
+  };
+
+  const handleResend = () => {
+    if (!email.trim() || cooldown > 0) return;
+    requestReset.mutate(
+      { email: email.trim() },
+      {
+        // Message neutre anti-énumération — même logique que verifier-email.
+        onSuccess: () => {
+          notify.success("Si un compte existe, un nouveau code a été envoyé.");
+          setCooldown(RESEND_COOLDOWN_SECONDS);
         },
         onError: () => notify.error("Impossible d'envoyer le code. Réessaie."),
       },
@@ -94,15 +129,12 @@ export default function MotDePasseOublieRoute() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
         <form onSubmit={handleConfirm} className="w-full max-w-sm">
-          <div className="mb-8 flex flex-col items-center">
-            <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-              <KeyRound size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-            </div>
-            <h1 className="font-bold text-2xl text-text">Nouveau mot de passe</h1>
-            <p className="mt-2 text-center text-sm text-text-muted">
-              Saisis le code reçu par e-mail et choisis un nouveau mot de passe.
-            </p>
-          </div>
+          <AuthPageHeader
+            icon={KeyRound}
+            title="Nouveau mot de passe"
+            subtitle="Saisis le code reçu par e-mail et choisis un nouveau mot de passe."
+            eyebrow="Étape 2 sur 2"
+          />
 
           <label className="mb-4 block">
             <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
@@ -115,26 +147,16 @@ export default function MotDePasseOublieRoute() {
               autoComplete="email"
               // biome-ignore lint/a11y/noAutofocus: focus initial maîtrisé sur le 1er champ à compléter (a11y).
               autoFocus={!emailPrefilled}
-              className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+              className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
           </label>
 
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant. */}
           <label className="mb-4 block">
             <span className="mb-2 block font-medium text-sm text-text-muted">
               Code de vérification
             </span>
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              maxLength={6}
-              placeholder="123456"
-              // biome-ignore lint/a11y/noAutofocus: focus initial maîtrisé sur le 1er champ à compléter (a11y).
-              autoFocus={emailPrefilled}
-              className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
-            />
+            <AuthOtpInput value={code} onChange={setCode} autoFocus={emailPrefilled} />
           </label>
 
           <label className="block">
@@ -147,13 +169,13 @@ export default function MotDePasseOublieRoute() {
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
               placeholder="••••••••"
-              className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+              className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
           </label>
           <PasswordStrengthMeter password={newPassword} />
 
           {fieldError ? (
-            <p role="alert" className="mt-3 text-red-400 text-sm">
+            <p role="alert" className="mt-3 text-sm text-status-error">
               {fieldError}
             </p>
           ) : null}
@@ -167,7 +189,25 @@ export default function MotDePasseOublieRoute() {
             />
           </div>
 
+          {/* Renvoi de code avec cooldown — même pattern que verifier-email. */}
           <p className="mt-6 text-center text-sm text-text-muted">
+            Vous n'avez pas reçu de code ?{" "}
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={!email.trim() || cooldown > 0 || requestReset.isPending}
+              className="text-accent-to underline-offset-2 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
+            >
+              Renvoyer un code
+              {cooldown > 0 ? (
+                <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
+                  {cooldown}s
+                </span>
+              ) : null}
+            </button>
+          </p>
+
+          <p className="mt-4 text-center text-sm text-text-muted">
             <Link to="/login" className="text-accent-to underline-offset-2 hover:underline">
               Retour à la connexion
             </Link>
@@ -180,16 +220,12 @@ export default function MotDePasseOublieRoute() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <form onSubmit={handleRequest} className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center">
-          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <KeyRound size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-2xl text-text">Mot de passe oublié</h1>
-          <p className="mt-2 text-center text-sm text-text-muted">
-            Indique ton adresse e-mail : si un compte existe, on t'envoie un code pour réinitialiser
-            ton mot de passe.
-          </p>
-        </div>
+        <AuthPageHeader
+          icon={Mail}
+          title="Mot de passe oublié"
+          subtitle="Indique ton adresse e-mail : si un compte existe, on t'envoie un code pour réinitialiser ton mot de passe."
+          eyebrow="Étape 1 sur 2"
+        />
 
         <label className="block">
           <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
@@ -201,7 +237,7 @@ export default function MotDePasseOublieRoute() {
             autoCorrect="off"
             autoComplete="email"
             placeholder="toi@exemple.fr"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -215,13 +251,13 @@ export default function MotDePasseOublieRoute() {
         </div>
 
         <p className="mt-6 text-center text-sm text-text-muted">
-          J'ai déjà un code ?{" "}
+          Vous avez déjà reçu un code ?{" "}
           <button
             type="button"
             onClick={() => setStep("confirm")}
             className="text-accent-to underline-offset-2 hover:underline"
           >
-            Saisir le code
+            Passer à l'étape suivante
           </button>
         </p>
 

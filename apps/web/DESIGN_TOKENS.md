@@ -58,11 +58,24 @@ Le site est **100% dark mode** (`<html data-theme="dark">` fixé dans `index.htm
 
 ### Status
 
-| Token | Valeur | Usage |
-|---|---|---|
-| `success` | `#10b981` | Succès, "vu" |
-| `success-bg` | `rgba(16,185,129,0.14)` | Background success |
-| `danger` | `#ef4444` | Erreurs |
+| Token | Valeur | Ratio sur `bg` | Usage |
+|---|---|---|---|
+| `success` | `#10b981` | ~7:1 | Succès, "vu", ShieldCheck 2FA actif |
+| `success-bg` | `rgba(16,185,129,0.14)` | — | Background success |
+| `danger` | `#ef4444` | ~5:1 | Erreurs (bordures, surfaces, actions destructives) |
+| `warning` | `#f59e0b` | ~9:1 (AAA) | Avertissements non-critiques sur **surfaces et indicateurs** — jauge de force "moyen" du `PasswordStrengthMeter` **mobile**, badges "en attente". Côté web, le texte inline d'avertissement passe par `status-warning` (ci-dessous) — même répartition que `danger` (surfaces) vs `status-error` (texte). **Jamais** confondu avec `danger` ni avec le violet brand (`accent-to`). Parité web (`--color-warning` dans `globals.css`) + mobile (`colors.warning` dans `theme.ts`). |
+
+### Status inline (texte uniquement)
+
+Tokens doux pour du texte de statut sur fond dark. **Ne jamais utiliser pour des surfaces, bordures ou backgrounds** — uniquement pour le texte inline (messages d'erreur de formulaire, indicateurs d'état). Contraste ≥ 4.5:1 (AA) sur `bg-bg-card`.
+
+| Token | Valeur | Ratio sur bg-bg-card | Usage |
+|---|---|---|---|
+| `status-error` | `#f87171` | ~5.8:1 | Erreurs inline de formulaire (`role="alert"`) |
+| `status-success` | `#4ade80` | ~8.6:1 | Confirmations inline, icône "copié" |
+| `status-warning` | `#fde68a` | ~11.2:1 | Avertissements inline (codes de secours, 2FA) |
+
+> **Règle** : `text-status-error` remplace `text-red-400`, `text-status-success` remplace `text-green-400`, `text-status-warning` remplace `text-amber-300` dans toute la surface auth. `danger` (#ef4444) reste pour les bordures destructives et backgrounds d'alerte.
 
 ### Studio mark (placeholder logo)
 

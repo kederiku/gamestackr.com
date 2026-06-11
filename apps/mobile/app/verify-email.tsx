@@ -89,7 +89,7 @@ export default function VerifyEmailScreen() {
         <View className="flex-1 justify-center px-4">
           <View className="mb-8 items-center">
             <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated">
-              <MailCheck size={32} color={colors.accentTo} strokeWidth={2} />
+              <MailCheck size={36} color={colors.accentTo} strokeWidth={2} />
             </View>
             <Text className="font-bold text-2xl text-text">Vérifie ton e-mail</Text>
             <Text className="mt-2 text-center text-sm text-text-muted">
@@ -121,7 +121,7 @@ export default function VerifyEmailScreen() {
           <View className="mt-8">
             <GradientButton
               testID="verify-submit"
-              label="Vérifier mon compte"
+              label="Confirmer le code"
               loading={verifyEmail.isPending}
               disabled={code.length !== 6 || targetEmail.length === 0}
               onPress={handleVerify}
@@ -131,9 +131,11 @@ export default function VerifyEmailScreen() {
           <Pressable
             testID="verify-resend"
             accessibilityRole="button"
+            accessibilityState={{ disabled: cooldown > 0 || requestCode.isPending }}
             disabled={cooldown > 0 || requestCode.isPending}
             onPress={handleResend}
             className="mt-6"
+            style={{ opacity: cooldown > 0 ? 0.5 : 1 }}
           >
             <Text className="text-center text-sm text-text-muted">
               {cooldown > 0 ? (

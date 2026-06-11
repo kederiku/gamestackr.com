@@ -46,7 +46,19 @@ export function SecuritySection() {
 
         {twoFactorEnabled ? (
           <>
-            <View className="flex-row items-center gap-3 border-bg-divider border-t px-4 py-3.5">
+            {/* Row cliquable — "Double authentification active" ouvre la gestion
+                des codes de récupération. Une row statique non-cliquable dans un
+                groupe de rows cliquables crée une affordance brisée. */}
+            <Pressable
+              testID="security-2fa-status"
+              accessibilityRole="button"
+              accessibilityLabel="Gérer la double authentification"
+              onPress={() => {
+                tapLight();
+                setManageMode("regenerate");
+              }}
+              className="flex-row items-center gap-3 border-bg-divider border-t px-4 py-3.5 active:bg-bg-chip"
+            >
               <ShieldCheck size={18} color={colors.success} strokeWidth={2} />
               <View className="flex-1">
                 <Text className="font-medium text-base text-text">
@@ -56,7 +68,8 @@ export function SecuritySection() {
                   Ton compte est protégé par un code à usage unique.
                 </Text>
               </View>
-            </View>
+              <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+            </Pressable>
             <Pressable
               testID="security-regenerate-codes"
               accessibilityRole="button"
@@ -71,20 +84,6 @@ export function SecuritySection() {
               <Text className="flex-1 font-medium text-base text-text">
                 Régénérer les codes de récupération
               </Text>
-              <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
-            </Pressable>
-            <Pressable
-              testID="security-disable-2fa"
-              accessibilityRole="button"
-              accessibilityLabel="Désactiver la double authentification"
-              onPress={() => {
-                tapLight();
-                setManageMode("disable");
-              }}
-              className="flex-row items-center gap-3 border-bg-divider border-t px-4 py-3.5 active:bg-bg-chip"
-            >
-              <ShieldOff size={18} color={colors.danger} strokeWidth={2} />
-              <Text className="flex-1 font-medium text-base text-danger">Désactiver la 2FA</Text>
               <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
             </Pressable>
           </>
@@ -112,6 +111,29 @@ export function SecuritySection() {
           </Pressable>
         )}
       </View>
+
+      {/* Zone de danger séparée — l'action destructive "Désactiver la 2FA"
+          est isolée du groupe principal pour ne pas être confondue avec les
+          actions neutres. La bordure danger/30 prépare visuellement l'action
+          irréversible, conformément au pattern "Zone de danger" du profil. */}
+      {twoFactorEnabled ? (
+        <View className="mt-3 overflow-hidden rounded-2xl border border-danger/30">
+          <Pressable
+            testID="security-disable-2fa"
+            accessibilityRole="button"
+            accessibilityLabel="Désactiver la double authentification"
+            onPress={() => {
+              tapLight();
+              setManageMode("disable");
+            }}
+            className="flex-row items-center gap-3 bg-bg-elevated px-4 py-3.5 active:bg-bg-chip"
+          >
+            <ShieldOff size={18} color={colors.danger} strokeWidth={2} />
+            <Text className="flex-1 font-medium text-base text-danger">Désactiver la 2FA</Text>
+            <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <ChangePasswordModal visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
       <TwoFactorSetupModal visible={setupOpen} onClose={() => setSetupOpen(false)} />

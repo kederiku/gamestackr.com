@@ -1,9 +1,10 @@
-import { Gamepad2 } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
+import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthPageHeader } from "@/auth/AuthPageHeader";
 import { GradientButton } from "@/components/GradientButton";
-import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
@@ -20,8 +21,9 @@ const RESEND_COOLDOWN_SECONDS = 30;
  *   code reçu. Le succès redirige vers la connexion. Un éventuel `?token=`
  *   legacy est ignoré.
  * STRUCTURE : carte centrée (hors AppLayout, comme login/register), champ
- *   e-mail + champ code, bouton Vérifier, lien « renvoyer un code » avec
- *   cooldown UI (~30 s).
+ *   e-mail + champ code (AuthOtpInput), bouton Vérifier, lien « renvoyer un
+ *   code » avec cooldown UI (~30 s). L'icône MailCheck est sémantiquement
+ *   appropriée : écran transactionnel e-mail, pas brand (contrairement à login).
  */
 /** Landing transactionnelle → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -88,15 +90,11 @@ export default function VerifierEmailRoute() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center">
-          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <Gamepad2 size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-2xl text-text">Vérifie ton e-mail</h1>
-          <p className="mt-2 text-center text-sm text-text-muted">
-            Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte.
-          </p>
-        </div>
+        <AuthPageHeader
+          icon={MailCheck}
+          title="Vérifie ton e-mail"
+          subtitle="Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte."
+        />
 
         <label className="mb-4 block">
           <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
@@ -108,31 +106,26 @@ export default function VerifierEmailRoute() {
             autoCorrect="off"
             autoComplete="email"
             placeholder="toi@exemple.fr"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant. */}
         <label className="block">
           <span className="mb-2 block font-medium text-sm text-text-muted">
             Code de vérification
           </span>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
+          <AuthOtpInput
             value={code}
-            onChange={(e) => {
-              setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+            onChange={(v) => {
+              setCode(v);
               if (verify.isError) verify.reset();
             }}
-            maxLength={6}
-            placeholder="123456"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
           />
         </label>
 
         {verify.isError ? (
-          <p role="alert" className="mt-3 text-red-400 text-sm">
+          <p role="alert" className="mt-3 text-sm text-status-error">
             Code invalide ou expiré. Vérifie ta saisie.
           </p>
         ) : null}
@@ -154,7 +147,12 @@ export default function VerifierEmailRoute() {
             disabled={!email.trim() || cooldown > 0 || requestCode.isPending}
             className="text-accent-to underline-offset-2 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
           >
-            {cooldown > 0 ? `Renvoyer un code (${cooldown}s)` : "Renvoyer un code"}
+            Renvoyer un code
+            {cooldown > 0 ? (
+              <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
+                {cooldown}s
+              </span>
+            ) : null}
           </button>
         </p>
 

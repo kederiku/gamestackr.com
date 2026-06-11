@@ -13,6 +13,13 @@ interface OtpFieldProps {
   onSubmitEditing?: () => void;
   /** Hint affiché sous le champ (ex: "Code à 6 chiffres de ton app"). */
   hint?: string;
+  /**
+   * Comportement de la touche "Envoyer" du clavier.
+   * Passer `'next'` quand le focus doit avancer vers un champ suivant
+   * (ex: code TOTP → mot de passe dans TwoFactorSetupModal).
+   * Défaut : `'done'` (ferme le clavier).
+   */
+  returnKeyType?: "done" | "next";
 }
 
 /**
@@ -21,7 +28,17 @@ interface OtpFieldProps {
  * chiffres uniquement, espacé pour la lisibilité.
  */
 export const OtpField = forwardRef<TextInput, OtpFieldProps>(function OtpField(
-  { label, value, onChangeText, testID, length = 6, autoFocus, onSubmitEditing, hint },
+  {
+    label,
+    value,
+    onChangeText,
+    testID,
+    length = 6,
+    autoFocus,
+    onSubmitEditing,
+    hint,
+    returnKeyType = "done",
+  },
   ref,
 ) {
   const colors = useColors();
@@ -43,7 +60,7 @@ export const OtpField = forwardRef<TextInput, OtpFieldProps>(function OtpField(
         autoComplete="one-time-code"
         autoFocus={autoFocus}
         maxLength={length}
-        returnKeyType="done"
+        returnKeyType={returnKeyType}
         onSubmitEditing={onSubmitEditing}
         placeholder={"•".repeat(length)}
         placeholderTextColor={colors.textDim}

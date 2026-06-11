@@ -1,8 +1,10 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
-import { Gamepad2, ShieldCheck } from "lucide-react";
+import { ChevronLeft, Gamepad2, ShieldCheck } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
+import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthPageHeader } from "@/auth/AuthPageHeader";
 import { GradientButton } from "@/components/GradientButton";
 import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
@@ -97,6 +99,7 @@ export default function LoginRoute() {
   if (pendingToken) {
     return (
       <TwoFactorStep
+        username={username}
         isPending={completeTwoFactor.isPending}
         isError={completeTwoFactor.isError}
         onBack={() => {
@@ -120,15 +123,9 @@ export default function LoginRoute() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4">
+    <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
-        <div className="mb-10 flex flex-col items-center">
-          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <Gamepad2 size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-3xl text-text">Gamestackr</h1>
-          <p className="mt-1 text-sm text-text-muted">Votre catalogue de jeux</p>
-        </div>
+        <AuthPageHeader icon={Gamepad2} title="Gamestackr" subtitle="Votre catalogue de jeux" />
 
         <label className="mb-4 block">
           <span className="mb-2 block font-medium text-sm text-text-muted">Nom d'utilisateur</span>
@@ -145,7 +142,7 @@ export default function LoginRoute() {
             autoCorrect="off"
             autoComplete="username"
             placeholder="admin"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -160,7 +157,7 @@ export default function LoginRoute() {
             }}
             autoComplete="current-password"
             placeholder="••••••••"
-            className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
+            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
           />
         </label>
 
@@ -174,7 +171,7 @@ export default function LoginRoute() {
         </p>
 
         {login.isError ? (
-          <p role="alert" className="mt-3 text-red-400 text-sm">
+          <p role="alert" className="mt-3 text-sm text-status-error">
             Échec de la connexion. Vérifiez vos identifiants.
           </p>
         ) : null}
@@ -218,6 +215,7 @@ export default function LoginRoute() {
 }
 
 interface TwoFactorStepProps {
+  username: string;
   isPending: boolean;
   isError: boolean;
   onBack: () => void;
@@ -229,8 +227,17 @@ interface TwoFactorStepProps {
  * Sous-écran 2FA du login : saisie d'un code TOTP, ou bascule sur un code de
  * secours. Le `pendingToken` reste chez le parent (en `useState`, jamais
  * persisté) : il le lie lui-même dans `onSubmit`, jamais transmis ici.
+ * Le `username` est rappelé dans le sous-titre pour contextualiser le compte
+ * concerné.
  */
-function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFactorStepProps) {
+function TwoFactorStep({
+  username,
+  isPending,
+  isError,
+  onBack,
+  onSubmit,
+  onChange,
+}: TwoFactorStepProps) {
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
@@ -250,17 +257,23 @@ function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFa
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <form onSubmit={handleSubmit} className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center">
-          <div className="mb-3 flex size-16 items-center justify-center rounded-2xl bg-bg-elevated">
-            <ShieldCheck size={ICON_SIZE.hero} className="text-accent-to" strokeWidth={2} />
-          </div>
-          <h1 className="font-bold text-2xl text-text">Vérification en deux étapes</h1>
-          <p className="mt-2 text-center text-sm text-text-muted">
-            {useRecovery
-              ? "Saisis l'un de tes codes de secours."
-              : "Saisis le code à 6 chiffres de ton application d'authentification."}
-          </p>
-        </div>
+        {/* Retour : placé au-dessus du header pour qu'il soit le premier élément
+            interactif, plus visible et logique dans la lecture. */}
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-6 inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"
+        >
+          <ChevronLeft size={ICON_SIZE.sm} aria-hidden="true" />
+          Retour à la connexion
+        </button>
+
+        <AuthPageHeader
+          icon={ShieldCheck}
+          title="Vérification en deux étapes"
+          subtitle={useRecovery ? "Saisis l'un de tes codes de secours." : `Code pour @${username}`}
+          eyebrow="Connexion · Étape 2 sur 2"
+        />
 
         {useRecovery ? (
           <label className="block">
@@ -274,32 +287,27 @@ function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFa
                 onChange();
               }}
               placeholder="xxxx-xxxx"
-              className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
+              className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to"
             />
           </label>
         ) : (
+          // biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant.
           <label className="block">
             <span className="mb-2 block font-medium text-sm text-text-muted">
               Code de vérification
             </span>
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
+            <AuthOtpInput
               value={code}
-              onChange={(e) => {
-                setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+              onChange={(v) => {
+                setCode(v);
                 onChange();
               }}
-              maxLength={6}
-              placeholder="123456"
-              className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
             />
           </label>
         )}
 
         {isError ? (
-          <p role="alert" className="mt-3 text-red-400 text-sm">
+          <p role="alert" className="mt-3 text-sm text-status-error">
             Code invalide. Réessaie.
           </p>
         ) : null}
@@ -307,7 +315,7 @@ function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFa
         <div className="mt-8">
           <GradientButton
             type="submit"
-            label="Valider"
+            label="Confirmer la connexion"
             loading={isPending}
             disabled={!canSubmit || isPending}
           />
@@ -323,16 +331,6 @@ function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFa
             className="text-accent-to underline-offset-2 hover:underline"
           >
             {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
-          </button>
-        </p>
-
-        <p className="mt-4 text-center text-sm text-text-muted">
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-text-muted underline-offset-2 hover:text-text hover:underline"
-          >
-            Retour
           </button>
         </p>
       </form>

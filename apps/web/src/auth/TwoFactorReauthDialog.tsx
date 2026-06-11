@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { AuthOtpInput } from "@/auth/AuthOtpInput";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -30,8 +31,8 @@ interface TwoFactorReauthDialogProps {
  *
  * WHY : les deux actions sensibles 2FA exigent une preuve d'identité (mot de
  *   passe + un second facteur). On factorise l'UI : champ mot de passe + champ
- *   code TOTP avec bascule « utiliser un code de secours ». Le composant
- *   appelant branche la bonne mutation via `onSubmit` et gère son `onSuccess`.
+ *   code TOTP (AuthOtpInput unifié) avec bascule « utiliser un code de secours ».
+ *   Le composant appelant branche la bonne mutation via `onSubmit`.
  * STRUCTURE : pattern `ReportDialog`/`ConfirmDialog` — overlay, focus-trap, ESC,
  *   portal `document.body`. À monter conditionnellement.
  */
@@ -89,7 +90,7 @@ export function TwoFactorReauthDialog({
           destructive ? "border-red-500/30" : "border-bg-divider",
         )}
       >
-        <h2 id={titleId} className="font-display font-semibold text-[18px] text-text">
+        <h2 id={titleId} className="font-display font-semibold text-lg text-text">
           {title}
         </h2>
         <div id={descId} className="mt-1 text-sm text-text-muted">
@@ -105,7 +106,8 @@ export function TwoFactorReauthDialog({
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
+              placeholder="••••••••"
+              className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
           </label>
 
@@ -119,23 +121,13 @@ export function TwoFactorReauthDialog({
                 value={recoveryCode}
                 onChange={(e) => setRecoveryCode(e.target.value)}
                 placeholder="xxxx-xxxx"
-                className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
+                className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to"
               />
             </label>
           ) : (
             <label htmlFor="reauth-code" className="block">
               <span className="font-medium text-sm text-text">Code de vérification</span>
-              <input
-                id="reauth-code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                maxLength={6}
-                placeholder="123456"
-                className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-center text-lg text-text tracking-[0.3em] outline-none placeholder:tracking-normal focus:border-accent-to"
-              />
+              <AuthOtpInput id="reauth-code" value={code} onChange={setCode} className="mt-1.5" />
             </label>
           )}
 
@@ -148,7 +140,7 @@ export function TwoFactorReauthDialog({
           </button>
 
           {isError ? (
-            <p role="alert" className="text-red-400 text-sm">
+            <p role="alert" className="text-sm text-status-error">
               Vérification échouée. Vérifie tes informations.
             </p>
           ) : null}

@@ -32,6 +32,46 @@ describe("RegisterRoute", () => {
     await user.type(passwords[1] as HTMLElement, "Str0ngPassw0rd!");
   }
 
+  it("affiche role=alert sur l'erreur mismatch de mot de passe", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    const passwords = document.querySelectorAll('input[type="password"]');
+    await user.type(passwords[0] as HTMLElement, "Password1!");
+    await user.type(passwords[1] as HTMLElement, "Different1!");
+    // L'erreur mismatch doit être annoncée via role=alert.
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent(/ne correspondent pas/i);
+  });
+
+  it("affiche role=alert sur l'erreur d'inscription (réponse backend)", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/v1/auth/register/", () =>
+        HttpResponse.json({ detail: "error" }, { status: 400 }),
+      ),
+    );
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    await fillForm(user);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+    await waitFor(() => {
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("le checkbox CGU a aria-required='true'", () => {
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    const checkbox = screen.getByRole("checkbox");
+    expect(checkbox).toHaveAttribute("aria-required", "true");
+  });
+
   it("désactive le bouton tant que la case CGU/confidentialité n'est pas cochée", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/register", Component: RegisterRoute }], {

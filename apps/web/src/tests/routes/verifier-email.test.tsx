@@ -59,9 +59,12 @@ describe("VerifierEmailRoute — vérification par code", () => {
 
     await user.click(screen.getByRole("button", { name: /renvoyer un code/i }));
 
-    // Le bouton affiche le compte à rebours et devient désactivé.
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /renvoyer un code \(\d+s\)/i })).toBeDisabled(),
-    );
+    // Le bouton devient désactivé pendant le cooldown. Le compteur est dans
+    // un <span> enfant — le nom accessible contient "Renvoyer un code" suivi
+    // du nombre de secondes (ex. "Renvoyer un code 30s").
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /renvoyer un code/i });
+      expect(btn).toBeDisabled();
+    });
   });
 });

@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, type TextInput, View } from "react-native";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
 import { useToast } from "@/components/Toast";
 import { notifyError, tapLight } from "@/lib/haptics";
-import { useColors } from "@/lib/useThemeSync";
 import { OtpField } from "./OtpField";
+import { RecoveryCodeField } from "./RecoveryCodeField";
 
 interface TwoFactorLoginFormProps {
   /** Token de session en attente (jamais persisté — vit en mémoire seulement). */
@@ -21,7 +21,6 @@ interface TwoFactorLoginFormProps {
  */
 export function TwoFactorLoginForm({ pendingToken, onSuccess }: TwoFactorLoginFormProps) {
   const toast = useToast();
-  const colors = useColors();
   const recoveryRef = useRef<TextInput>(null);
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -59,6 +58,10 @@ export function TwoFactorLoginForm({ pendingToken, onSuccess }: TwoFactorLoginFo
   return (
     <View>
       <View className="mb-8 items-center">
+        {/* Eyebrow contextuel — ancre l'utilisateur dans le flow à deux étapes. */}
+        <Text className="mb-2 font-mono text-xs text-text-dim uppercase tracking-wider">
+          Étape 2 · Double authentification
+        </Text>
         <Text className="font-bold text-2xl text-text">Vérification en deux étapes</Text>
         <Text className="mt-2 text-center text-sm text-text-muted">
           {useRecovery
@@ -68,26 +71,17 @@ export function TwoFactorLoginForm({ pendingToken, onSuccess }: TwoFactorLoginFo
       </View>
 
       {useRecovery ? (
-        <View>
-          <Text className="mb-2 font-medium text-sm text-text-muted">Code de récupération</Text>
-          <TextInput
-            ref={recoveryRef}
-            testID="twofa-recovery"
-            value={recoveryCode}
-            onChangeText={(v) => {
-              if (errorMessage) setErrorMessage(null);
-              setRecoveryCode(v);
-            }}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            autoFocus
-            returnKeyType="done"
-            onSubmitEditing={handleSubmit}
-            placeholder="XXXX-XXXX"
-            placeholderTextColor={colors.textDim}
-            className="h-14 rounded-xl bg-bg-elevated px-4 text-center font-mono text-lg text-text tracking-wider"
-          />
-        </View>
+        <RecoveryCodeField
+          ref={recoveryRef}
+          testID="twofa-recovery"
+          value={recoveryCode}
+          autoFocus
+          onChangeText={(v) => {
+            if (errorMessage) setErrorMessage(null);
+            setRecoveryCode(v);
+          }}
+          onSubmitEditing={handleSubmit}
+        />
       ) : (
         <OtpField
           testID="twofa-code"
@@ -111,7 +105,7 @@ export function TwoFactorLoginForm({ pendingToken, onSuccess }: TwoFactorLoginFo
       <View className="mt-8">
         <GradientButton
           testID="twofa-submit"
-          label="Valider"
+          label={useRecovery ? "Utiliser ce code de récupération" : "Confirmer le code"}
           loading={complete.isPending}
           disabled={!canSubmit}
           onPress={handleSubmit}

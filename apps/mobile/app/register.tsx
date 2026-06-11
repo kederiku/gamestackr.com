@@ -19,6 +19,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
+import { PasswordStrengthMeter } from "@/security/PasswordStrengthMeter";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -131,6 +132,7 @@ export default function RegisterScreen() {
                 placeholderTextColor={colors.textDim}
                 className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
               />
+              <PasswordStrengthMeter password={password} />
             </View>
 
             <View>
@@ -163,14 +165,16 @@ export default function RegisterScreen() {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: accepted }}
               onPress={() => setAccepted((v) => !v)}
-              className="mt-5 flex-row items-start gap-2.5"
+              className="mt-5 flex-row items-start gap-2.5 active:opacity-70"
             >
               <View
                 className={`mt-0.5 h-5 w-5 items-center justify-center rounded border ${
-                  accepted ? "border-accent-to bg-accent-to" : "border-bg-divider bg-bg-elevated"
+                  accepted ? "border-accent-to bg-accent-to" : "border-white/20 bg-bg-elevated"
                 }`}
               >
-                {accepted ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
+                {/* color={colors.text} : le fond est toujours accent-to quand checked,
+                    mais on évite le hex hardcodé #fff en faveur du token text. */}
+                {accepted ? <Check size={14} color={colors.text} strokeWidth={3} /> : null}
               </View>
               <Text className="flex-1 text-sm text-text-muted">
                 J'accepte les{" "}

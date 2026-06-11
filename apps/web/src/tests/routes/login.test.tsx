@@ -91,7 +91,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
   it("complète le login avec un code TOTP valide (happy path)", async () => {
     const { user, queryClient } = await submitCredentials();
     await user.type(screen.getByPlaceholderText("123456"), "123456");
-    await user.click(screen.getByRole("button", { name: /^valider$/i }));
+    await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     // `completeTwoFactorLogin.onSuccess` → setQueryData(["me"], user).
     await waitFor(() => {
       const me = queryClient.getQueryData<{ username: string }>(["me"]);
@@ -102,7 +102,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
   it("affiche une erreur sur code TOTP invalide", async () => {
     const { user, queryClient } = await submitCredentials();
     await user.type(screen.getByPlaceholderText("123456"), "000000");
-    await user.click(screen.getByRole("button", { name: /^valider$/i }));
+    await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     await waitFor(() => expect(screen.getByText(/code invalide/i)).toBeInTheDocument());
     // Échec → aucune session.
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
@@ -112,7 +112,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
     const { user, queryClient } = await submitCredentials();
     await user.click(screen.getByRole("button", { name: /utiliser un code de secours/i }));
     await user.type(screen.getByPlaceholderText("xxxx-xxxx"), "recovery-1");
-    await user.click(screen.getByRole("button", { name: /^valider$/i }));
+    await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     await waitFor(() => {
       const me = queryClient.getQueryData<{ username: string }>(["me"]);
       expect(me?.username).toBe("admin");

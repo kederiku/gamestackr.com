@@ -165,6 +165,7 @@ function GameDetailContent({
       <ScreenHeader
         transparent
         showBack
+        backVariant="overlay"
         title={game.name}
         scrollY={scrollY}
         onHeightChange={setStickyHeaderHeight}

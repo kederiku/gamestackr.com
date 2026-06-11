@@ -30,6 +30,10 @@ module.exports = {
         },
         success: "rgb(var(--color-success) / <alpha-value>)",
         danger: "rgb(var(--color-danger) / <alpha-value>)",
+        // Avertissement non-critique (force mdp medium, badges en attente).
+        // Distinct de `danger` (rouge) et `success` (vert) : l'ambre évoque
+        // "attention" sans alarmer. Ratio #f59e0b sur #0a0a0a ≈ 9:1 (AAA).
+        warning: "rgb(var(--color-warning) / <alpha-value>)",
       },
     },
   },

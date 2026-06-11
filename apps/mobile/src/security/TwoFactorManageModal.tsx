@@ -1,4 +1,4 @@
-import { X } from "lucide-react-native";
+import { ShieldOff, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -17,6 +17,7 @@ import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 import { OtpField } from "./OtpField";
+import { RecoveryCodeField } from "./RecoveryCodeField";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
 
 /** Action gérée par la modale : désactiver la 2FA ou régénérer les codes. */
@@ -102,7 +103,7 @@ export function TwoFactorManageModal({ mode, visible, onClose }: TwoFactorManage
     }
   };
 
-  const title = mode === "disable" ? "Désactiver la 2FA" : "Régénérer les codes";
+  const title = mode === "disable" ? "Désactiver la 2FA" : "Régénérer les codes de récupération";
 
   return (
     <Modal
@@ -160,10 +161,28 @@ export function TwoFactorManageModal({ mode, visible, onClose }: TwoFactorManage
               </View>
             ) : (
               <View className="mt-5">
+                {/* Bandeau d'avertissement pré-action — distinct selon le mode.
+                    Disable : conséquence sécurité irréversible.
+                    Regenerate : invalidation immédiate des anciens codes. */}
+                {mode === "disable" ? (
+                  <View className="mb-4 flex-row items-start gap-2 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3">
+                    <ShieldOff size={18} color={colors.danger} strokeWidth={2} />
+                    <Text className="flex-1 text-sm text-text">
+                      Désactiver la 2FA rendra ton compte moins sécurisé. Seul ton mot de passe
+                      protégera l'accès.
+                    </Text>
+                  </View>
+                ) : (
+                  <View className="mb-4 flex-row items-start gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-3">
+                    <Text className="flex-1 text-sm text-text-muted">
+                      Les anciens codes de récupération seront invalidés immédiatement.
+                    </Text>
+                  </View>
+                )}
                 <Text className="text-sm text-text-muted">
                   {mode === "disable"
                     ? "Confirme ton identité pour désactiver la double authentification."
-                    : "Confirme ton identité. Les anciens codes de récupération seront invalidés."}
+                    : "Confirme ton identité pour régénérer tes codes."}
                 </Text>
 
                 <View className="mt-4">
@@ -187,25 +206,14 @@ export function TwoFactorManageModal({ mode, visible, onClose }: TwoFactorManage
 
                 <View className="mt-4">
                   {useRecovery ? (
-                    <View>
-                      <Text className="mb-2 font-medium text-sm text-text-muted">
-                        Code de récupération
-                      </Text>
-                      <TextInput
-                        testID="totp-manage-recovery"
-                        accessibilityLabel="Code de récupération"
-                        value={recoveryCode}
-                        onChangeText={(v) => {
-                          if (errorMessage) setErrorMessage(null);
-                          setRecoveryCode(v);
-                        }}
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                        placeholder="XXXX-XXXX"
-                        placeholderTextColor={colors.textDim}
-                        className="h-12 rounded-xl bg-bg-elevated px-4 text-center font-mono text-base text-text tracking-wider"
-                      />
-                    </View>
+                    <RecoveryCodeField
+                      testID="totp-manage-recovery"
+                      value={recoveryCode}
+                      onChangeText={(v) => {
+                        if (errorMessage) setErrorMessage(null);
+                        setRecoveryCode(v);
+                      }}
+                    />
                   ) : (
                     <OtpField
                       testID="totp-manage-code"

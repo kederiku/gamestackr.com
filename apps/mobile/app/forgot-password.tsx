@@ -86,6 +86,16 @@ export default function ForgotPasswordScreen() {
     );
   };
 
+  /** Indicateur de progression 2 étapes — 2 segments h-1 */
+  const StepDots = () => (
+    <View className="mb-6 flex-row gap-2">
+      <View className="h-1 flex-1 rounded-full bg-accent-to" />
+      <View
+        className={`h-1 flex-1 rounded-full ${step === "confirm" ? "bg-accent-to" : "bg-bg-chip"}`}
+      />
+    </View>
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
       <ScreenHeader showBack />
@@ -106,6 +116,8 @@ export default function ForgotPasswordScreen() {
                   : "Saisis le code reçu par e-mail puis ton nouveau mot de passe."}
               </Text>
             </View>
+
+            <StepDots />
 
             {step === "request" ? (
               <View>
@@ -147,6 +159,24 @@ export default function ForgotPasswordScreen() {
               </View>
             ) : (
               <View>
+                {/* Bandeau e-mail — confirme la destination + lien retour si
+                    l'utilisateur veut corriger une faute de frappe. */}
+                <Text className="mb-5 text-center text-xs text-text-dim">
+                  Code envoyé à {email.trim()} ·{" "}
+                  <Text
+                    accessibilityRole="button"
+                    className="text-accent"
+                    onPress={() => {
+                      setStep("request");
+                      setCode("");
+                      setNewPassword("");
+                      setErrorMessage(null);
+                    }}
+                  >
+                    Modifier
+                  </Text>
+                </Text>
+
                 <OtpField
                   ref={codeRef}
                   testID="forgot-code"

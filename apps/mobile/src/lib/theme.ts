@@ -115,9 +115,12 @@ export const DARK_COLORS = {
   text: "#f5f5f5",
   textMuted: "#a3a3a3",
   textDim: "#525252",
-  // Tokens semantic — utilisés par Toast (success / danger).
+  // Tokens semantic — utilisés par Toast (success / danger) et indicateurs.
   success: "#22c55e", // green-500 : contraste OK sur dark bg.
   danger: "#ef4444", // red-500.
+  // Avertissement non-critique : force mdp "moyen", badges "en attente".
+  // Ambre #f59e0b ≈ 9:1 sur #0a0a0a (AAA). Distinct du violet brand.
+  warning: "#f59e0b",
 } as const;
 
 export const LIGHT_COLORS = {
@@ -137,6 +140,7 @@ export const LIGHT_COLORS = {
   // Variantes plus foncées en light mode pour le contraste sur fond blanc.
   success: "#16a34a", // green-600
   danger: "#dc2626", // red-600
+  warning: "#d97706", // amber-600 — plus foncé pour contraste sur fond blanc.
 } as const;
 
 /** Palette générique : mêmes clés mais valeurs string (pas hex literal). */

@@ -134,7 +134,14 @@ export function TaxonomyHubScreen({
 
   return (
     <View className="flex-1 bg-bg">
-      <ScreenHeader transparent showBack title={name} scrollY={scrollY} revealAt={HERO_REVEAL_AT} />
+      <ScreenHeader
+        transparent
+        showBack
+        backVariant="overlay"
+        title={name}
+        scrollY={scrollY}
+        revealAt={HERO_REVEAL_AT}
+      />
       {games.length === 0 ? (
         <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
           {Hero}

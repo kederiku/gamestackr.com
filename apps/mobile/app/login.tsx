@@ -2,6 +2,7 @@ import { type Href, useLocalSearchParams, useRouter } from "expo-router";
 import { Eye, EyeOff, Gamepad2 } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
 import { GradientButton } from "@/components/GradientButton";
@@ -96,12 +97,14 @@ export default function LoginScreen() {
       >
         <View className="flex-1 justify-center px-4">
           {pendingToken ? (
-            <TwoFactorLoginForm pendingToken={pendingToken} onSuccess={onAuthenticated} />
+            <Animated.View entering={FadeIn.duration(250)}>
+              <TwoFactorLoginForm pendingToken={pendingToken} onSuccess={onAuthenticated} />
+            </Animated.View>
           ) : (
             <>
               {/* Logo */}
               <View className="mb-10 items-center">
-                <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated">
+                <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated border border-bg-divider">
                   <Gamepad2 size={36} color={colors.accentTo} strokeWidth={2} />
                 </View>
                 <Text className="font-bold text-3xl text-text">Gamestackr</Text>
@@ -175,7 +178,8 @@ export default function LoginScreen() {
                 testID="login-to-forgot-password"
                 accessibilityRole="link"
                 onPress={() => router.push("/forgot-password" as Href)}
-                className="mt-4 self-end"
+                hitSlop={8}
+                className="mt-4 self-end py-2 px-1"
               >
                 <Text className="text-accent text-sm">Mot de passe oublié ?</Text>
               </Pressable>

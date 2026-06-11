@@ -39,15 +39,16 @@ export function RecoveryCodesPanel({ codes }: RecoveryCodesPanelProps) {
       <View className="flex-row items-start gap-2 rounded-xl border border-danger/40 bg-danger/5 px-4 py-3">
         <AlertTriangle size={18} color={colors.danger} strokeWidth={2.2} />
         <Text className="flex-1 text-sm text-text">
-          Conserve ces codes en lieu sûr. Ils permettent de te connecter si tu perds ton
-          authentificateur et ne seront plus affichés.
+          Conserve ces codes en lieu sûr. Ils te permettront de te connecter si tu perds ton
+          application d'authentification. Ils ne seront plus affichés après fermeture de cette
+          fenêtre.
         </Text>
       </View>
 
       <View
         accessibilityRole="list"
         accessibilityLabel={`${codes.length} codes de récupération`}
-        className="mt-4 gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-4"
+        className="mt-4 gap-3 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-4"
       >
         {codes.map((code) => (
           <Text key={code} selectable className="font-mono text-base text-text tracking-wider">
