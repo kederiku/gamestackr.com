@@ -16,7 +16,6 @@ import { StudioHero } from "@/components/studio/StudioHero";
 import { StudioLogoEvolution } from "@/components/studio/StudioLogoEvolution";
 import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { StudioTimeline } from "@/components/studio/StudioTimeline";
-import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
@@ -189,11 +188,6 @@ function StudioContent() {
             <StudioExternalLinks links={company.external_links} />
           </section>
         ) : null}
-
-        {/* Signalement d'erreur — discret en fin de fiche. */}
-        <div className="mt-10">
-          <ReportTrigger target={{ kind: "company", id: company.id, label: company.name }} />
-        </div>
       </motion.div>
     </main>
   );

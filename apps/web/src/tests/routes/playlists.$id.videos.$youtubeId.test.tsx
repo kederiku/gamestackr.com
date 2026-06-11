@@ -122,6 +122,13 @@ describe("VideoPlayerRoute — branches", () => {
     );
   });
 
+  it("rend le bouton 'Signaler un problème' dans la rangée d'actions (visible sans scroll)", async () => {
+    mockPlaylist();
+    renderAt("vid-one");
+    await screen.findByRole("heading", { name: "Épisode 1" });
+    expect(screen.getByRole("button", { name: /signaler un problème/i })).toBeInTheDocument();
+  });
+
   it("switch de vidéo via la sidebar → navigate(replace) vers l'autre vidéo", async () => {
     mockPlaylist();
     navigateSpy.mockClear();

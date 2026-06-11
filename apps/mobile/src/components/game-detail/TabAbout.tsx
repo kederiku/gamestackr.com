@@ -55,6 +55,13 @@ export function TabAbout({ game }: TabAboutProps) {
 
   return (
     <View>
+      {/* Signalement — en haut de l'onglet, visible sans scroll. Action
+          secondaire (style discret) mais placée en tête pour découvrabilité
+          immédiate (objectif produit). L'utilisateur n'a pas à scroller
+          jusqu'en bas après avoir lu les infos potentiellement incorrectes. */}
+      <View className="mb-4">
+        <ReportButton target={{ kind: "game", id: game.id, label: game.name }} />
+      </View>
       <ChipsSection
         title="Genres"
         items={(game.genres ?? []).map((g) => ({ id: g.id, slug: g.slug, label: g.name }))}
@@ -233,12 +240,6 @@ export function TabAbout({ game }: TabAboutProps) {
           </View>
         </View>
       ) : null}
-
-      {/* Signalement d'erreur sur la fiche — en bas de l'onglet « À propos »,
-          là où l'utilisateur vient de lire les infos potentiellement fausses. */}
-      <View className="mt-8">
-        <ReportButton target={{ kind: "game", id: game.id, label: game.name }} />
-      </View>
     </View>
   );
 }

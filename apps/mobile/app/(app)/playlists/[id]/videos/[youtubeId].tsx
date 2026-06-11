@@ -172,12 +172,11 @@ export default function VideoPlayerScreen() {
         {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
         {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
       </Text>
-      <View className="mt-2">
+      {/* Actions row : Favoris + Signalement côte à côte — visible sans scroll
+          immédiatement sous le player, cohérent avec le web (même rangée).
+          Signalement discret mais découvrable (objectif produit). */}
+      <View className="mt-2 flex-row flex-wrap items-center gap-2">
         <FavoriteButton target={{ type: "video", id: currentVideo.id }} variant="pill" />
-      </View>
-      {/* Signalement vidéo (lecture impossible, vidéo supprimée…) — près des
-          métadonnées, sous le player. */}
-      <View className="mt-2">
         <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
       </View>
     </View>

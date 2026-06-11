@@ -21,7 +21,6 @@ import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
-import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { buildGameFAQ } from "@/lib/gameFaq";
 import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -283,11 +282,6 @@ function GameDetailContent() {
 
           {/* FAQ factuelle — contenu « answer-engine » prérendu (cf. FAQPage JSON-LD). */}
           <GameFAQ items={faq} />
-
-          {/* Signalement d'erreur — discret en fin de fiche. */}
-          <div className="mt-10">
-            <ReportTrigger target={{ kind: "game", id: game.id, label: game.name }} />
-          </div>
         </main>
 
         {/* Sidebar desktop : sticky sous Header (z-50, h-14) + nav (z-40, ~h-12)

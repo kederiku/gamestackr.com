@@ -70,6 +70,14 @@ const buildGame = (overrides: Record<string, unknown> = {}): any => ({
 // ---------------------------------------------------------------------------
 
 describe("TabAbout (mobile)", () => {
+  it("rend le bouton 'Signaler une erreur' en tête de l'onglet (visible sans scroll)", () => {
+    render(<TabAbout game={buildGame({ id: 42, name: "Hollow Knight" })} />, { wrapper });
+    // ReportButton expose testID="report-button" + accessibilityLabel — on cible
+    // le testID pour ne pas dépendre du libellé exact qui change selon la cible.
+    expect(screen.getByTestId("report-button")).toBeTruthy();
+    expect(screen.getByLabelText("Signaler une erreur")).toBeTruthy();
+  });
+
   it("affiche les sections Genres / Franchise / Tags si non vides", () => {
     const game = buildGame({
       genres: [{ id: 1, name: "RPG", slug: "rpg" }],

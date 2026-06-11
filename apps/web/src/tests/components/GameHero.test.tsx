@@ -123,6 +123,11 @@ describe("GameHero", () => {
     expect(screen.queryByRole("button", { name: /Voir plus/ })).not.toBeInTheDocument();
   });
 
+  it("rend le bouton 'Signaler une erreur' dans le hero (visible sans scroll)", () => {
+    render(withQueryClientAndRouter(<GameHero game={buildGame({ id: 42, name: "Celeste" })} />));
+    expect(screen.getByRole("button", { name: /signaler une erreur/i })).toBeInTheDocument();
+  });
+
   // ---------------- Sous-titre "aka <nom original>" ----------------
 
   it("affiche le sous-titre 'aka <original>' quand un alias kind=ORIGINAL différent existe", () => {
