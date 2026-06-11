@@ -1,1 +1,2 @@
 - [App feedback (contact + reports)](feedback-app-design.md) — design app feedback, anti-spam time-trap signing, IP non stockée, throttle scopes dédiés
+- [Refonte auth (codes email, reset/change pwd, 2FA TOTP)](auth-improvements-design.md) — pyotp+modèles maison, EmailCode générique, pending token signé, invalidation OutstandingToken

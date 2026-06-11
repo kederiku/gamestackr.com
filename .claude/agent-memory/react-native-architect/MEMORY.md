@@ -1,2 +1,3 @@
 - [Patterns modale & mutation mobile](mobile-modal-mutation-patterns.md) — RN Modal natif + GestureHandlerRootView, surface `api.useX`, Toast/Alert pour feedback
 - [Feature feedback (contact + reports)](feature-feedback-contact-reports.md) — cadrage 2026-06-11 d'une app Django feedback partagée web+mobile, greenfield côté packages/
+- [Auth improvements (code 6 chiffres, reset, 2FA TOTP)](auth-improvements-2026-06.md) — cadrage 2026-06-11 : login 2 temps pending, AuthAdapter à scinder, QR via react-native-svg
