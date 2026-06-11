@@ -59,10 +59,15 @@ describe("BrowseRoute — empty state branches", () => {
       expect(screen.getByRole("button", { name: /affichage en liste/i })).toBeInTheDocument(),
     );
     await user.click(screen.getByRole("button", { name: /affichage en liste/i }));
-    // Pas de crash. Au moins le bouton liste reste rendu avec aria-pressed=true.
+    // Le bouton reste rendu avec aria-pressed=true → mode liste actif.
     expect(
       screen.getByRole("button", { name: /affichage en liste/i }).getAttribute("aria-pressed"),
     ).toBe("true");
+    // En mode liste, le bouton "Affichage en grille" passe à aria-pressed=false
+    // (le toggle est réversible — le mode a effectivement changé).
+    expect(
+      screen.getByRole("button", { name: /affichage en grille/i }).getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 
   it("ouvre + ferme FilterSheet via bouton Filtres mobile", async () => {
@@ -75,17 +80,18 @@ describe("BrowseRoute — empty state branches", () => {
     );
     // 2 boutons "Filtres" (mobile + MobileBottomBar quand scrolled), on click le premier.
     const filtersBtns = screen.getAllByRole("button", { name: /^filtres$/i });
-    if (filtersBtns[0]) {
-      await user.click(filtersBtns[0]);
-      // Le dialog FilterSheet s'ouvre.
-      await waitFor(() =>
-        expect(screen.getByRole("dialog", { name: /filtres/i })).toBeInTheDocument(),
-      );
-      // Click fermer.
-      await user.click(screen.getByRole("button", { name: /fermer les filtres/i }));
-      await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: /filtres/i })).not.toBeInTheDocument(),
-      );
-    }
+    // Garde défensive : si le bouton disparaît, le test échoue explicitement.
+    const firstFiltersBtn = filtersBtns[0];
+    if (!firstFiltersBtn) throw new Error("Bouton Filtres introuvable");
+    await user.click(firstFiltersBtn);
+    // Le dialog FilterSheet s'ouvre.
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { name: /filtres/i })).toBeInTheDocument(),
+    );
+    // Click fermer.
+    await user.click(screen.getByRole("button", { name: /fermer les filtres/i }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: /filtres/i })).not.toBeInTheDocument(),
+    );
   });
 });

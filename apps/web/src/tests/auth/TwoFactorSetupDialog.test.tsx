@@ -9,8 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { TwoFactorSetupDialog } from "@/auth/TwoFactorSetupDialog";
-import { server } from "../../msw/server";
-import { withQueryClient } from "../../utils";
+import { server } from "../msw/server";
+import { withQueryClient } from "../utils";
 
 function setup() {
   const onClose = vi.fn();

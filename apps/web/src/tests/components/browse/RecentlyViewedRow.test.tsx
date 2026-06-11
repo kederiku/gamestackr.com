@@ -5,7 +5,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RecentlyViewedRow } from "@/components/browse/RecentlyViewedRow";
-import { withQueryClientAndRouter } from "../utils";
+import { withQueryClientAndRouter } from "../../utils";
 
 describe("RecentlyViewedRow", () => {
   it("ne rend rien si liste vide", () => {

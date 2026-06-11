@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { GameHero } from "@/components/game-detail/GameHero";
-import { withQueryClientAndRouter } from "../utils";
+import { withQueryClientAndRouter } from "../../utils";
 
 // biome-ignore lint/suspicious/noExplicitAny: helper de fixture
 const buildGame = (overrides: Record<string, unknown> = {}): any => ({

@@ -7,7 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { TwoFactorSection } from "@/auth/TwoFactorSection";
-import { withQueryClient } from "../../utils";
+import { withQueryClient } from "../utils";
 
 describe("TwoFactorSection — désactivée", () => {
   it("propose d'activer la 2FA et ouvre la modale de setup", async () => {

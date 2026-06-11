@@ -9,8 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportDialog } from "@/feedback/ReportDialog";
-import { server } from "../../msw/server";
-import { withQueryClient } from "../../utils";
+import { server } from "../msw/server";
+import { withQueryClient } from "../utils";
 
 // Neutralise le time-trap (3 s d'âge minimal du token) via la CONSTANTE —
 // l'attente vit dans submitWithFormToken, qui appelle waitForFormTokenAge en

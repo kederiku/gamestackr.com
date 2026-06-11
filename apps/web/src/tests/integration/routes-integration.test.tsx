@@ -8,6 +8,11 @@
  * home, _layout, not-found, profile, age-ratings (index + slug),
  * platforms (index + slug), franchises.$slug, tags.$slug,
  * creators.$slug, studios.$slug, playlists.$id.videos.$youtubeId.
+ *
+ * Gap 32 : comportement du garde d'auth ProtectedRoute quand l'utilisateur
+ *   n'est PAS connecté — redirect vers /login?next=<destination encodée>.
+ * Gap 44 : renforcement des assertions trop faibles dans les tests existants
+ *   (home querySelector("div") + spinner sans vérification de l'issue du 401).
  */
 
 import { screen, waitFor } from "@testing-library/react";
@@ -36,10 +41,14 @@ describe("Route home", () => {
     renderRoute([{ path: "/", Component: HomeRoute }]);
     // Le titre vient désormais du `meta` export (rendu par le framework via
     // <Meta/>), plus d'un effet client → on le valide sur la fonction `meta`,
-    // et on vérifie que la route se monte (skeleton/hero) sans crash.
+    // et on vérifie que la route se monte (hero carousel) sans crash.
     const titleDesc = homeMeta().find((d) => "title" in d) as { title?: string } | undefined;
     expect(titleDesc?.title).toMatch(/Accueil/);
-    await waitFor(() => expect(document.body.querySelector("div")).toBeTruthy());
+    // Gap 44 : assertion réelle — le hero carousel est rendu une fois les jeux
+    // chargés (MSW retourne des jeux → HomeHero passe du skeleton au carousel).
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: /jeux à découvrir/i })).toBeInTheDocument(),
+    );
   });
 });
 
@@ -266,11 +275,79 @@ describe("AppLayout + ProtectedRoute (chrome global)", () => {
           Component: ProtectedRoute,
           children: [{ index: true, element: <div>Zone privée</div> }],
         },
+        { path: "/login", element: <div>Page de connexion</div> },
       ],
       { initialEntries: ["/p"] },
     );
     // Le spinner role=status est rendu pendant que useMe résout.
     expect(container.querySelector('[role="status"]')).toBeTruthy();
+    // Gap 44 : une fois le 401 résolu, le spinner disparaît (isLoading → false)
+    // et le contenu protégé ne doit jamais avoir été rendu.
+    // Note : rr7+jsdom a un bug AbortSignal qui empêche le rendu de la
+    // destination — on asserte l'absence du spinner + absence du contenu protégé.
+    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
+      timeout: 5000,
+    });
+    expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
+  });
+
+  // --------------------------------------------------------------------------
+  // Gap 32 : garde d'auth — comportement de ProtectedRoute quand non connecté
+  //
+  // Note sur rr7+jsdom : la navigation déclenchée par <Navigate> aboutit à un
+  // corps HTML vide (pas de rendu de /login) à cause du bug AbortSignal de
+  // React Router 7 en environnement jsdom. Ce qui est fiable : le spinner
+  // disparaît (isLoading → false), et le contenu protégé n'est JAMAIS rendu.
+  // La logique d'encodage de ?next= est testée unitairement dans safeNext.test.ts.
+  // --------------------------------------------------------------------------
+
+  it("ProtectedRoute n'affiche pas le contenu protégé quand /v1/me/ retourne 401", async () => {
+    const { default: ProtectedRoute } = await import("@/routes/_protected");
+    // MSW : /v1/me/ renvoie 401 (non connecté).
+    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
+    const { container } = renderRoute(
+      [
+        {
+          path: "/p",
+          Component: ProtectedRoute,
+          children: [{ index: true, element: <div>Zone privée</div> }],
+        },
+        { path: "/login", element: <div>Page de connexion</div> },
+      ],
+      { initialEntries: ["/p"] },
+    );
+    // Attendre la fin du loading (spinner disparaît).
+    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
+      timeout: 5000,
+    });
+    // Le contenu protégé ne doit jamais être rendu — ProtectedRoute a déclenché
+    // <Navigate to="/login?next=..."> qui remplace le contenu par rien (rr7+jsdom).
+    expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
+  });
+
+  it("ProtectedRoute n'affiche pas le contenu protégé quand /v1/me/ retourne 500 (isError)", async () => {
+    const { default: ProtectedRoute } = await import("@/routes/_protected");
+    // MSW : /v1/me/ renvoie 500. Le retry dans useMe (failureCount < 2) s'exécute
+    // mais le QueryClient de renderRoute est configuré retry:false → isError immédiat.
+    server.use(
+      http.get("*/v1/me/", () => HttpResponse.json({ detail: "Erreur serveur" }, { status: 500 })),
+    );
+    const { container } = renderRoute(
+      [
+        {
+          path: "/p",
+          Component: ProtectedRoute,
+          children: [{ index: true, element: <div>Zone privée</div> }],
+        },
+        { path: "/login", element: <div>Page de connexion</div> },
+      ],
+      { initialEntries: ["/p"] },
+    );
+    // isError → même comportement que 401 (le garde n'autorise pas le passage).
+    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
+      timeout: 5000,
+    });
+    expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
   });
 });
 

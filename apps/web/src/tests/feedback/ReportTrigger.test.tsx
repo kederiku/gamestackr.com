@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
-import { withQueryClient } from "../../utils";
+import { withQueryClient } from "../utils";
 
 // Neutralise le time-trap du token (cf. ReportDialog.test.tsx).
 vi.mock("@gamestackr/constants", async (importOriginal) => {

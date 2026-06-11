@@ -89,7 +89,7 @@ const EXPECTED_HOOKS = [
 ].sort();
 
 describe("createApiHooks — contrat de surface", () => {
-  it("expose exactement les 63 hooks attendus", () => {
+  it(`expose exactement les ${EXPECTED_HOOKS.length} hooks attendus`, () => {
     const hooks = createApiHooks({
       // Stubs minimaux : la factory définit les hooks sans les invoquer.
       fetcher: (async () => ({})) as never,

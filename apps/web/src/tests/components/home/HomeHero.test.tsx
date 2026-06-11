@@ -14,8 +14,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { HomeHero } from "@/components/home/HomeHero";
-import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { server } from "../../msw/server";
+import { renderRoute } from "../../utils";
 
 // Fixture : 3 jeux avec HERO assets pour alimenter le carousel.
 const gamesWithHero = [

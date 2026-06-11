@@ -23,13 +23,18 @@ describe("RegisterRoute", () => {
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
   });
 
+  /**
+   * Remplit le formulaire d'inscription via les labels accessibles.
+   * On évite volontairement getAllByRole/querySelectorAll par position
+   * (fragiles à un réordonnancement du formulaire).
+   */
   async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-    const inputs = screen.getAllByRole("textbox"); // username + email
-    await user.type(inputs[0] as HTMLElement, "newuser");
-    await user.type(inputs[1] as HTMLElement, "new@example.com");
-    const passwords = document.querySelectorAll('input[type="password"]');
-    await user.type(passwords[0] as HTMLElement, "Str0ngPassw0rd!");
-    await user.type(passwords[1] as HTMLElement, "Str0ngPassw0rd!");
+    await user.type(screen.getByLabelText(/nom d'utilisateur/i), "newuser");
+    await user.type(screen.getByLabelText(/adresse e-mail/i), "new@example.com");
+    // Deux champs mot de passe : "Mot de passe" et "Confirmer le mot de passe".
+    // On cible le premier avec une regex exacte, le second avec "confirmer".
+    await user.type(screen.getByLabelText(/^mot de passe$/i), "Str0ngPassw0rd!");
+    await user.type(screen.getByLabelText(/confirmer le mot de passe/i), "Str0ngPassw0rd!");
   }
 
   it("affiche role=alert sur l'erreur mismatch de mot de passe", async () => {
@@ -37,9 +42,8 @@ describe("RegisterRoute", () => {
     renderRoute([{ path: "/register", Component: RegisterRoute }], {
       initialEntries: ["/register"],
     });
-    const passwords = document.querySelectorAll('input[type="password"]');
-    await user.type(passwords[0] as HTMLElement, "Password1!");
-    await user.type(passwords[1] as HTMLElement, "Different1!");
+    await user.type(screen.getByLabelText(/^mot de passe$/i), "Password1!");
+    await user.type(screen.getByLabelText(/confirmer le mot de passe/i), "Different1!");
     // L'erreur mismatch doit être annoncée via role=alert.
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/ne correspondent pas/i);

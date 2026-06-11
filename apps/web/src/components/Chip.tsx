@@ -91,7 +91,12 @@ export function Chip(props: ChipProps) {
   // Mode bouton : on extrait les props non-Base et on les forward au button.
   const { label: _l, active: _a, trailing: _t, className: _c, to: _to, size: _s, ...rest } = props;
   return (
-    <button type="button" className={chipClass(active, size, className)} {...rest}>
+    <button
+      type="button"
+      aria-pressed={active}
+      className={chipClass(active, size, className)}
+      {...rest}
+    >
       <span>{label}</span>
       {trailing}
     </button>

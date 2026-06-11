@@ -7,8 +7,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { GameCard } from "@/components/GameCard";
-import { server } from "../../msw/server";
-import { renderRoute, withQueryClientAndRouter } from "../../utils";
+import { server } from "../msw/server";
+import { renderRoute, withQueryClientAndRouter } from "../utils";
 
 describe("GameCard — prefetch handlers", () => {
   it("onMouseEnter et onFocus déclenchent usePrefetchGame", async () => {

@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ChangePasswordForm } from "@/auth/ChangePasswordForm";
 import { notify } from "@/lib/toast";
-import { withQueryClient } from "../../utils";
+import { withQueryClient } from "../utils";
 
 vi.mock("@/lib/toast", () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },

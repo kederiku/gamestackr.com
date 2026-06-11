@@ -1,6 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import type { ComponentType, ReactNode } from "react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
@@ -71,6 +72,30 @@ export function withQueryClientAndRouter(ui: ReactNode) {
       <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Helper de saisie du formulaire de connexion
+// ---------------------------------------------------------------------------
+
+/**
+ * Remplit le formulaire de connexion (username + password) en utilisant les
+ * labels accessibles plutôt que les placeholders (fragiles).
+ *
+ * Centralisé ici car la saisie du login est dupliquée dans plusieurs fichiers
+ * de tests (auth-flows, login, integration). Tout changement cosmétique sur le
+ * formulaire (ex. renommage du label) se corrige à un seul endroit.
+ *
+ * USAGE :
+ *   const user = userEvent.setup();
+ *   await fillLoginForm(user, { username: "admin", password: "secret" });
+ */
+export async function fillLoginForm(
+  user: ReturnType<typeof userEvent.setup>,
+  { username, password }: { username: string; password: string },
+) {
+  await user.type(screen.getByLabelText(/nom d'utilisateur/i), username);
+  await user.type(screen.getByLabelText(/mot de passe/i), password);
 }
 
 // ---------------------------------------------------------------------------

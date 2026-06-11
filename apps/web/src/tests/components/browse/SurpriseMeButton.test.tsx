@@ -10,7 +10,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
-import { withQueryClientAndRouter } from "../utils";
+import { withQueryClientAndRouter } from "../../utils";
 
 // Mock useNavigate pour capturer l'appel sans déclencher de navigation
 // (qui hit le bug rr7+jsdom AbortSignal).
