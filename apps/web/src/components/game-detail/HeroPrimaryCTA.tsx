@@ -102,8 +102,10 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
           </button>
         ) : null}
         {/* Bouton favori icon-only — même bouton que le hero de la home
-         *  (anonyme via localStorage, migré au login). */}
-        <FavoriteButton entry={favoriteEntry} variant="icon" />
+         *  (anonyme via localStorage, migré au login). size-12 : aligné sur la
+         *  hauteur h-12 des CTA de cette rangée (le variant icon fait size-11
+         *  par défaut). */}
+        <FavoriteButton entry={favoriteEntry} variant="icon" className="size-12" />
       </div>
       {primary.subLabel ? <p className="mt-1.5 text-text-dim text-xs">{primary.subLabel}</p> : null}
     </div>
