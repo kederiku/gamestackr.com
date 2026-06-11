@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.4...api-v0.12.0) (2026-06-11)
+
+
+### Features
+
+* page contact anti-spam + signalements d'erreur (web + mobile) ([#70](https://github.com/kederiku/gamestackr.com/issues/70)) ([ef39a70](https://github.com/kederiku/gamestackr.com/commit/ef39a70d1679320eafc98988972d9579de447702))
+
 ## [0.11.4](https://github.com/kederiku/gamestackr.com/compare/api-v0.11.3...api-v0.11.4) (2026-06-10)
 
 
