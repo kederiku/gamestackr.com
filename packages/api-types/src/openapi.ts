@@ -231,10 +231,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description `POST /v1/auth/resend-verification/` — renvoie un code de vérification.
+         * @description Renvoie un code de vérification à un compte non encore activé.
          *
-         *     Alias historique de `auth/verify-email/request/` (même comportement : envoi
-         *     d'un code par e-mail). Réponse toujours 200 (anti-énumération). Throttlé.
+         *     Conservé comme alias de `auth/verify-email/request/` pour les clients
+         *     déployés ; les nouveaux clients utilisent `verify-email/request/`.
          */
         post: operations["auth_resend_verification_create"];
         delete?: never;
@@ -2710,9 +2710,16 @@ export interface components {
         TokenVerifyRequest: {
             token: string;
         };
-        /** @description Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP. */
+        /**
+         * @description Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP + mot de passe.
+         *
+         *     Le mot de passe est exigé pour ACTIVER la 2FA : sans cette réauthentification,
+         *     une session volée pourrait activer un authenticator contrôlé par l'attaquant
+         *     et verrouiller le propriétaire du compte (symétrique de la désactivation).
+         */
         TwoFactorCodeRequest: {
             code: string;
+            password: string;
         };
         TwoFactorConfirm: {
             recovery_codes: string[];

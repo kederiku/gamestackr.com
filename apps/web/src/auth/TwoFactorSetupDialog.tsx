@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
@@ -31,6 +31,10 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
   const confirm = api.useTotpConfirm();
 
   const [code, setCode] = useState("");
+  // Mot de passe collecté à l'étape de confirmation : réauthentification
+  // anti-verrouillage (le backend refuse l'activation 2FA sans lui). Vit en
+  // state local uniquement — jamais persisté ni loggué, effacé à la fermeture.
+  const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [secretCopied, setSecretCopied] = useState(false);
 
@@ -43,11 +47,26 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
     });
   }, [triggerSetup]);
 
+  // Efface le mot de passe puis ferme — garantit qu'il ne survit pas à la
+  // modale, quel que soit le chemin de fermeture (ESC, overlay, boutons).
+  const close = () => {
+    setPassword("");
+    onClose();
+  };
+
   // Fermeture bloquée pendant la confirmation en cours.
   const requestClose = () => {
-    if (!confirm.isPending) onClose();
+    if (!confirm.isPending) close();
   };
   const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: requestClose });
+
+  // A11y : au passage à la phase « codes de secours », le bouton « Activer »
+  // est démonté et le focus serait perdu — on le pose sur le heading des codes
+  // (même pattern que l'état succès de ReportDialog).
+  const recoveryHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (recoveryCodes) recoveryHeadingRef.current?.focus();
+  }, [recoveryCodes]);
 
   const handleCopySecret = async () => {
     if (!setup.data) return;
@@ -62,15 +81,17 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
 
   const handleConfirm = (e: FormEvent) => {
     e.preventDefault();
-    if (code.length !== 6) return;
+    if (code.length !== 6 || !password) return;
     confirm.mutate(
-      { code },
+      { code, password },
       {
         onSuccess: (data) => {
           setRecoveryCodes(data.recovery_codes);
+          // Le mot de passe n'est plus nécessaire une fois la 2FA activée.
+          setPassword("");
           notify.success("Authentification à deux facteurs activée.");
         },
-        onError: () => notify.error("Code invalide. Réessaie."),
+        onError: () => notify.error("Code ou mot de passe invalide. Réessaie."),
       },
     );
   };
@@ -92,7 +113,12 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
         {recoveryCodes ? (
           // Phase 3 : codes de secours affichés UNE fois.
           <>
-            <h2 id={titleId} className="font-display font-semibold text-[18px] text-text">
+            <h2
+              ref={recoveryHeadingRef}
+              id={titleId}
+              tabIndex={-1}
+              className="font-display font-semibold text-[18px] text-text outline-none"
+            >
               Tes codes de secours
             </h2>
             <p className="mt-1 text-sm text-text-muted">
@@ -104,7 +130,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             <div className="mt-6 flex justify-end">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
                 className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
               >
                 J'ai sauvegardé mes codes
@@ -124,7 +150,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             {setup.isPending || !setup.data ? (
               <div className="mt-6 flex justify-center">
                 {setup.isError ? (
-                  <p className="text-red-400 text-sm">
+                  <p role="alert" className="text-red-400 text-sm">
                     Impossible de démarrer l'activation. Ferme et réessaie.
                   </p>
                 ) : (
@@ -154,7 +180,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                     <button
                       type="button"
                       onClick={handleCopySecret}
-                      aria-label="Copier la clé secrète"
+                      aria-label={secretCopied ? "Clé secrète copiée" : "Copier la clé secrète"}
                       className="inline-flex size-10 shrink-0 items-center justify-center rounded-button border border-bg-divider bg-bg-card text-text transition-colors hover:bg-bg-chip"
                     >
                       {secretCopied ? (
@@ -184,14 +210,31 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                     />
                   </label>
 
+                  <label htmlFor="totp-confirm-password" className="mt-4 block">
+                    <span className="mb-1.5 block font-medium text-sm text-text-muted">
+                      Mot de passe
+                    </span>
+                    <input
+                      id="totp-confirm-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="h-12 w-full rounded-button border border-bg-divider bg-bg-card px-4 text-text outline-none placeholder:text-text-dim focus:border-accent-to"
+                    />
+                  </label>
+
                   {confirm.isError ? (
-                    <p className="mt-2 text-red-400 text-sm">Code invalide. Réessaie.</p>
+                    <p role="alert" className="mt-2 text-red-400 text-sm">
+                      Code ou mot de passe invalide. Réessaie.
+                    </p>
                   ) : null}
 
                   <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={close}
                       disabled={confirm.isPending}
                       className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
                     >
@@ -199,7 +242,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                     </button>
                     <button
                       type="submit"
-                      disabled={code.length !== 6 || confirm.isPending}
+                      disabled={code.length !== 6 || !password || confirm.isPending}
                       className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                     >
                       {confirm.isPending ? <LoadingSpinner size="sm" /> : null}

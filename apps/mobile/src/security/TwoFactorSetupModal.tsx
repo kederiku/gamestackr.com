@@ -11,6 +11,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,16 +32,33 @@ interface TwoFactorSetupModalProps {
 // Phases internes du flux d'activation.
 type Phase = "loading" | "scan" | "done";
 
+// 400 du backend à la confirmation : soit le mot de passe est faux
+// (`{ detail: "Mot de passe incorrect." }`), soit le code TOTP ne correspond
+// pas (`{ detail: "Code invalide ou expiré." }`). On oriente l'utilisateur
+// vers le bon champ ; tout le reste retombe sur un message générique.
+function confirmError(error: unknown): string {
+  const detail = (error as { body?: { detail?: string } } | undefined)?.body?.detail;
+  if (typeof detail === "string" && detail.toLowerCase().includes("mot de passe")) {
+    return "Mot de passe incorrect.";
+  }
+  return "Code invalide. Vérifie l'heure de ton téléphone et réessaie.";
+}
+
 /**
  * Activation de la 2FA TOTP — bottom-sheet en 3 phases :
  * 1. `loading` : on appelle `useTotpSetup` (POST) qui renvoie secret + QR.
  * 2. `scan` : QR (data-URL, pas de lib front) + secret copiable + lien
  *    tap-to-open (l'authentificateur est souvent sur le même téléphone) +
- *    saisie du premier code → `useTotpConfirm`.
+ *    saisie du premier code ET du mot de passe → `useTotpConfirm`.
  * 3. `done` : affichage UNIQUE des codes de récupération.
  *
- * Le secret n'est jamais loggué ni persisté ; il vit dans l'état du composant
- * le temps de la modale et disparaît à la fermeture.
+ * La confirmation exige le mot de passe en plus du code : c'est une
+ * réauthentification anti-verrouillage qui empêche d'activer la 2FA depuis une
+ * session volée (le backend renvoie 400 « Mot de passe incorrect » sinon).
+ *
+ * Le secret comme le mot de passe ne sont jamais loggués ni persistés ; ils
+ * vivent dans l'état du composant le temps de la modale et disparaissent à la
+ * fermeture.
  */
 export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalProps) {
   const toast = useToast();
@@ -53,6 +71,7 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
   const [phase, setPhase] = useState<Phase>("loading");
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -66,6 +85,7 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
     setPhase("loading");
     setSetup(null);
     setCode("");
+    setPassword("");
     setRecoveryCodes([]);
     setErrorMessage(null);
     totpSetup.mutate(undefined, {
@@ -85,23 +105,30 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
   // mais on insiste (via le bouton « J'ai sauvegardé mes codes »).
   const handleClose = () => {
     if (totpSetup.isPending || totpConfirm.isPending) return;
+    // On efface le mot de passe explicitement à la fermeture (jamais persisté).
+    setPassword("");
     onClose();
   };
 
   const handleConfirm = () => {
-    if (totpConfirm.isPending || code.length !== 6) return;
+    if (totpConfirm.isPending || code.length !== 6 || password.length === 0) return;
     setErrorMessage(null);
     totpConfirm.mutate(
-      { code },
+      { code, password },
       {
         onSuccess: (data) => {
           notifySuccess();
+          // Le mot de passe a rempli son rôle de réauth : on le vide aussitôt.
+          setPassword("");
           setRecoveryCodes(data.recovery_codes);
           setPhase("done");
         },
-        onError: () => {
+        // Le backend renvoie 400 « Mot de passe incorrect » si le mot de passe
+        // est faux, ou si le code TOTP ne correspond pas. On distingue les deux
+        // pour orienter l'utilisateur.
+        onError: (error) => {
           notifyError();
-          setErrorMessage("Code invalide. Vérifie l'heure de ton téléphone et réessaie.");
+          setErrorMessage(confirmError(error));
         },
       },
     );
@@ -219,7 +246,30 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
                       if (errorMessage) setErrorMessage(null);
                       setCode(v);
                     }}
+                  />
+                </View>
+
+                {/* Réauthentification anti-verrouillage : le mot de passe empêche
+                    d'activer la 2FA depuis une session volée (le backend exige
+                    cette confirmation côté serveur). */}
+                <View className="mt-4">
+                  <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
+                  <TextInput
+                    testID="totp-confirm-password"
+                    accessibilityLabel="Mot de passe"
+                    value={password}
+                    onChangeText={(v) => {
+                      if (errorMessage) setErrorMessage(null);
+                      setPassword(v);
+                    }}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoComplete="current-password"
+                    returnKeyType="done"
                     onSubmitEditing={handleConfirm}
+                    placeholder="••••••••"
+                    placeholderTextColor={colors.textDim}
+                    className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
                   />
                 </View>
 
@@ -238,7 +288,7 @@ export function TwoFactorSetupModal({ visible, onClose }: TwoFactorSetupModalPro
                     testID="totp-confirm-submit"
                     label="Activer la 2FA"
                     loading={totpConfirm.isPending}
-                    disabled={code.length !== 6}
+                    disabled={code.length !== 6 || password.length === 0}
                     onPress={handleConfirm}
                   />
                 </View>

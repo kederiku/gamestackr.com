@@ -204,9 +204,14 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 
 class TwoFactorCodeSerializer(serializers.Serializer):
-    """Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP."""
+    """Entrée de `POST /v1/auth/2fa/confirm/` — premier code TOTP + mot de passe.
+
+    Le mot de passe est exigé pour ACTIVER la 2FA : sans cette réauthentification,
+    une session volée pourrait activer un authenticator contrôlé par l'attaquant
+    et verrouiller le propriétaire du compte (symétrique de la désactivation)."""
 
     code = serializers.CharField(min_length=6, max_length=6)
+    password = serializers.CharField(write_only=True, style={"input_type": "password"})
 
 
 class TwoFactorDisableSerializer(serializers.Serializer):
@@ -218,7 +223,8 @@ class TwoFactorDisableSerializer(serializers.Serializer):
 
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
     code = serializers.CharField(required=False, allow_blank=True, max_length=12)
-    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    # Codes de récupération : 16 hex en 4 groupes séparés de tirets (~19 car).
+    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=25)
 
     def validate(self, attrs: dict) -> dict:
         if not (attrs.get("code") or "").strip() and not (attrs.get("recovery_code") or "").strip():
@@ -235,7 +241,8 @@ class TwoFactorLoginSerializer(serializers.Serializer):
 
     pending_token = serializers.CharField()
     code = serializers.CharField(required=False, allow_blank=True, max_length=12)
-    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
+    # Codes de récupération : 16 hex en 4 groupes séparés de tirets (~19 car).
+    recovery_code = serializers.CharField(required=False, allow_blank=True, max_length=25)
     mode = serializers.ChoiceField(choices=("web", "bearer"))
 
     def validate(self, attrs: dict) -> dict:

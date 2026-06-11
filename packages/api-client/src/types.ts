@@ -172,9 +172,12 @@ export interface TwoFactorSetup {
   qr_png: string;
 }
 
-/** Confirmation de l'activation 2FA (`POST /v1/auth/2fa/confirm/`) — premier code. */
+/** Confirmation de l'activation 2FA (`POST /v1/auth/2fa/confirm/`) — premier
+ *  code TOTP + mot de passe (réauthentification : empêche l'activation depuis
+ *  une session volée). */
 export interface TwoFactorCodeInput {
   code: string;
+  password: string;
 }
 
 /** Réauthentification pour désactiver la 2FA ou régénérer les codes de secours. */

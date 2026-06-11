@@ -44,7 +44,11 @@ export function RecoveryCodesPanel({ codes }: RecoveryCodesPanelProps) {
         </Text>
       </View>
 
-      <View className="mt-4 gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-4">
+      <View
+        accessibilityRole="list"
+        accessibilityLabel={`${codes.length} codes de récupération`}
+        className="mt-4 gap-2 rounded-xl border border-bg-divider bg-bg-elevated px-4 py-4"
+      >
         {codes.map((code) => (
           <Text key={code} selectable className="font-mono text-base text-text tracking-wider">
             {code}

@@ -32,6 +32,8 @@ export const OtpField = forwardRef<TextInput, OtpFieldProps>(function OtpField(
       <TextInput
         ref={ref}
         testID={testID}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         value={value}
         // Chiffres uniquement : on filtre toute saisie non numérique (collage
         // d'un code avec espaces/tirets inclus).

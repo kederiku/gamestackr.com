@@ -88,6 +88,9 @@ export default function MotDePasseOublieRoute() {
       code.length === 6 &&
       newPassword.length > 0 &&
       !confirmReset.isPending;
+    // A11y : focus initial sur le 1er champ à compléter — le code si l'e-mail
+    // est déjà rempli (cas nominal venant de l'écran « request »), sinon l'e-mail.
+    const emailPrefilled = Boolean(email.trim());
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
         <form onSubmit={handleConfirm} className="w-full max-w-sm">
@@ -110,6 +113,8 @@ export default function MotDePasseOublieRoute() {
               autoCapitalize="off"
               autoCorrect="off"
               autoComplete="email"
+              // biome-ignore lint/a11y/noAutofocus: focus initial maîtrisé sur le 1er champ à compléter (a11y).
+              autoFocus={!emailPrefilled}
               className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
             />
           </label>
@@ -126,6 +131,8 @@ export default function MotDePasseOublieRoute() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               maxLength={6}
               placeholder="123456"
+              // biome-ignore lint/a11y/noAutofocus: focus initial maîtrisé sur le 1er champ à compléter (a11y).
+              autoFocus={emailPrefilled}
               className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-center text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:ring-2 focus:ring-accent-to/40"
             />
           </label>
@@ -145,7 +152,11 @@ export default function MotDePasseOublieRoute() {
           </label>
           <PasswordStrengthMeter password={newPassword} />
 
-          {fieldError ? <p className="mt-3 text-red-400 text-sm">{fieldError}</p> : null}
+          {fieldError ? (
+            <p role="alert" className="mt-3 text-red-400 text-sm">
+              {fieldError}
+            </p>
+          ) : null}
 
           <div className="mt-8">
             <GradientButton

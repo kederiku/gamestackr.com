@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { useAuthStore } from "@/auth/store";
 import { GradientButton } from "@/components/GradientButton";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess } from "@/lib/haptics";
@@ -40,15 +42,27 @@ function changePasswordError(error: unknown): string {
 
 /**
  * Changement de mot de passe du compte connecté — bottom-sheet (pattern
- * ReportModal). Le web reste connecté après le changement (pas de re-login) ;
- * on ferme et on confirme via toast.
+ * ReportModal).
+ *
+ * Différence MAJEURE avec le web : sur mobile le backend RÉVOQUE la session
+ * Bearer courante au changement (refresh blacklistés + borne
+ * `sessions_invalidated_at`). Le Bearer actuel deviendrait donc invalide au
+ * prochain refresh (~15 min) → déconnexion surprise différée. Pour l'éviter, on
+ * ré-établit immédiatement une session fraîche en rejouant le login avec le
+ * username courant + le NOUVEAU mot de passe déjà saisi (le hook `useLogin`
+ * pose des tokens neufs en SecureStore). Si la réauth échoue (ou username
+ * indisponible), on déconnecte explicitement et on renvoie vers `/login` avec
+ * un message clair plutôt que de laisser une session zombie.
  */
 export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalProps) {
+  const router = useRouter();
   const toast = useToast();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const newPasswordRef = useRef<TextInput>(null);
   const changePassword = api.useChangePassword();
+  const login = api.useLogin();
+  const { data: me } = api.useMe();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -62,24 +76,69 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
     setErrorMessage(null);
   }, [visible]);
 
-  const canSubmit =
-    currentPassword.length > 0 && newPassword.length > 0 && !changePassword.isPending;
+  // `login.isPending` couvre la phase de réauth post-changement (on enchaîne les
+  // deux mutations) : on garde l'UI verrouillée jusqu'à la session fraîche.
+  const isWorking = changePassword.isPending || login.isPending;
+  const canSubmit = currentPassword.length > 0 && newPassword.length > 0 && !isWorking;
 
   const handleClose = () => {
-    if (changePassword.isPending) return;
+    if (isWorking) return;
     onClose();
+  };
+
+  // Le backend a révoqué la session : faute de pouvoir la rafraîchir, on
+  // déconnecte proprement et on renvoie vers le login avec un message clair.
+  const fallbackToLogin = () => {
+    void useAuthStore.getState().logout();
+    onClose();
+    toast.show("Mot de passe modifié — reconnecte-toi", "info");
+    router.replace("/login");
   };
 
   const handleSubmit = () => {
     if (!canSubmit) return;
     setErrorMessage(null);
+    // Capturé maintenant : les champs sont reset à la fermeture de la modale.
+    const username = me?.username;
+    const freshPassword = newPassword;
     changePassword.mutate(
-      { current_password: currentPassword, new_password: newPassword },
+      { current_password: currentPassword, new_password: freshPassword },
       {
         onSuccess: () => {
-          notifySuccess();
-          toast.show("Mot de passe modifié", "success");
-          onClose();
+          // Pas d'username connu → impossible de rejouer le login : repli logout.
+          if (!username) {
+            notifySuccess();
+            fallbackToLogin();
+            return;
+          }
+          // Réauth immédiate avec le nouveau mot de passe pour remplacer le
+          // Bearer révoqué par des tokens neufs (useLogin → establishSession).
+          login.mutate(
+            { username, password: freshPassword },
+            {
+              onSuccess: (result) => {
+                notifySuccess();
+                // `useLogin` ne throw PAS quand la 2FA est active : il résout
+                // avec `{ status: "2fa_required" }` SANS poser de session. Si on
+                // ne traitait que `onError`, un compte 2FA se retrouverait sans
+                // session ré-établie ET sans redirection (le Bearer courant est
+                // révoqué par le changement). On bascule donc sur le repli
+                // déconnexion + /login dès que le statut n'est pas "authenticated".
+                if (result.status !== "authenticated") {
+                  fallbackToLogin();
+                  return;
+                }
+                toast.show("Mot de passe modifié", "success");
+                onClose();
+              },
+              // Réauth impossible (réseau, identifiants rejetés) : on ne laisse
+              // pas une session zombie, on déconnecte et on renvoie au login.
+              onError: () => {
+                notifySuccess();
+                fallbackToLogin();
+              },
+            },
+          );
         },
         onError: (error) => {
           notifyError();
@@ -105,7 +164,7 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
           onPress={handleClose}
           accessibilityRole="button"
           accessibilityLabel="Fermer"
-          accessibilityState={{ disabled: changePassword.isPending }}
+          accessibilityState={{ disabled: isWorking }}
           className="absolute inset-0 bg-black/60"
         />
         <View className="max-h-[85%] rounded-t-3xl border border-bg-divider bg-bg">
@@ -137,6 +196,7 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
               <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe actuel</Text>
               <TextInput
                 testID="change-password-current"
+                accessibilityLabel="Mot de passe actuel"
                 value={currentPassword}
                 onChangeText={(v) => {
                   if (errorMessage) setErrorMessage(null);
@@ -159,6 +219,7 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
               <TextInput
                 ref={newPasswordRef}
                 testID="change-password-new"
+                accessibilityLabel="Nouveau mot de passe"
                 value={newPassword}
                 onChangeText={(v) => {
                   if (errorMessage) setErrorMessage(null);
@@ -190,7 +251,7 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
               <GradientButton
                 testID="change-password-submit"
                 label="Mettre à jour"
-                loading={changePassword.isPending}
+                loading={isWorking}
                 disabled={!canSubmit}
                 onPress={handleSubmit}
               />

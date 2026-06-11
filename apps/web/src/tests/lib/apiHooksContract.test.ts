@@ -19,7 +19,6 @@ const EXPECTED_HOOKS = [
   "useRegister",
   "useVerifyEmail",
   "useRequestEmailCode",
-  "useResendVerification",
   "useRequestPasswordReset",
   "useConfirmPasswordReset",
   "useChangePassword",

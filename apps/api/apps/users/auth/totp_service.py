@@ -22,9 +22,12 @@ from io import BytesIO
 
 import pyotp
 import qrcode
+import structlog
 from django.conf import settings
 from django.utils import timezone
 from users.models import RecoveryCode, TOTPDevice
+
+logger = structlog.get_logger(__name__)
 
 TOTP_STEP_SECONDS = 30
 TOTP_ISSUER = "Gamestackr"
@@ -80,10 +83,20 @@ def verify_totp(device: TOTPDevice, code: str) -> bool:
     Le claim du step est atomique (UPDATE conditionnel sur `last_used_step`) :
     deux soumissions concurrentes du même code n'en laissent passer qu'une.
     """
+    from cryptography.fernet import InvalidToken
+
     code = (code or "").strip().replace(" ", "")
     if len(code) != 6 or not code.isdigit():
         return False
-    totp = pyotp.TOTP(decrypt_secret(device.secret_encrypted))
+    try:
+        secret = decrypt_secret(device.secret_encrypted)
+    except InvalidToken:
+        # Secret illisible (ex. TOTP_ENCRYPTION_KEY/SECRET_KEY rotée sans
+        # re-enrollment) : on dégrade en « second facteur invalide » plutôt que
+        # de renvoyer une 500 — l'utilisateur passe par ses codes de secours.
+        logger.warning("totp_secret_undecryptable", user_id=device.user_id)
+        return False
+    totp = pyotp.TOTP(secret)
     now = int(time.time())
     current_step = now // TOTP_STEP_SECONDS
     matched_step = None
@@ -111,8 +124,8 @@ def generate_recovery_codes(device: TOTPDevice) -> list[str]:
     RecoveryCode.objects.filter(device=device).delete()
     codes = []
     for _ in range(RECOVERY_CODE_COUNT):
-        raw = secrets.token_hex(5)  # 10 hex → 40 bits
-        codes.append(f"{raw[:5]}-{raw[5:]}")
+        raw = secrets.token_hex(8)  # 16 hex → 64 bits
+        codes.append(f"{raw[:4]}-{raw[4:8]}-{raw[8:12]}-{raw[12:]}")
         RecoveryCode.objects.create(
             device=device, code_hash=hashlib.sha256(raw.encode()).hexdigest()
         )

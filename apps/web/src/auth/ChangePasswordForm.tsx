@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { api } from "@/api/queries";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
@@ -19,6 +19,7 @@ export function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const changePassword = api.useChangePassword();
+  const mismatchId = useId();
 
   const mismatch = confirm.length > 0 && newPassword !== confirm;
   const canSubmit =
@@ -78,11 +79,15 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
+          aria-invalid={mismatch}
+          aria-describedby={mismatch ? mismatchId : undefined}
           className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
         />
       </label>
       {mismatch ? (
-        <p className="text-red-400 text-sm">Les mots de passe ne correspondent pas.</p>
+        <p id={mismatchId} role="alert" className="text-red-400 text-sm">
+          Les mots de passe ne correspondent pas.
+        </p>
       ) : null}
 
       <button

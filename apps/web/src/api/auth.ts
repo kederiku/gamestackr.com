@@ -59,8 +59,8 @@ export async function completeTwoFactorLoginRequest(input: TwoFactorLoginInput):
   return user;
 }
 
-/** POST `/v1/auth/register/` — crée un compte (sans établir la session ;
- *  `useRegister` enchaîne ensuite `loginRequest` pour poser les cookies). */
+/** POST `/v1/auth/register/` — crée un compte INACTIF, sans session ;
+ *  activation par vérification d'e-mail par code (cf. `useVerifyEmail`). */
 export async function registerRequest(input: RegisterInput): Promise<User> {
   return apiFetch<User>("/v1/auth/register/", {
     method: "POST",

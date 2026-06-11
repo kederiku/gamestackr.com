@@ -132,7 +132,9 @@ export default function VerifierEmailRoute() {
         </label>
 
         {verify.isError ? (
-          <p className="mt-3 text-red-400 text-sm">Code invalide ou expiré. Vérifie ta saisie.</p>
+          <p role="alert" className="mt-3 text-red-400 text-sm">
+            Code invalide ou expiré. Vérifie ta saisie.
+          </p>
         ) : null}
 
         <div className="mt-8">

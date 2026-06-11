@@ -84,7 +84,7 @@ def test_2fa_setup_endpoint_returns_409_when_confirmed_device_exists(api_client,
     setup = api_client.post("/v1/auth/2fa/setup/", format="json")
     secret = setup.json()["secret"]
     code = pyotp.TOTP(secret).now()
-    api_client.post("/v1/auth/2fa/confirm/", {"code": code}, format="json")
+    api_client.post("/v1/auth/2fa/confirm/", {"code": code, "password": "pw"}, format="json")
 
     # Un second setup doit retourner 409.
     response = api_client.post("/v1/auth/2fa/setup/", format="json")
@@ -222,9 +222,28 @@ def test_use_recovery_code_accepts_with_dashes_normalized(user_alice):
     """Les codes peuvent être soumis avec ou sans tirets."""
     device, _secret = generate_device(user_alice)
     codes = generate_recovery_codes(device)
-    # codes[0] = "xxxxx-yyyyy" ; on le soumet sans tiret.
+    # codes[0] = "xxxx-yyyy-zzzz-wwww" ; on le soumet sans tiret.
     raw = codes[0].replace("-", "")
     assert use_recovery_code(device, raw) is True
+
+
+@pytest.mark.django_db
+def test_recovery_codes_have_64_bits_entropy(user_alice):
+    # 16 hex (hors tirets) = 64 bits — robustesse au brute-force d'un code de
+    # secours (le throttle ne couvre pas un attaquant distribué).
+    device, _secret = generate_device(user_alice)
+    codes = generate_recovery_codes(device)
+    for code in codes:
+        assert len(code.replace("-", "")) == 16
+
+
+@pytest.mark.django_db
+def test_verify_totp_degrades_gracefully_on_undecryptable_secret(user_alice):
+    # Secret illisible (clé Fernet rotée) → second facteur invalide, pas de 500.
+    device, _secret = generate_device(user_alice)
+    device.secret_encrypted = "not-a-valid-fernet-token"
+    device.save(update_fields=("secret_encrypted",))
+    assert verify_totp(device, "123456") is False
 
 
 # ─── Endpoint : POST /v1/auth/2fa/setup/ ────────────────────────────────────
@@ -265,7 +284,9 @@ def test_2fa_confirm_activates_device_and_returns_recovery_codes(api_client, use
     secret = setup.json()["secret"]
     code = pyotp.TOTP(secret).now()
 
-    response = api_client.post("/v1/auth/2fa/confirm/", {"code": code}, format="json")
+    response = api_client.post(
+        "/v1/auth/2fa/confirm/", {"code": code, "password": "pw"}, format="json"
+    )
     assert response.status_code == 200
     body = response.json()
     assert "recovery_codes" in body
@@ -281,15 +302,33 @@ def test_2fa_confirm_activates_device_and_returns_recovery_codes(api_client, use
 def test_2fa_confirm_wrong_code_returns_400(api_client, user_alice):
     api_client.force_authenticate(user=user_alice)
     api_client.post("/v1/auth/2fa/setup/", format="json")
-    response = api_client.post("/v1/auth/2fa/confirm/", {"code": "000000"}, format="json")
+    response = api_client.post(
+        "/v1/auth/2fa/confirm/", {"code": "000000", "password": "pw"}, format="json"
+    )
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_2fa_confirm_wrong_password_returns_400_anti_lockout(api_client, user_alice):
+    # Réauthentification : une session volée ne doit pas pouvoir activer la 2FA
+    # (sinon l'attaquant verrouille le compte du propriétaire légitime).
+    api_client.force_authenticate(user=user_alice)
+    setup = api_client.post("/v1/auth/2fa/setup/", format="json")
+    code = pyotp.TOTP(setup.json()["secret"]).now()
+    response = api_client.post(
+        "/v1/auth/2fa/confirm/", {"code": code, "password": "wrong"}, format="json"
+    )
+    assert response.status_code == 400
+    assert confirmed_device_for(user_alice) is None
 
 
 @pytest.mark.django_db
 def test_2fa_confirm_no_pending_device_returns_400(api_client, user_alice):
     """Aucun device en attente → 400."""
     api_client.force_authenticate(user=user_alice)
-    response = api_client.post("/v1/auth/2fa/confirm/", {"code": "123456"}, format="json")
+    response = api_client.post(
+        "/v1/auth/2fa/confirm/", {"code": "123456", "password": "pw"}, format="json"
+    )
     assert response.status_code == 400
 
 

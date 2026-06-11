@@ -41,7 +41,10 @@ export function PasswordStrengthMeter({ password }: PasswordStrengthMeterProps) 
   const color = strengthColor(level, colors);
 
   return (
-    <View testID="password-strength" className="mt-2">
+    // `accessibilityLiveRegion="polite"` : le lecteur d'écran annonce le niveau
+    // dès qu'il change. Le libellé (Faible/Moyen/Fort) est un TEXTE lu, jamais
+    // une info portée par la seule couleur de la barre (a11y daltonisme).
+    <View testID="password-strength" accessibilityLiveRegion="polite" className="mt-2">
       <View className="flex-row gap-1.5">
         {[0, 1, 2, 3].map((i) => (
           <View

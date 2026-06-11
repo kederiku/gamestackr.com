@@ -170,6 +170,7 @@ export function TwoFactorManageModal({ mode, visible, onClose }: TwoFactorManage
                   <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
                   <TextInput
                     testID="totp-manage-password"
+                    accessibilityLabel="Mot de passe"
                     value={password}
                     onChangeText={(v) => {
                       if (errorMessage) setErrorMessage(null);
@@ -192,6 +193,7 @@ export function TwoFactorManageModal({ mode, visible, onClose }: TwoFactorManage
                       </Text>
                       <TextInput
                         testID="totp-manage-recovery"
+                        accessibilityLabel="Code de récupération"
                         value={recoveryCode}
                         onChangeText={(v) => {
                           if (errorMessage) setErrorMessage(null);

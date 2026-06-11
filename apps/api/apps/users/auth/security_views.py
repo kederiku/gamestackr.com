@@ -255,6 +255,12 @@ class TwoFactorConfirmView(APIView):
     def post(self, request: Request) -> Response:
         serializer = TwoFactorCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Réauthentification : prouver que c'est bien le titulaire qui active la
+        # 2FA (une session volée ne suffit pas à verrouiller le compte).
+        if not request.user.check_password(serializer.validated_data["password"]):
+            return Response(
+                {"detail": "Mot de passe incorrect."}, status=status.HTTP_400_BAD_REQUEST
+            )
         device = TOTPDevice.objects.filter(user=request.user, confirmed=False).first()
         if device is None:
             return Response(

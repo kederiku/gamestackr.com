@@ -15,6 +15,8 @@ jest.mock("@/api/queries", () => ({
     useMe: () => mockUseMe(),
     useDeleteAccount: () => ({ mutate: jest.fn(), isPending: false }),
     // Hooks consommés par <SecuritySection /> (rendu dès qu'un user est chargé).
+    // `useLogin` est utilisé par <ChangePasswordModal /> pour la réauth post-changement.
+    useLogin: noopMutation,
     useChangePassword: noopMutation,
     useTotpSetup: noopMutation,
     useTotpConfirm: noopMutation,

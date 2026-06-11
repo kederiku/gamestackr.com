@@ -224,8 +224,13 @@ export const handlers = [
       qr_png: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
     }),
   ),
+  // La confirmation 2FA exige le mot de passe (réauthentification anti-verrouillage).
+  // `wrong` → 400 mot de passe incorrect ; code != 123456 → 400 code invalide.
   http.post("*/v1/auth/2fa/confirm/", async ({ request }) => {
-    const body = (await request.json()) as { code: string };
+    const body = (await request.json()) as { code: string; password: string };
+    if (body.password === "wrong") {
+      return HttpResponse.json({ detail: "Mot de passe incorrect." }, { status: 400 });
+    }
     if (body.code !== "123456") {
       return HttpResponse.json({ detail: "Code invalide." }, { status: 400 });
     }

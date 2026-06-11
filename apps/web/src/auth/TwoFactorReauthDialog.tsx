@@ -148,7 +148,9 @@ export function TwoFactorReauthDialog({
           </button>
 
           {isError ? (
-            <p className="text-red-400 text-sm">Vérification échouée. Vérifie tes informations.</p>
+            <p role="alert" className="text-red-400 text-sm">
+              Vérification échouée. Vérifie tes informations.
+            </p>
           ) : null}
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

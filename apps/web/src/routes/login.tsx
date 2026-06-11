@@ -143,6 +143,7 @@ export default function LoginRoute() {
             }}
             autoCapitalize="off"
             autoCorrect="off"
+            autoComplete="username"
             placeholder="admin"
             className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
           />
@@ -157,6 +158,7 @@ export default function LoginRoute() {
               setPassword(e.target.value);
               if (login.isError) login.reset();
             }}
+            autoComplete="current-password"
             placeholder="••••••••"
             className="h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus:ring-2 focus:ring-accent-to/40"
           />
@@ -172,7 +174,7 @@ export default function LoginRoute() {
         </p>
 
         {login.isError ? (
-          <p className="mt-3 text-red-400 text-sm">
+          <p role="alert" className="mt-3 text-red-400 text-sm">
             Échec de la connexion. Vérifiez vos identifiants.
           </p>
         ) : null}
@@ -296,7 +298,11 @@ function TwoFactorStep({ isPending, isError, onBack, onSubmit, onChange }: TwoFa
           </label>
         )}
 
-        {isError ? <p className="mt-3 text-red-400 text-sm">Code invalide. Réessaie.</p> : null}
+        {isError ? (
+          <p role="alert" className="mt-3 text-red-400 text-sm">
+            Code invalide. Réessaie.
+          </p>
+        ) : null}
 
         <div className="mt-8">
           <GradientButton

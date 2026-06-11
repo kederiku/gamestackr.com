@@ -104,17 +104,6 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     });
   }
 
-  function useResendVerification() {
-    return useMutation({
-      mutationFn: (input: ResendVerificationInput) =>
-        fetcher("/v1/auth/resend-verification/", {
-          method: "POST",
-          headers: JSON_HEADERS,
-          body: JSON.stringify(input),
-        }),
-    });
-  }
-
   function useRequestPasswordReset() {
     return useMutation({
       mutationFn: (input: PasswordResetRequestInput) =>
@@ -145,7 +134,6 @@ export function createAuthHooks({ auth, fetcher }: ApiHooksDeps) {
     useRegister,
     useVerifyEmail,
     useRequestEmailCode,
-    useResendVerification,
     useRequestPasswordReset,
     useConfirmPasswordReset,
   };

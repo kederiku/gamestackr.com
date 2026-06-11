@@ -104,12 +104,13 @@ class VerifyEmailView(APIView):
 
 
 class ResendVerificationView(APIView):
-    """`POST /v1/auth/resend-verification/` — renvoie un code de vérification.
+    """Renvoie un code de vérification à un compte non encore activé.
 
-    Alias historique de `auth/verify-email/request/` (même comportement : envoi
-    d'un code par e-mail). Réponse toujours 200 (anti-énumération). Throttlé.
+    Conservé comme alias de `auth/verify-email/request/` pour les clients
+    déployés ; les nouveaux clients utilisent `verify-email/request/`.
     """
 
+    # Réponse toujours 200 même si l'e-mail est inconnu (anti-énumération).
     permission_classes = (AllowAny,)
     authentication_classes = ()
     throttle_scope = "register"
