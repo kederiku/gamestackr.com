@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ToastProvider } from "@/components/Toast";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
 // Mock expo-router : useLocalSearchParams retourne les params qu'on contrôle
 // par test via mockParams. Suffisant pour valider l'hydration.
@@ -11,16 +12,10 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 
-// SafeAreaProvider initial frame pour que useSafeAreaInsets fonctionne
-// (le ToastProvider en dépend pour positionner les toasts).
-const SAFE_AREA_INITIAL = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
+// SafeAreaProvider requis : useSafeAreaInsets est consommé par ToastProvider.
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <SafeAreaProvider initialMetrics={SAFE_AREA_INITIAL}>
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <ToastProvider>{children}</ToastProvider>
     </SafeAreaProvider>
   );

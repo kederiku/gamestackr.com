@@ -8,10 +8,9 @@
 import { render, screen } from "@testing-library/react-native";
 import FavoritesScreen from "@/../app/(app)/favorites";
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: jest.fn() }),
-}));
+// expo-router : le mock global de jest.setup.ts suffit (push n'est pas asserté ici).
 
+// expo-image rendu null pour que les GameCardGrid stubés ne rendent que le Text.
 jest.mock("expo-image", () => ({ Image: () => null }));
 
 jest.mock("@/lib/useThemeSync", () => ({

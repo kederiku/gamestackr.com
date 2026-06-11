@@ -12,6 +12,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ReportModal } from "@/feedback/ReportModal";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
 const mockMutateAsync = jest.fn();
 const mockShow = jest.fn();
@@ -34,13 +35,8 @@ jest.mock("@/components/Toast", () => ({
   useToast: () => ({ show: mockShow }),
 }));
 
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
 function wrapper({ children }: { children: ReactNode }) {
-  return <SafeAreaProvider initialMetrics={SAFE_AREA}>{children}</SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>{children}</SafeAreaProvider>;
 }
 
 const GAME_TARGET = { kind: "game", id: 42, label: "Outer Wilds" } as const;

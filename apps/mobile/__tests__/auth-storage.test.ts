@@ -1,11 +1,11 @@
 /** Tests du wrapper SecureStore (apps/mobile/src/auth/storage.ts) + du
  *  store Zustand auth (apps/mobile/src/auth/store.ts).
  *
- *  Le mock SecureStore vit dans jest.setup.ts : un Map en mémoire qui
- *  remplace expo-secure-store. On la pilote depuis les tests via les
- *  fonctions importées (les tests ne touchent pas au mock directement). */
+ *  Le mock SecureStore est centralisé dans jest.setup.ts : une Map en mémoire
+ *  stateful qui se comporte comme le vrai SecureStore (set-puis-get cohérent).
+ *  Le reset est automatique en beforeEach via jest.setup.ts — pas besoin de
+ *  resetSecureStore() local ici. */
 
-import * as SecureStore from "expo-secure-store";
 import {
   clearTokens,
   getAccessToken,
@@ -14,24 +14,6 @@ import {
   setTokens,
 } from "@/auth/storage";
 import { useAuthStore } from "@/auth/store";
-
-// Helper : remet le mock SecureStore à zéro entre tests pour éviter les
-// fuites d'état (chaque test doit voir un storage vierge).
-const mockedSecureStore = SecureStore as jest.Mocked<typeof SecureStore>;
-function resetSecureStore() {
-  const map = new Map<string, string>();
-  mockedSecureStore.getItemAsync.mockImplementation(async (k: string) => map.get(k) ?? null);
-  mockedSecureStore.setItemAsync.mockImplementation(async (k: string, v: string) => {
-    map.set(k, v);
-  });
-  mockedSecureStore.deleteItemAsync.mockImplementation(async (k: string) => {
-    map.delete(k);
-  });
-}
-
-beforeEach(() => {
-  resetSecureStore();
-});
 
 describe("auth/storage", () => {
   it("setTokens stocke access + refresh, getters les retrouvent", async () => {

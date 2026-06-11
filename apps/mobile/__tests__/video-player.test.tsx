@@ -4,6 +4,9 @@ import * as RN from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import VideoPlayerScreen from "@/../app/(app)/playlists/[id]/videos/[youtubeId]";
 
+// SAFE_AREA_METRICS non utilisé ici : ce test a besoin de métriques iPhone
+// réalistes (390×844, insets notch/home) pour tester le layout portrait/paysage.
+
 // spyOn évite le requireActual problématique de jest.mock("react-native", ...).
 // Chaque test override les dimensions retournées via mockReturnValue.
 const useWindowDimensionsSpy = jest.spyOn(RN, "useWindowDimensions");
@@ -25,7 +28,11 @@ jest.mock("expo-screen-orientation", () => ({
 // inerte exposant un player stubbé → pas de redéclaration locale ici.
 
 // FavoriteButton : branche useFavorites (React Query + auth + toast) — hors
-// scope du test du player. Couvert par favoris-button.test.tsx.
+// scope du test du player. Les variantes pill/icon et les types game/video
+// sont couverts séparément par favorite-button.test.tsx, mais la combinaison
+// exacte utilisée ici (variant="pill" + type="video") ne l'est pas : c'est
+// assumé acceptable car la logique de rendu est partagée (pas de branche
+// spécifique "pill+video").
 jest.mock("@/components/FavoriteButton", () => ({
   FavoriteButton: () => null,
 }));
@@ -98,5 +105,42 @@ describe("VideoPlayerScreen — orientation responsive", () => {
     render(<VideoPlayerScreen />, { wrapper });
     expect(screen.getByText("Playlist introuvable")).toBeTruthy();
     expect(screen.getByText("Retour")).toBeTruthy();
+  });
+
+  // ─── Gap 84 : état loading ────────────────────────────────────────────────
+
+  it("affiche un spinner (ActivityIndicator) pendant le chargement de la playlist", () => {
+    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    mockUsePlaylist.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    render(<VideoPlayerScreen />, { wrapper });
+
+    // Pendant le loading, ni le player ni l'EmptyState ne doivent être rendus.
+    // C'est le comportement observable : l'ActivityIndicator est présent et
+    // les deux autres états sont absents.
+    expect(screen.queryByTestId("youtube-iframe")).toBeNull();
+    expect(screen.queryByText("Playlist introuvable")).toBeNull();
+    // RNTL ne mappe pas ActivityIndicator sur un rôle ARIA standardisé —
+    // on valide via UNSAFE_getAllByType que le composant est effectivement monté.
+    // eslint-disable-next-line testing-library/no-node-access
+    const { ActivityIndicator } = require("react-native");
+    expect(screen.UNSAFE_getAllByType(ActivityIndicator)).toHaveLength(1);
+  });
+
+  // ─── Gap 84 : re-verrouillage d'orientation au unmount ───────────────────
+  // mockLockAsync est défini et reseté dans beforeEach, mais n'était jamais
+  // asserté — une régression laisserait l'app entière libre de tourner après
+  // fermeture du player.
+
+  it("appelle lockAsync(PORTRAIT_UP) au unmount pour restaurer le verrou portrait", () => {
+    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    const { unmount } = render(<VideoPlayerScreen />, { wrapper });
+
+    // Au mount, lockAsync ne doit pas encore avoir été appelé.
+    expect(mockLockAsync).not.toHaveBeenCalled();
+
+    unmount();
+
+    // Le cleanup du useEffect doit appeler lockAsync avec PORTRAIT_UP.
+    expect(mockLockAsync).toHaveBeenCalledWith("PORTRAIT_UP");
   });
 });

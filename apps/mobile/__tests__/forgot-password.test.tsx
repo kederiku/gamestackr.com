@@ -8,10 +8,10 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import ForgotPasswordScreen from "@/../app/forgot-password";
+import { mockRouter, SAFE_AREA_METRICS } from "./test-utils";
 
 const mockRequestMutate = jest.fn();
 const mockConfirmMutate = jest.fn();
-const mockReplace = jest.fn();
 const mockShow = jest.fn();
 
 jest.mock("@/api/queries", () => ({
@@ -21,28 +21,21 @@ jest.mock("@/api/queries", () => ({
   },
 }));
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
-}));
+// expo-router : mock global de jest.setup.ts — mockRouter.replace pour assertions.
 
 jest.mock("@/components/Toast", () => ({
   useToast: () => ({ show: mockShow }),
 }));
 
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
 function wrapper({ children }: { children: ReactNode }) {
-  return <SafeAreaProvider initialMetrics={SAFE_AREA}>{children}</SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>{children}</SafeAreaProvider>;
 }
 
 describe("ForgotPasswordScreen", () => {
   beforeEach(() => {
     mockRequestMutate.mockReset();
     mockConfirmMutate.mockReset();
-    mockReplace.mockClear();
+    // mockRouter.replace remis à zéro automatiquement par jest.setup.ts
     mockShow.mockClear();
   });
 
@@ -79,7 +72,7 @@ describe("ForgotPasswordScreen", () => {
       { email: "alice@example.com", code: "654321", new_password: "N3wStr0ngPass!" },
       expect.any(Object),
     );
-    expect(mockReplace).toHaveBeenCalledWith("/login");
+    expect(mockRouter.replace).toHaveBeenCalledWith("/login");
   });
 
   it("remonte l'erreur de mot de passe trop faible du backend", () => {

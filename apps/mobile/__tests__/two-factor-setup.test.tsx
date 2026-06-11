@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { TwoFactorManageModal } from "@/security/TwoFactorManageModal";
 import { TwoFactorSetupModal } from "@/security/TwoFactorSetupModal";
+import { SAFE_AREA_METRICS } from "./test-utils";
 
 const mockSetupMutate = jest.fn();
 const mockConfirmMutate = jest.fn();
@@ -45,13 +46,8 @@ const SETUP = {
   qr_png: "data:image/png;base64,AAAA",
 };
 
-const SAFE_AREA = {
-  frame: { x: 0, y: 0, width: 320, height: 640 },
-  insets: { top: 0, left: 0, right: 0, bottom: 0 },
-};
-
 function wrapper({ children }: { children: ReactNode }) {
-  return <SafeAreaProvider initialMetrics={SAFE_AREA}>{children}</SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>{children}</SafeAreaProvider>;
 }
 
 describe("TwoFactorSetupModal", () => {
