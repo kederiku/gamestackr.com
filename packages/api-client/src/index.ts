@@ -24,6 +24,7 @@ export {
   remoteToFavoriteEntry,
 } from "./favorites/favoritesLocal";
 export { createApiHooks, type GameYearRange } from "./hooks";
+export { isFormTokenError, waitForFormTokenAge } from "./hooks/feedback";
 export { queryKeys } from "./queryKeys";
 export type {
   AcceptTermsInput,
@@ -33,6 +34,8 @@ export type {
   Asset,
   AuthAdapter,
   Company,
+  ContactMessage,
+  ContactMessageInput,
   Country,
   Creator,
   DataExport,
@@ -41,6 +44,7 @@ export type {
   FavoriteTarget,
   FavoriteToggleResponse,
   FavoriteType,
+  FeedbackFormToken,
   Franchise,
   Game,
   Genre,
@@ -62,6 +66,8 @@ export type {
   Playlist,
   PlaylistRow,
   RegisterInput,
+  Report,
+  ReportInput,
   ResendVerificationInput,
   Tag,
   UpdateProfileInput,

@@ -11,6 +11,14 @@ export {
 // D1 — utilitaires purs (durées, salutation, shuffle, couleurs, pluriel)
 export { colorFromString } from "./colors";
 export { formatDuration, formatDurationLong } from "./duration";
+// D6 — libellés des signalements (feedback), typés sur l'OpenAPI généré
+export {
+  REPORT_CATEGORIES_BY_TARGET,
+  REPORT_CATEGORY_LABELS,
+  REPORT_TARGET_TITLES,
+  type ReportCategory,
+  type ReportTargetKind,
+} from "./feedbackLabels";
 // D5 — libellés de catégorie / status des jeux
 export {
   CATEGORY_EYEBROW_LABELS_FR,

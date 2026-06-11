@@ -421,6 +421,16 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "REDOC_DIST": "SIDECAR",
     "COMPONENT_SPLIT_REQUEST": True,
+    # Deux champs `category` distincts (Game vs Report) : sans override,
+    # spectacular résout la collision en suffixant par hash (Category3dcEnum…),
+    # ce qui RENOMME l'enum historique CategoryEnum et casse les consommateurs
+    # TS (gameLabels.ts & co). On fige les deux noms explicitement.
+    # NB : chemin de CLASSE (TextChoices), pas `.choices` — deep_import_string
+    # ne résout pas l'attribut du metaclass enum (testé : retourne falsy).
+    "ENUM_NAME_OVERRIDES": {
+        "CategoryEnum": "catalogs.models.Game.Category",
+        "ReportCategoryEnum": "feedback.models.Report.Category",
+    },
 }
 
 SIMPLE_JWT = {

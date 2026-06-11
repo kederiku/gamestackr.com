@@ -92,6 +92,12 @@ export const queryKeys = {
   /** Document légal par clé (`confidentialite`, `cgu`, …). */
   legal: (key: string) => ["legal", key] as const,
 
+  /** Feedback public (contact + signalements). Le token anti-spam n'est
+   *  jamais conservé en cache (`gcTime: 0` côté hook) : clé unique. */
+  feedback: {
+    formToken: () => ["feedback", "form-token"] as const,
+  },
+
   // Taxonomies — `all()` = liste index, `detail(slug)` = page hub.
   genres: {
     all: () => ["genres", "all"] as const,

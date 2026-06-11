@@ -1469,7 +1469,7 @@ export interface components {
          *     * `COLLECTION` - Collection
          * @enum {string}
          */
-        Category3dcEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
+        CategoryEnum: "MAIN_GAME" | "DLC" | "EXPANSION" | "REMAKE" | "COLLECTION";
         /**
          * @description Forme liste — minimaliste + signal status + meta pour pages d'index.
          *
@@ -1790,7 +1790,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            category?: components["schemas"]["Category3dcEnum"];
+            category?: components["schemas"]["CategoryEnum"];
             status?: components["schemas"]["Status359Enum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
@@ -1845,7 +1845,7 @@ export interface components {
             name: string;
             slug?: string;
             description?: string;
-            category?: components["schemas"]["Category3dcEnum"];
+            category?: components["schemas"]["CategoryEnum"];
             status?: components["schemas"]["Status359Enum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
@@ -1908,7 +1908,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            category?: components["schemas"]["Category3dcEnum"];
+            category?: components["schemas"]["CategoryEnum"];
             readonly assets: components["schemas"]["Asset"][];
         };
         /**
