@@ -2,8 +2,10 @@ import { MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
+import { AuthBackdrop } from "@/auth/AuthBackdrop";
 import { AuthOtpInput } from "@/auth/AuthOtpInput";
 import { AuthPageHeader } from "@/auth/AuthPageHeader";
+import { AuthWordmark } from "@/auth/AuthWordmark";
 import { GradientButton } from "@/components/GradientButton";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
@@ -20,10 +22,8 @@ const RESEND_COOLDOWN_SECONDS = 30;
  *   L'utilisateur saisit son e-mail (pré-rempli depuis le query param) + le
  *   code reçu. Le succès redirige vers la connexion. Un éventuel `?token=`
  *   legacy est ignoré.
- * STRUCTURE : carte centrée (hors AppLayout, comme login/register), champ
- *   e-mail + champ code (AuthOtpInput), bouton Vérifier, lien « renvoyer un
- *   code » avec cooldown UI (~30 s). L'icône MailCheck est sémantiquement
- *   appropriée : écran transactionnel e-mail, pas brand (contrairement à login).
+ * STRUCTURE : carte glass (auth-glass-card) + AuthBackdrop, wordmark discret
+ *   en haut puis icône contextuelle MailCheck. Shake sur erreur de code.
  */
 /** Landing transactionnelle → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -88,80 +88,88 @@ export default function VerifierEmailRoute() {
   const canSubmit = Boolean(email.trim()) && code.length === 6 && !verify.isPending;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm">
-        <AuthPageHeader
-          icon={MailCheck}
-          title="Vérifie ton e-mail"
-          subtitle="Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte."
-        />
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
+      <AuthBackdrop />
 
-        <label className="mb-4 block">
-          <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="email"
-            placeholder="toi@exemple.fr"
-            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
+      <div className="auth-glass-card relative z-10 w-full max-w-sm">
+        <form onSubmit={handleSubmit}>
+          {/* Wordmark discret en haut — sans tagline (page utilitaire) */}
+          <AuthWordmark />
+
+          <AuthPageHeader
+            icon={MailCheck}
+            title="Vérifie ton e-mail"
+            subtitle="Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte."
           />
-        </label>
 
-        {/* biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant. */}
-        <label className="block">
-          <span className="mb-2 block font-medium text-sm text-text-muted">
-            Code de vérification
-          </span>
-          <AuthOtpInput
-            value={code}
-            onChange={(v) => {
-              setCode(v);
-              if (verify.isError) verify.reset();
-            }}
-          />
-        </label>
+          <label className="mb-4 block">
+            <span className="mb-2 block font-medium text-sm text-text-muted">Adresse e-mail</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="email"
+              placeholder="toi@exemple.fr"
+              className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
+            />
+          </label>
 
-        {verify.isError ? (
-          <p role="alert" className="mt-3 text-sm text-status-error">
-            Code invalide ou expiré. Vérifie ta saisie.
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant. */}
+          <label className="block">
+            <span className="mb-2 block font-medium text-sm text-text-muted">
+              Code de vérification
+            </span>
+            <AuthOtpInput
+              value={code}
+              hasError={verify.isError}
+              onChange={(v) => {
+                setCode(v);
+                if (verify.isError) verify.reset();
+              }}
+            />
+          </label>
+
+          {verify.isError ? (
+            <p role="alert" className="mt-3 text-sm text-status-error">
+              Code invalide ou expiré. Vérifie ta saisie.
+            </p>
+          ) : null}
+
+          <div className="mt-8">
+            <GradientButton
+              type="submit"
+              label="Vérifier"
+              loading={verify.isPending}
+              disabled={!canSubmit}
+            />
+          </div>
+
+          <p className="mt-6 text-center text-sm text-text-muted">
+            Pas reçu de code ?{" "}
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={!email.trim() || cooldown > 0 || requestCode.isPending}
+              className="text-accent-to underline-offset-2 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
+            >
+              Renvoyer un code
+              {cooldown > 0 ? (
+                <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
+                  {cooldown}s
+                </span>
+              ) : null}
+            </button>
           </p>
-        ) : null}
 
-        <div className="mt-8">
-          <GradientButton
-            type="submit"
-            label="Vérifier"
-            loading={verify.isPending}
-            disabled={!canSubmit}
-          />
-        </div>
-
-        <p className="mt-6 text-center text-sm text-text-muted">
-          Pas reçu de code ?{" "}
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={!email.trim() || cooldown > 0 || requestCode.isPending}
-            className="text-accent-to underline-offset-2 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
-          >
-            Renvoyer un code
-            {cooldown > 0 ? (
-              <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
-                {cooldown}s
-              </span>
-            ) : null}
-          </button>
-        </p>
-
-        <p className="mt-4 text-center text-sm text-text-muted">
-          <Link to="/login" className="text-accent-to underline-offset-2 hover:underline">
-            Retour à la connexion
-          </Link>
-        </p>
-      </form>
+          <p className="mt-4 text-center text-sm text-text-muted">
+            <Link to="/login" className="text-accent-to underline-offset-2 hover:underline">
+              Retour à la connexion
+            </Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

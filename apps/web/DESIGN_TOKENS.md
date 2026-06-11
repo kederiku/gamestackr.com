@@ -226,6 +226,20 @@ Sémantiques (Tailwind v4 expose les utilities `rounded-{name}`).
 
 ## 8. Utilities composées
 
+### `.auth-glass-card`
+
+Carte semi-transparente pour les pages auth full-screen (login, register, verifier-email, mot-de-passe-oublie). Combine `bg-bg-elevated/70` + `backdrop-blur-xl` + `border-white/10` + `rounded-modal` + `shadow-popover`.
+
+```html
+<div class="auth-glass-card relative z-10 w-full max-w-sm">
+  <!-- formulaire auth -->
+</div>
+```
+
+Utilisé avec `AuthBackdrop` (halos CSS) pour le contexte fond dégradé. L'opacité `/70` maintient le contraste texte/fond ≥ 4.5:1 (WCAG AA) même avec le backdrop animé.
+
+---
+
 ### `.card-interactive`
 
 Pattern card cliquable du site (border subtle + bg-card/70 + hover border + focus ring).

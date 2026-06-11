@@ -236,6 +236,18 @@ input:focus-visible,
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
+/* Keyframe pour le shake d'erreur sur les champs OTP auth.
+   Utilisé par AuthOtpInput quand un code invalide est soumis.
+   Amplitude délibérément courte (±6px) — signal clair sans
+   être agressif. Durée 0.35 s, 4 oscillations. */
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  15%       { transform: translateX(-6px); }
+  40%       { transform: translateX(6px); }
+  65%       { transform: translateX(-4px); }
+  85%       { transform: translateX(4px); }
+}
+
 /* Utilities typographiques du design system — `eyebrow` (label mono
    uppercase au-dessus d'une section), `h-display` (titres Geist tight),
    `text-meta` (méta mono courte). Réutilisés sur 7 pages, donc factorisés
@@ -312,5 +324,15 @@ input:focus-visible,
      dupliquées par card. */
   .card-interactive {
     @apply rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color,transform] duration-200 hover:border-white/10 hover:bg-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60;
+  }
+
+  /* Carte glass des pages auth (login, register, verifier-email,
+     mot-de-passe-oublie). Semi-transparente + backdrop-blur pour l'effet
+     verre premium. La couleur `bg-bg-elevated/70` garantit un fond suffisant
+     pour maintenir le contraste texte/fond au-dessus de 4.5:1 (WCAG AA) même
+     avec le backdrop animé des halos. La bordure `border-white/10` crée le
+     liseré de séparation verre / fond sans alourdir. */
+  .auth-glass-card {
+    @apply rounded-modal border border-white/10 bg-bg-elevated/70 px-6 py-8 shadow-popover backdrop-blur-xl sm:px-8;
   }
 }

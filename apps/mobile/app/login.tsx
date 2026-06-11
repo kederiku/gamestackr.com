@@ -1,14 +1,26 @@
 import { type Href, useLocalSearchParams, useRouter } from "expo-router";
-import { Eye, EyeOff, Gamepad2 } from "lucide-react-native";
+import { Eye, EyeOff } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { AuthBackground } from "@/components/AuthBackground";
+import { AuthGlassCard } from "@/components/AuthGlassCard";
+import { AuthWordmark } from "@/components/AuthWordmark";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 import { TwoFactorLoginForm } from "@/security/TwoFactorLoginForm";
 
@@ -27,6 +39,7 @@ export default function LoginScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const toast = useToast();
   const colors = useColors();
+  const reduceMotion = useReduceMotionEnabled();
   const passwordRef = useRef<TextInput>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -88,125 +101,144 @@ export default function LoginScreen() {
     };
   };
 
+  // Durée d'animation : 0 si reduce motion activé, sinon durée normale.
+  const fadeDuration = reduceMotion ? 0 : 280;
+
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
-      <ScreenHeader showBack />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
-      >
-        <View className="flex-1 justify-center px-4">
-          {pendingToken ? (
-            <Animated.View entering={FadeIn.duration(250)}>
-              <TwoFactorLoginForm pendingToken={pendingToken} onSuccess={onAuthenticated} />
-            </Animated.View>
-          ) : (
-            <>
-              {/* Logo */}
-              <View className="mb-10 items-center">
-                <View className="mb-3 h-16 w-16 items-center justify-center rounded-2xl bg-bg-elevated border border-bg-divider">
-                  <Gamepad2 size={36} color={colors.accentTo} strokeWidth={2} />
-                </View>
-                <Text className="font-bold text-3xl text-text">Gamestackr</Text>
-                <Text className="mt-1 text-text-muted text-sm">Votre catalogue de jeux</Text>
-              </View>
+    <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
+      <AuthBackground>
+        <ScreenHeader showBack />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          className="flex-1"
+        >
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View className="px-4 py-6">
+              {pendingToken ? (
+                // Étape 2FA — fade in depuis le bas pour signaler la progression
+                <Animated.View entering={FadeInDown.duration(fadeDuration)}>
+                  <AuthGlassCard>
+                    <TwoFactorLoginForm pendingToken={pendingToken} onSuccess={onAuthenticated} />
+                  </AuthGlassCard>
+                </Animated.View>
+              ) : (
+                <Animated.View entering={FadeIn.duration(fadeDuration)}>
+                  {/* Wordmark */}
+                  <View className="mb-8 items-center">
+                    <AuthWordmark onPress={() => router.replace("/(app)/(tabs)")} size="large" />
+                    {/* Tagline — login uniquement (brief validé) */}
+                    <Text className="mt-3 text-center text-sm text-text-muted">
+                      Tes jeux, tes créateurs, tes let's plays.
+                    </Text>
+                  </View>
 
-              {/* Form */}
-              <View className="mb-4">
-                <Text className="mb-2 font-medium text-sm text-text-muted">Nom d'utilisateur</Text>
-                <TextInput
-                  testID="login-username"
-                  value={username}
-                  onChangeText={onChangeCredential(setUsername)}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoFocus
-                  autoComplete="username"
-                  textContentType="username"
-                  returnKeyType="next"
-                  blurOnSubmit={false}
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                  placeholder="admin"
-                  placeholderTextColor={colors.textDim}
-                  className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
-                />
-              </View>
+                  {/* Carte formulaire glass */}
+                  <AuthGlassCard>
+                    {/* Champ nom d'utilisateur */}
+                    <View className="mb-4">
+                      <Text className="mb-2 font-medium text-sm text-text-muted">
+                        Nom d'utilisateur
+                      </Text>
+                      <TextInput
+                        testID="login-username"
+                        value={username}
+                        onChangeText={onChangeCredential(setUsername)}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoFocus
+                        autoComplete="username"
+                        textContentType="username"
+                        returnKeyType="next"
+                        blurOnSubmit={false}
+                        onSubmitEditing={() => passwordRef.current?.focus()}
+                        placeholder="admin"
+                        placeholderTextColor={colors.textDim}
+                        className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+                      />
+                    </View>
 
-              <View>
-                <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
-                <View className="relative">
-                  <TextInput
-                    ref={passwordRef}
-                    testID="login-password"
-                    value={password}
-                    onChangeText={onChangeCredential(setPassword)}
-                    secureTextEntry={!passwordVisible}
-                    autoComplete="password"
-                    textContentType="password"
-                    returnKeyType="done"
-                    onSubmitEditing={handleSubmit}
-                    placeholder="••••••••"
-                    placeholderTextColor={colors.textDim}
-                    className="h-12 rounded-xl bg-bg-elevated px-4 pr-12 text-base text-text"
-                  />
+                    {/* Champ mot de passe */}
+                    <View>
+                      <Text className="mb-2 font-medium text-sm text-text-muted">Mot de passe</Text>
+                      <View className="relative">
+                        <TextInput
+                          ref={passwordRef}
+                          testID="login-password"
+                          value={password}
+                          onChangeText={onChangeCredential(setPassword)}
+                          secureTextEntry={!passwordVisible}
+                          autoComplete="password"
+                          textContentType="password"
+                          returnKeyType="done"
+                          onSubmitEditing={handleSubmit}
+                          placeholder="••••••••"
+                          placeholderTextColor={colors.textDim}
+                          className="h-12 rounded-xl bg-bg-elevated px-4 pr-12 text-base text-text"
+                        />
+                        <Pressable
+                          testID="login-password-toggle"
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                          }
+                          accessibilityState={{ selected: passwordVisible }}
+                          onPress={togglePasswordVisible}
+                          hitSlop={8}
+                          className="absolute top-0 right-0 h-12 w-12 items-center justify-center"
+                        >
+                          {passwordVisible ? (
+                            <EyeOff size={20} color={colors.textMuted} strokeWidth={2} />
+                          ) : (
+                            <Eye size={20} color={colors.textMuted} strokeWidth={2} />
+                          )}
+                        </Pressable>
+                      </View>
+                      {errorMessage ? (
+                        <Text accessibilityLiveRegion="polite" className="mt-2 text-danger text-sm">
+                          {errorMessage}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <Pressable
+                      testID="login-to-forgot-password"
+                      accessibilityRole="link"
+                      onPress={() => router.push("/forgot-password" as Href)}
+                      hitSlop={8}
+                      className="mt-4 self-end py-2 px-1"
+                    >
+                      <Text className="text-accent text-sm">Mot de passe oublié ?</Text>
+                    </Pressable>
+
+                    <View className="mt-6">
+                      <GradientButton
+                        testID="login-submit"
+                        label="Se connecter"
+                        loading={login.isPending}
+                        onPress={handleSubmit}
+                      />
+                    </View>
+                  </AuthGlassCard>
+
                   <Pressable
-                    testID="login-password-toggle"
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"
-                    }
-                    accessibilityState={{ selected: passwordVisible }}
-                    onPress={togglePasswordVisible}
-                    hitSlop={8}
-                    className="absolute top-0 right-0 h-12 w-12 items-center justify-center"
+                    testID="login-to-register"
+                    accessibilityRole="link"
+                    onPress={() => router.push("/register" as Href)}
+                    className="mt-6"
                   >
-                    {passwordVisible ? (
-                      <EyeOff size={20} color={colors.textMuted} strokeWidth={2} />
-                    ) : (
-                      <Eye size={20} color={colors.textMuted} strokeWidth={2} />
-                    )}
+                    <Text className="text-center text-sm text-text-muted">
+                      Pas de compte ? <Text className="text-accent">S'inscrire</Text>
+                    </Text>
                   </Pressable>
-                </View>
-                {errorMessage ? (
-                  <Text accessibilityLiveRegion="polite" className="mt-2 text-danger text-sm">
-                    {errorMessage}
-                  </Text>
-                ) : null}
-              </View>
-
-              <Pressable
-                testID="login-to-forgot-password"
-                accessibilityRole="link"
-                onPress={() => router.push("/forgot-password" as Href)}
-                hitSlop={8}
-                className="mt-4 self-end py-2 px-1"
-              >
-                <Text className="text-accent text-sm">Mot de passe oublié ?</Text>
-              </Pressable>
-
-              <View className="mt-6">
-                <GradientButton
-                  testID="login-submit"
-                  label="Se connecter"
-                  loading={login.isPending}
-                  onPress={handleSubmit}
-                />
-              </View>
-
-              <Pressable
-                testID="login-to-register"
-                accessibilityRole="link"
-                onPress={() => router.push("/register" as Href)}
-                className="mt-6"
-              >
-                <Text className="text-center text-sm text-text-muted">
-                  Pas de compte ? <Text className="text-accent">S'inscrire</Text>
-                </Text>
-              </Pressable>
-            </>
-          )}
-        </View>
-      </KeyboardAvoidingView>
+                </Animated.View>
+              )}
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </AuthBackground>
     </SafeAreaView>
   );
 }

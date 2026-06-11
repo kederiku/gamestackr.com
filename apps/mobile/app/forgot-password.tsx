@@ -1,12 +1,17 @@
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { AuthBackground } from "@/components/AuthBackground";
+import { AuthGlassCard } from "@/components/AuthGlassCard";
+import { AuthWordmark } from "@/components/AuthWordmark";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
 import { notifyError, notifySuccess } from "@/lib/haptics";
+import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 import { OtpField } from "@/security/OtpField";
 import { PasswordStrengthMeter } from "@/security/PasswordStrengthMeter";
@@ -31,6 +36,7 @@ export default function ForgotPasswordScreen() {
   const router = useRouter();
   const toast = useToast();
   const colors = useColors();
+  const reduceMotion = useReduceMotionEnabled();
   const codeRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
@@ -86,6 +92,8 @@ export default function ForgotPasswordScreen() {
     );
   };
 
+  const fadeDuration = reduceMotion ? 0 : 280;
+
   /** Indicateur de progression 2 étapes — 2 segments h-1 */
   const StepDots = () => (
     <View className="mb-6 flex-row gap-2">
@@ -97,143 +105,168 @@ export default function ForgotPasswordScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={["top", "bottom"]}>
-      <ScreenHeader showBack />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+    <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
+      <AuthBackground>
+        <ScreenHeader showBack />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          className="flex-1"
         >
-          <View className="px-4 py-8">
-            <View className="mb-8">
-              <Text className="font-bold text-2xl text-text">Mot de passe oublié</Text>
-              <Text className="mt-2 text-sm text-text-muted">
-                {step === "request"
-                  ? "Saisis ton adresse e-mail pour recevoir un code de réinitialisation."
-                  : "Saisis le code reçu par e-mail puis ton nouveau mot de passe."}
-              </Text>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+          >
+            <View className="px-4 py-6">
+              {/* Wordmark discret — page utilitaire, pas de tagline */}
+              <View className="mb-6 items-center">
+                <AuthWordmark size="small" />
+              </View>
+
+              {step === "request" ? (
+                // Étape 1 : saisie e-mail
+                <Animated.View
+                  key="request"
+                  entering={FadeIn.duration(fadeDuration)}
+                  exiting={FadeOutUp.duration(fadeDuration)}
+                >
+                  <AuthGlassCard>
+                    <View className="mb-6">
+                      <Text className="font-bold text-2xl text-text">Mot de passe oublié</Text>
+                      <Text className="mt-2 text-sm text-text-muted">
+                        Saisis ton adresse e-mail pour recevoir un code de réinitialisation.
+                      </Text>
+                    </View>
+
+                    <StepDots />
+
+                    <Text className="mb-2 font-medium text-sm text-text-muted">Adresse e-mail</Text>
+                    <TextInput
+                      testID="forgot-email"
+                      value={email}
+                      onChangeText={(v) => {
+                        if (errorMessage) setErrorMessage(null);
+                        setEmail(v);
+                      }}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoFocus
+                      keyboardType="email-address"
+                      autoComplete="email"
+                      returnKeyType="done"
+                      onSubmitEditing={handleRequest}
+                      placeholder="toi@exemple.com"
+                      placeholderTextColor={colors.textDim}
+                      className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+                    />
+
+                    {errorMessage ? (
+                      <Text accessibilityLiveRegion="polite" className="mt-3 text-danger text-sm">
+                        {errorMessage}
+                      </Text>
+                    ) : null}
+
+                    <View className="mt-8">
+                      <GradientButton
+                        testID="forgot-request-submit"
+                        label="Envoyer le code"
+                        loading={requestReset.isPending}
+                        disabled={email.trim().length === 0}
+                        onPress={handleRequest}
+                      />
+                    </View>
+                  </AuthGlassCard>
+                </Animated.View>
+              ) : (
+                // Étape 2 : saisie code + nouveau mot de passe
+                // FadeInDown signale visuellement la progression vers l'étape suivante.
+                <Animated.View key="confirm" entering={FadeInDown.duration(fadeDuration)}>
+                  <AuthGlassCard>
+                    <View className="mb-6">
+                      <Text className="font-bold text-2xl text-text">Réinitialisation</Text>
+                      <Text className="mt-2 text-sm text-text-muted">
+                        Saisis le code reçu par e-mail puis ton nouveau mot de passe.
+                      </Text>
+                    </View>
+
+                    <StepDots />
+
+                    {/* Bandeau e-mail — confirme la destination + lien retour si
+                        l'utilisateur veut corriger une faute de frappe. */}
+                    <Text className="mb-5 text-center text-xs text-text-dim">
+                      Code envoyé à {email.trim()} ·{" "}
+                      <Text
+                        accessibilityRole="button"
+                        className="text-accent"
+                        onPress={() => {
+                          setStep("request");
+                          setCode("");
+                          setNewPassword("");
+                          setErrorMessage(null);
+                        }}
+                      >
+                        Modifier
+                      </Text>
+                    </Text>
+
+                    <OtpField
+                      ref={codeRef}
+                      testID="forgot-code"
+                      label="Code reçu par e-mail"
+                      value={code}
+                      autoFocus
+                      hint="Code à 6 chiffres."
+                      onChangeText={(v) => {
+                        if (errorMessage) setErrorMessage(null);
+                        setCode(v);
+                      }}
+                      onSubmitEditing={() => passwordRef.current?.focus()}
+                    />
+
+                    <View className="mt-5">
+                      <Text className="mb-2 font-medium text-sm text-text-muted">
+                        Nouveau mot de passe
+                      </Text>
+                      <TextInput
+                        ref={passwordRef}
+                        testID="forgot-new-password"
+                        value={newPassword}
+                        onChangeText={(v) => {
+                          if (errorMessage) setErrorMessage(null);
+                          setNewPassword(v);
+                        }}
+                        secureTextEntry
+                        autoComplete="new-password"
+                        returnKeyType="done"
+                        onSubmitEditing={handleConfirm}
+                        placeholder="••••••••"
+                        placeholderTextColor={colors.textDim}
+                        className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+                      />
+                      <PasswordStrengthMeter password={newPassword} />
+                    </View>
+
+                    {errorMessage ? (
+                      <Text accessibilityLiveRegion="polite" className="mt-3 text-danger text-sm">
+                        {errorMessage}
+                      </Text>
+                    ) : null}
+
+                    <View className="mt-8">
+                      <GradientButton
+                        testID="forgot-confirm-submit"
+                        label="Réinitialiser le mot de passe"
+                        loading={confirmReset.isPending}
+                        disabled={code.length !== 6 || newPassword.length === 0}
+                        onPress={handleConfirm}
+                      />
+                    </View>
+                  </AuthGlassCard>
+                </Animated.View>
+              )}
             </View>
-
-            <StepDots />
-
-            {step === "request" ? (
-              <View>
-                <Text className="mb-2 font-medium text-sm text-text-muted">Adresse e-mail</Text>
-                <TextInput
-                  testID="forgot-email"
-                  value={email}
-                  onChangeText={(v) => {
-                    if (errorMessage) setErrorMessage(null);
-                    setEmail(v);
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoFocus
-                  keyboardType="email-address"
-                  autoComplete="email"
-                  returnKeyType="done"
-                  onSubmitEditing={handleRequest}
-                  placeholder="toi@exemple.com"
-                  placeholderTextColor={colors.textDim}
-                  className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
-                />
-
-                {errorMessage ? (
-                  <Text accessibilityLiveRegion="polite" className="mt-3 text-danger text-sm">
-                    {errorMessage}
-                  </Text>
-                ) : null}
-
-                <View className="mt-8">
-                  <GradientButton
-                    testID="forgot-request-submit"
-                    label="Envoyer le code"
-                    loading={requestReset.isPending}
-                    disabled={email.trim().length === 0}
-                    onPress={handleRequest}
-                  />
-                </View>
-              </View>
-            ) : (
-              <View>
-                {/* Bandeau e-mail — confirme la destination + lien retour si
-                    l'utilisateur veut corriger une faute de frappe. */}
-                <Text className="mb-5 text-center text-xs text-text-dim">
-                  Code envoyé à {email.trim()} ·{" "}
-                  <Text
-                    accessibilityRole="button"
-                    className="text-accent"
-                    onPress={() => {
-                      setStep("request");
-                      setCode("");
-                      setNewPassword("");
-                      setErrorMessage(null);
-                    }}
-                  >
-                    Modifier
-                  </Text>
-                </Text>
-
-                <OtpField
-                  ref={codeRef}
-                  testID="forgot-code"
-                  label="Code reçu par e-mail"
-                  value={code}
-                  autoFocus
-                  hint="Code à 6 chiffres."
-                  onChangeText={(v) => {
-                    if (errorMessage) setErrorMessage(null);
-                    setCode(v);
-                  }}
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                />
-
-                <View className="mt-5">
-                  <Text className="mb-2 font-medium text-sm text-text-muted">
-                    Nouveau mot de passe
-                  </Text>
-                  <TextInput
-                    ref={passwordRef}
-                    testID="forgot-new-password"
-                    value={newPassword}
-                    onChangeText={(v) => {
-                      if (errorMessage) setErrorMessage(null);
-                      setNewPassword(v);
-                    }}
-                    secureTextEntry
-                    autoComplete="new-password"
-                    returnKeyType="done"
-                    onSubmitEditing={handleConfirm}
-                    placeholder="••••••••"
-                    placeholderTextColor={colors.textDim}
-                    className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
-                  />
-                  <PasswordStrengthMeter password={newPassword} />
-                </View>
-
-                {errorMessage ? (
-                  <Text accessibilityLiveRegion="polite" className="mt-3 text-danger text-sm">
-                    {errorMessage}
-                  </Text>
-                ) : null}
-
-                <View className="mt-8">
-                  <GradientButton
-                    testID="forgot-confirm-submit"
-                    label="Réinitialiser le mot de passe"
-                    loading={confirmReset.isPending}
-                    disabled={code.length !== 6 || newPassword.length === 0}
-                    onPress={handleConfirm}
-                  />
-                </View>
-              </View>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </AuthBackground>
     </SafeAreaView>
   );
 }

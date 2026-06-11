@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { ICON_SIZE } from "@/lib/icons";
 
 interface AuthPageHeaderProps {
-  /** Icône contextuelle (Gamepad2 pour login/register, MailCheck pour verifier-email, etc.). */
+  /** Icône contextuelle (MailCheck pour verifier-email, KeyRound pour reset, etc.). */
   icon: LucideIcon;
   /** Titre principal affiché en h1. */
   title: string;
@@ -13,12 +13,13 @@ interface AuthPageHeaderProps {
 }
 
 /**
- * En-tête partagé des pages auth (login, register, verifier-email,
+ * En-tête contextuel des pages auth utilitaires (verifier-email,
  * mot-de-passe-oublie, TwoFactorStep).
  *
  * WHY : factorise le badge icône, le h1 et le sous-titre qui étaient dupliqués
- *   à l'identique sur les 4 pages auth + TwoFactorStep. Un changement
- *   d'espacement ou d'icône n'impacte plus qu'un seul endroit.
+ *   à l'identique sur ces pages. Sur login/register, le wordmark `AuthWordmark`
+ *   remplace ce composant en haut de page — AuthPageHeader reste pour les
+ *   pages utilitaires qui conservent une icône contextuelle.
  * STRUCTURE : badge icône rounded-modal bg-bg-elevated + h1 + p.
  *   Si `eyebrow` est fourni, il est affiché au-dessus du badge avec la
  *   utility `.eyebrow` du design system (mono uppercase text-dim).
