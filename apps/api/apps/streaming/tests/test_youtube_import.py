@@ -364,6 +364,88 @@ def test_service_skips_repeated_video_in_same_youtube_playlist(witcher_playlist,
     assert repeat.subtitle == "1ère occurrence"
 
 
+@respx.mock
+@pytest.mark.django_db
+def test_service_skips_youtube_id_too_long(witcher_playlist, yt_key):
+    """Un item YouTube dont le youtube_id dépasse YOUTUBE_ID_MAX_LENGTH (15) est
+    IGNORÉ proprement : aucune Video créée pour cet id, pas compté comme
+    skipped_duplicates.
+
+    Le long id passe la phase fetch_playlist_videos (YouTube renvoie bien sa
+    durée), mais est filtré par le garde dans import_playlist_videos. Le
+    total_fetched reflète les 3 items importables renvoyés par YouTube (les
+    items avec durée valide, avant la garde service-level).
+    """
+    long_id = "A" * 20  # 20 chars > YOUTUBE_ID_MAX_LENGTH (15)
+    items = [
+        _make_item(video_id="valid_aaaa", position=0, title="Valid 1"),
+        _make_item(video_id=long_id, position=1, title="Long ID"),
+        _make_item(video_id="valid_bbbb", position=2, title="Valid 2"),
+    ]
+    respx.get(PLAYLIST_ITEMS_URL).mock(
+        return_value=Response(200, json=_playlist_items_payload(items))
+    )
+    # On fournit une durée pour le long_id : il passe fetch_playlist_videos et
+    # atteint la garde dans import_playlist_videos (sinon il serait compté dans
+    # skipped_unavailable au niveau fetch, pas testé ici).
+    respx.get(VIDEOS_URL).mock(
+        return_value=Response(
+            200,
+            json=_videos_payload({"valid_aaaa": "PT1M", long_id: "PT90S", "valid_bbbb": "PT2M"}),
+        )
+    )
+
+    result = import_playlist_videos(witcher_playlist, "PL_test")
+
+    # 2 vidéos valides créées, l'item au long id est silencieusement ignoré.
+    assert result.created == 2
+    # L'item long n'est PAS compté dans skipped_duplicates.
+    assert result.skipped_duplicates == 0
+    # Aucune vidéo indisponible (toutes ont une durée côté YouTube).
+    assert result.skipped_unavailable == 0
+    # total_fetched = nb items qui ont passé fetch_playlist_videos (3 avec durée)
+    # + skipped_unavailable (0) = 3.
+    assert result.total_fetched == 3
+    # L'id trop long n'est pas en base.
+    assert not witcher_playlist.videos.filter(youtube_id=long_id).exists()
+    # Les deux ids valides sont bien créés.
+    assert witcher_playlist.videos.filter(youtube_id="valid_aaaa").exists()
+    assert witcher_playlist.videos.filter(youtube_id="valid_bbbb").exists()
+
+
+@respx.mock
+@pytest.mark.django_db
+def test_service_caps_order_at_max_order(witcher_playlist, yt_key):
+    """Un item dont snippet.position ≥ 32767 (_MAX_ORDER) est créé avec
+    order=32767 plutôt que de crasher (PositiveSmallIntegerField, max 32767).
+    """
+    items = [
+        _make_item(video_id="order_ok", position=0, title="Normal order"),
+        _make_item(video_id="order_cap", position=32767, title="At cap"),
+        _make_item(video_id="order_over", position=99999, title="Over cap"),
+    ]
+    respx.get(PLAYLIST_ITEMS_URL).mock(
+        return_value=Response(200, json=_playlist_items_payload(items))
+    )
+    respx.get(VIDEOS_URL).mock(
+        return_value=Response(
+            200,
+            json=_videos_payload({"order_ok": "PT1M", "order_cap": "PT2M", "order_over": "PT3M"}),
+        )
+    )
+
+    result = import_playlist_videos(witcher_playlist, "PL_test")
+
+    assert result.created == 3
+    # L'item à position=0 → order=min(0+1, 32767)=1 (positions 1-indexées dans
+    # le service : position est incrémenté avant usage via enumerate/item logic).
+    # On vérifie que les deux items à position ≥ 32767 sont cappés à 32767.
+    at_cap = witcher_playlist.videos.get(youtube_id="order_cap")
+    over_cap = witcher_playlist.videos.get(youtube_id="order_over")
+    assert at_cap.order == 32767
+    assert over_cap.order == 32767
+
+
 @pytest.mark.django_db
 def test_service_raises_when_api_key_missing(witcher_playlist, settings):
     settings.YOUTUBE_API_KEY = ""

@@ -4,6 +4,8 @@ import pytest
 from streaming.models import Video
 from watch_history.models import WatchSession
 
+from testing.factories import PlaylistFactory, VideoFactory
+
 
 @pytest.mark.django_db
 class TestWatchSessionListAuth:
@@ -135,21 +137,57 @@ class TestWatchSessionFilters:
         results = response.json()["results"]
         assert [r["youtube_id"] for r in results] == ["vid000002"]
 
-    def test_filter_by_playlist(self, api_client, user_alice, video_episode_1):
-        # Une 2e playlist disjointe — sa vidéo ne doit pas apparaître dans le
-        # listing filtré sur la 1ère playlist.
-        other_video = Video.objects.create(
-            playlist_id=video_episode_1.playlist_id,
+    def test_filter_by_playlist(
+        self, api_client, user_alice, video_episode_1, creator_alice, game_witcher
+    ):
+        """Le filtre ?playlist= n'affiche que les sessions de la playlist demandée.
+
+        Correction du test original (BUG) : l'ancienne version créait other_video
+        avec playlist_id=video_episode_1.playlist_id — soit la MÊME playlist. Le
+        filtre n'était donc jamais vraiment exercé (les 2 sessions étaient dans la
+        même playlist et l'assertion len==2 passait même si le filtre était ignoré).
+        On crée ici une vraie 2e playlist pour que l'exclusion soit réelle.
+        """
+
+        # 2e playlist réelle — disjointe de playlist_witcher.
+        other_playlist = PlaylistFactory(
+            name="Autre série",
+            creator=creator_alice,
+            game=game_witcher,
+        )
+        other_video = VideoFactory(
+            playlist=other_playlist,
             youtube_id="vid000099",
             duration_seconds=300,
-            title="Other",
-            order=99,
+            title="Épisode autre",
+            order=0,
         )
         WatchSession.objects.create(user=user_alice, video=video_episode_1, progress_seconds=10)
         WatchSession.objects.create(user=user_alice, video=other_video, progress_seconds=10)
         api_client.force_authenticate(user_alice)
+
+        # Filtre sur la 1ère playlist → 1 seule session (pas celle de other_playlist).
         response = api_client.get(f"/v1/me/watch-sessions/?playlist={video_episode_1.playlist_id}")
-        assert len(response.json()["results"]) == 2
+        results = response.json()["results"]
+        assert len(results) == 1
+        assert results[0]["youtube_id"] == video_episode_1.youtube_id
+
+    def test_filter_by_nonexistent_playlist_returns_empty(self, api_client, user_alice):
+        """Un ?playlist= qui ne correspond à aucune playlist connue renvoie une liste vide."""
+        api_client.force_authenticate(user_alice)
+        response = api_client.get("/v1/me/watch-sessions/?playlist=99999")
+        assert response.status_code == 200
+        assert response.json()["results"] == []
+
+    def test_filter_by_non_numeric_playlist_returns_empty(
+        self, api_client, user_alice, video_episode_1
+    ):
+        """Un ?playlist= non numérique ne doit pas provoquer un crash (ValueError → 500)."""
+        WatchSession.objects.create(user=user_alice, video=video_episode_1, progress_seconds=10)
+        api_client.force_authenticate(user_alice)
+        response = api_client.get("/v1/me/watch-sessions/?playlist=abc")
+        assert response.status_code == 200
+        assert response.json()["results"] == []
 
 
 @pytest.mark.django_db
@@ -289,7 +327,7 @@ class TestWatchSessionContinue:
     ):
         # 2 playlists : la 2e a été touchée plus récemment → doit apparaître
         # en premier malgré le epNum plus bas.
-        from streaming.models import Playlist, Video
+        from streaming.models import Playlist
 
         playlist_2 = Playlist.objects.create(name="P2", creator=creator_alice, game=game_witcher)
         video_other = Video.objects.create(
@@ -312,7 +350,7 @@ class TestWatchSessionContinue:
         assert payload[1]["youtube_id"] == "vid000001"
 
     def test_caps_to_10_playlists(self, api_client, user_alice, creator_alice, game_witcher):
-        from streaming.models import Playlist, Video
+        from streaming.models import Playlist
 
         # 12 playlists, une session par playlist — on attend 10 résultats.
         for i in range(12):
@@ -381,3 +419,156 @@ class TestWatchSessionBulk:
         assert response.status_code == 200
         session = WatchSession.objects.get(user=user_alice, video=video_episode_1)
         assert session.progress_seconds == 200
+
+
+@pytest.mark.django_db
+class TestWatchSessionVisibility:
+    """Restriction aux vidéos de playlists visibles (is_visible=True).
+
+    Le serializer utilise Video.objects.visible() comme queryset du champ
+    video_id : une vidéo appartenant à une playlist masquée est invisible au
+    système de validation et donne une 400 côté écriture.
+    Équivalent du test test_toggle_video_of_hidden_playlist_404 côté favoris.
+    """
+
+    def test_create_session_on_hidden_playlist_video_returns_400(
+        self, api_client, user_alice, hidden_video
+    ):
+        """POST /v1/me/watch-sessions/ avec une vidéo de playlist masquée → 400.
+
+        Le champ video_id restreint son queryset à Video.objects.visible() :
+        l'id de la vidéo masquée est inconnu du serializer → erreur de
+        validation, aucune WatchSession créée.
+        """
+        api_client.force_authenticate(user_alice)
+        response = api_client.post(
+            "/v1/me/watch-sessions/",
+            {"video_id": hidden_video.id, "progress_seconds": 30},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "video_id" in response.json()
+        assert not WatchSession.objects.filter(user=user_alice, video=hidden_video).exists()
+
+    def test_bulk_with_hidden_playlist_video_returns_400(
+        self, api_client, user_alice, hidden_video
+    ):
+        """POST /v1/me/watch-sessions/bulk/ tout-ou-rien — la validation échoue
+        si un item pointe une vidéo de playlist masquée.
+
+        Le bulk utilise WatchSessionBulkItemSerializer qui s'appuie sur le
+        même _video_id_field() → la 400 est levée avant toute écriture.
+        """
+        api_client.force_authenticate(user_alice)
+        response = api_client.post(
+            "/v1/me/watch-sessions/bulk/",
+            [{"video_id": hidden_video.id, "progress_seconds": 30}],
+            format="json",
+        )
+        assert response.status_code == 400
+        assert not WatchSession.objects.filter(user=user_alice, video=hidden_video).exists()
+
+    def test_list_still_returns_session_after_playlist_becomes_hidden(
+        self, api_client, user_alice, video_episode_1, playlist_witcher
+    ):
+        """Comportement figé : une session existante reste accessible en lecture
+        même si sa playlist est masquée après la création.
+
+        _base_queryset() ne filtre pas par is_visible — la session de visionnage
+        appartient à l'user et lui est toujours lisible. Ce choix est documenté :
+        masquer une playlist ne doit pas faire disparaître silencieusement
+        l'historique d'un utilisateur qui a regardé des vidéos avant le masquage.
+        """
+        session = WatchSession.objects.create(
+            user=user_alice, video=video_episode_1, progress_seconds=120
+        )
+        api_client.force_authenticate(user_alice)
+
+        # La playlist est maintenant masquée.
+        playlist_witcher.is_visible = False
+        playlist_witcher.save()
+
+        response = api_client.get("/v1/me/watch-sessions/")
+        assert response.status_code == 200
+        results = response.json()["results"]
+        # La session est toujours présente dans la liste de l'user.
+        assert any(r["id"] == session.id for r in results)
+
+
+@pytest.mark.django_db
+class TestWatchSessionPagination:
+    """WatchSessionPagination expose page_size au client.
+
+    Régression documentée : avec PageNumberPagination global (page_size_query_param=None),
+    le ?page_size envoyé par useWatchSessionsByPlaylist était ignoré et les vidéos
+    au-delà de la 20e ne recevaient jamais le badge « vu ». Ces tests verrouillent
+    la correction (WatchSessionPagination avec page_size=200, max_page_size=500).
+    """
+
+    def test_page_size_param_is_honored(
+        self, api_client, user_alice, creator_alice, game_witcher, playlist_witcher
+    ):
+        """?page_size=N retourne exactement N résultats si plus de N sessions existent."""
+        n = 5
+        for i in range(n + 1):
+            video = VideoFactory(
+                playlist=playlist_witcher,
+                youtube_id=f"pag{i:08d}",
+                duration_seconds=100,
+                title=f"Ep {i}",
+                order=i + 10,
+            )
+            WatchSession.objects.create(user=user_alice, video=video, progress_seconds=10)
+
+        api_client.force_authenticate(user_alice)
+        response = api_client.get(f"/v1/me/watch-sessions/?page_size={n}")
+        assert response.status_code == 200
+        body = response.json()
+        assert len(body["results"]) == n
+        # Il reste au moins 1 session → le curseur suivant est non nul.
+        assert body["next"] is not None
+
+    def test_page_size_above_max_is_clamped(self, api_client, user_alice, playlist_witcher):
+        """?page_size au-delà de max_page_size (500) est plafonné silencieusement."""
+        # On crée 3 sessions — suffisant pour confirmer que la réponse ne plante pas.
+        for i in range(3):
+            video = VideoFactory(
+                playlist=playlist_witcher,
+                youtube_id=f"clm{i:08d}",
+                duration_seconds=100,
+                title=f"Ep {i}",
+                order=i + 20,
+            )
+            WatchSession.objects.create(user=user_alice, video=video, progress_seconds=5)
+
+        api_client.force_authenticate(user_alice)
+        # 99999 >> max_page_size=500 — DRF doit clamp sans erreur.
+        response = api_client.get("/v1/me/watch-sessions/?page_size=99999")
+        assert response.status_code == 200
+        # Toutes les 3 sessions sont retournées (< max réel 500).
+        assert len(response.json()["results"]) == 3
+
+    def test_default_page_size_is_200(self, api_client, user_alice, playlist_witcher):
+        """Sans ?page_size, la valeur par défaut (200) s'applique.
+
+        On vérifie que 150 sessions < 200 → tout tient dans une seule page
+        (next == null) et que count == 150.
+        """
+        count = 150
+        for i in range(count):
+            video = VideoFactory(
+                playlist=playlist_witcher,
+                youtube_id=f"def{i:08d}",
+                duration_seconds=100,
+                title=f"Ep {i}",
+                order=i + 30,
+            )
+            WatchSession.objects.create(user=user_alice, video=video, progress_seconds=5)
+
+        api_client.force_authenticate(user_alice)
+        response = api_client.get("/v1/me/watch-sessions/")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["count"] == count
+        assert len(body["results"]) == count
+        assert body["next"] is None
