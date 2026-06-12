@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.21.0...web-v0.22.0) (2026-06-12)
+
+
+### Features
+
+* **auth:** erreurs de champ à l'inscription + e-mail non énumérable ([#83](https://github.com/kederiku/gamestackr.com/issues/83)) ([8e603a5](https://github.com/kederiku/gamestackr.com/commit/8e603a561ded69461669dcb3b15ba3e5aedbaa32))
+
 ## [0.21.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.20.1...web-v0.21.0) (2026-06-12)
 
 

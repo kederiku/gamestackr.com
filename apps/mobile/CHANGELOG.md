@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.11.0...mobile-v0.12.0) (2026-06-12)
+
+
+### Features
+
+* **auth:** erreurs de champ à l'inscription + e-mail non énumérable ([#83](https://github.com/kederiku/gamestackr.com/issues/83)) ([8e603a5](https://github.com/kederiku/gamestackr.com/commit/8e603a561ded69461669dcb3b15ba3e5aedbaa32))
+
 ## [0.11.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.10.0...mobile-v0.11.0) (2026-06-12)
 
 
