@@ -131,6 +131,8 @@ make lint / make format   # Biome (TS) + ruff (Python)
 - **Expo + device physique** : `localhost` ne marche pas, il faut l'IP du Mac dans `apps/mobile/.env`.
 - **Émulateur Android** : `http://10.0.2.2:8000` (pas localhost).
 - **Métro ne relit pas .env à chaud** : redémarrer Expo après changement.
+- **runserver/Docker ne relit pas `apps/api/.env` à chaud** : après modif, `make api-restart` (= `down` + `up`, qui **recrée** le conteneur). ⚠️ `docker compose restart` NE suffit PAS : il redémarre le process mais garde l'environnement figé à la création du conteneur (env_file lu uniquement à la création) → modif de secret ignorée. Vérif : `docker compose exec web printenv <VAR>`.
+- **`$` dans un secret de `apps/api/.env` → le doubler en `$$`** : docker compose interpole les valeurs de `env_file` (`$x` → `${x}`, souvent vide) et **tronque le secret sans erreur visible** — un mot de passe SMTP raboté donne un `535 auth` silencieux (le flow d'inscription avale l'exception). Concerne `EMAIL_HOST_PASSWORD`, `DJANGO_SECRET_KEY`, mots de passe DB. Diagnostic : comparer `docker compose exec web printenv | grep <VAR>` (valeur réelle du process) au fichier brut.
 - **TS server périmé** après `make gen-types` : redémarrer celui de l'IDE.
 - **Web en prod = app Node SSR** (Passenger o2switch), pas des fichiers statiques. `ssr: true` → chaque page rendue serveur via `apps/web/server.mjs`. Si 404/500 : vérifier l'app Node cPanel (startup `server.mjs`, env `RENDER_BYPASS_TOKEN` = même valeur que côté API, restart Passenger). Cf. `deploy/o2switch/README-web-ssr.md`.
 

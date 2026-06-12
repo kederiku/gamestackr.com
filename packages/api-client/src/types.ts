@@ -253,11 +253,13 @@ export interface AuthAdapter {
    */
   completeTwoFactorLogin: (input: TwoFactorLoginInput) => Promise<User>;
   /**
-   * Crée un compte (inscription publique) et retourne l'utilisateur créé.
-   * N'établit PAS la session : le compte est inactif tant que l'e-mail n'est
-   * pas vérifié par code (cf. `useVerifyEmailCode`).
+   * Crée un compte (inscription publique). Ne retourne PAS l'utilisateur :
+   * pour l'anti-énumération, le backend répond une 200 générique IDENTIQUE que
+   * l'e-mail soit déjà inscrit ou non (pas d'objet user distinctif). N'établit
+   * pas la session : le compte est inactif tant que l'e-mail n'est pas vérifié
+   * par code (cf. `useVerifyEmailCode`).
    */
-  register: (input: RegisterInput) => Promise<User>;
+  register: (input: RegisterInput) => Promise<void>;
   /** Déconnecte l'utilisateur (clear cookies / tokens). */
   logout: () => Promise<void>;
   /**

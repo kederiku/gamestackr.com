@@ -51,7 +51,7 @@ function makeAuthAdapter({
     fetchCurrentUser: async () => makeUser(),
     login: vi.fn(loginImpl),
     completeTwoFactorLogin: vi.fn(completeTwoFactorLoginImpl ?? defaultCompleteTwoFactor),
-    register: async () => makeUser(),
+    register: async () => {},
     logout: async () => {},
     deleteAccount: async () => {},
   };

@@ -1,4 +1,5 @@
 import { LEGAL_URLS } from "@gamestackr/constants";
+import { parseRegisterErrors, type RegisterFieldErrors } from "@gamestackr/utils";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Check } from "lucide-react-native";
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { safeNext } from "@/auth/safeNext";
 import { useAuthStore } from "@/auth/store";
@@ -42,7 +44,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Erreurs serveur par champ (posées dans `onError`, effacées au changement de
+  // champ et au succès) — même mécanisme que le web (register.tsx).
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const register = api.useRegister();
   const authStatus = useAuthStore((s) => s.status);
 
@@ -55,7 +59,6 @@ export default function RegisterScreen() {
 
   const handleSubmit = () => {
     if (!canSubmit) return;
-    setErrorMessage(null);
     register.mutate(
       { username, email, password, accept_terms: accepted },
       {
@@ -63,27 +66,32 @@ export default function RegisterScreen() {
           // Double opt-in : compte inactif tant que l'e-mail n'est pas vérifié.
           // Pas d'auto-login → on dirige vers l'écran de saisie du code de
           // vérification (le code part par e-mail à l'inscription).
+          setFieldErrors({});
           notifySuccess();
           toast.show("Compte créé — saisis le code reçu par e-mail", "success");
           router.replace({ pathname: "/verify-email", params: { email } });
         },
-        onError: () => {
+        // Erreurs par champ affichées inline (cf. `fieldErrors`). On ne toaste
+        // QUE le message GLOBAL ; jamais de message révélant l'existence d'un
+        // e-mail (anti-énumération côté backend + `parseRegisterErrors`).
+        onError: (error) => {
           notifyError();
-          // Erreur inline persistante (parité web) + toast éphémère. Message
-          // générique : ne PAS surfacer l'erreur backend brute (énumération
-          // d'e-mails existants).
-          setErrorMessage("La création du compte a échoué. Vérifie tes informations.");
-          toast.show("La création du compte a échoué", "error");
+          const errs =
+            error instanceof ApiError
+              ? parseRegisterErrors(error.status, error.body)
+              : { general: "La création du compte a échoué. Vérifie tes informations." };
+          setFieldErrors(errs);
+          if (errs.general) toast.show(errs.general, "error");
         },
       },
     );
   };
 
-  // Efface l'erreur inline dès que l'utilisateur modifie un champ (même
+  // Efface les erreurs serveur dès que l'utilisateur modifie un champ (même
   // pattern que login.tsx).
   const onChangeField = (setter: (value: string) => void): ((value: string) => void) => {
     return (value) => {
-      if (errorMessage) setErrorMessage(null);
+      setFieldErrors((prev) => (Object.keys(prev).length ? {} : prev));
       setter(value);
     };
   };
@@ -137,6 +145,15 @@ export default function RegisterScreen() {
                     placeholderTextColor={colors.textDim}
                     className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
                   />
+                  {fieldErrors.username ? (
+                    <Text
+                      testID="register-username-error"
+                      accessibilityLiveRegion="polite"
+                      className="mt-2 text-danger text-sm"
+                    >
+                      {fieldErrors.username}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View className="mb-4">
@@ -156,6 +173,15 @@ export default function RegisterScreen() {
                     placeholderTextColor={colors.textDim}
                     className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
                   />
+                  {fieldErrors.email ? (
+                    <Text
+                      testID="register-email-error"
+                      accessibilityLiveRegion="polite"
+                      className="mt-2 text-danger text-sm"
+                    >
+                      {fieldErrors.email}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View className="mb-4">
@@ -175,6 +201,15 @@ export default function RegisterScreen() {
                     className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
                   />
                   <PasswordStrengthMeter password={password} />
+                  {fieldErrors.password ? (
+                    <Text
+                      testID="register-password-error"
+                      accessibilityLiveRegion="polite"
+                      className="mt-2 text-danger text-sm"
+                    >
+                      {fieldErrors.password}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View>
@@ -236,17 +271,25 @@ export default function RegisterScreen() {
                     .
                   </Text>
                 </Pressable>
+                {fieldErrors.terms ? (
+                  <Text
+                    testID="register-terms-error"
+                    accessibilityLiveRegion="polite"
+                    className="mt-2 text-danger text-sm"
+                  >
+                    {fieldErrors.terms}
+                  </Text>
+                ) : null}
 
-                {/* Erreur inline persistante — entre le consentement et le bouton,
-                    comme le web (register.tsx). Reste affichée tant que les champs
-                    ne sont pas modifiés, contrairement au toast éphémère. */}
-                {errorMessage ? (
+                {/* Erreur globale (throttle, panne réseau). Les erreurs par champ
+                    s'affichent sous leur input respectif. */}
+                {fieldErrors.general ? (
                   <Text
                     testID="register-error"
                     accessibilityLiveRegion="polite"
                     className="mt-3 text-danger text-sm"
                   >
-                    {errorMessage}
+                    {fieldErrors.general}
                   </Text>
                 ) : null}
 

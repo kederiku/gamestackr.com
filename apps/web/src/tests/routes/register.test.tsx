@@ -1,5 +1,6 @@
 /**
- * Tests de l'inscription publique — gate consentement + auto-login.
+ * Tests de l'inscription publique — gate consentement, double opt-in, et
+ * affichage des erreurs PAR CHAMP avec anti-énumération de l'e-mail.
  */
 
 import { screen, waitFor } from "@testing-library/react";
@@ -11,14 +12,14 @@ import RegisterRoute from "@/routes/register";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
-// On mocke `sonner` pour capturer le message exact passé au toast d'erreur
-// (vérifie qu'on n'expose PAS le message backend révélant l'existence du compte).
+// On mocke `sonner` pour vérifier ce qui est (ou n'est pas) toasté.
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 describe("RegisterRoute", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     // Pas connecté → le formulaire s'affiche (sinon <Navigate />).
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
   });
@@ -37,6 +38,18 @@ describe("RegisterRoute", () => {
     await user.type(screen.getByLabelText(/confirmer le mot de passe/i), "Str0ngPassw0rd!");
   }
 
+  async function submitWithBackendError(body: object, status = 400) {
+    const user = userEvent.setup();
+    server.use(http.post("*/v1/auth/register/", () => HttpResponse.json(body, { status })));
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    await fillForm(user);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+    return user;
+  }
+
   it("affiche role=alert sur l'erreur mismatch de mot de passe", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/register", Component: RegisterRoute }], {
@@ -44,36 +57,15 @@ describe("RegisterRoute", () => {
     });
     await user.type(screen.getByLabelText(/^mot de passe$/i), "Password1!");
     await user.type(screen.getByLabelText(/confirmer le mot de passe/i), "Different1!");
-    // L'erreur mismatch doit être annoncée via role=alert.
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/ne correspondent pas/i);
-  });
-
-  it("affiche role=alert sur l'erreur d'inscription (réponse backend)", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.post("*/v1/auth/register/", () =>
-        HttpResponse.json({ detail: "error" }, { status: 400 }),
-      ),
-    );
-    renderRoute([{ path: "/register", Component: RegisterRoute }], {
-      initialEntries: ["/register"],
-    });
-    await fillForm(user);
-    await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
-    await waitFor(() => {
-      const alerts = screen.getAllByRole("alert");
-      expect(alerts.length).toBeGreaterThan(0);
-    });
   });
 
   it("le checkbox CGU a aria-required='true'", () => {
     renderRoute([{ path: "/register", Component: RegisterRoute }], {
       initialEntries: ["/register"],
     });
-    const checkbox = screen.getByRole("checkbox");
-    expect(checkbox).toHaveAttribute("aria-required", "true");
+    expect(screen.getByRole("checkbox")).toHaveAttribute("aria-required", "true");
   });
 
   it("désactive le bouton tant que la case CGU/confidentialité n'est pas cochée", async () => {
@@ -83,7 +75,6 @@ describe("RegisterRoute", () => {
     });
     await fillForm(user);
     expect(screen.getByRole("button", { name: /créer mon compte/i })).toBeDisabled();
-
     await user.click(screen.getByRole("checkbox"));
     expect(screen.getByRole("button", { name: /créer mon compte/i })).toBeEnabled();
   });
@@ -95,13 +86,10 @@ describe("RegisterRoute", () => {
     const user = userEvent.setup();
     let registered = false;
     server.use(
-      http.post("*/v1/auth/register/", async ({ request }) => {
-        const body = (await request.json()) as { email: string };
+      http.post("*/v1/auth/register/", () => {
         registered = true;
-        return HttpResponse.json(
-          { id: 2, email: body.email, username: "newuser" },
-          { status: 201 },
-        );
+        // Réponse générique réelle (anti-énumération) : 200 + { detail }.
+        return HttpResponse.json({ detail: "Si ces informations sont valides…" }, { status: 200 });
       }),
     );
     const { queryClient } = renderRoute([{ path: "/register", Component: RegisterRoute }], {
@@ -115,25 +103,34 @@ describe("RegisterRoute", () => {
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 
-  it("n'expose pas le message backend d'e-mail déjà utilisé (anti-énumération)", async () => {
-    const user = userEvent.setup();
-    // Le backend renvoie un message qui confirmerait l'existence du compte.
-    server.use(
-      http.post("*/v1/auth/register/", () =>
-        HttpResponse.json({ email: ["Un compte existe déjà avec cet e-mail."] }, { status: 400 }),
-      ),
-    );
-    renderRoute([{ path: "/register", Component: RegisterRoute }], {
-      initialEntries: ["/register"],
-    });
-    await fillForm(user);
-    await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
+  it("affiche l'erreur username backend sous le champ (utile, non sensible)", async () => {
+    await submitWithBackendError({ username: ["Ce nom d'utilisateur est déjà pris."] });
+    expect(await screen.findByText(/déjà pris/i)).toBeInTheDocument();
+    // Erreur par champ → pas de toast global.
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 
+  it("affiche l'erreur de mot de passe (non_field_errors) sous le champ", async () => {
+    await submitWithBackendError({ non_field_errors: ["Ce mot de passe est trop courant."] });
+    expect(await screen.findByText(/trop courant/i)).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("n'expose JAMAIS le message backend d'e-mail déjà utilisé (anti-énumération)", async () => {
+    // Défense en profondeur : même si le backend renvoyait un message indiscret,
+    // le formulaire affiche un message FIXE et ne l'écho jamais.
+    await submitWithBackendError({ email: ["Un compte existe déjà avec cet e-mail."] });
+    expect(await screen.findByText(/adresse e-mail invalide/i)).toBeInTheDocument();
+    expect(screen.queryByText(/existe déjà|déjà utilis/i)).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("toaste + affiche un message GLOBAL sur throttle (429)", async () => {
+    await submitWithBackendError({ detail: "Request was throttled." }, 429);
+    const alert = await screen.findByText(/trop de tentatives/i);
+    expect(alert).toBeInTheDocument();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     const msg = (toast.error as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string;
-    // Message générique, qui ne confirme pas l'existence d'un compte.
-    expect(msg).not.toMatch(/existe déjà|déjà utilis/i);
-    expect(msg).toMatch(/inscription impossible/i);
+    expect(msg).not.toMatch(/throttled/i);
   });
 });

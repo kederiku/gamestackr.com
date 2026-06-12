@@ -52,8 +52,10 @@ const auth: AuthAdapter = {
   },
 
   register: async ({ username, email, password, accept_terms }) => {
-    // Crée le compte sans session ; useRegister enchaîne `login` derrière.
-    return apiFetch<User>("/v1/auth/register/", {
+    // Crée le compte sans session (double opt-in). Réponse 200 générique
+    // (anti-énumération) — on ignore le corps. Une erreur de validation lève
+    // une `ApiError` exploitée par l'écran via `parseRegisterErrors`.
+    await apiFetch("/v1/auth/register/", {
       method: "POST",
       body: JSON.stringify({ username, email, password, accept_terms }),
       auth: false,

@@ -52,6 +52,14 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+# SSL implicite (SMTPS, port 465) — mutuellement exclusif avec EMAIL_USE_TLS
+# (STARTTLS, port 587). Doit être câblé ici sinon un `EMAIL_USE_SSL=True` du
+# .env est ignoré et Django se connecte en clair sur un port qui attend du TLS.
+EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
+# Borne l'appel SMTP synchrone (l'envoi de l'e-mail de vérification se fait dans
+# le thread de la requête d'inscription) : sans timeout, une connexion SMTP qui
+# pend fait pendre la requête. 10 s suffisent largement.
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
 DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Gamestackr <no-reply@gamestackr.com>")
 
 # Durée de validité (secondes) du lien de vérification d'e-mail — 3 jours.

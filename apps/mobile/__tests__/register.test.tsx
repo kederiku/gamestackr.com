@@ -1,10 +1,11 @@
 /**
  * Tests de l'écran d'inscription mobile — consentement obligatoire, mismatch
- * de mot de passe, succès → retour login (double opt-in, pas d'auto-login),
- * Redirect si déjà connecté (deep link gamestackr://register), et erreur
- * backend inline persistante (parité web).
+ * de mot de passe, succès → vérification par code (double opt-in), Redirect si
+ * déjà connecté, et affichage des erreurs PAR CHAMP avec anti-énumération de
+ * l'e-mail (parité web).
  */
 
+import { ApiError } from "@gamestackr/api-client";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -47,10 +48,18 @@ function fillValidForm() {
   fireEvent.changeText(screen.getByTestId("register-confirm"), "Str0ngPassw0rd!");
 }
 
+/** Soumet un formulaire valide en faisant échouer `mutate` via `onError(err)`. */
+function submitWithError(err: unknown) {
+  mockMutate.mockImplementation((_payload, opts) => opts?.onError?.(err));
+  render(<RegisterScreen />, { wrapper });
+  fillValidForm();
+  fireEvent.press(screen.getByTestId("register-accept-terms"));
+  fireEvent.press(screen.getByTestId("register-submit"));
+}
+
 describe("RegisterScreen", () => {
   beforeEach(() => {
     mockMutate.mockClear();
-    // mockRouter.replace est remis à zéro automatiquement par jest.setup.ts
     mockShow.mockClear();
     mockAuthStatus.value = "unauthenticated";
   });
@@ -58,9 +67,7 @@ describe("RegisterScreen", () => {
   it("déjà connecté → Redirect immédiat (deep link gamestackr://register)", () => {
     mockAuthStatus.value = "authenticated";
     render(<RegisterScreen />, { wrapper });
-
     expect(screen.getByTestId("redirect-/(app)/(tabs)")).toBeTruthy();
-    // Le formulaire n'est pas rendu du tout.
     expect(screen.queryByTestId("register-username")).toBeNull();
   });
 
@@ -89,42 +96,54 @@ describe("RegisterScreen", () => {
       expect.objectContaining({ username: "newuser", accept_terms: true }),
       expect.any(Object),
     );
-    // Double opt-in : on envoie l'utilisateur saisir le code reçu, avec son
-    // e-mail en paramètre de navigation (pas en SecureStore).
     expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: "/verify-email",
       params: { email: "new@example.com" },
     });
   });
 
-  it("erreur backend → message inline persistant + toast, sans navigation", () => {
-    // register.tsx : onError pose une erreur inline générique (anti-énumération
-    // d'e-mails : on ne surface pas l'erreur backend brute) en plus du toast.
-    mockMutate.mockImplementation((_payload, opts) => opts?.onError?.());
-    render(<RegisterScreen />, { wrapper });
-    fillValidForm();
-    fireEvent.press(screen.getByTestId("register-accept-terms"));
-    fireEvent.press(screen.getByTestId("register-submit"));
+  it("affiche l'erreur username backend sous le champ (utile, non sensible)", () => {
+    submitWithError(new ApiError("", 400, { username: ["Ce nom d'utilisateur est déjà pris."] }));
+    expect(screen.getByTestId("register-username-error")).toHaveTextContent(/déjà pris/i);
+    // Erreur par champ → pas de toast global, pas de navigation.
+    expect(mockShow).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
 
-    // Erreur inline visible dans le form (entre consentement et bouton).
+  it("affiche l'erreur de mot de passe (non_field_errors) sous le champ", () => {
+    submitWithError(
+      new ApiError("", 400, { non_field_errors: ["Ce mot de passe est trop courant."] }),
+    );
+    expect(screen.getByTestId("register-password-error")).toHaveTextContent(/trop courant/i);
+    expect(mockShow).not.toHaveBeenCalled();
+  });
+
+  it("n'expose JAMAIS le message backend d'e-mail déjà utilisé (anti-énumération)", () => {
+    submitWithError(new ApiError("", 400, { email: ["Un compte existe déjà avec cet e-mail."] }));
+    expect(screen.getByTestId("register-email-error")).toHaveTextContent(
+      /adresse e-mail invalide/i,
+    );
+    expect(screen.queryByText(/existe déjà|déjà utilis/i)).toBeNull();
+    expect(mockShow).not.toHaveBeenCalled();
+  });
+
+  it("erreur globale (non ApiError) → toast + message inline, sans navigation", () => {
+    submitWithError(new Error("network down"));
     expect(screen.getByTestId("register-error")).toHaveTextContent(
       "La création du compte a échoué. Vérifie tes informations.",
     );
-    // Toast éphémère en complément.
-    expect(mockShow).toHaveBeenCalledWith("La création du compte a échoué", "error");
-    // Aucune navigation.
+    expect(mockShow).toHaveBeenCalledWith(
+      "La création du compte a échoué. Vérifie tes informations.",
+      "error",
+    );
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
   it("erreur inline → effacée dès que l'utilisateur modifie un champ", () => {
-    mockMutate.mockImplementation((_payload, opts) => opts?.onError?.());
-    render(<RegisterScreen />, { wrapper });
-    fillValidForm();
-    fireEvent.press(screen.getByTestId("register-accept-terms"));
-    fireEvent.press(screen.getByTestId("register-submit"));
-    expect(screen.getByTestId("register-error")).toBeTruthy();
+    submitWithError(new ApiError("", 400, { username: ["Nom déjà pris."] }));
+    expect(screen.getByTestId("register-username-error")).toBeTruthy();
 
     fireEvent.changeText(screen.getByTestId("register-email"), "autre@example.com");
-    expect(screen.queryByTestId("register-error")).toBeNull();
+    expect(screen.queryByTestId("register-username-error")).toBeNull();
   });
 });

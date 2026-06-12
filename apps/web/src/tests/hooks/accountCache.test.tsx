@@ -60,7 +60,7 @@ function setup({
     fetchCurrentUser: async () => makeUser(),
     login: async () => ({ status: "authenticated" as const, user: makeUser() }),
     completeTwoFactorLogin: async () => makeUser(),
-    register: async () => makeUser(),
+    register: async () => {},
     logout: async () => {},
     deleteAccount: vi.fn(deleteAccountImpl),
   };

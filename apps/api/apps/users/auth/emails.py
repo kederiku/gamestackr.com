@@ -48,6 +48,40 @@ def send_verification_code_email(user, code: str) -> None:
     )
 
 
+def send_account_exists_email(user) -> None:
+    """Notifie le titulaire qu'une inscription a été tentée sur son adresse.
+
+    Envoyé quand quelqu'un tente de s'inscrire avec un e-mail déjà rattaché à un
+    compte ACTIF. Double objectif : (1) sécurité — prévenir le vrai propriétaire
+    d'une tentative sur son adresse ; (2) anti-énumération — cette branche fait
+    AUSSI un envoi SMTP, ce qui aligne sa latence sur celle du cas nominal (sans
+    quoi l'absence d'envoi distinguerait un compte existant par le timing).
+    Ne contient aucun secret (ni code, ni lien d'activation).
+    """
+    if not user.email:
+        return
+    context = {"username": user.username, "frontend_url": settings.FRONTEND_URL}
+    fallback = (
+        "Bonjour {username},\n\n"
+        "Quelqu'un vient de tenter de créer un compte Gamestackr avec ton "
+        "adresse e-mail, mais un compte existe déjà.\n\n"
+        "Si c'était toi, connecte-toi simplement ({frontend_url}). Si tu as "
+        "oublié ton mot de passe, utilise « mot de passe oublié ». Sinon, "
+        "ignore cet e-mail — aucun nouveau compte n'a été créé.\n"
+    )
+    try:
+        body = render_to_string("users/account_exists.txt", context)
+    except Exception:
+        body = fallback.format(**context)
+    send_mail(
+        subject="Tentative d'inscription avec ton adresse — Gamestackr",
+        message=body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+
+
 def send_password_reset_email(user, code: str) -> None:
     if not user.email:
         return

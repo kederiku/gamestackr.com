@@ -29,13 +29,22 @@ from users.utils import get_client_ip
 from .codes import issue_code
 from .cookie_auth import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, clear_auth_cookies
 from .email_verification import read_email_verification_token
-from .emails import send_verification_code_email
+from .emails import send_account_exists_email, send_verification_code_email
 from .pending import issue_pending_token
 from .throttling import LoginUsernameRateThrottle
 from .totp_service import confirmed_device_for
 
 logger = structlog.get_logger(__name__)
 User = get_user_model()
+
+
+# Réponse unique de `RegisterView` — volontairement IDENTIQUE que l'e-mail soit
+# déjà inscrit ou non (anti-énumération). Formulée au conditionnel pour rester
+# vraie dans les deux branches.
+REGISTER_OK_DETAIL = (
+    "Si ces informations sont valides, un e-mail de vérification a été envoyé. "
+    "Consulte ta boîte de réception pour activer ton compte."
+)
 
 
 class RegisterView(APIView):
@@ -47,16 +56,53 @@ class RegisterView(APIView):
     e-mail de vérification : le compte n'est activable qu'en confirmant l'adresse
     (double opt-in). Ne pose donc ni cookie ni token — pas d'auto-login tant que
     l'e-mail n'est pas vérifié.
+
+    ANTI-ÉNUMÉRATION : la réponse (200 + message générique) est IDENTIQUE que
+    l'e-mail soit déjà inscrit ou non — impossible de découvrir quelles adresses
+    ont un compte. Les erreurs de validation `username` / `password` restent en
+    400 (non sensibles, utiles à l'utilisateur). L'unicité de l'e-mail n'est donc
+    plus une erreur 400 : si l'adresse existe déjà, on ne crée rien et on renvoie
+    la même réponse (en renvoyant un code au compte existant s'il est encore
+    inactif, pour le cas d'une inscription relancée).
     """
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
     throttle_scope = "register"
 
-    @extend_schema(request=RegisterSerializer, responses={201: UserSerializer})
+    @extend_schema(
+        request=RegisterSerializer,
+        responses={
+            200: inline_serializer(
+                name="RegisterResponse",
+                fields={"detail": serializers.CharField()},
+            )
+        },
+    )
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+
+        # E-mail déjà inscrit : on NE crée rien et on renvoie la réponse
+        # générique (anti-énumération). Les DEUX branches envoient un e-mail —
+        # code de vérification si le compte est inactif (inscription relancée),
+        # notification « tentative d'inscription » s'il est actif. C'est aligné
+        # sur le coût du cas nominal (qui envoie aussi un e-mail) pour ne pas
+        # rouvrir l'énumération par un oracle de timing.
+        existing = User.objects.filter(email__iexact=email).first()
+        if existing is not None:
+            try:
+                if existing.is_active:
+                    send_account_exists_email(existing)
+                else:
+                    code = issue_code(existing, EmailCode.Purpose.VERIFY_EMAIL)
+                    send_verification_code_email(existing, code)
+            except Exception:
+                logger.warning("register_duplicate_email_failed", user_id=existing.id)
+            logger.info("register_duplicate_email", user_id=existing.id)
+            return Response({"detail": REGISTER_OK_DETAIL}, status=status.HTTP_200_OK)
+
         with transaction.atomic():
             user = serializer.save()
             record_initial_consent(user, ip=get_client_ip(request))
@@ -69,7 +115,7 @@ class RegisterView(APIView):
         except Exception:
             logger.warning("verification_email_failed", user_id=user.id)
         logger.info("account_registered", user_id=user.id)
-        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+        return Response({"detail": REGISTER_OK_DETAIL}, status=status.HTTP_200_OK)
 
 
 class VerifyEmailView(APIView):
