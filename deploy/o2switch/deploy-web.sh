@@ -194,8 +194,8 @@ if [[ ! -f "$WEB_DIR/build/server/index.js" || ! -d "$WEB_DIR/build/client" ]]; 
 fi
 ok "Build SSR OK ($(du -sh "$WEB_DIR/build" | cut -f1))"
 
-# Bundle de prod : build/ + server.mjs + package.json épuré + node_modules
-# AUTONOME. On installe nous-mêmes les deps et on les EMBARQUE dans le bundle,
+# Bundle de prod : build/ + server.mjs + server/ (helpers runtime) + package.json
+# épuré + node_modules AUTONOME. On installe nous-mêmes les deps et on les EMBARQUE,
 # au lieu de dépendre du « Run NPM Install » de cPanel (peu fiable : échecs
 # récurrents → l'app Passenger démarre sans deps → ERR_MODULE_NOT_FOUND sur
 # `@react-router/express`). C'est sûr car toutes les deps de prod sont du PUR JS
@@ -203,11 +203,16 @@ ok "Build SSR OK ($(du -sh "$WEB_DIR/build" | cut -f1))"
 # Linux o2switch. Les packages workspace `@gamestackr/*` sont bundlés dans
 # build/server (ssr.noExternal de vite.config) → le package.json ne liste que des
 # deps npm.
-sub "Bundle de prod (build/ + server.mjs + package.json épuré + node_modules)"
+sub "Bundle de prod (build/ + server.mjs + server/ + package.json épuré + node_modules)"
 rm -rf "$BUNDLE_DIR"
 mkdir -p "$BUNDLE_DIR"
 cp -R "$WEB_DIR/build" "$BUNDLE_DIR/build"
 cp "$WEB_DIR/server.mjs" "$BUNDLE_DIR/server.mjs"
+# Helpers runtime importés par server.mjs (micro-cache HTML + proxy sitemap) :
+# `import … from "./server/htmlCache.mjs"`. Ce dossier DOIT être dans le bundle,
+# sinon ERR_MODULE_NOT_FOUND au démarrage Passenger → l'app Node ne boot pas et
+# le site renvoie 500/exited prematurely.
+cp -R "$WEB_DIR/server" "$BUNDLE_DIR/server"
 # package.json épuré : deps npm seules (sans @gamestackr/* ni devDeps), aux
 # versions PINNÉES (exactes, lues depuis node_modules = celles du build) et non
 # les ranges `^` → le node_modules installé est aligné sur le bundle build/server.
@@ -234,10 +239,28 @@ fs.writeFileSync(
 sub "npm install (node_modules autonome, pur JS → portable Mac→Linux)"
 (cd "$BUNDLE_DIR" && npm install --omit=dev --no-audit --no-fund --ignore-scripts) 2>&1 | indent_output
 if [[ ! -f "$BUNDLE_DIR/server.mjs" || ! -f "$BUNDLE_DIR/build/server/index.js" \
+      || ! -f "$BUNDLE_DIR/server/htmlCache.mjs" \
       || ! -f "$BUNDLE_DIR/package.json" || ! -d "$BUNDLE_DIR/node_modules/@react-router/express" ]]; then
-    err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / build/server / package.json / node_modules manquant."
+    err "Bundle incomplet ($BUNDLE_DIR) — server.mjs / server/htmlCache.mjs / build/server / package.json / node_modules manquant."
     exit 1
 fi
+
+# Garde dynamique : TOUT chemin relatif référencé par server.mjs (import statique
+# OU dynamique, ex. `from "./server/htmlCache.mjs"` / `import("./build/...")`)
+# doit exister dans le bundle. Évite de re-maintenir une liste à la main — c'est
+# précisément l'oubli de `./server/` qui avait cassé la prod (ERR_MODULE_NOT_FOUND
+# au boot Passenger). Biome impose les double-quotes → on ne matche que `"./…"`.
+MISSING_REFS=()
+while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
+    [[ -e "$BUNDLE_DIR/$rel" ]] || MISSING_REFS+=("$rel")
+done < <(grep -oE '"\./[^"]+"' "$WEB_DIR/server.mjs" | tr -d '"' | sort -u)
+if [[ ${#MISSING_REFS[@]} -gt 0 ]]; then
+    err "Bundle incomplet — chemins relatifs de server.mjs absents du bundle : ${MISSING_REFS[*]}"
+    err "→ ajouter le(s) fichier(s)/dossier(s) à l'étape de bundle (cp) ci-dessus."
+    exit 1
+fi
+
 ok "Bundle prêt ($(du -sh "$BUNDLE_DIR" | cut -f1)), node_modules embarqué"
 
 step_end
@@ -300,7 +323,7 @@ fi
 if [[ $DRY_RUN -eq 1 ]]; then
     sub "rsync ${BOLD}--dry-run${RESET}"
 else
-    sub "Synchronisation du bundle (build/ + server.mjs + package.json + node_modules)"
+    sub "Synchronisation du bundle (build/ + server.mjs + server/ + package.json + node_modules)"
 fi
 
 rsync "${RSYNC_OPTS[@]}" \

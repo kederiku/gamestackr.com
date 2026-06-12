@@ -51,9 +51,12 @@ Le script `deploy/o2switch/deploy-web.sh` :
 1. `pnpm --filter web build` (avec `VITE_API_URL=$O2SWITCH_WEB_API_URL`) →
    `build/server/` + `build/client/`. Les packages workspace `@gamestackr/*`
    sont **bundlés** dans `build/server` (`ssr.noExternal` de `vite.config.ts`).
-2. Bundle de prod = `build/` + `server.mjs` + un `package.json` **épuré** (deps
-   npm seulement, versions **pinnées** = celles du build) + un **`node_modules`
-   autonome** (`npm install --omit=dev`, arbre à plat donc rsyncable).
+2. Bundle de prod = `build/` + `server.mjs` + **`server/`** (helpers runtime
+   importés par `server.mjs` : micro-cache HTML + proxy sitemap dans
+   `server/htmlCache.mjs` — sans ce dossier, l'app Node crashe au démarrage avec
+   `ERR_MODULE_NOT_FOUND`) + un `package.json` **épuré** (deps npm seulement,
+   versions **pinnées** = celles du build) + un **`node_modules` autonome**
+   (`npm install --omit=dev`, arbre à plat donc rsyncable).
 3. `rsync` → `Application root` de l'app Node (synchronise `node_modules` ;
    exclut seulement `.htaccess`, `tmp/`, `.well-known/`, `.env` — gérés par
    cPanel). Si un `node_modules` distant est un symlink nodevenv, il est retiré
