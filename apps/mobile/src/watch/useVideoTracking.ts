@@ -12,8 +12,12 @@ interface UseVideoTrackingOptions {
   /** Position de reprise (s). 0/undefined → pas de reprise. */
   startSeconds?: number;
   /** Callback de progression FILTRÉ (seuil 15 s + delta ≥ 15 s), en secondes
-   *  ENTIÈRES (`Math.floor`). Si absent, aucun polling n'est installé. */
-  onProgress?: (currentSeconds: number) => void;
+   *  ENTIÈRES (`Math.floor`). `videoId` = vidéo à laquelle la position
+   *  appartient : le flush du cleanup au switch d'épisode arrive APRÈS que les
+   *  closures pointent le nouvel épisode — sans cette identité, la position de
+   *  l'ancienne vidéo serait attribuée à la nouvelle. Si absent, aucun polling
+   *  n'est installé. */
+  onProgress?: (currentSeconds: number, videoId: string) => void;
   /** Appelé à la fin de la vidéo (auto-advance — optionnel, V1.1). */
   onEnded?: () => void;
 }
@@ -47,9 +51,16 @@ export function useVideoTracking({
   startSecondsRef.current = startSeconds;
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
+  const youtubeIdRef = useRef(youtubeId);
+  youtubeIdRef.current = youtubeId;
 
   const lastFlushedRef = useRef(0);
   const hasSeekedRef = useRef(false);
+  // `seekTo` de react-native-youtube-iframe est dispo dès le mount mais le
+  // script injecté échoue silencieusement tant que le player WebView n'est pas
+  // prêt (ReferenceError avalé dans la page). Avant `onReady`, un seek serait
+  // perdu ET consommé — on le diffère donc au `applySeek` du onReady.
+  const isPlayerReadyRef = useRef(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Vidéo terminée : le flush « ended » a déjà capturé la position finale.
   // Neutralise le flush forcé du cleanup (unmount / switch d'épisode) qui,
@@ -59,10 +70,13 @@ export function useVideoTracking({
   const hasEndedRef = useRef(false);
 
   /** Lit la position courante (async) et propage si `shouldFlush`. Best-effort
-   *  (try/catch) : la WebView peut être en cours de destroy. */
+   *  (try/catch) : la WebView peut être en cours de destroy. `videoId` permet
+   *  au flush du cleanup d'épingler l'épisode auquel appartient la position
+   *  (par défaut : la vidéo courante). */
   const flush = useCallback(
-    async (options: { force?: boolean } = {}) => {
+    async (options: { force?: boolean; videoId?: string } = {}) => {
       const player = playerRef.current;
+      const videoId = options.videoId ?? youtubeIdRef.current;
       if (!player || !onProgressRef.current) return;
       try {
         const current = await player.getCurrentTime();
@@ -72,7 +86,7 @@ export function useVideoTracking({
         lastFlushedRef.current = current;
         // Backend = PositiveIntegerField → refuse les floats (`getCurrentTime`
         // retourne un float, ex. 6.939).
-        onProgressRef.current(Math.floor(current));
+        onProgressRef.current(Math.floor(current), videoId);
       } catch {
         // Player en état intermédiaire — on ignore.
       }
@@ -134,26 +148,31 @@ export function useVideoTracking({
   }, [flush, stopPolling]);
 
   // Flush final au unmount / changement de `youtubeId` (capture la dernière
-  // position avant de quitter / switcher).
+  // position avant de quitter / switcher). La closure épingle l'ANCIEN
+  // `youtubeId` : au moment où la Promise `getCurrentTime` se résout, les refs
+  // pointent déjà le nouvel épisode — sans cet épinglage, la position de
+  // l'ancienne vidéo serait attribuée à la nouvelle (corruption locale + API).
   // biome-ignore lint/correctness/useExhaustiveDependencies: cleanup volontairement lié à youtubeId.
   useEffect(() => {
     return () => {
-      // Pas de re-flush après « ended » : la position finale est déjà écrite,
-      // et un flush ici serait attribué au mauvais épisode (auto-advance).
-      if (!hasEndedRef.current) void flush({ force: true });
+      // Pas de re-flush après « ended » : la position finale est déjà écrite.
+      if (!hasEndedRef.current) void flush({ force: true, videoId: youtubeId });
       stopPolling();
     };
   }, [youtubeId, flush, stopPolling]);
 
   // Seek si `startSeconds` arrive APRÈS le ready (fetch async de la reprise).
+  // Avant le ready du player, on NE consomme PAS le seek (le script injecté
+  // échouerait en silence) : `applySeek` au onReady prendra le relais.
   useEffect(() => {
+    if (!isPlayerReadyRef.current) return;
     if (!startSeconds || startSeconds <= 0 || hasSeekedRef.current) return;
     try {
       playerRef.current?.seekTo(Math.floor(startSeconds), true);
       hasSeekedRef.current = true;
       lastFlushedRef.current = Math.floor(startSeconds);
     } catch {
-      // onReady prendra le relais.
+      // Réessayé via le rappel à PLAYING.
     }
   }, [startSeconds, playerRef]);
 
@@ -183,5 +202,12 @@ export function useVideoTracking({
     [applySeek, flush, startPolling, stopPolling],
   );
 
-  return { onChangeState, onReady: applySeek };
+  // `onReady` ne re-fire pas au switch d'épisode (même WebView, loadVideoById) :
+  // la readiness reste acquise pour toute la vie du player.
+  const onReady = useCallback(() => {
+    isPlayerReadyRef.current = true;
+    applySeek();
+  }, [applySeek]);
+
+  return { onChangeState, onReady };
 }

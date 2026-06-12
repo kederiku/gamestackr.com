@@ -95,22 +95,34 @@ export default function SettingsScreen() {
     exportData.mutate(undefined, {
       onSuccess: async (data) => {
         try {
-          // JSON → fichier dans le cache (purgeable par l'OS, pas de donnée
-          // perso qui traîne en Documents) → share sheet natif.
-          const file = new File(Paths.cache, EXPORT_FILENAME);
-          file.create({ overwrite: true });
-          file.write(JSON.stringify(data, null, 2));
+          // Dispo du partage vérifiée AVANT d'écrire quoi que ce soit : pas de
+          // fichier de données perso créé pour rien.
           if (!(await Sharing.isAvailableAsync())) {
             notifyError();
             toast.show("Partage indisponible sur cet appareil", "error");
             return;
           }
-          await Sharing.shareAsync(file.uri, {
-            mimeType: "application/json",
-            UTI: "public.json",
-            dialogTitle: "Mes données gamestackr",
-          });
-          notifySuccess();
+          // JSON → fichier TEMPORAIRE dans le cache → share sheet natif. La
+          // share sheet copie le contenu vers la cible choisie : le fichier
+          // source est supprimé ensuite (limitation de conservation RGPD —
+          // aucune copie des données perso ne reste dans le sandbox).
+          const file = new File(Paths.cache, EXPORT_FILENAME);
+          try {
+            file.create({ overwrite: true });
+            file.write(JSON.stringify(data, null, 2));
+            await Sharing.shareAsync(file.uri, {
+              mimeType: "application/json",
+              UTI: "public.json",
+              dialogTitle: "Mes données gamestackr",
+            });
+            notifySuccess();
+          } finally {
+            try {
+              file.delete();
+            } catch {
+              // Fichier déjà absent — rien à nettoyer.
+            }
+          }
         } catch {
           notifyError();
           toast.show("L'export a échoué", "error");

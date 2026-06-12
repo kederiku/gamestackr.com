@@ -51,8 +51,9 @@ jest.mock("@/components/Toast", () => ({
 
 // expo-file-system (nouvelle API SDK 54+) : File écrit dans le cache puis
 // expose .uri pour la share sheet. On capture les instances créées pour
-// asserter create/write.
-const mockFiles: { uri: string; create: jest.Mock; write: jest.Mock }[] = [];
+// asserter create/write/delete (le fichier de données perso est TEMPORAIRE :
+// supprimé après le partage, limitation de conservation RGPD).
+const mockFiles: { uri: string; create: jest.Mock; write: jest.Mock; delete: jest.Mock }[] = [];
 
 jest.mock("expo-file-system", () => ({
   Paths: { cache: "file:///cache/" },
@@ -60,6 +61,7 @@ jest.mock("expo-file-system", () => ({
     uri: string;
     create = jest.fn();
     write = jest.fn();
+    delete = jest.fn();
     constructor(...parts: string[]) {
       this.uri = `file:///cache/${String(parts[parts.length - 1])}`;
       mockFiles.push(this);
@@ -185,9 +187,13 @@ describe("SettingsScreen", () => {
       file.uri,
       expect.objectContaining({ mimeType: "application/json" }),
     );
+
+    // Le fichier de données perso est supprimé après le partage (limitation
+    // de conservation RGPD — aucune copie ne reste dans le sandbox).
+    expect(file.delete).toHaveBeenCalled();
   });
 
-  it("partage indisponible → toast explicite, pas de share sheet", async () => {
+  it("partage indisponible → toast explicite, pas de share sheet NI de fichier écrit", async () => {
     mockIsAvailableAsync.mockResolvedValue(false);
     mockExportMutate.mockImplementation((_input, opts) => opts?.onSuccess?.({ profile: {} }));
     render(<SettingsScreen />, { wrapper });
@@ -198,6 +204,9 @@ describe("SettingsScreen", () => {
       expect(mockShow).toHaveBeenCalledWith("Partage indisponible sur cet appareil", "error"),
     );
     expect(mockShareAsync).not.toHaveBeenCalled();
+    // Le check de dispo précède l'écriture : aucune donnée perso posée sur le
+    // disque pour rien.
+    expect(mockFiles).toHaveLength(0);
   });
 
   it("erreur API à l'export → toast avec le detail serveur", () => {

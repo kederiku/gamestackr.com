@@ -412,3 +412,31 @@ describe("VideoPlayerScreen — indicateurs vu/en cours", () => {
     });
   });
 });
+
+describe("VideoPlayerScreen — tracking de progression (anonyme)", () => {
+  it("écrit la progression en local sur la vidéo identifiée par le flush", async () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    // Lecture : le hook lit getCurrentTime (42 s ≥ seuil 15 s) et propage
+    // (42, "abc123") — le handler résout la vidéo DANS la playlist via cet id
+    // et upserte SON entrée locale (le flush du cleanup d'un switch d'épisode
+    // arrive après le re-render : sans cette résolution, la position de
+    // l'ancienne vidéo serait attribuée à la nouvelle).
+    await act(async () => {
+      ytProps().onChangeState?.("playing");
+    });
+
+    await waitFor(() => {
+      const items = useLocalContinueWatchingStore.getState().items;
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        youtubeId: "abc123",
+        videoId: 1,
+        progressSeconds: 42,
+        epNum: 1,
+        totalEpisodes: 2,
+      });
+    });
+  });
+});

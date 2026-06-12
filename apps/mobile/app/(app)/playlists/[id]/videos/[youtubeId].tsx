@@ -84,33 +84,42 @@ export default function VideoPlayerScreen() {
   }, [youtubeId]);
 
   const handleProgress = useCallback(
-    (currentSeconds: number) => {
+    (currentSeconds: number, videoId: string) => {
       if (!playlist || !currentVideo) return;
-      if (!hasTrackedRef.current) {
-        // Premier passage du seuil : on crée la session avec le snapshot
-        // complet (utile pour le rendu local sans re-fetch).
-        const videoIndex =
-          playlist.videos.findIndex((v) => v.youtube_id === currentVideo.youtube_id) + 1;
-        add({
-          videoId: currentVideo.id,
-          youtubeId: currentVideo.youtube_id,
-          playlistId: playlist.id,
-          videoTitle: currentVideo.title,
-          videoThumbnail: currentVideo.thumbnail_url ?? "",
-          videoDurationSeconds: currentVideo.duration_seconds,
-          epNum: videoIndex,
-          totalEpisodes: playlist.videos.length,
-          gameSlug: playlist.game.slug ?? "",
-          gameName: playlist.game.name,
-          creatorName: playlist.creator.name,
-          creatorSlug: playlist.creator.slug ?? "",
-          creatorAvatarUrl: playlist.creator.avatar_url ?? null,
-          progressSeconds: currentSeconds,
-        });
-        hasTrackedRef.current = true;
+      // Le flush du cleanup au switch d'épisode arrive APRÈS le re-render :
+      // `videoId` épingle la vidéo à laquelle la position appartient. On la
+      // résout dans la playlist pour écrire sur la BONNE entrée (la position
+      // finale d'un épisode quitté est préservée, jamais attribuée au suivant).
+      const target = playlist.videos.find((v) => v.youtube_id === videoId);
+      if (!target) return;
+      const isCurrent = videoId === currentVideo.youtube_id;
+      if (isCurrent && hasTrackedRef.current) {
+        updateProgress(target.id, target.youtube_id, currentSeconds);
         return;
       }
-      updateProgress(currentVideo.id, currentVideo.youtube_id, currentSeconds);
+      // Premier passage du seuil (ou flush tardif d'un épisode quitté) : `add`
+      // upserte avec le snapshot complet (utile pour le rendu local sans
+      // re-fetch) et préserve la progression existante côté store.
+      const videoIndex = playlist.videos.findIndex((v) => v.youtube_id === target.youtube_id) + 1;
+      add({
+        videoId: target.id,
+        youtubeId: target.youtube_id,
+        playlistId: playlist.id,
+        videoTitle: target.title,
+        videoThumbnail: target.thumbnail_url ?? "",
+        videoDurationSeconds: target.duration_seconds,
+        epNum: videoIndex,
+        totalEpisodes: playlist.videos.length,
+        gameSlug: playlist.game.slug ?? "",
+        gameName: playlist.game.name,
+        creatorName: playlist.creator.name,
+        creatorSlug: playlist.creator.slug ?? "",
+        creatorAvatarUrl: playlist.creator.avatar_url ?? null,
+        progressSeconds: currentSeconds,
+      });
+      // Le flag « session ouverte » n'appartient qu'à la vidéo courante — un
+      // flush tardif de l'épisode précédent ne doit pas le consommer.
+      if (isCurrent) hasTrackedRef.current = true;
     },
     [playlist, currentVideo, add, updateProgress],
   );

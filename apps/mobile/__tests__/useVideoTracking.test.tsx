@@ -41,8 +41,8 @@ describe("useVideoTracking", () => {
     });
 
     // 30.7 ≥ seuil 15 s et delta ≥ 15 s depuis 0 → flush, en secondes ENTIÈRES
-    // (le backend est un PositiveIntegerField).
-    expect(onProgress).toHaveBeenCalledWith(30);
+    // (le backend est un PositiveIntegerField), avec l'identité de la vidéo.
+    expect(onProgress).toHaveBeenCalledWith(30, "yt");
   });
 
   it("ne propage rien sous le seuil de tracking (15 s)", async () => {
@@ -69,14 +69,14 @@ describe("useVideoTracking", () => {
     await act(async () => {
       result.current.onChangeState("playing");
     });
-    expect(onProgress).toHaveBeenLastCalledWith(30);
+    expect(onProgress).toHaveBeenLastCalledWith(30, "yt");
 
     // Avance de seulement +4 s (< delta 15 s) puis pause → le flush forcé passe.
     player.getCurrentTime.mockResolvedValue(34);
     await act(async () => {
       result.current.onChangeState("paused");
     });
-    expect(onProgress).toHaveBeenLastCalledWith(34);
+    expect(onProgress).toHaveBeenLastCalledWith(34, "yt");
   });
 
   it("appelle onEnded à la fin de la vidéo", async () => {
@@ -93,14 +93,42 @@ describe("useVideoTracking", () => {
     expect(onEnded).toHaveBeenCalledTimes(1);
   });
 
-  it("applique la position de reprise (seekTo) quand startSeconds > 0", () => {
+  it("applique la position de reprise (seekTo) au onReady, jamais avant", async () => {
     const player = makePlayer(0);
-    renderHook(() =>
+    const { result } = renderHook(() =>
       useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", startSeconds: 320.9 }),
     );
 
+    // Avant le ready du player WebView, un seekTo serait avalé en silence
+    // (ReferenceError dans la page) ET consommé — le hook doit attendre.
+    expect(player.seekTo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      result.current.onReady();
+    });
     // Reprise au timestamp planché (entier).
     expect(player.seekTo).toHaveBeenCalledWith(320, true);
+  });
+
+  it("le seek est consommé une seule fois — les mises à jour de startSeconds ne re-seekent pas", async () => {
+    const player = makePlayer(0);
+    const { result, rerender } = renderHook(
+      ({ start }: { start: number }) =>
+        useVideoTracking({ playerRef: refOf(player), youtubeId: "yt", startSeconds: start }),
+      { initialProps: { start: 120 } },
+    );
+
+    await act(async () => {
+      result.current.onReady();
+    });
+    expect(player.seekTo).toHaveBeenCalledWith(120, true);
+
+    // Pendant la lecture, nos propres flushs font évoluer la position de
+    // reprise recalculée par la route → le hook ne doit JAMAIS re-seeker
+    // (sinon saut de lecture à chaque flush de progression).
+    rerender({ start: 135 });
+    rerender({ start: 150 });
+    expect(player.seekTo).toHaveBeenCalledTimes(1);
   });
 
   it("ne seek pas quand il n'y a rien à reprendre (startSeconds = 0)", async () => {
@@ -128,7 +156,7 @@ describe("useVideoTracking", () => {
       handler("background");
     });
 
-    expect(onProgress).toHaveBeenCalledWith(42);
+    expect(onProgress).toHaveBeenCalledWith(42, "yt");
     addSpy.mockRestore();
   });
 });
@@ -190,7 +218,7 @@ describe("useVideoTracking — polling (fake timers)", () => {
 
     // Au moins un appel supplémentaire après l'avance du timer.
     expect(onProgress.mock.calls.length).toBeGreaterThan(countAfterStart);
-    expect(onProgress).toHaveBeenCalledWith(50);
+    expect(onProgress).toHaveBeenCalledWith(50, "yt");
   });
 
   it("stoppe le polling à 'paused' — aucun onProgress après avance des timers", async () => {
@@ -266,8 +294,8 @@ describe("useVideoTracking — polling (fake timers)", () => {
       await jest.advanceTimersByTimeAsync(0);
     });
 
-    // Flush final au cleanup.
-    expect(onProgress).toHaveBeenCalledWith(55);
+    // Flush final au cleanup, attribué à la vidéo qu'on quitte.
+    expect(onProgress).toHaveBeenCalledWith(55, "yt");
 
     // Après unmount + flush, plus aucun nouveau appel même avec avance du timer.
     onProgress.mockClear();
@@ -298,8 +326,11 @@ describe("useVideoTracking — polling (fake timers)", () => {
       await jest.advanceTimersByTimeAsync(0);
     });
 
-    // Le flush forcé du cleanup (force=true) doit avoir été émis.
-    expect(onProgress).toHaveBeenCalledWith(30);
+    // Le flush forcé du cleanup (force=true) doit avoir été émis ET épinglé à
+    // l'ANCIENNE vidéo (yt-1) — au moment où getCurrentTime se résout, les refs
+    // pointent déjà yt-2 : sans cet épinglage, la position de yt-1 serait
+    // attribuée à yt-2 (corruption de l'historique local et serveur).
+    expect(onProgress).toHaveBeenCalledWith(30, "yt-1");
 
     // Après le changement, lastFlushedRef a été mis à jour par le flush du
     // cleanup (→ 30). En avançant le player à 50 s (delta = 20 ≥ 15), le
@@ -310,6 +341,6 @@ describe("useVideoTracking — polling (fake timers)", () => {
       result.current.onChangeState("playing");
       await jest.advanceTimersByTimeAsync(5000);
     });
-    expect(onProgress).toHaveBeenCalledWith(50);
+    expect(onProgress).toHaveBeenCalledWith(50, "yt-2");
   });
 });
