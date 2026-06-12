@@ -1,6 +1,8 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
+import { parseRegisterErrors, type RegisterFieldErrors } from "@gamestackr/utils";
 import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { AuthBackdrop } from "@/auth/AuthBackdrop";
 import { AuthWordmark } from "@/auth/AuthWordmark";
@@ -22,6 +24,12 @@ function safeNext(raw: string | null): string {
  * consentement actif). `useRegister` crée un compte INACTIF puis on redirige
  * vers `/verifier-email?email=...` : l'activation passe par un code à 6 chiffres
  * reçu par e-mail (double opt-in). Pas d'auto-login.
+ *
+ * ERREURS : on affiche les messages backend PAR CHAMP (`parseRegisterErrors`)
+ * pour que l'utilisateur sache quoi corriger (username déjà pris, mot de passe
+ * trop courant…). L'e-mail reste un message FIXE générique : le backend répond
+ * une 200 identique que l'adresse existe ou non (anti-énumération), et le front
+ * n'écho jamais de message d'e-mail (défense en profondeur).
  * IDENTITY : AuthBackdrop (halos CSS) + carte glass (auth-glass-card) +
  *   AuthWordmark avec tagline.
  */
@@ -47,8 +55,17 @@ export default function RegisterRoute() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
+  // Erreurs serveur par champ (posées dans `onError`, effacées au changement
+  // de champ et au succès). État local plutôt que `register.error` réactif :
+  // même mécanisme que l'écran mobile, testable identiquement.
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const register = api.useRegister();
   const mismatchId = useId();
+  const usernameErrorId = useId();
+  const emailErrorId = useId();
+  const passwordErrorId = useId();
+  const termsErrorId = useId();
+  const generalErrorId = useId();
 
   if (user) {
     return <Navigate to={next} replace />;
@@ -61,6 +78,14 @@ export default function RegisterRoute() {
     accepted &&
     !register.isPending;
 
+  // Efface les erreurs serveur dès que l'utilisateur modifie un champ (sinon le
+  // message resterait affiché pendant la correction). Bail-out si déjà vide.
+  const clearErrors = () => setFieldErrors((prev) => (Object.keys(prev).length ? {} : prev));
+  const onField = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    clearErrors();
+    setter(e.target.value);
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
@@ -68,15 +93,24 @@ export default function RegisterRoute() {
       { username, email, password, accept_terms: accepted },
       {
         onSuccess: () => {
+          setFieldErrors({});
           notify.success("Compte créé. Vérifie ton e-mail pour l'activer.");
           // Redirection vers l'écran de saisie de code (l'e-mail est pré-rempli) :
           // l'activation se fait par code à 6 chiffres, plus par lien.
           navigate(`/verifier-email?email=${encodeURIComponent(email)}`);
         },
-        // Message générique : ne PAS surfacer l'erreur backend brute, qui
-        // peut révéler qu'un compte existe déjà pour cet e-mail (énumération).
-        onError: () =>
-          notify.error("Inscription impossible. Vérifie tes informations et réessaie."),
+        // Erreurs par champ affichées inline (cf. `fieldErrors`). On ne toaste
+        // QUE le message GLOBAL (throttle, panne réseau) ; jamais de message
+        // révélant l'existence d'un e-mail (anti-énumération côté backend +
+        // `parseRegisterErrors` qui n'écho jamais le message d'e-mail).
+        onError: (error) => {
+          const errs =
+            error instanceof ApiError
+              ? parseRegisterErrors(error.status, error.body)
+              : { general: "Inscription impossible. Vérifie tes informations et réessaie." };
+          setFieldErrors(errs);
+          if (errs.general) notify.error(errs.general);
+        },
       },
     );
   };
@@ -96,11 +130,22 @@ export default function RegisterRoute() {
             <input
               type="text"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={onField(setUsername)}
               autoCapitalize="off"
               autoCorrect="off"
+              aria-invalid={Boolean(fieldErrors.username)}
+              aria-describedby={fieldErrors.username ? usernameErrorId : undefined}
               className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
+            {fieldErrors.username ? (
+              <span
+                id={usernameErrorId}
+                role="alert"
+                className="mt-2 block text-sm text-status-error"
+              >
+                {fieldErrors.username}
+              </span>
+            ) : null}
           </label>
 
           <label className="mb-4 block">
@@ -108,11 +153,18 @@ export default function RegisterRoute() {
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={onField(setEmail)}
               autoCapitalize="off"
               autoCorrect="off"
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? emailErrorId : undefined}
               className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
+            {fieldErrors.email ? (
+              <span id={emailErrorId} role="alert" className="mt-2 block text-sm text-status-error">
+                {fieldErrors.email}
+              </span>
+            ) : null}
           </label>
 
           <label className="mb-4 block">
@@ -120,11 +172,22 @@ export default function RegisterRoute() {
             <input
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={onField(setPassword)}
               autoComplete="new-password"
               placeholder="••••••••"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
               className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
             />
+            {fieldErrors.password ? (
+              <span
+                id={passwordErrorId}
+                role="alert"
+                className="mt-2 block text-sm text-status-error"
+              >
+                {fieldErrors.password}
+              </span>
+            ) : null}
           </label>
 
           <label className="block">
@@ -134,7 +197,7 @@ export default function RegisterRoute() {
             <input
               type="password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              onChange={onField(setConfirm)}
               autoComplete="new-password"
               placeholder="••••••••"
               aria-invalid={passwordsMismatch}
@@ -152,8 +215,13 @@ export default function RegisterRoute() {
             <input
               type="checkbox"
               checked={accepted}
-              onChange={(e) => setAccepted(e.target.checked)}
+              onChange={(e) => {
+                clearErrors();
+                setAccepted(e.target.checked);
+              }}
               aria-required="true"
+              aria-invalid={Boolean(fieldErrors.terms)}
+              aria-describedby={fieldErrors.terms ? termsErrorId : undefined}
               className="mt-0.5 size-4 shrink-0 rounded border-bg-divider bg-bg-elevated accent-accent-to"
             />
             <span>
@@ -174,10 +242,15 @@ export default function RegisterRoute() {
               .
             </span>
           </label>
+          {fieldErrors.terms ? (
+            <p id={termsErrorId} role="alert" className="mt-2 text-sm text-status-error">
+              {fieldErrors.terms}
+            </p>
+          ) : null}
 
-          {register.isError ? (
-            <p role="alert" className="mt-3 text-sm text-status-error">
-              La création du compte a échoué. Vérifie tes informations.
+          {fieldErrors.general ? (
+            <p id={generalErrorId} role="alert" className="mt-3 text-sm text-status-error">
+              {fieldErrors.general}
             </p>
           ) : null}
 

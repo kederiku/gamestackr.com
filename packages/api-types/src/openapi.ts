@@ -213,6 +213,14 @@ export interface paths {
          *     e-mail de vérification : le compte n'est activable qu'en confirmant l'adresse
          *     (double opt-in). Ne pose donc ni cookie ni token — pas d'auto-login tant que
          *     l'e-mail n'est pas vérifié.
+         *
+         *     ANTI-ÉNUMÉRATION : la réponse (200 + message générique) est IDENTIQUE que
+         *     l'e-mail soit déjà inscrit ou non — impossible de découvrir quelles adresses
+         *     ont un compte. Les erreurs de validation `username` / `password` restent en
+         *     400 (non sensibles, utiles à l'utilisateur). L'unicité de l'e-mail n'est donc
+         *     plus une erreur 400 : si l'adresse existe déjà, on ne crée rien et on renvoie
+         *     la même réponse (en renvoyant un code au compte existant s'il est encore
+         *     inactif, pour le cas d'une inscription relancée).
          */
         post: operations["auth_register_create"];
         delete?: never;
@@ -2569,6 +2577,9 @@ export interface components {
             password: string;
             accept_terms: boolean;
         };
+        RegisterResponse: {
+            detail: string;
+        };
         /**
          * @description Logique partagée : `variants` resolver depuis `obj.variants_available`.
          *
@@ -3212,12 +3223,12 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["RegisterResponse"];
                 };
             };
         };

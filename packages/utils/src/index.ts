@@ -41,6 +41,8 @@ export {
   passwordStrength,
 } from "./passwordStrength";
 export { pluralize } from "./pluralize";
+// Parsing des erreurs d'inscription (anti-énumération e-mail, partagé web/mobile)
+export { parseRegisterErrors, type RegisterFieldErrors } from "./registerErrors";
 export { shuffle } from "./shuffle";
 // Progression de visionnage (cards de reprise / historique)
 export { computeWatchProgress, type WatchProgress } from "./watchProgress";

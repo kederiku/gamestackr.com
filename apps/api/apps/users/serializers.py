@@ -129,12 +129,11 @@ class RegisterSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     def validate_email(self, value: str) -> str:
-        value = value.strip()
-        # `auth.User.email` n'est pas unique par défaut → unicité imposée ici,
-        # insensible à la casse.
-        if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("Un compte existe déjà avec cet e-mail.")
-        return value
+        # ANTI-ÉNUMÉRATION : on ne vérifie PLUS l'unicité ici. Renvoyer « un
+        # compte existe déjà » divulgue quelles adresses sont inscrites. La vue
+        # (`RegisterView`) gère le doublon en répondant la MÊME réponse générique
+        # que le cas nominal, sans rien créer. On se contente de normaliser.
+        return value.strip()
 
     def validate_accept_terms(self, value: bool) -> bool:
         if value is not True:

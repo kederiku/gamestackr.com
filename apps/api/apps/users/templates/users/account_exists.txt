@@ -1,0 +1,10 @@
+Bonjour {{ username }},
+
+Quelqu'un vient de tenter de créer un compte Gamestackr avec ton adresse
+e-mail, mais un compte existe déjà.
+
+Si c'était toi, connecte-toi simplement : {{ frontend_url }}
+Si tu as oublié ton mot de passe, utilise « mot de passe oublié ».
+
+Sinon, ignore cet e-mail — aucun nouveau compte n'a été créé et ton compte
+reste inchangé.

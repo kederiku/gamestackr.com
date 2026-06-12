@@ -59,10 +59,13 @@ export async function completeTwoFactorLoginRequest(input: TwoFactorLoginInput):
   return user;
 }
 
-/** POST `/v1/auth/register/` — crée un compte INACTIF, sans session ;
- *  activation par vérification d'e-mail par code (cf. `useVerifyEmail`). */
-export async function registerRequest(input: RegisterInput): Promise<User> {
-  return apiFetch<User>("/v1/auth/register/", {
+/** POST `/v1/auth/register/` — crée un compte INACTIF, sans session ; activation
+ *  par vérification d'e-mail par code (cf. `useVerifyEmail`). La réponse est une
+ *  200 générique (anti-énumération) — on ignore le corps. Une erreur de
+ *  validation (`username` / `password`) lève une `ApiError` (cf. `apiFetch`)
+ *  exploitée par le formulaire via `parseRegisterErrors`. */
+export async function registerRequest(input: RegisterInput): Promise<void> {
+  await apiFetch("/v1/auth/register/", {
     method: "POST",
     body: JSON.stringify(input),
   });
