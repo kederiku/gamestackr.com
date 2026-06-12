@@ -9,7 +9,8 @@ import type { GameTabId, GameTabsState } from "./useGameTabsState";
 const LABELS: Record<GameTabId, string> = {
   games: "Jeux inclus",
   playlists: "Playlists",
-  about: "À propos",
+  // id "details" (aligné web) mais libellé historique "À propos" conservé.
+  details: "À propos",
   versions: "Versions",
 };
 

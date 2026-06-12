@@ -51,6 +51,12 @@ export function useVideoTracking({
   const lastFlushedRef = useRef(0);
   const hasSeekedRef = useRef(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Vidéo terminée : le flush « ended » a déjà capturé la position finale.
+  // Neutralise le flush forcé du cleanup (unmount / switch d'épisode) qui,
+  // déclenché par l'auto-advance, attribuerait sinon la position de l'ANCIENNE
+  // vidéo à la nouvelle (onProgressRef pointe déjà la closure du nouvel
+  // épisode au moment où la Promise getCurrentTime se résout).
+  const hasEndedRef = useRef(false);
 
   /** Lit la position courante (async) et propage si `shouldFlush`. Best-effort
    *  (try/catch) : la WebView peut être en cours de destroy. */
@@ -112,6 +118,7 @@ export function useVideoTracking({
   useEffect(() => {
     hasSeekedRef.current = false;
     lastFlushedRef.current = 0;
+    hasEndedRef.current = false;
   }, [youtubeId]);
 
   // AppState : équivalent mobile de `visibilitychange`/`pagehide`. App en
@@ -131,7 +138,9 @@ export function useVideoTracking({
   // biome-ignore lint/correctness/useExhaustiveDependencies: cleanup volontairement lié à youtubeId.
   useEffect(() => {
     return () => {
-      void flush({ force: true });
+      // Pas de re-flush après « ended » : la position finale est déjà écrite,
+      // et un flush ici serait attribué au mauvais épisode (auto-advance).
+      if (!hasEndedRef.current) void flush({ force: true });
       stopPolling();
     };
   }, [youtubeId, flush, stopPolling]);
@@ -152,12 +161,23 @@ export function useVideoTracking({
     (state: string) => {
       if (state === "playing") {
         applySeek(); // filet anti-race autoplay
+        // Replay après l'écran de fin YouTube : la session redevient active,
+        // le flush du cleanup doit reprendre son rôle.
+        hasEndedRef.current = false;
         void flush();
         startPolling();
-      } else if (state === "paused" || state === "ended") {
+      } else if (state === "paused") {
         stopPolling();
         void flush({ force: true });
-        if (state === "ended") onEndedRef.current?.();
+      } else if (state === "ended") {
+        stopPolling();
+        hasEndedRef.current = true;
+        // Flush AVANT onEnded : l'auto-advance (router.replace) ne part
+        // qu'une fois la position finale capturée et attribuée à la bonne
+        // vidéo — sinon getCurrentTime se résout après le switch d'épisode.
+        void flush({ force: true }).finally(() => {
+          onEndedRef.current?.();
+        });
       }
     },
     [applySeek, flush, startPolling, stopPolling],

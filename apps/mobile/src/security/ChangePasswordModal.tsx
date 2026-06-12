@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { X } from "lucide-react-native";
+import { Eye, EyeOff, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -60,12 +60,15 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const newPasswordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
   const changePassword = api.useChangePassword();
   const login = api.useLogin();
   const { data: me } = api.useMe();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Reset à chaque ouverture (pattern ReportModal).
@@ -73,13 +76,25 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
     if (!visible) return;
     setCurrentPassword("");
     setNewPassword("");
+    setConfirm("");
+    setPasswordVisible(false);
     setErrorMessage(null);
   }, [visible]);
+
+  // Détection de mismatch côté client (pattern register.tsx + web
+  // ChangePasswordForm) : on n'affiche l'erreur qu'une fois la confirmation
+  // entamée, et on bloque la soumission tant qu'elle ne correspond pas.
+  const mismatch = confirm.length > 0 && newPassword !== confirm;
 
   // `login.isPending` couvre la phase de réauth post-changement (on enchaîne les
   // deux mutations) : on garde l'UI verrouillée jusqu'à la session fraîche.
   const isWorking = changePassword.isPending || login.isPending;
-  const canSubmit = currentPassword.length > 0 && newPassword.length > 0 && !isWorking;
+  const canSubmit =
+    currentPassword.length > 0 &&
+    newPassword.length > 0 &&
+    confirm.length > 0 &&
+    !mismatch &&
+    !isWorking;
 
   const handleClose = () => {
     if (isWorking) return;
@@ -216,16 +231,64 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
 
             <View className="mt-4">
               <Text className="mb-2 font-medium text-sm text-text-muted">Nouveau mot de passe</Text>
+              {/* Toggle œil (pattern login.tsx) : un seul état pour les deux
+                  champs nouveau + confirmation — révéler l'un sans l'autre
+                  n'aiderait pas à vérifier visuellement la correspondance. */}
+              <View className="relative">
+                <TextInput
+                  ref={newPasswordRef}
+                  testID="change-password-new"
+                  accessibilityLabel="Nouveau mot de passe"
+                  value={newPassword}
+                  onChangeText={(v) => {
+                    if (errorMessage) setErrorMessage(null);
+                    setNewPassword(v);
+                  }}
+                  secureTextEntry={!passwordVisible}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => confirmRef.current?.focus()}
+                  placeholder="••••••••"
+                  placeholderTextColor={colors.textDim}
+                  className="h-12 rounded-xl bg-bg-elevated px-4 pr-12 text-base text-text"
+                />
+                <Pressable
+                  testID="change-password-visibility"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                  }
+                  accessibilityState={{ selected: passwordVisible }}
+                  onPress={() => setPasswordVisible((v) => !v)}
+                  hitSlop={8}
+                  className="absolute top-0 right-0 h-12 w-12 items-center justify-center"
+                >
+                  {passwordVisible ? (
+                    <EyeOff size={20} color={colors.textMuted} strokeWidth={2} />
+                  ) : (
+                    <Eye size={20} color={colors.textMuted} strokeWidth={2} />
+                  )}
+                </Pressable>
+              </View>
+              <PasswordStrengthMeter password={newPassword} />
+            </View>
+
+            <View className="mt-4">
+              <Text className="mb-2 font-medium text-sm text-text-muted">
+                Confirmer le nouveau mot de passe
+              </Text>
               <TextInput
-                ref={newPasswordRef}
-                testID="change-password-new"
-                accessibilityLabel="Nouveau mot de passe"
-                value={newPassword}
+                ref={confirmRef}
+                testID="change-password-confirm"
+                accessibilityLabel="Confirmer le nouveau mot de passe"
+                value={confirm}
                 onChangeText={(v) => {
                   if (errorMessage) setErrorMessage(null);
-                  setNewPassword(v);
+                  setConfirm(v);
                 }}
-                secureTextEntry
+                secureTextEntry={!passwordVisible}
                 autoComplete="new-password"
                 autoCapitalize="none"
                 returnKeyType="done"
@@ -234,7 +297,15 @@ export function ChangePasswordModal({ visible, onClose }: ChangePasswordModalPro
                 placeholderTextColor={colors.textDim}
                 className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
               />
-              <PasswordStrengthMeter password={newPassword} />
+              {mismatch ? (
+                <Text
+                  testID="change-password-mismatch"
+                  accessibilityLiveRegion="polite"
+                  className="mt-2 text-danger text-sm"
+                >
+                  Les mots de passe ne correspondent pas.
+                </Text>
+              ) : null}
             </View>
 
             {errorMessage ? (

@@ -90,6 +90,9 @@ export default function FavoritesScreen() {
                           slug={entry.game.slug}
                           name={entry.game.name}
                           assets={entry.game.assets}
+                          // GameMini ne porte pas first_release_year : chip
+                          // catégorie seule (la strip année reste absente).
+                          category={entry.game.category}
                           width={cardWidth}
                         />
                         <RemoveButton

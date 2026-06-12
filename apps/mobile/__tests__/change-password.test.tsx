@@ -6,7 +6,8 @@
  * pour reposer des tokens neufs. Si la réauth échoue (ou username indisponible),
  * elle déconnecte et renvoie vers /login. On couvre : réauth heureuse, repli
  * logout sur échec de réauth, repli sans username, erreur de mot de passe actuel,
- * et indicateur de force.
+ * indicateur de force, confirmation du nouveau mot de passe (mismatch bloquant,
+ * parité web ChangePasswordForm) et toggle œil de visibilité (pattern login.tsx).
  */
 
 import { fireEvent, render, screen } from "@testing-library/react-native";
@@ -46,6 +47,7 @@ function wrapper({ children }: { children: ReactNode }) {
 function submitForm() {
   fireEvent.changeText(screen.getByTestId("change-password-current"), "oldPass123");
   fireEvent.changeText(screen.getByTestId("change-password-new"), "N3wStr0ngPass!");
+  fireEvent.changeText(screen.getByTestId("change-password-confirm"), "N3wStr0ngPass!");
   fireEvent.press(screen.getByTestId("change-password-submit"));
 }
 
@@ -139,6 +141,7 @@ describe("ChangePasswordModal", () => {
 
     fireEvent.changeText(screen.getByTestId("change-password-current"), "wrong");
     fireEvent.changeText(screen.getByTestId("change-password-new"), "N3wStr0ngPass!");
+    fireEvent.changeText(screen.getByTestId("change-password-confirm"), "N3wStr0ngPass!");
     fireEvent.press(screen.getByTestId("change-password-submit"));
 
     expect(screen.getByTestId("change-password-error")).toHaveTextContent(/actuel incorrect/i);
@@ -151,5 +154,57 @@ describe("ChangePasswordModal", () => {
 
     fireEvent.changeText(screen.getByTestId("change-password-new"), "N3wStr0ngPass!");
     expect(screen.getByTestId("password-strength")).toBeTruthy();
+  });
+
+  it("bloque la soumission et affiche l'erreur quand la confirmation diffère", () => {
+    render(<ChangePasswordModal visible onClose={jest.fn()} />, { wrapper });
+
+    fireEvent.changeText(screen.getByTestId("change-password-current"), "oldPass123");
+    fireEvent.changeText(screen.getByTestId("change-password-new"), "N3wStr0ngPass!");
+    fireEvent.changeText(screen.getByTestId("change-password-confirm"), "Aut3eMotDePasse!");
+
+    // Mismatch affiché en direct (pattern register.tsx).
+    expect(screen.getByTestId("change-password-mismatch")).toHaveTextContent(/ne correspondent/i);
+
+    // Soumission bloquée : aucune mutation déclenchée.
+    fireEvent.press(screen.getByTestId("change-password-submit"));
+    expect(mockChangeMutate).not.toHaveBeenCalled();
+
+    // Correction de la confirmation → l'erreur disparaît et la soumission passe.
+    fireEvent.changeText(screen.getByTestId("change-password-confirm"), "N3wStr0ngPass!");
+    expect(screen.queryByTestId("change-password-mismatch")).toBeNull();
+    fireEvent.press(screen.getByTestId("change-password-submit"));
+    expect(mockChangeMutate).toHaveBeenCalledWith(
+      { current_password: "oldPass123", new_password: "N3wStr0ngPass!" },
+      expect.any(Object),
+    );
+  });
+
+  it("ne soumet pas tant que la confirmation est vide", () => {
+    render(<ChangePasswordModal visible onClose={jest.fn()} />, { wrapper });
+
+    fireEvent.changeText(screen.getByTestId("change-password-current"), "oldPass123");
+    fireEvent.changeText(screen.getByTestId("change-password-new"), "N3wStr0ngPass!");
+    fireEvent.press(screen.getByTestId("change-password-submit"));
+
+    expect(mockChangeMutate).not.toHaveBeenCalled();
+  });
+
+  it("toggle œil : révèle puis masque les champs nouveau + confirmation", () => {
+    render(<ChangePasswordModal visible onClose={jest.fn()} />, { wrapper });
+
+    // Masqués par défaut.
+    expect(screen.getByTestId("change-password-new").props.secureTextEntry).toBe(true);
+    expect(screen.getByTestId("change-password-confirm").props.secureTextEntry).toBe(true);
+
+    // Un seul toggle pour les deux champs (vérification visuelle de la
+    // correspondance) — le champ actuel reste masqué.
+    fireEvent.press(screen.getByTestId("change-password-visibility"));
+    expect(screen.getByTestId("change-password-new").props.secureTextEntry).toBe(false);
+    expect(screen.getByTestId("change-password-confirm").props.secureTextEntry).toBe(false);
+    expect(screen.getByTestId("change-password-current").props.secureTextEntry).toBe(true);
+
+    fireEvent.press(screen.getByTestId("change-password-visibility"));
+    expect(screen.getByTestId("change-password-new").props.secureTextEntry).toBe(true);
   });
 });

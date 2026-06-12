@@ -1,14 +1,22 @@
 import type { FavoriteEntry } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { canonicalUrl, LEGAL_URLS } from "@gamestackr/constants";
+import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { ChevronLeft, PackageX } from "lucide-react-native";
+import * as WebBrowser from "expo-web-browser";
+// NOTE : pas d'icône `Youtube` dans lucide-react-native ≥ 1.x (icônes de
+// marques retirées) — `ExternalLink` porte la même sémantique « quitte
+// l'app », déjà utilisée par la fiche créateur pour « Voir sur YouTube ».
+import { ChevronLeft, ExternalLink, ListVideo, PackageX, Share2 } from "lucide-react-native";
 import { useCallback, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   Text,
   useWindowDimensions,
   View,
@@ -23,10 +31,13 @@ import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { ReportButton } from "@/feedback/ReportButton";
 import { PLAYER_RATIO } from "@/lib/dimensions";
+import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
+import { useDisplayPrefsStore } from "@/prefs/store";
 import { useContinueWatching } from "@/watch/useContinueWatching";
 import { useResumePosition } from "@/watch/useResumePosition";
 import { useVideoTracking } from "@/watch/useVideoTracking";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 
 type Video = components["schemas"]["Video"];
 
@@ -53,6 +64,13 @@ export default function VideoPlayerScreen() {
   const playerRef = useRef<YoutubeIframeRef | null>(null);
   const resumeFor = useResumePosition(playlistId);
   const { add, updateProgress } = useContinueWatching();
+  // Indicateurs « vu » / « en cours » pour la liste d'épisodes — même UX que
+  // les fiches jeu/créateur (PlaylistAccordion). Fonctionne connecté ET
+  // anonyme (fallback AsyncStorage du lot B).
+  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(playlistId);
+  // Préférence « lecture auto » persistée (parité web `useAutoplayNext`).
+  const autoplayNext = useDisplayPrefsStore((s) => s.autoplayNext);
+  const setAutoplayNext = useDisplayPrefsStore((s) => s.setAutoplayNext);
   // On N'OUVRE PAS de session au mount — la première propagation de
   // `onProgress` arrive après 15 s de lecture (seuil `useVideoTracking`).
   // C'est à ce moment-là qu'on crée la session via `add({...snapshot})` :
@@ -97,11 +115,29 @@ export default function VideoPlayerScreen() {
     [playlist, currentVideo, add, updateProgress],
   );
 
+  // Lecture auto : à la fin d'un épisode, enchaîne le suivant si la préférence
+  // est active et qu'il existe une vidéo après la courante. `replace` pour ne
+  // pas empiler chaque épisode dans l'historique de navigation (cohérent avec
+  // handleSwitch). Le double déclenchement flush/onEnded est neutralisé dans
+  // `useVideoTracking` (le flush « ended » désarme le flush forcé du cleanup).
+  const handleEnded = useCallback(() => {
+    if (!autoplayNext || !playlist) return;
+    const idx = playlist.videos.findIndex((v) => v.youtube_id === youtubeId);
+    const next = idx >= 0 ? playlist.videos[idx + 1] : undefined;
+    if (next) {
+      router.replace({
+        pathname: "/playlists/[id]/videos/[youtubeId]",
+        params: { id: id ?? "", youtubeId: next.youtube_id },
+      });
+    }
+  }, [autoplayNext, playlist, youtubeId, id, router]);
+
   const { onChangeState, onReady } = useVideoTracking({
     playerRef,
     youtubeId: youtubeId ?? "",
     startSeconds: currentVideo ? resumeFor(currentVideo.youtube_id) : 0,
     onProgress: handleProgress,
+    onEnded: handleEnded,
   });
 
   // Au mount : autoriser toutes les orientations (l'app est verrouillée en
@@ -204,6 +240,30 @@ export default function VideoPlayerScreen() {
     },
   };
 
+  // Index 1-based de la vidéo courante — eyebrow « Épisode X sur N » (parité
+  // web : plus parlant que le titre brut, donne la position dans la série).
+  const videoIndex = playlist.videos.findIndex((v) => v.youtube_id === youtubeId) + 1;
+  const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
+
+  // URL canonique web de l'épisode — c'est elle qu'on partage (l'app n'a pas
+  // d'universal links ; le web partage la même URL).
+  const shareUrl = canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`);
+  const shareTitle = `${currentVideo.title} — ${playlist.game.name}`;
+  const shareText = `${playlist.creator.name} · ${playlist.game.name}`;
+  const handleShare = () => {
+    tapLight();
+    // iOS : `url` est un champ dédié de la share sheet. Android : seul
+    // `message` est partagé → on y intègre l'URL.
+    void Share.share(
+      Platform.OS === "ios"
+        ? { title: shareTitle, message: shareText, url: shareUrl }
+        : { title: shareTitle, message: `${shareText}\n${shareUrl}` },
+    ).catch(() => undefined);
+  };
+
+  // Ouverture externe — l'URL watch?v= ouvre l'app YouTube native si installée.
+  const youtubeUrl = `https://www.youtube.com/watch?v=${currentVideo.youtube_id}`;
+
   const isLandscape = windowWidth > windowHeight;
   const backButton = (
     <Pressable
@@ -220,36 +280,157 @@ export default function VideoPlayerScreen() {
     </Pressable>
   );
 
+  // Bloc info épisode — partagé portrait/paysage, scrollable (description
+  // complète). Ordre identique au web : note RGPD, eyebrow, titre,
+  // description, rangée d'actions, puis navigation contextuelle créateur.
   const meta = (
-    <View>
-      <View className="flex-row items-center gap-2">
+    <View className="px-4 py-3">
+      {/* Transparence RGPD : la lecture charge du contenu hébergé par YouTube
+          (Google). WebView incognito côté VideoEmbed (mitigation cookies). */}
+      <Text className="text-[10px] text-text-dim">
+        La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
+        <Text
+          accessibilityRole="link"
+          onPress={() => {
+            tapLight();
+            void WebBrowser.openBrowserAsync(`${LEGAL_URLS.privacy}#youtube`);
+          }}
+          className="underline"
+        >
+          En savoir plus
+        </Text>
+        .
+      </Text>
+
+      {/* Eyebrow : Épisode X sur N · durée · jeu (pressable → fiche jeu). */}
+      <View className="mt-2 flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
+        <Text className="font-semibold text-accent-to text-xs uppercase tracking-wider">
+          Épisode {videoIndex} sur {playlist.videos.length}
+        </Text>
+        <Text className="text-text-dim text-xs">·</Text>
+        <Text className="text-text-dim text-xs">
+          {formatDuration(currentVideo.duration_seconds)}
+        </Text>
+        <Text className="text-text-dim text-xs">·</Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Voir la fiche de ${playlist.game.name}`}
+          onPress={() => {
+            tapLight();
+            if (playlist.game.slug) router.push(`/games/${playlist.game.slug}`);
+          }}
+          className="active:opacity-70"
+        >
+          <Text className="font-semibold text-accent-to text-xs">{playlist.game.name}</Text>
+        </Pressable>
+      </View>
+
+      {/* Titre de l'épisode. */}
+      <Text className="mt-1 font-bold text-base text-text">{currentVideo.title}</Text>
+
+      {/* Description complète (pas de troncature — le bloc est scrollable). */}
+      {currentVideo.subtitle ? (
+        <Text className="mt-1 text-sm text-text-muted">{currentVideo.subtitle}</Text>
+      ) : null}
+
+      {/* Actions row : Lecture auto / Favori / Partager / Sur YouTube /
+          Signalement — même rangée que le web. */}
+      <View className="mt-3 flex-row flex-wrap items-center gap-2">
+        <Pressable
+          testID="autoplay-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ selected: autoplayNext }}
+          accessibilityLabel={
+            autoplayNext
+              ? "Lecture auto activée — désactiver l'enchaînement des épisodes"
+              : "Lecture auto désactivée — activer l'enchaînement des épisodes"
+          }
+          onPress={() => {
+            tapLight();
+            setAutoplayNext(!autoplayNext);
+          }}
+          className={`flex-row items-center gap-1.5 rounded-full px-3 py-2 active:opacity-70 ${
+            autoplayNext ? "bg-accent-muted/25" : "bg-bg-chip"
+          }`}
+        >
+          <ListVideo
+            size={14}
+            color={autoplayNext ? colors.accentTo : colors.textMuted}
+            strokeWidth={2}
+          />
+          <Text
+            className={`font-semibold text-sm ${autoplayNext ? "text-text" : "text-text-muted"}`}
+          >
+            Lecture auto{autoplayNext ? " : activée" : " : désactivée"}
+          </Text>
+        </Pressable>
+        <FavoriteButton entry={videoFavorite} variant="pill" />
+        <Pressable
+          testID="share-video"
+          accessibilityRole="button"
+          accessibilityLabel="Partager la vidéo"
+          onPress={handleShare}
+          className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-2 active:opacity-70"
+        >
+          <Share2 size={14} color={colors.text} strokeWidth={2} />
+          <Text className="font-semibold text-sm text-text">Partager</Text>
+        </Pressable>
+        <Pressable
+          testID="open-youtube"
+          accessibilityRole="link"
+          accessibilityLabel="Ouvrir la vidéo sur YouTube"
+          onPress={() => {
+            tapLight();
+            void Linking.openURL(youtubeUrl);
+          }}
+          className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-2 active:opacity-70"
+        >
+          <ExternalLink size={14} color={colors.text} strokeWidth={2} />
+          <Text className="font-semibold text-sm text-text">Sur YouTube</Text>
+        </Pressable>
+        <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
+      </View>
+
+      {/* Navigation contextuelle : ligne créateur pressable → fiche créateur. */}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Voir le profil de ${playlist.creator.name}`}
+        onPress={() => {
+          tapLight();
+          if (playlist.creator.slug) router.push(`/creators/${playlist.creator.slug}`);
+        }}
+        className="mt-3 flex-row items-center gap-2 self-start active:opacity-70"
+      >
         <CreatorAvatar
           name={playlist.creator.name}
           avatarUrl={playlist.creator.avatar_url}
           size={28}
         />
-        <Text className="text-text-muted text-xs">{playlist.creator.name}</Text>
-      </View>
-      <Text className="mt-1 font-bold text-base text-text" numberOfLines={1}>
-        {playlist.game.name}
-      </Text>
-      <Text className="mt-0.5 text-text-dim text-xs">
-        {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
-        {formatDurationLong(playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0))}
-      </Text>
-      {/* Actions row : Favoris + Signalement côte à côte — visible sans scroll
-          immédiatement sous le player, cohérent avec le web (même rangée).
-          Signalement discret mais découvrable (objectif produit). */}
-      <View className="mt-2 flex-row flex-wrap items-center gap-2">
-        <FavoriteButton entry={videoFavorite} variant="pill" />
-        <ReportButton target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }} />
-      </View>
+        <View>
+          <Text className="font-semibold text-sm text-text">{playlist.creator.name}</Text>
+          <Text className="text-text-dim text-xs">
+            {playlist.videos.length} vidéo{playlist.videos.length > 1 ? "s" : ""} ·{" "}
+            {formatDurationLong(totalDurationSeconds)}
+          </Text>
+        </View>
+      </Pressable>
     </View>
   );
 
+  const stackedList = (
+    <VideoStackedList
+      videos={playlist.videos}
+      currentVideoId={currentVideo.youtube_id}
+      onSelect={handleSwitch}
+      watchedIds={watchedIds}
+      progressByYoutubeId={progressByYoutubeId}
+    />
+  );
+
   if (isLandscape) {
-    // Layout paysage : 60% player gauche, 40% liste droite (pattern YouTube
-    // landscape sur tablette).
+    // Layout paysage : 60% player gauche, 40% meta + liste à droite (pattern
+    // YouTube landscape sur tablette). Le bloc meta scrolle avec la liste
+    // (description complète).
     const leftWidth = windowWidth * PLAYER_RATIO - SIDE_PADDING * 2;
     const playerWidth = Math.min(leftWidth, (windowHeight - SIDE_PADDING * 2) * (16 / 9));
     const playerHeight = playerWidth * (9 / 16);
@@ -271,13 +452,9 @@ export default function VideoPlayerScreen() {
           />
         </View>
         <View className="flex-1 border-bg-divider border-l">
-          <View className="border-bg-divider border-b px-4 py-3">{meta}</View>
-          <ScrollView contentContainerStyle={{ padding: 12 }}>
-            <VideoStackedList
-              videos={playlist.videos}
-              currentVideoId={currentVideo.youtube_id}
-              onSelect={handleSwitch}
-            />
+          <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+            {meta}
+            <View className="px-3">{stackedList}</View>
           </ScrollView>
         </View>
       </View>
@@ -285,7 +462,7 @@ export default function VideoPlayerScreen() {
   }
 
   // Layout portrait : player full-width 16:9 en haut (sous la status bar +
-  // bouton retour), liste scrollable en dessous. Pattern YouTube mobile.
+  // bouton retour), meta + liste scrollables en dessous. Pattern YouTube mobile.
   const playerWidth = windowWidth;
   const playerHeight = playerWidth * (9 / 16);
 
@@ -302,13 +479,9 @@ export default function VideoPlayerScreen() {
           onReady={onReady}
         />
       </View>
-      <View className="border-bg-divider border-b px-4 py-3">{meta}</View>
-      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: insets.bottom + 16 }}>
-        <VideoStackedList
-          videos={playlist.videos}
-          currentVideoId={currentVideo.youtube_id}
-          onSelect={handleSwitch}
-        />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
+        {meta}
+        <View className="px-3 pb-3">{stackedList}</View>
       </ScrollView>
     </View>
   );

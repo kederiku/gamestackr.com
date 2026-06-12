@@ -94,6 +94,19 @@ jest.mock("@/components/game-detail/TabPlaylists", () => ({ TabPlaylists: () => 
 jest.mock("@/components/game-detail/TabVersions", () => ({ TabVersions: () => null }));
 jest.mock("@/components/game-detail/TabGames", () => ({ TabGames: () => null }));
 
+// useRecentlyViewed : spy sur add pour vérifier le tracking « Vous regardiez »
+// au mount (sans toucher AsyncStorage).
+const mockAddRecentlyViewed = jest.fn();
+jest.mock("@/lib/useRecentlyViewed", () => ({
+  useRecentlyViewed: () => ({
+    items: [],
+    add: mockAddRecentlyViewed,
+    remove: jest.fn(),
+    clear: jest.fn(),
+    hydrated: true,
+  }),
+}));
+
 // useAnimatedReaction n'est pas dans le mock global (jest.setup.ts) car il n'est
 // utilisé que par cet écran. On surcharge le mock reanimated pour ajouter les
 // fonctions manquantes tout en préservant les stubs du setup global.
@@ -203,6 +216,7 @@ describe("GameDetailScreen", () => {
     mockSlug = "zelda-totk";
     mockUseGame.mockReset();
     mockUseGamesByFranchise.mockReset();
+    mockAddRecentlyViewed.mockReset();
     mockUseGame.mockReturnValue({ ...baseUseGameState });
     mockUseGamesByFranchise.mockReturnValue({ data: undefined });
   });
@@ -344,5 +358,28 @@ describe("GameDetailScreen", () => {
     expect(screen.getByTestId("game-hero")).toBeTruthy();
     // Le tablist est rendu 2 fois (in-flow + overlay sticky)
     expect(screen.getAllByTestId("game-tablist").length).toBeGreaterThanOrEqual(1);
+  });
+
+  // ─── (7) Tracking « Vous regardiez » (parité useEffect web) ──────────────────
+  it("ajoute le jeu à l'historique recently-viewed au mount (équivalent useEffect web)", () => {
+    const game = buildGame();
+    mockUseGame.mockReturnValue({ ...baseUseGameState, data: game });
+    renderScreen();
+    expect(mockAddRecentlyViewed).toHaveBeenCalledTimes(1);
+    expect(mockAddRecentlyViewed).toHaveBeenCalledWith(game);
+  });
+
+  it("ne tracke PAS pendant le chargement ni en erreur", () => {
+    mockUseGame.mockReturnValue({ ...baseUseGameState, isLoading: true });
+    renderScreen();
+    expect(mockAddRecentlyViewed).not.toHaveBeenCalled();
+
+    mockUseGame.mockReturnValue({
+      ...baseUseGameState,
+      isError: true,
+      error: new ApiError("Not found", 404, null),
+    });
+    renderScreen();
+    expect(mockAddRecentlyViewed).not.toHaveBeenCalled();
   });
 });

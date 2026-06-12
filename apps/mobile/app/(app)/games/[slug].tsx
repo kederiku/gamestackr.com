@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RefreshControl, Text, View } from "react-native";
 import Animated, {
   runOnJS,
@@ -22,6 +22,7 @@ import { TabPlaylists } from "@/components/game-detail/TabPlaylists";
 import { TabVersions } from "@/components/game-detail/TabVersions";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/Skeleton";
+import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { useColors, useEffectiveColorScheme } from "@/lib/useThemeSync";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -109,6 +110,14 @@ function GameDetailContent({
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const scheme = useEffectiveColorScheme();
+
+  // Tracking « Vous regardiez » : snapshot léger (id/name/slug/assets) ajouté
+  // en tête de l'historique local au mount de la fiche — équivalent mobile du
+  // useEffect web (games.$slug.tsx). Le hook gère dédup par slug + cap à 10.
+  const { add: addRecentlyViewed } = useRecentlyViewed();
+  useEffect(() => {
+    addRecentlyViewed(game);
+  }, [game, addRecentlyViewed]);
 
   // Scroll Y partagé entre ScreenHeader (parallax bg + title fade) et l'overlay
   // sticky du tablist (toggle visibility au passage du seuil).
@@ -217,7 +226,7 @@ function GameDetailContent({
           state={tabsState}
           games={<TabGames game={game} />}
           playlists={<TabPlaylists gameId={game.id} />}
-          about={<TabAbout game={game} />}
+          details={<TabAbout game={game} />}
           versions={<TabVersions game={game} />}
         />
 

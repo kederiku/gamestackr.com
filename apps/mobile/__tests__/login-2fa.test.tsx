@@ -6,13 +6,18 @@
  * SecureStore) → `completeTwoFactorLogin` (code TOTP ou code de récupération).
  *
  * Cas couverts :
+ * - Redirect si déjà connecté (deep link gamestackr://login) + safeNext
  * - Repli RGPD comptes legacy (acceptTerms appelé avec terms + privacy)
+ * - Mentions légales (liens CGU + confidentialité via expo-web-browser)
  * - Erreur credentials (message inline + toast, reset à la modification)
  * - Erreur code 2FA invalide (message inline, pas de navigation)
+ * - Retour in-flow depuis la 2FA (identifiants conservés) + rappel du compte
  * - Garde double-submit (isPending=true → mutate non rappelé)
  */
 
+import { LEGAL_URLS } from "@gamestackr/constants";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import LoginScreen from "@/../app/login";
@@ -29,6 +34,12 @@ const mockShow = jest.fn();
 let mockLoginIsPending = false;
 let mockCompleteIsPending = false;
 
+// Params de route pilotés par test (deep link ?next=).
+const mockSearchParams: Record<string, string | undefined> = {};
+
+// Statut auth piloté par test (redirect déjà connecté).
+const mockAuthStatus = { value: "unauthenticated" };
+
 jest.mock("@/api/queries", () => ({
   api: {
     useLogin: () => ({ mutate: mockLoginMutate, isPending: mockLoginIsPending }),
@@ -40,10 +51,24 @@ jest.mock("@/api/queries", () => ({
   },
 }));
 
-jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
-  useLocalSearchParams: () => ({}),
+jest.mock("@/auth/store", () => ({
+  // biome-ignore lint/suspicious/noExplicitAny: sélecteur Zustand stubbé
+  useAuthStore: (selector: any) => selector({ status: mockAuthStatus.value }),
 }));
+
+jest.mock("expo-router", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { Text } = require("react-native") as any;
+  return {
+    useRouter: () => ({ replace: mockReplace, push: mockPush }),
+    useLocalSearchParams: () => mockSearchParams,
+    // Marqueur testable — même contrat que le mock global de jest.setup.ts.
+    Redirect: ({ href }: { href: string }) =>
+      React.createElement(Text, { testID: `redirect-${href}` }, `Redirect:${href}`),
+  };
+});
 
 jest.mock("@/components/Toast", () => ({
   useToast: () => ({ show: mockShow }),
@@ -67,8 +92,86 @@ describe("LoginScreen — 2FA", () => {
     mockReplace.mockClear();
     mockPush.mockClear();
     mockShow.mockClear();
+    (WebBrowser.openBrowserAsync as jest.Mock).mockClear();
     mockLoginIsPending = false;
     mockCompleteIsPending = false;
+    mockAuthStatus.value = "unauthenticated";
+    for (const key of Object.keys(mockSearchParams)) {
+      delete mockSearchParams[key];
+    }
+  });
+
+  // ── Redirect déjà connecté + safeNext ──────────────────────────────────────
+
+  it("déjà connecté → Redirect immédiat vers la home (deep link gamestackr://login)", () => {
+    mockAuthStatus.value = "authenticated";
+    render(<LoginScreen />, { wrapper });
+
+    expect(screen.getByTestId("redirect-/(app)/(tabs)")).toBeTruthy();
+    // Le formulaire n'est pas rendu du tout.
+    expect(screen.queryByTestId("login-username")).toBeNull();
+  });
+
+  it("déjà connecté avec ?next interne → Redirect vers la cible", () => {
+    mockAuthStatus.value = "authenticated";
+    mockSearchParams.next = "/games/zelda";
+    render(<LoginScreen />, { wrapper });
+
+    expect(screen.getByTestId("redirect-/games/zelda")).toBeTruthy();
+  });
+
+  it("déjà connecté avec ?next=/login → safeNext replie sur la home (pas de boucle)", () => {
+    mockAuthStatus.value = "authenticated";
+    mockSearchParams.next = "/login";
+    render(<LoginScreen />, { wrapper });
+
+    expect(screen.getByTestId("redirect-/(app)/(tabs)")).toBeTruthy();
+  });
+
+  it("statut loading → pas de Redirect, l'écran reste utilisable", () => {
+    // login.tsx : seul "authenticated" redirige — l'hydratation en cours ne
+    // doit pas éjecter un anonyme qui veut se connecter.
+    mockAuthStatus.value = "loading";
+    render(<LoginScreen />, { wrapper });
+
+    expect(screen.queryByTestId("redirect-/(app)/(tabs)")).toBeNull();
+    expect(screen.getByTestId("login-username")).toBeTruthy();
+  });
+
+  it("login réussi avec ?next sanitisé → navigue vers la cible (et rejette //)", () => {
+    mockLoginMutate.mockImplementation((_input, opts) =>
+      opts?.onSuccess?.({ status: "authenticated", user: { id: 1 } }),
+    );
+    mockSearchParams.next = "/games/zelda";
+    render(<LoginScreen />, { wrapper });
+    submitCredentials();
+
+    expect(mockReplace).toHaveBeenCalledWith("/games/zelda");
+  });
+
+  it("login réussi avec ?next=//attacker.com → replie sur la home (open redirect)", () => {
+    mockLoginMutate.mockImplementation((_input, opts) =>
+      opts?.onSuccess?.({ status: "authenticated", user: { id: 1 } }),
+    );
+    mockSearchParams.next = "//attacker.com";
+    render(<LoginScreen />, { wrapper });
+    submitCredentials();
+
+    expect(mockReplace).toHaveBeenCalledWith("/(app)/(tabs)");
+  });
+
+  // ── Mentions légales ────────────────────────────────────────────────────────
+
+  it("ouvre les CGU et la politique de confidentialité dans le navigateur in-app", () => {
+    // Rappel RGPD : la connexion pose le consentement (acceptTerms), les liens
+    // CGU + confidentialité doivent être consultables depuis l'écran même.
+    render(<LoginScreen />, { wrapper });
+
+    fireEvent.press(screen.getByTestId("login-legal-terms"));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(LEGAL_URLS.terms);
+
+    fireEvent.press(screen.getByTestId("login-legal-privacy"));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(LEGAL_URLS.privacy);
   });
 
   it("login direct (authenticated) → navigue vers la home", () => {
@@ -144,6 +247,41 @@ describe("LoginScreen — 2FA", () => {
     expect(mockAcceptTermsMutate).toHaveBeenCalledWith({ document_type: "terms" });
     expect(mockAcceptTermsMutate).toHaveBeenCalledWith({ document_type: "privacy" });
     expect(mockAcceptTermsMutate).toHaveBeenCalledTimes(2);
+  });
+
+  it("affiche le rappel du compte (« Code pour @username ») en mode TOTP uniquement", () => {
+    mockLoginMutate.mockImplementation((_input, opts) =>
+      opts?.onSuccess?.({ status: "2fa_required", pendingToken: "pending-xyz" }),
+    );
+    render(<LoginScreen />, { wrapper });
+    submitCredentials();
+
+    // Mode TOTP : rappel visible avec le username de l'étape credentials.
+    expect(screen.getByTestId("twofa-account")).toHaveTextContent("Code pour @alice");
+
+    // Mode récupération : le rappel disparaît (le sous-titre suffit).
+    fireEvent.press(screen.getByTestId("twofa-toggle-mode"));
+    expect(screen.queryByTestId("twofa-account")).toBeNull();
+  });
+
+  it("retour in-flow depuis la 2FA → revient aux credentials sans les perdre", () => {
+    mockLoginMutate.mockImplementation((_input, opts) =>
+      opts?.onSuccess?.({ status: "2fa_required", pendingToken: "pending-xyz" }),
+    );
+    render(<LoginScreen />, { wrapper });
+    submitCredentials();
+    expect(screen.getByTestId("twofa-code")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("twofa-back"));
+
+    // L'étape 2FA est démontée, le formulaire credentials réapparaît…
+    expect(screen.queryByTestId("twofa-code")).toBeNull();
+    // …avec les identifiants saisis conservés (l'écran login n'a jamais été
+    // démonté : seul le pendingToken a été effacé).
+    expect(screen.getByTestId("login-username").props.value).toBe("alice");
+    expect(screen.getByTestId("login-password").props.value).toBe("hunter2hunter2");
+    // Aucune navigation déclenchée par le retour.
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("permet de basculer sur un code de récupération", () => {

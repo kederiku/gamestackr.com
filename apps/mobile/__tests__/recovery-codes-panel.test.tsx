@@ -6,6 +6,9 @@
  *   - bouton "Tout copier" absent quand canCopy=false
  *   - copie réussie → toast "Codes copiés" + label "Copiés" puis retour après 2s
  *   - copyText qui échoue → toast info "Copie indisponible…"
+ *   - bouton "Partager" toujours présent (Share.share natif, équivalent du
+ *     « Télécharger (.txt) » web) → share sheet avec les codes joints
+ *   - Share.share qui rejette → toast info, pas de crash
  *
  * clipboard.ts (comportement réel dans ce build) :
  *   - expo-clipboard absent → canCopy false, copyText false sans exception
@@ -21,6 +24,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
+import { Share } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { RecoveryCodesPanel } from "@/security/RecoveryCodesPanel";
 import { SAFE_AREA_METRICS } from "./test-utils";
@@ -132,6 +136,57 @@ describe("RecoveryCodesPanel — clipboard disponible (canCopy=true)", () => {
     // Le label ne passe pas à "Copiés".
     expect(screen.queryByText("Copiés")).toBeNull();
     expect(screen.getByText("Tout copier")).toBeTruthy();
+  });
+});
+
+// ─── Tests RecoveryCodesPanel — partage natif (Share.share) ───────────────────
+describe("RecoveryCodesPanel — partage natif", () => {
+  let shareSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    shareSpy = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" } as never);
+  });
+
+  afterEach(() => {
+    shareSpy.mockRestore();
+  });
+
+  it("affiche 'Partager' même quand le clipboard est indisponible", () => {
+    mockCanCopy = false;
+    render(<RecoveryCodesPanel codes={CODES} />, { wrapper });
+
+    // Share.share est une API RN core, toujours présente — contrairement au
+    // clipboard (module optionnel), le bouton est inconditionnel.
+    expect(screen.getByTestId("recovery-codes-share")).toBeTruthy();
+  });
+
+  it("tap 'Partager' → Share.share avec les codes joints par lignes", async () => {
+    render(<RecoveryCodesPanel codes={CODES} />, { wrapper });
+
+    fireEvent.press(screen.getByTestId("recovery-codes-share"));
+
+    await waitFor(() => {
+      expect(shareSpy).toHaveBeenCalledWith({
+        title: "Codes de récupération gamestackr",
+        message: CODES.join("\n"),
+      });
+    });
+    // Pas de toast de succès : Share.share résout aussi sur dismiss.
+    expect(mockShow).not.toHaveBeenCalled();
+  });
+
+  it("Share.share qui rejette → toast info, pas de crash", async () => {
+    shareSpy.mockRejectedValue(new Error("not available"));
+    render(<RecoveryCodesPanel codes={CODES} />, { wrapper });
+
+    fireEvent.press(screen.getByTestId("recovery-codes-share"));
+
+    await waitFor(() => {
+      expect(mockShow).toHaveBeenCalledWith(
+        "Partage indisponible — copie les codes manuellement",
+        "info",
+      );
+    });
   });
 });
 

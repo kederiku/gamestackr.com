@@ -23,6 +23,7 @@ import { useAuthStore } from "@/auth/store";
 import { Button } from "@/components/Button";
 import { ThemeSegmented } from "@/components/ThemeSegmented";
 import { useToast } from "@/components/Toast";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { notifyError, notifySuccess, tapLight, tapMedium } from "@/lib/haptics";
 import { usePreferencesStore } from "@/lib/preferences";
 import { GRADIENT_COLORS, GRADIENT_END, GRADIENT_START } from "@/lib/theme";
@@ -94,9 +95,11 @@ export default function ProfileScreen() {
           // on force la navigation pour une transition déterministe.
           router.replace("/login");
         },
-        onError: () => {
+        onError: (error) => {
           notifyError();
-          toast.show("Échec de la suppression", "error");
+          // Message serveur précis si dispo (ex. « Mot de passe incorrect. »),
+          // sinon repli générique — parité avec notify.error(err) côté web.
+          toast.show(apiErrorMessage(error, "Échec de la suppression"), "error");
         },
       },
     );
@@ -178,6 +181,38 @@ export default function ProfileScreen() {
                 </View>
               ) : null}
             </Animated.View>
+          ) : null}
+
+          {/* Section « Mon compte » — paramètres du compte (rectification des
+           *  infos perso + export RGPD des données). Parité avec la page web
+           *  /profile/settings ; écran poussé comme history.tsx. */}
+          {!isAnonymous ? (
+            <View className="mt-10">
+              <Text className="mb-3 font-semibold text-sm text-text-muted uppercase tracking-wider">
+                Mon compte
+              </Text>
+              <View className="overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated">
+                <Pressable
+                  testID="profile-account-settings"
+                  accessibilityRole="link"
+                  accessibilityLabel="Paramètres du compte"
+                  onPress={() => {
+                    tapLight();
+                    router.push("/settings");
+                  }}
+                  className="flex-row items-center gap-3 px-4 py-3.5 active:bg-bg-chip"
+                >
+                  <UserRound size={18} color={colors.textMuted} strokeWidth={2} />
+                  <View className="flex-1">
+                    <Text className="font-medium text-base text-text">Paramètres du compte</Text>
+                    <Text className="mt-0.5 text-text-muted text-xs">
+                      Mes informations, export de mes données.
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={colors.textMuted} strokeWidth={2} />
+                </Pressable>
+              </View>
+            </View>
           ) : null}
 
           {/* Section « Mon activité » — favoris + historique (remote-only).

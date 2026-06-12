@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { MailCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
@@ -20,17 +20,25 @@ const RESEND_COOLDOWN_S = 30;
 
 /**
  * Vérification du compte par CODE (remplace le lien e-mail). Atteint après
- * l'inscription avec `?email=`. L'utilisateur saisit le code reçu
+ * l'inscription avec `?email=`, OU en accès direct sans param (reprise du
+ * flow après avoir quitté l'app) : l'e-mail devient alors saisissable —
+ * parité web (verifier-email.tsx). L'utilisateur saisit le code reçu
  * (`useVerifyEmail`) ; un renvoi (`useRequestEmailCode`) est disponible après
  * un court cooldown. Réponse neutre anti-énumération sur le renvoi.
  */
 export default function VerifyEmailScreen() {
   const router = useRouter();
-  const { email } = useLocalSearchParams<{ email?: string }>();
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
   const toast = useToast();
   const colors = useColors();
   const reduceMotion = useReduceMotionEnabled();
 
+  // Param présent (arrivée depuis l'inscription) → e-mail figé, on affiche
+  // « Nous avons envoyé un code à … ». Absent (accès direct / deep link) →
+  // champ e-mail éditable, sinon l'écran serait mort (submit + renvoi gated
+  // sur l'e-mail).
+  const hasEmailParam = Boolean(emailParam?.trim());
+  const [email, setEmail] = useState((emailParam ?? "").trim());
   const [code, setCode] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
@@ -38,7 +46,7 @@ export default function VerifyEmailScreen() {
   const verifyEmail = api.useVerifyEmail();
   const requestCode = api.useRequestEmailCode();
 
-  const targetEmail = (email ?? "").trim();
+  const targetEmail = email.trim();
 
   // Décompte du cooldown de renvoi (tick chaque seconde tant que > 0).
   useEffect(() => {
@@ -112,17 +120,42 @@ export default function VerifyEmailScreen() {
                 </View>
                 <Text className="font-bold text-2xl text-text">Vérifie ton e-mail</Text>
                 <Text className="mt-2 text-center text-sm text-text-muted">
-                  {targetEmail
+                  {hasEmailParam
                     ? `Nous avons envoyé un code à ${targetEmail}.`
-                    : "Saisis le code reçu par e-mail."}
+                    : "Saisis ton adresse e-mail et le code reçu."}
                 </Text>
               </View>
+
+              {/* Accès direct (sans param) : champ e-mail saisissable, sinon
+                  submit et renvoi resteraient désactivés à jamais. */}
+              {!hasEmailParam ? (
+                <View className="mb-5">
+                  <Text className="mb-2 font-medium text-sm text-text-muted">Adresse e-mail</Text>
+                  <TextInput
+                    testID="verify-email-input"
+                    value={email}
+                    onChangeText={(v) => {
+                      if (errorMessage) setErrorMessage(null);
+                      setEmail(v);
+                    }}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoFocus
+                    keyboardType="email-address"
+                    autoComplete="email"
+                    returnKeyType="next"
+                    placeholder="toi@exemple.com"
+                    placeholderTextColor={colors.textDim}
+                    className="h-12 rounded-xl bg-bg-elevated px-4 text-base text-text"
+                  />
+                </View>
+              ) : null}
 
               <OtpField
                 testID="verify-code"
                 label="Code de vérification"
                 value={code}
-                autoFocus
+                autoFocus={hasEmailParam}
                 hint="Code à 6 chiffres."
                 onChangeText={(v) => {
                   if (errorMessage) setErrorMessage(null);

@@ -1,19 +1,43 @@
 import { getGreeting } from "@gamestackr/utils";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { PackageOpen, Search, ServerCrash } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { FlatList, RefreshControl, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { HomeContinueRow } from "@/components/HomeContinueRow";
 import { HomeRow } from "@/components/HomeRow";
+import { HomeHero } from "@/components/home/HomeHero";
+import { TrendingRow } from "@/components/home/TrendingRow";
 import { Skeleton } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
+import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
 export default function HomeScreen() {
+  const router = useRouter();
   const { data: user } = api.useMe();
-  const { data: tags } = api.useTags();
+  // 4 sources pour diversifier les rows — parité web (apps/web/src/routes/
+  // home.tsx) : tags + genres + franchises + creators éligibles (≥ 15
+  // playlists visibles). Endpoints indépendants, cachés longtemps.
+  const { data: tags, isError: isTagsError, refetch: refetchTags } = api.useTags();
+  const { data: genres, isError: isGenresError, refetch: refetchGenres } = api.useGenres();
+  const {
+    data: franchises,
+    isError: isFranchisesError,
+    refetch: refetchFranchises,
+  } = api.useFranchises();
+  const {
+    data: creators,
+    isError: isCreatorsError,
+    refetch: refetchCreators,
+  } = api.useEligibleCreators(15);
+  const hasSourceError = isTagsError || isGenresError || isFranchisesError || isCreatorsError;
+
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
@@ -37,15 +61,28 @@ export default function HomeScreen() {
     return () => unsub();
   }, []);
 
+  // Génère la queue dès que les 4 sources sont chargées (on tolère certaines
+  // vides : un fresh seed peut ne pas avoir de franchises ni de creators
+  // éligibles) — parité web.
   useEffect(() => {
-    if (hydrated && !rowOrder && tags) {
-      // generate([]) produit quand même la row "Récents" — évite le skeleton infini
-      // quand la table Tag est vide.
-      generate(tags.map((t) => ({ id: t.id, name: t.name })));
+    if (hydrated && !rowOrder && tags && genres && franchises && creators) {
+      generate({ tags, genres, franchises, creators });
     }
-  }, [hydrated, rowOrder, tags, generate]);
+  }, [hydrated, rowOrder, tags, genres, franchises, creators, generate]);
 
-  const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
+  // Erreur d'une des sources SANS queue utilisable → sans ce garde-fou la
+  // home resterait bloquée sur le skeleton à vie (generate ne fire jamais).
+  // Divergence mobile assumée : un rowOrder persisté reste affiché même si
+  // un refetch de source échoue (le web n'a pas de persistance).
+  const showSourceError = hasSourceError && rowOrder === null;
+  const visibleRows = showSourceError ? [] : (rowOrder?.slice(0, visibleCount) ?? []);
+
+  const retrySources = () => {
+    void refetchTags();
+    void refetchGenres();
+    void refetchFranchises();
+    void refetchCreators();
+  };
 
   const onRefresh = async () => {
     setIsRefreshing(true);
@@ -72,15 +109,43 @@ export default function HomeScreen() {
         ListHeaderComponent={
           <>
             <HomeHeader username={user?.username} />
-            {/* « Continuer à regarder » : remote-only, rendu null si vide
-                (anonyme ou rien en cours) → ne pousse pas « À découvrir ». */}
+            {/* Hero (carousel jeux récents) puis « Continue à regarder » et
+                « Tendances » — même ordre de page que le web (hero → continue
+                → trending → rows éditoriales). */}
+            <HomeHero />
             <HomeContinueRow />
-            <Text className="mb-4 px-4 font-bold text-3xl text-text">À découvrir</Text>
+            <TrendingRow />
+            {visibleRows.length > 0 ? (
+              <Text className="mb-4 px-4 font-bold text-3xl text-text">À découvrir</Text>
+            ) : null}
           </>
         }
         onEndReached={() => loadMore()}
         onEndReachedThreshold={0.5}
-        ListEmptyComponent={rowOrder === null ? <HomeSkeleton /> : null}
+        ListEmptyComponent={
+          showSourceError ? (
+            <EmptyState
+              icon={ServerCrash}
+              title="Erreur de chargement"
+              description="Impossible de charger la page d'accueil pour l'instant. Vérifie ta connexion et réessaie."
+              action={<Button label="Réessayer" onPress={retrySources} />}
+            />
+          ) : rowOrder === null ? (
+            <HomeSkeleton />
+          ) : (
+            <EmptyState
+              icon={PackageOpen}
+              title="Catalogue en cours de chargement"
+              description="Aucune catégorie à afficher pour l'instant. Reviens dans un instant ou explore le catalogue complet."
+              action={
+                <Button
+                  label="Explorer le catalogue"
+                  onPress={() => router.push("/(app)/(tabs)/browse")}
+                />
+              }
+            />
+          )
+        }
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -101,10 +166,34 @@ export default function HomeScreen() {
 }
 
 function HomeHeader({ username }: { username?: string }) {
+  const router = useRouter();
+  const colors = useColors();
   return (
-    <Animated.View entering={FadeIn.duration(400)} className="px-4 pt-2 pb-6">
-      <Text className="font-medium text-text-muted text-sm">{getGreeting()},</Text>
-      <Text className="font-bold text-2xl text-text">{username ?? "Anonyme"}</Text>
+    <Animated.View
+      entering={FadeIn.duration(400)}
+      className="flex-row items-center justify-between px-4 pt-2 pb-6"
+    >
+      <View className="min-w-0 flex-1 pr-3">
+        <Text className="font-medium text-text-muted text-sm">{getGreeting()},</Text>
+        <Text numberOfLines={1} className="font-bold text-2xl text-text">
+          {username ?? "Anonyme"}
+        </Text>
+      </View>
+      {/* Point d'entrée de la recherche globale — équivalent du trigger ⌘K
+          du header web. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Rechercher"
+        accessibilityHint="Ouvre la recherche globale"
+        hitSlop={8}
+        onPress={() => {
+          tapLight();
+          router.push("/(app)/search");
+        }}
+        className="h-11 w-11 items-center justify-center rounded-full bg-bg-chip active:opacity-70"
+      >
+        <Search size={20} color={colors.textMuted} strokeWidth={2} />
+      </Pressable>
     </Animated.View>
   );
 }

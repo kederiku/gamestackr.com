@@ -5,9 +5,11 @@
  *
  * Cas couverts :
  * - Ouverture des liens légaux (expo-web-browser)
+ * - Entrée « Paramètres du compte » → push /settings (rectification + export)
  * - Confirmation de suppression (mot de passe requis avant mutation)
  * - onSuccess deleteAccount → toast + router.replace('/login')
  * - onError deleteAccount → toast "Échec de la suppression", pas de navigation
+ * - onError deleteAccount avec detail serveur → message précis (apiErrorMessage)
  * - Bouton confirm disabled quand le mot de passe est vide
  * - Logout : Alert.alert → pression du bouton destructif → logout() + toast
  */
@@ -19,6 +21,7 @@ import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import ProfileScreen from "@/../app/(app)/(tabs)/profile";
+import { ApiError } from "@/api/client";
 import { useAuthStore } from "@/auth/store";
 import { ToastProvider } from "@/components/Toast";
 import { mockRouter, SAFE_AREA_METRICS } from "./test-utils";
@@ -84,6 +87,18 @@ describe("ProfileScreen — RGPD", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(LEGAL_URLS.privacy);
   });
 
+  it("pousse l'écran /settings depuis l'entrée « Paramètres du compte »", () => {
+    render(<ProfileScreen />, { wrapper });
+    fireEvent.press(screen.getByTestId("profile-account-settings"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/settings");
+  });
+
+  it("masque l'entrée « Paramètres du compte » pour l'anonyme", () => {
+    useAuthStore.setState({ status: "unauthenticated", user: null, sessionExpired: false });
+    render(<ProfileScreen />, { wrapper });
+    expect(screen.queryByTestId("profile-account-settings")).toBeNull();
+  });
+
   it("demande le mot de passe avant de supprimer le compte", () => {
     render(<ProfileScreen />, { wrapper });
     // 1er tap : ouvre la confirmation inline (pas de mutation encore).
@@ -136,6 +151,26 @@ describe("ProfileScreen — RGPD", () => {
 
     await waitFor(() => expect(screen.getByText("Échec de la suppression")).toBeTruthy());
     // Pas de navigation en cas d'erreur.
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("mot de passe incorrect → message serveur précis dans le toast (apiErrorMessage)", async () => {
+    // Le backend renvoie 400 `{ detail: "Mot de passe incorrect." }` :
+    // apiErrorMessage extrait le detail au lieu du fallback générique.
+    mockDeleteMutate.mockImplementation((_input, opts) =>
+      opts?.onError?.(
+        new ApiError("Requête échouée: 400", 400, {
+          detail: "Mot de passe incorrect.",
+        }),
+      ),
+    );
+    render(<ProfileScreen />, { wrapper });
+    openDeleteConfirm();
+
+    fireEvent.changeText(screen.getByTestId("delete-password"), "mauvais");
+    fireEvent.press(screen.getByTestId("delete-account-confirm"));
+
+    await waitFor(() => expect(screen.getByText("Mot de passe incorrect.")).toBeTruthy());
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 

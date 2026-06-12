@@ -2,40 +2,47 @@
  * Tests de l'écran Home apps/mobile/app/(app)/(tabs)/index.tsx.
  *
  * On teste la « glue écran » : la logique autour de useHomeStore.persist,
- * l'appel conditionnel à generate(), le comportement de onRefresh, et le
- * rendu conditionnel (skeleton vs rows vs header).
+ * l'appel conditionnel à generate() avec les 4 sources (tags + genres +
+ * franchises + creators — parité web), le comportement de onRefresh, et le
+ * rendu conditionnel (skeleton vs rows vs erreur vs catalogue vide).
  *
  * Composants enfants lourds mockés :
- *  - HomeRow / HomeContinueRow → no-op (leur logique est testée séparément)
+ *  - HomeRow / HomeHero / HomeContinueRow / TrendingRow → no-op ou marqueur
+ *    (leur logique est testée séparément)
  *  - Skeleton → View passthrough (on teste sa présence, pas son rendu)
  *
  * Hooks API mockés via jest.mock("@/api/queries") (pattern browse-screen.test).
  *
  * Pattern clé : les fonctions du store (generate, reset) sont remplacées par
  * des jest.fn() via setState() — l'écran lit generate/reset depuis le store
- * via sélecteur, donc le composant voit directement le mock. Simple spyOn()
- * sur le snapshot ne suffit pas si le composant détient une ref à la fn originale.
- *
- * QueryClientProvider fourni via renderWithProviders (test-utils) car l'écran
- * appelle useQueryClient() pour invalidateQueries dans onRefresh.
+ * via sélecteur, donc le composant voit directement le mock.
  */
 
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { FlatList } from "react-native";
 import { useHomeStore } from "@/home/store";
-import { renderWithProviders } from "./test-utils";
+import { mockRouter, renderWithProviders } from "./test-utils";
 
 // ─── Mocks des composants enfants lourds ─────────────────────────────────────
 
-jest.mock("@/components/HomeRow", () => ({
-  HomeRow: ({ row }: { row: { key: string } }) => {
-    const { Text } = require("react-native");
-    return require("react").createElement(Text, { testID: `home-row-${row.key}` }, row.key);
-  },
+jest.mock("@/components/HomeRow", () => {
+  const { Text } = require("react-native");
+  return {
+    HomeRow: ({ row }: { row: { key: string } }) =>
+      require("react").createElement(Text, { testID: `home-row-${row.key}` }, row.key),
+  };
+});
+
+jest.mock("@/components/home/HomeHero", () => ({
+  HomeHero: () => null,
 }));
 
 jest.mock("@/components/HomeContinueRow", () => ({
   HomeContinueRow: () => null,
+}));
+
+jest.mock("@/components/home/TrendingRow", () => ({
+  TrendingRow: () => null,
 }));
 
 jest.mock("@/components/Skeleton", () => ({
@@ -46,27 +53,49 @@ jest.mock("@/components/Skeleton", () => ({
 }));
 
 // ─── Mock API queries ─────────────────────────────────────────────────────────
+// Chaque source expose {data, isError, refetch} — pilotée par test.
 let mockMe: Record<string, unknown> = { data: undefined };
 let mockTags: Record<string, unknown> = { data: undefined };
+let mockGenres: Record<string, unknown> = { data: undefined };
+let mockFranchises: Record<string, unknown> = { data: undefined };
+let mockCreators: Record<string, unknown> = { data: undefined };
 
 jest.mock("@/api/queries", () => ({
   api: {
     useMe: () => mockMe,
     useTags: () => mockTags,
+    useGenres: () => mockGenres,
+    useFranchises: () => mockFranchises,
+    useEligibleCreators: (min: number) => {
+      mockCapturedMinPlaylists = min;
+      return mockCreators;
+    },
   },
 }));
+let mockCapturedMinPlaylists: number | null = null;
 
 jest.mock("@/lib/useThemeSync", () => ({
-  useColors: () => ({ accentTo: "#7c3aed" }),
+  useColors: () => ({ accentTo: "#7c3aed", textMuted: "#888", text: "#fff" }),
 }));
 
 // Import APRÈS les mocks.
 import HomeScreen from "@/../app/(app)/(tabs)/index";
 
 const FAKE_TAGS = [
-  { id: 1, name: "Action" },
-  { id: 2, name: "RPG" },
+  { id: 1, name: "Action", slug: "action", games_count: 12 },
+  { id: 2, name: "RPG", slug: "rpg", games_count: 15 },
 ];
+const FAKE_GENRES = [{ id: 3, name: "Aventure", slug: "aventure", games_count: 20 }];
+const FAKE_FRANCHISES = [{ id: 4, name: "Zelda", slug: "zelda", games_count: 11 }];
+const FAKE_CREATORS = [{ name: "Alice", slug: "alice", playlists_count: 30 }];
+
+/** Charge les 4 sources avec des fixtures valides. */
+function loadAllSources() {
+  mockTags = { data: FAKE_TAGS };
+  mockGenres = { data: FAKE_GENRES };
+  mockFranchises = { data: FAKE_FRANCHISES };
+  mockCreators = { data: FAKE_CREATORS };
+}
 
 function renderScreen() {
   return renderWithProviders(<HomeScreen />, { toast: false });
@@ -81,11 +110,12 @@ describe("HomeScreen", () => {
   beforeEach(() => {
     mockMe = { data: undefined };
     mockTags = { data: undefined };
+    mockGenres = { data: undefined };
+    mockFranchises = { data: undefined };
+    mockCreators = { data: undefined };
+    mockCapturedMinPlaylists = null;
     jest.restoreAllMocks();
 
-    // Réinjecte des jest.fn() fraîches dans le store à chaque test.
-    // L'écran lit `generate` et `reset` via `useHomeStore((s) => s.generate)` —
-    // setState les remplace directement dans l'état courant du store.
     mockGenerate = jest.fn();
     mockReset = jest.fn();
     useHomeStore.setState({
@@ -101,62 +131,74 @@ describe("HomeScreen", () => {
     useHomeStore.setState(useHomeStore.getInitialState?.() ?? { rowOrder: null, visibleCount: 3 });
   });
 
-  // ── (1) Race d'hydratation : store déjà hydraté → generate dès les tags ──
+  // ── (1) generate() avec les 4 sources ────────────────────────────────────
 
-  it("store déjà hydraté + tags disponibles → generate() appelé au mount", async () => {
-    // hasHydrated() retourne true par défaut en Jest (AsyncStorage mock rapide).
-    mockTags = { data: FAKE_TAGS };
+  it("4 sources chargées + store hydraté → generate({tags, genres, franchises, creators})", async () => {
+    loadAllSources();
 
     renderScreen();
 
     await waitFor(() => {
       expect(mockGenerate).toHaveBeenCalledTimes(1);
-      expect(mockGenerate).toHaveBeenCalledWith([
-        { id: 1, name: "Action" },
-        { id: 2, name: "RPG" },
-      ]);
+      expect(mockGenerate).toHaveBeenCalledWith({
+        tags: FAKE_TAGS,
+        genres: FAKE_GENRES,
+        franchises: FAKE_FRANCHISES,
+        creators: FAKE_CREATORS,
+      });
     });
   });
 
-  it("store déjà hydraté mais tags non disponibles → generate() PAS appelé", () => {
-    mockTags = { data: undefined };
+  it("creators éligibles demandés avec le seuil 15 (parité web)", () => {
+    loadAllSources();
+    renderScreen();
+    expect(mockCapturedMinPlaylists).toBe(15);
+  });
+
+  it("une source manquante (creators) → generate() PAS appelé", () => {
+    loadAllSources();
+    mockCreators = { data: undefined };
 
     renderScreen();
 
-    // Tags absents → condition `hydrated && !rowOrder && tags` non satisfaite.
     expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  it("sources vides → generate() quand même appelé (fresh seed toléré)", async () => {
+    mockTags = { data: [] };
+    mockGenres = { data: [] };
+    mockFranchises = { data: [] };
+    mockCreators = { data: [] };
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(mockGenerate).toHaveBeenCalledWith({
+        tags: [],
+        genres: [],
+        franchises: [],
+        creators: [],
+      });
+    });
   });
 
   // ── (2) rowOrder persisté → generate() ne l'écrase PAS ───────────────────
 
   it("rowOrder déjà persisté → generate() PAS appelé (pas de re-shuffle)", () => {
-    const existingOrder = [{ kind: "recent", key: "recent" } as const];
-    useHomeStore.setState({ rowOrder: existingOrder });
-    mockTags = { data: FAKE_TAGS };
+    useHomeStore.setState({
+      rowOrder: [{ kind: "tag", id: 1, slug: "action", title: "Action", key: "tag:1" }],
+    });
+    loadAllSources();
 
     renderScreen();
 
-    // rowOrder non null → condition `!rowOrder` fausse → generate ignoré.
     expect(mockGenerate).not.toHaveBeenCalled();
   });
 
-  // ── (3) Tags vides → generate([]) produit la row "Récents" ───────────────
-
-  it("tags vides → generate([]) appelé pour produire la row 'Récents'", async () => {
-    mockTags = { data: [] };
-
-    renderScreen();
-
-    await waitFor(() => {
-      expect(mockGenerate).toHaveBeenCalledWith([]);
-    });
-  });
-
-  // ── (4) rowOrder null → HomeSkeleton visible ─────────────────────────────
+  // ── (3) rowOrder null → HomeSkeleton visible ─────────────────────────────
 
   it("rowOrder null → skeleton visible (pas de rows)", async () => {
     useHomeStore.setState({ rowOrder: null });
-    mockTags = { data: undefined };
 
     renderScreen();
 
@@ -165,12 +207,11 @@ describe("HomeScreen", () => {
     });
   });
 
-  it("rowOrder non null → les rows sont rendues, pas de skeleton", async () => {
+  it("rowOrder non null → rows rendues + 'À découvrir', pas de skeleton", async () => {
     useHomeStore.setState({
       rowOrder: [
-        { kind: "recent", key: "recent" },
-        { kind: "tag", id: 1, title: "Action", key: "tag:1" },
-        { kind: "tag", id: 2, title: "RPG", key: "tag:2" },
+        { kind: "tag", id: 1, slug: "action", title: "Action", key: "tag:1" },
+        { kind: "genre", id: 2, slug: "rpg", title: "RPG", key: "genre:2" },
       ],
       visibleCount: 3,
     });
@@ -178,20 +219,21 @@ describe("HomeScreen", () => {
     renderScreen();
 
     await waitFor(() => {
-      expect(screen.getByTestId("home-row-recent")).toBeTruthy();
+      expect(screen.getByTestId("home-row-tag:1")).toBeTruthy();
+      expect(screen.getByTestId("home-row-genre:2")).toBeTruthy();
     });
+    expect(screen.getByText("À découvrir")).toBeTruthy();
     expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
   });
 
-  // ── (5) Slice par visibleCount ────────────────────────────────────────────
+  // ── (4) Slice par visibleCount ────────────────────────────────────────────
 
   it("seules visibleCount rows sont rendues (slice du rowOrder)", async () => {
     useHomeStore.setState({
       rowOrder: [
-        { kind: "recent", key: "recent" },
-        { kind: "tag", id: 1, title: "Action", key: "tag:1" },
-        { kind: "tag", id: 2, title: "RPG", key: "tag:2" },
-        { kind: "tag", id: 3, title: "Aventure", key: "tag:3" },
+        { kind: "tag", id: 1, slug: "action", title: "Action", key: "tag:1" },
+        { kind: "tag", id: 2, slug: "rpg", title: "RPG", key: "tag:2" },
+        { kind: "tag", id: 3, slug: "aventure", title: "Aventure", key: "tag:3" },
       ],
       visibleCount: 2,
     });
@@ -199,15 +241,83 @@ describe("HomeScreen", () => {
     renderScreen();
 
     await waitFor(() => {
-      expect(screen.getByTestId("home-row-recent")).toBeTruthy();
       expect(screen.getByTestId("home-row-tag:1")).toBeTruthy();
+      expect(screen.getByTestId("home-row-tag:2")).toBeTruthy();
     });
-    // La 3e et 4e rows dépassent visibleCount=2 → non rendues.
-    expect(screen.queryByTestId("home-row-tag:2")).toBeNull();
+    // La 3e row dépasse visibleCount=2 → non rendue.
     expect(screen.queryByTestId("home-row-tag:3")).toBeNull();
   });
 
-  // ── (6) Header affiche username ?? 'Anonyme' ─────────────────────────────
+  // ── (5) État erreur d'une source ──────────────────────────────────────────
+
+  it("source en erreur + rowOrder null → EmptyState erreur, pas de skeleton", async () => {
+    const refetchTags = jest.fn();
+    loadAllSources();
+    mockTags = { data: undefined, isError: true, refetch: refetchTags };
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByText("Erreur de chargement")).toBeTruthy();
+    });
+    expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
+    expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  it("bouton Réessayer → refetch des 4 sources", async () => {
+    const refetchTags = jest.fn();
+    const refetchGenres = jest.fn();
+    const refetchFranchises = jest.fn();
+    const refetchCreators = jest.fn();
+    mockTags = { data: undefined, isError: true, refetch: refetchTags };
+    mockGenres = { data: FAKE_GENRES, refetch: refetchGenres };
+    mockFranchises = { data: FAKE_FRANCHISES, refetch: refetchFranchises };
+    mockCreators = { data: FAKE_CREATORS, refetch: refetchCreators };
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByText("Erreur de chargement")).toBeTruthy();
+    });
+    fireEvent.press(screen.getByLabelText("Réessayer"));
+    expect(refetchTags).toHaveBeenCalled();
+    expect(refetchGenres).toHaveBeenCalled();
+    expect(refetchFranchises).toHaveBeenCalled();
+    expect(refetchCreators).toHaveBeenCalled();
+  });
+
+  it("source en erreur MAIS rowOrder persisté → rows rendues (pas d'écran d'erreur)", async () => {
+    mockTags = { data: undefined, isError: true, refetch: jest.fn() };
+    useHomeStore.setState({
+      rowOrder: [{ kind: "tag", id: 1, slug: "action", title: "Action", key: "tag:1" }],
+    });
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("home-row-tag:1")).toBeTruthy();
+    });
+    expect(screen.queryByText("Erreur de chargement")).toBeNull();
+  });
+
+  // ── (6) Catalogue vide ────────────────────────────────────────────────────
+
+  it("rowOrder vide → EmptyState catalogue + CTA vers le tab browse", async () => {
+    useHomeStore.setState({ rowOrder: [] });
+
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByText("Catalogue en cours de chargement")).toBeTruthy();
+    });
+    // Pas de titre « À découvrir » sans rows.
+    expect(screen.queryByText("À découvrir")).toBeNull();
+
+    fireEvent.press(screen.getByLabelText("Explorer le catalogue"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/(app)/(tabs)/browse");
+  });
+
+  // ── (7) Header affiche username ?? 'Anonyme' ─────────────────────────────
 
   it("header affiche le username de l'utilisateur connecté", async () => {
     mockMe = { data: { username: "alice", id: 1 } };
@@ -229,12 +339,21 @@ describe("HomeScreen", () => {
     });
   });
 
-  // ── (7) onRefresh : invalidateQueries sans appel à generate/reset ─────────
+  it("icône loupe du header → push /(app)/search", async () => {
+    renderScreen();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Rechercher")).toBeTruthy();
+    });
+    fireEvent.press(screen.getByLabelText("Rechercher"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/(app)/search");
+  });
+
+  // ── (8) onRefresh : invalidateQueries sans appel à generate/reset ─────────
 
   it("onRefresh ne remêle PAS les rows (generate/reset non appelés)", async () => {
     const existingOrder = [
-      { kind: "recent", key: "recent" } as const,
-      { kind: "tag" as const, id: 1, title: "Action", key: "tag:1" },
+      { kind: "tag" as const, id: 1, slug: "action", title: "Action", key: "tag:1" },
     ];
     useHomeStore.setState({ rowOrder: existingOrder });
 
@@ -255,7 +374,7 @@ describe("HomeScreen", () => {
     expect(useHomeStore.getState().rowOrder).toEqual(existingOrder);
   });
 
-  // ── (8) Race d'hydratation : hasHydrated() = false au mount ──────────────
+  // ── (9) Race d'hydratation : hasHydrated() = false au mount ──────────────
 
   it("store non hydraté au mount → generate PAS appelé tant que onFinishHydration ne fire pas", async () => {
     let finishHydrationCallback: (() => void) | null = null;
@@ -268,7 +387,7 @@ describe("HomeScreen", () => {
       return () => undefined;
     });
 
-    mockTags = { data: FAKE_TAGS };
+    loadAllSources();
 
     renderScreen();
 
@@ -280,7 +399,7 @@ describe("HomeScreen", () => {
       finishHydrationCallback?.();
     });
 
-    // Après hydratation → generate appelé avec les tags.
+    // Après hydratation → generate appelé avec les sources.
     await waitFor(() => {
       expect(mockGenerate).toHaveBeenCalledTimes(1);
     });

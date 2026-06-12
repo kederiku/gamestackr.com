@@ -1,5 +1,6 @@
 /**
- * Tests écran Browse (mobile) — états loading / vide / vide+filtres / grille.
+ * Tests écran Browse (mobile) — états loading / vide / vide+filtres / erreur /
+ * grille / liste + rows découverte (« Vous regardiez » / « Découvrir »).
  *
  * Les enfants lourds (header sticky + filter sheet) sont mockés en no-op pour
  * isoler la logique d'état de l'écran. `@/api/queries` et `expo-router` sont
@@ -8,12 +9,16 @@
  * Gap #82 : ajout d'assertions positives (Hades/Celeste rendus), skeleton en
  * loading, déclenchement de fetchNextPage via onEndReached, bouton « Effacer
  * les filtres » + clearAll.
+ * Parité C2 : état d'erreur réseau + Réessayer, mode liste (GameCardList avec
+ * année/catégorie/statut), rows découverte gatées par les filtres actifs.
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ToastProvider } from "@/components/Toast";
+import { useRecentlyViewedStore } from "@/lib/useRecentlyViewed";
+import { useDisplayPrefsStore } from "@/prefs/store";
 
 // --- Mocks ---
 let mockParams: Record<string, string> = {};
@@ -23,13 +28,18 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
 }));
 
+// Chip (row « Découvrir ») consomme LinearGradient au niveau module.
+jest.mock("expo-linear-gradient", () => ({
+  LinearGradient: ({ children }: { children?: ReactNode }) => children ?? null,
+}));
+
 let mockFetchNextPage: jest.Mock;
 let mockRefetch: jest.Mock;
 let mockQuery: Record<string, unknown> = {};
 jest.mock("@/api/queries", () => ({
   api: {
     useGamesInfinite: () => mockQuery,
-    // GameCardGrid (rendu réel ici) appelle usePrefetchGame au rendu.
+    // GameCardGrid / GameCardList (rendus réels ici) appellent usePrefetchGame.
     usePrefetchGame: () => jest.fn(),
   },
 }));
@@ -71,6 +81,7 @@ const baseQuery = {
   hasNextPage: false,
   isFetchingNextPage: false,
   isLoading: false,
+  isError: false,
   refetch: jest.fn(),
   isRefetching: false,
 };
@@ -86,6 +97,28 @@ const GAME_PAGES = {
   ],
 };
 
+/** Page unique avec un jeu riche (année + catégorie + statut + genres +
+ *  plateformes) pour les assertions des modes grille/liste. */
+const RICH_GAME_PAGES = {
+  pages: [
+    {
+      results: [
+        {
+          id: 3,
+          name: "Hades II",
+          slug: "hades-ii",
+          assets: [],
+          first_release_year: 2024,
+          category: "DLC",
+          status: "EARLY_ACCESS",
+          genres: [{ id: 1, name: "Action" }],
+          platforms: ["PC"],
+        },
+      ],
+    },
+  ],
+};
+
 describe("BrowseScreen", () => {
   beforeEach(() => {
     mockParams = {};
@@ -96,6 +129,10 @@ describe("BrowseScreen", () => {
       fetchNextPage: mockFetchNextPage,
       refetch: mockRefetch,
     };
+    // Stores partagés : reset entre les tests (mode grille par défaut,
+    // historique « Vous regardiez » vide mais hydraté — pas de read async).
+    useDisplayPrefsStore.setState({ browseViewMode: "grid" });
+    useRecentlyViewedStore.setState({ items: [], hydrated: true });
   });
 
   it("loading → skeleton affiché (pas d'empty state)", () => {
@@ -122,6 +159,20 @@ describe("BrowseScreen", () => {
     expect(screen.getByText("Effacer les filtres")).toBeTruthy();
   });
 
+  it("erreur réseau → empty state 'Erreur de chargement' (pas 'Aucun jeu trouvé')", () => {
+    mockQuery = { ...mockQuery, isError: true };
+    renderScreen();
+    expect(screen.getByText("Erreur de chargement")).toBeTruthy();
+    expect(screen.queryByText("Aucun jeu trouvé")).toBeNull();
+  });
+
+  it("erreur réseau → bouton 'Réessayer' relance refetch", () => {
+    mockQuery = { ...mockQuery, isError: true };
+    renderScreen();
+    fireEvent.press(screen.getByText("Réessayer"));
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
   it("données présentes → Hades et Celeste sont effectivement rendus", () => {
     mockQuery = { ...mockQuery, data: GAME_PAGES };
     renderScreen();
@@ -132,6 +183,74 @@ describe("BrowseScreen", () => {
     // Pas d'empty state
     expect(screen.queryByText("Aucun jeu trouvé")).toBeNull();
     expect(screen.queryByText(/catalogue est vide/i)).toBeNull();
+  });
+
+  it("mode grille → year + category passés à la card (strip + chip rendus)", () => {
+    mockQuery = { ...mockQuery, data: RICH_GAME_PAGES };
+    renderScreen();
+    expect(screen.getByText("2024")).toBeTruthy();
+    expect(screen.getByText("DLC")).toBeTruthy();
+  });
+
+  it("mode liste → GameCardList rend année, catégorie et badge statut permanent", () => {
+    useDisplayPrefsStore.setState({ browseViewMode: "list" });
+    mockQuery = { ...mockQuery, data: RICH_GAME_PAGES };
+    renderScreen();
+    expect(screen.getAllByText("Hades II").length).toBeGreaterThan(0);
+    // Meta line « 2024 · Action »
+    expect(screen.getByText(/2024/)).toBeTruthy();
+    // Eyebrow catégorie
+    expect(screen.getByText("DLC")).toBeTruthy();
+    // Badge statut TOUJOURS visible (pas de hover en touch)
+    expect(screen.getByText("Accès anticipé")).toBeTruthy();
+    // Mini-chip plateforme
+    expect(screen.getByText("PC")).toBeTruthy();
+  });
+
+  it("rows découverte (« Vous regardiez » + « Découvrir ») visibles sans filtre actif", () => {
+    useRecentlyViewedStore.setState({
+      items: [
+        {
+          id: 9,
+          name: "Celeste",
+          slug: "celeste",
+          assets: [],
+          viewedAt: new Date().toISOString(),
+        },
+      ],
+      hydrated: true,
+    });
+    mockQuery = { ...mockQuery, data: GAME_PAGES };
+    renderScreen();
+    expect(screen.getByText("Vous regardiez")).toBeTruthy();
+    expect(screen.getByText("Découvrir")).toBeTruthy();
+  });
+
+  it("rows découverte masquées quand un filtre est actif", () => {
+    useRecentlyViewedStore.setState({
+      items: [
+        {
+          id: 9,
+          name: "Celeste",
+          slug: "celeste",
+          assets: [],
+          viewedAt: new Date().toISOString(),
+        },
+      ],
+      hydrated: true,
+    });
+    mockParams = { genre: "1" };
+    mockQuery = { ...mockQuery, data: GAME_PAGES };
+    renderScreen();
+    expect(screen.queryByText("Vous regardiez")).toBeNull();
+    expect(screen.queryByText("Découvrir")).toBeNull();
+  });
+
+  it("historique vide → pas de « Vous regardiez », mais « Découvrir » reste", () => {
+    mockQuery = { ...mockQuery, data: GAME_PAGES };
+    renderScreen();
+    expect(screen.queryByText("Vous regardiez")).toBeNull();
+    expect(screen.getByText("Découvrir")).toBeTruthy();
   });
 
   it("onEndReached avec hasNextPage=true → fetchNextPage appelé", async () => {

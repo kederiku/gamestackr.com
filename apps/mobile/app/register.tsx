@@ -1,5 +1,5 @@
 import { LEGAL_URLS } from "@gamestackr/constants";
-import { useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Check } from "lucide-react-native";
 import { useRef, useState } from "react";
@@ -15,6 +15,8 @@ import {
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { safeNext } from "@/auth/safeNext";
+import { useAuthStore } from "@/auth/store";
 import { AuthBackground } from "@/components/AuthBackground";
 import { AuthGlassCard } from "@/components/AuthGlassCard";
 import { AuthWordmark } from "@/components/AuthWordmark";
@@ -28,6 +30,7 @@ import { PasswordStrengthMeter } from "@/security/PasswordStrengthMeter";
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const toast = useToast();
   const colors = useColors();
   const reduceMotion = useReduceMotionEnabled();
@@ -39,7 +42,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accepted, setAccepted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const register = api.useRegister();
+  const authStatus = useAuthStore((s) => s.status);
 
   const passwordsMismatch = confirm.length > 0 && password !== confirm;
   const canSubmit =
@@ -50,6 +55,7 @@ export default function RegisterScreen() {
 
   const handleSubmit = () => {
     if (!canSubmit) return;
+    setErrorMessage(null);
     register.mutate(
       { username, email, password, accept_terms: accepted },
       {
@@ -63,13 +69,32 @@ export default function RegisterScreen() {
         },
         onError: () => {
           notifyError();
+          // Erreur inline persistante (parité web) + toast éphémère. Message
+          // générique : ne PAS surfacer l'erreur backend brute (énumération
+          // d'e-mails existants).
+          setErrorMessage("La création du compte a échoué. Vérifie tes informations.");
           toast.show("La création du compte a échoué", "error");
         },
       },
     );
   };
 
+  // Efface l'erreur inline dès que l'utilisateur modifie un champ (même
+  // pattern que login.tsx).
+  const onChangeField = (setter: (value: string) => void): ((value: string) => void) => {
+    return (value) => {
+      if (errorMessage) setErrorMessage(null);
+      setter(value);
+    };
+  };
+
   const fadeDuration = reduceMotion ? 0 : 280;
+
+  // Déjà connecté (deep link gamestackr://register, course pendant
+  // l'hydratation) : redirection immédiate — parité web (register.tsx).
+  if (authStatus === "authenticated") {
+    return <Redirect href={safeNext(next)} />;
+  }
 
   return (
     <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
@@ -102,7 +127,7 @@ export default function RegisterScreen() {
                   <TextInput
                     testID="register-username"
                     value={username}
-                    onChangeText={setUsername}
+                    onChangeText={onChangeField(setUsername)}
                     autoCapitalize="none"
                     autoCorrect={false}
                     autoComplete="username"
@@ -120,7 +145,7 @@ export default function RegisterScreen() {
                     ref={emailRef}
                     testID="register-email"
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={onChangeField(setEmail)}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
@@ -139,7 +164,7 @@ export default function RegisterScreen() {
                     ref={passwordRef}
                     testID="register-password"
                     value={password}
-                    onChangeText={setPassword}
+                    onChangeText={onChangeField(setPassword)}
                     secureTextEntry
                     autoComplete="new-password"
                     returnKeyType="next"
@@ -160,7 +185,7 @@ export default function RegisterScreen() {
                     ref={confirmRef}
                     testID="register-confirm"
                     value={confirm}
-                    onChangeText={setConfirm}
+                    onChangeText={onChangeField(setConfirm)}
                     secureTextEntry
                     autoComplete="new-password"
                     returnKeyType="done"
@@ -211,6 +236,19 @@ export default function RegisterScreen() {
                     .
                   </Text>
                 </Pressable>
+
+                {/* Erreur inline persistante — entre le consentement et le bouton,
+                    comme le web (register.tsx). Reste affichée tant que les champs
+                    ne sont pas modifiés, contrairement au toast éphémère. */}
+                {errorMessage ? (
+                  <Text
+                    testID="register-error"
+                    accessibilityLiveRegion="polite"
+                    className="mt-3 text-danger text-sm"
+                  >
+                    {errorMessage}
+                  </Text>
+                ) : null}
 
                 <View className="mt-6">
                   <GradientButton

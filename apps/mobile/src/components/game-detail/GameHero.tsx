@@ -1,6 +1,6 @@
 import { type FavoriteEntry, requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { gameParentLabel, getOriginalName } from "@gamestackr/utils";
+import { CATEGORY_EYEBROW_LABELS_FR, gameParentLabel, getOriginalName } from "@gamestackr/utils";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
@@ -33,6 +33,16 @@ export function GameHero({ game }: GameHeroProps) {
 
   const parentLabel = gameParentLabel(game.category, game.parent_game?.name);
 
+  // Eyebrow line — même choix éditorial que le web (GameHero web) :
+  // - Franchise présente → "Franchise · {Nom}"
+  // - Sinon catégorie → "Jeu vidéo" / "Extension" / "Remake" / "Compilation".
+  // Avant, seul le parent label existait : une compilation/remake sans
+  // parent_game perdait tout libellé de catégorie.
+  const primaryFranchise = game.franchises?.[0];
+  const eyebrowLabel = primaryFranchise
+    ? `Franchise · ${primaryFranchise.name}`
+    : (CATEGORY_EYEBROW_LABELS_FR[game.category ?? "MAIN_GAME"] ?? "Jeu vidéo");
+
   const favoriteEntry = toFavoriteEntry(game);
 
   return (
@@ -57,22 +67,29 @@ export function GameHero({ game }: GameHeroProps) {
       </View>
 
       <View className="px-4 pt-5">
-        {parentLabel && game.parent_game ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={parentLabel}
-            onPress={() =>
-              router.push({
-                pathname: "/games/[slug]",
-                params: { slug: game.parent_game?.slug ?? "" },
-              })
-            }
-            className="mb-1.5 flex-row items-center gap-1"
-          >
-            <ChevronLeft size={14} color={colors.accentFrom} />
-            <Text className="text-accent-from text-sm">{parentLabel}</Text>
-          </Pressable>
-        ) : null}
+        {/* Eyebrow franchise/catégorie + parent label (DLC de X / Remake de X)
+            sur la même ligne — mirror du hero web. */}
+        <View className="mb-1.5 flex-row flex-wrap items-center gap-x-3 gap-y-1">
+          <Text className="font-medium text-text-dim text-xs uppercase tracking-wider">
+            {eyebrowLabel}
+          </Text>
+          {parentLabel && game.parent_game ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={parentLabel}
+              onPress={() =>
+                router.push({
+                  pathname: "/games/[slug]",
+                  params: { slug: game.parent_game?.slug ?? "" },
+                })
+              }
+              className="flex-row items-center gap-1"
+            >
+              <ChevronLeft size={14} color={colors.accentFrom} />
+              <Text className="text-accent-from text-sm">{parentLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <View className="flex-row items-start gap-3">
           <Text className="flex-1 font-bold text-3xl text-text">{game.name}</Text>

@@ -6,8 +6,9 @@ import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { SAFE_AREA_METRICS } from "./test-utils";
 
 // Mock expo-router : useLocalSearchParams retourne les params qu'on contrôle
-// par test via mockParams. Suffisant pour valider l'hydration.
-let mockParams: { genre?: string; franchise?: string; tag?: string } = {};
+// par test via mockParams (string CSV ou string[] pour les params répétés).
+// Suffisant pour valider l'hydration.
+let mockParams: Record<string, string | string[]> = {};
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
@@ -43,6 +44,59 @@ describe("useBrowseFilters (mobile)", () => {
     expect(result.current.applied.franchiseId).toBe(7);
     expect(result.current.applied.tagIds).toEqual([11]);
     expect(result.current.hasActiveFilters).toBe(true);
+  });
+
+  it("hydrate les multi-valeurs CSV (?genre=1,2) — parité readApplied web", () => {
+    mockParams = { genre: "1,2", tag: "3,4", studio: "5,6", platform: "7,8" };
+    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
+    expect(result.current.applied.genreIds).toEqual([1, 2]);
+    expect(result.current.applied.tagIds).toEqual([3, 4]);
+    expect(result.current.applied.studioIds).toEqual([5, 6]);
+    expect(result.current.applied.platformIds).toEqual([7, 8]);
+    expect(result.current.hasActiveFilters).toBe(true);
+  });
+
+  it("hydrate les params répétés (?genre=1&genre=2 → string[] expo-router)", () => {
+    mockParams = { genre: ["1", "2"], tag: ["11"] };
+    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
+    expect(result.current.applied.genreIds).toEqual([1, 2]);
+    expect(result.current.applied.tagIds).toEqual([11]);
+  });
+
+  it("hydrate platform / year_min / year_max / ordering depuis l'URL", () => {
+    mockParams = { platform: "3", year_min: "2010", year_max: "2020", ordering: "name" };
+    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
+    expect(result.current.applied.platformIds).toEqual([3]);
+    expect(result.current.applied.yearMin).toBe(2010);
+    expect(result.current.applied.yearMax).toBe(2020);
+    expect(result.current.applied.ordering).toBe("name");
+    // Et alimente bien les filtres prêts pour useGamesInfinite.
+    expect(result.current.filters.platforms).toEqual([3]);
+    expect(result.current.filters.year_min).toBe(2010);
+    expect(result.current.filters.year_max).toBe(2020);
+    expect(result.current.filters.ordering).toBe("name");
+  });
+
+  it("ordering invalide depuis l'URL → fallback sur le tri par défaut", () => {
+    mockParams = { ordering: "DROP TABLE games" };
+    const { result } = renderHook(() => useBrowseFilters(), { wrapper });
+    expect(result.current.applied.ordering).toBe("-created_at");
+    expect(result.current.hasActiveFilters).toBe(false);
+  });
+
+  it("ré-hydrate quand un param multi-valeurs change VRAIMENT après mount", () => {
+    const onHydrate = jest.fn();
+    const { result, rerender } = renderHook(
+      () => useBrowseFilters({ onParamsHydrated: onHydrate }),
+      { wrapper },
+    );
+    expect(onHydrate).not.toHaveBeenCalled();
+
+    mockParams = { platform: "4,5", year_min: "2015" };
+    rerender({});
+    expect(result.current.applied.platformIds).toEqual([4, 5]);
+    expect(result.current.applied.yearMin).toBe(2015);
+    expect(onHydrate).toHaveBeenCalled();
   });
 
   it("appelle onParamsHydrated quand un NOUVEAU genre arrive depuis l'URL après mount", () => {

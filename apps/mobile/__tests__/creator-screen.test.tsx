@@ -15,11 +15,11 @@
  * (7) compteur 'n+ playlists' avec '+' seulement si hasNextPage
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { SAFE_AREA_METRICS } from "./test-utils";
+import { mockRouter, SAFE_AREA_METRICS } from "./test-utils";
 
 // ─── expo-router ─────────────────────────────────────────────────────────────
 let mockSlug: string | undefined = "pokimane";
@@ -39,18 +39,33 @@ jest.mock("expo-router", () => {
 });
 
 // ─── api/queries ─────────────────────────────────────────────────────────────
+// usePlaylistsByCreatorInfinite forwarde ses args : les tests de tri/filtre
+// assertent le mapping UI → params (`ordering` / `gameId`) du dernier appel.
 const mockUseCreator = jest.fn();
 const mockUsePlaylistsByCreatorInfinite = jest.fn();
+const mockUseCreatorGames = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     useCreator: () => mockUseCreator(),
-    usePlaylistsByCreatorInfinite: () => mockUsePlaylistsByCreatorInfinite(),
+    usePlaylistsByCreatorInfinite: (creatorId: unknown, params: unknown) =>
+      mockUsePlaylistsByCreatorInfinite(creatorId, params),
+    useCreatorGames: (slug: unknown) => mockUseCreatorGames(slug),
   },
 }));
 
 // ─── Stubs pour les dépendances de rendu ─────────────────────────────────────
 jest.mock("@/lib/useThemeSync", () => ({
-  useColors: () => ({ accentTo: "#7c3aed", text: "#fff" }),
+  useColors: () => ({
+    accentTo: "#7c3aed",
+    text: "#fff",
+    textMuted: "#a3a3a3",
+    textDim: "#525252",
+    bgChip: "#262626",
+    bgChipActive: "#333",
+    bgElevated: "#171717",
+    success: "#22c55e",
+  }),
+  useShadow: () => ({}),
 }));
 
 jest.mock("@/components/ScreenHeader", () => ({
@@ -159,12 +174,14 @@ describe("CreatorScreen", () => {
     mockSlug = "pokimane";
     mockUseCreator.mockReset();
     mockUsePlaylistsByCreatorInfinite.mockReset();
+    mockUseCreatorGames.mockReset();
     mockUseCreator.mockReturnValue({
       data: baseCreator,
       isLoading: false,
       isError: false,
     });
     mockUsePlaylistsByCreatorInfinite.mockReturnValue({ ...basePlaylistsState });
+    mockUseCreatorGames.mockReturnValue({ data: undefined });
   });
 
   // ─── (1) Slug absent ────────────────────────────────────────────────────────
@@ -336,5 +353,187 @@ describe("CreatorScreen", () => {
     renderScreen();
     // "2+ playlists"
     expect(screen.getByText(/2\+ playlists?/)).toBeTruthy();
+  });
+
+  // ─── (8) Stats banner (finding 34) ───────────────────────────────────────────
+  it("affiche le stats banner playlists / vidéos / durée / jeux", () => {
+    mockUseCreator.mockReturnValue({
+      data: {
+        ...baseCreator,
+        playlists_count: 5,
+        videos_count: 25,
+        total_duration_seconds: 7200,
+        unique_games_count: 12,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    renderScreen();
+    const banner = within(screen.getByTestId("creator-stat-banner"));
+    expect(banner.getByText("5")).toBeTruthy();
+    expect(banner.getByText("Playlists")).toBeTruthy();
+    expect(banner.getByText("25")).toBeTruthy();
+    expect(banner.getByText("Vidéos")).toBeTruthy();
+    expect(banner.getByText("2h")).toBeTruthy();
+    expect(banner.getByText("Durée")).toBeTruthy();
+    expect(banner.getByText("12")).toBeTruthy();
+    expect(banner.getByText("Jeux")).toBeTruthy();
+  });
+
+  it("masque le stats banner quand toutes les stats sont nulles", () => {
+    // baseCreator n'a aucun count → graceful empty (pas de section vide).
+    renderScreen();
+    expect(screen.queryByTestId("creator-stat-banner")).toBeNull();
+  });
+
+  // ─── (9) Tri des playlists (finding 32) ──────────────────────────────────────
+  it("tri par défaut « Récents » → pas de param ordering envoyé", () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    renderScreen();
+    const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+    expect(params).toEqual(expect.objectContaining({ ordering: undefined, gameId: null }));
+  });
+
+  it("sélectionner « Durée » envoie ordering=-total_duration_seconds", async () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId("playlist-sort-trigger"));
+    fireEvent.press(await screen.findByText("Durée"));
+
+    await waitFor(() => {
+      const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+      expect(params).toEqual(expect.objectContaining({ ordering: "-total_duration_seconds" }));
+    });
+  });
+
+  it("sélectionner « A → Z » envoie ordering=game__name", async () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId("playlist-sort-trigger"));
+    fireEvent.press(await screen.findByText("A → Z"));
+
+    await waitFor(() => {
+      const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+      expect(params).toEqual(expect.objectContaining({ ordering: "game__name" }));
+    });
+  });
+
+  // ─── (10) Filtre par jeu (findings 33/77) ───────────────────────────────────
+  const twoGames = [
+    { id: 100, name: "Zelda TOTK", slug: "zelda-totk" },
+    { id: 101, name: "Mario Odyssey", slug: "mario-odyssey" },
+  ];
+
+  it("sélectionner un jeu câble gameId sur le hook et affiche le banner « Filtré »", async () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    mockUseCreatorGames.mockReturnValue({ data: twoGames });
+    mockUsePlaylistsByCreatorInfinite.mockReturnValue({
+      ...basePlaylistsState,
+      data: { pages: [{ results: [], count: 2 }] },
+    });
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId("game-filter-trigger"));
+    fireEvent.press(await screen.findByText("Zelda TOTK"));
+
+    await waitFor(() => {
+      const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+      expect(params).toEqual(expect.objectContaining({ gameId: 100 }));
+    });
+    const banner = within(screen.getByTestId("game-filter-banner"));
+    expect(banner.getByText("Zelda TOTK")).toBeTruthy();
+  });
+
+  it("« Tout afficher » retire le filtre (gameId=null) et masque le banner", async () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    mockUseCreatorGames.mockReturnValue({ data: twoGames });
+    mockUsePlaylistsByCreatorInfinite.mockReturnValue({
+      ...basePlaylistsState,
+      data: { pages: [{ results: [], count: 2 }] },
+    });
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId("game-filter-trigger"));
+    fireEvent.press(await screen.findByText("Zelda TOTK"));
+    await waitFor(() => expect(screen.getByTestId("game-filter-banner")).toBeTruthy());
+
+    fireEvent.press(screen.getByText("Tout afficher"));
+
+    await waitFor(() => {
+      const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+      expect(params).toEqual(expect.objectContaining({ gameId: null }));
+    });
+    expect(screen.queryByTestId("game-filter-banner")).toBeNull();
+  });
+
+  it("filtre actif + zéro résultat → empty « Aucune playlist ne correspond » + retrait", async () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    mockUseCreatorGames.mockReturnValue({ data: twoGames });
+    mockUsePlaylistsByCreatorInfinite.mockReturnValue({
+      ...basePlaylistsState,
+      data: { pages: [{ results: [], count: 0 }] },
+    });
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId("game-filter-trigger"));
+    fireEvent.press(await screen.findByText("Zelda TOTK"));
+
+    expect(await screen.findByText("Aucune playlist ne correspond")).toBeTruthy();
+    fireEvent.press(screen.getByText("Retirer le filtre"));
+    await waitFor(() => {
+      const [, params] = mockUsePlaylistsByCreatorInfinite.mock.calls.at(-1) ?? [];
+      expect(params).toEqual(expect.objectContaining({ gameId: null }));
+    });
+  });
+
+  it("masque le trigger de filtre quand le créateur ne couvre qu'un seul jeu", () => {
+    mockUseCreator.mockReturnValue({
+      data: { ...baseCreator, playlists_count: 3 },
+      isLoading: false,
+      isError: false,
+    });
+    mockUseCreatorGames.mockReturnValue({ data: [twoGames[0]] });
+    renderScreen();
+    expect(screen.queryByTestId("game-filter-trigger")).toBeNull();
+  });
+
+  // ─── (11) Empty state CTA (finding 35) ───────────────────────────────────────
+  it("créateur sans aucune playlist : CTA « Explorer le catalogue » → browse", () => {
+    // playlists_count absent/0 → empty global (pas le cas « filtre exclut tout »).
+    mockUsePlaylistsByCreatorInfinite.mockReturnValue({
+      ...basePlaylistsState,
+      data: { pages: [{ results: [] }] },
+    });
+    renderScreen();
+
+    expect(screen.getByText("Aucune playlist")).toBeTruthy();
+    fireEvent.press(screen.getByText("Explorer le catalogue"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/(app)/(tabs)/browse");
   });
 });

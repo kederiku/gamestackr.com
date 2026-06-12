@@ -9,7 +9,12 @@ export default function PlatformHubScreen() {
     isLoading: isPlatformLoading,
     isError,
   } = api.usePlatform(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByPlatform(platform?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+    refetch: refetchGames,
+  } = api.useGamesByPlatform(platform?.id);
 
   // Subtitle factuel : constructeur · année de sortie · n jeux. Pas de
   // description sur Platform (pas de TextField backend).
@@ -31,6 +36,8 @@ export default function PlatformHubScreen() {
       games={gamesData?.results ?? []}
       isLoading={isPlatformLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
+      onRetryGames={() => refetchGames()}
     />
   );
 }

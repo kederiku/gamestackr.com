@@ -34,6 +34,53 @@ const SWIPE_X_VELOCITY = 500;
 const DISMISS_Y_DIST = 120;
 const DISMISS_Y_VELOCITY = 800;
 
+// Zoom : bornes du pinch + cible du double-tap (pattern Photos iOS).
+const MAX_SCALE = 4;
+const DOUBLE_TAP_SCALE = 2.5;
+// Marge de tolérance : un scale résiduel d'animation (1.0000001) ne doit pas
+// être traité comme « zoomé ».
+const ZOOMED_EPSILON = 1.01;
+
+const SPRING = { damping: 18, stiffness: 180 };
+
+export type LightboxPanIntent = "dismiss" | "next" | "prev" | "settle" | "pan-zoom";
+
+/**
+ * Décision au release du pan — extraite en fonction pure (worklet) pour être
+ * testable hors gestuel : le zoom ne doit PAS avaler le dismiss quand on est
+ * dézoomé, et inversement un drag zoomé repositionne l'image au lieu de
+ * fermer/naviguer.
+ */
+export function resolveLightboxPanIntent(params: {
+  scale: number;
+  translationX: number;
+  translationY: number;
+  velocityX: number;
+  velocityY: number;
+  coversCount: number;
+}): LightboxPanIntent {
+  "worklet";
+  const { scale, translationX: tx, translationY: ty, velocityX: vx, velocityY: vy } = params;
+  // Zoomé : le drag déplace l'image dans le cadre — jamais de dismiss ni de
+  // swipe (ils redeviennent actifs une fois revenu à l'échelle 1).
+  if (scale > ZOOMED_EPSILON) return "pan-zoom";
+  const verticalDominates = Math.abs(ty) > Math.abs(tx);
+  if (verticalDominates && (Math.abs(ty) > DISMISS_Y_DIST || Math.abs(vy) > DISMISS_Y_VELOCITY)) {
+    return "dismiss";
+  }
+  if (params.coversCount > 1) {
+    if (tx < -SWIPE_X_DIST || vx < -SWIPE_X_VELOCITY) return "next";
+    if (tx > SWIPE_X_DIST || vx > SWIPE_X_VELOCITY) return "prev";
+  }
+  return "settle";
+}
+
+/** Cible du tap-to-zoom : toggle entre échelle 1 et DOUBLE_TAP_SCALE. */
+export function nextDoubleTapScale(current: number): number {
+  "worklet";
+  return current > ZOOMED_EPSILON ? 1 : DOUBLE_TAP_SCALE;
+}
+
 export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: CoverLightboxProps) {
   const [index, setIndex] = useState(initialIndex);
   const { width, height } = useWindowDimensions();
@@ -41,88 +88,202 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
 
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
+  // Zoom : scale courant + valeurs mémorisées entre deux gestes (le pinch
+  // repart de savedScale, le pan zoomé repart de savedTranslate*).
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const savedTranslateX = useSharedValue(0);
+  const savedTranslateY = useSharedValue(0);
+
+  // Dimensions du cadre image (mêmes valeurs que le style de l'Image) —
+  // utilisées pour clamper le pan zoomé aux bords.
+  const imageWidth = width * 0.9;
+  const imageHeight = height * 0.8;
 
   useEffect(() => {
     if (open) {
       setIndex(initialIndex);
       translateX.value = 0;
       translateY.value = 0;
+      scale.value = 1;
+      savedScale.value = 1;
+      savedTranslateX.value = 0;
+      savedTranslateY.value = 0;
     }
-  }, [open, initialIndex, translateX, translateY]);
+  }, [
+    open,
+    initialIndex,
+    translateX,
+    translateY,
+    scale,
+    savedScale,
+    savedTranslateX,
+    savedTranslateY,
+  ]);
+
+  /** Retour à l'échelle 1 (appelé au changement de cover : un zoom ne doit
+   *  pas « suivre » la cover suivante). */
+  const resetZoom = useCallback(() => {
+    savedScale.value = 1;
+    savedTranslateX.value = 0;
+    savedTranslateY.value = 0;
+    if (reduceMotion) {
+      scale.value = 1;
+      translateX.value = 0;
+      translateY.value = 0;
+    } else {
+      scale.value = withSpring(1, SPRING);
+      translateX.value = withSpring(0, SPRING);
+      translateY.value = withSpring(0, SPRING);
+    }
+  }, [reduceMotion, scale, savedScale, savedTranslateX, savedTranslateY, translateX, translateY]);
 
   const next = useCallback(() => {
     if (covers.length === 0) return;
     tapLight();
+    resetZoom();
     setIndex((i) => (i + 1) % covers.length);
-  }, [covers.length]);
+  }, [covers.length, resetZoom]);
 
   const prev = useCallback(() => {
     if (covers.length === 0) return;
     tapLight();
+    resetZoom();
     setIndex((i) => (i - 1 + covers.length) % covers.length);
-  }, [covers.length]);
+  }, [covers.length, resetZoom]);
 
-  // Pan gesture : swipe horizontal → change de cover ; swipe vertical → close.
-  // Le geste vertical est prioritaire si la composante Y domine, pour matcher
-  // le pattern Photos iOS (drag-down to dismiss).
+  // Pan gesture : à l'échelle 1 → swipe horizontal = change de cover, swipe
+  // vertical dominant = dismiss (pattern Photos iOS). Zoomé → le drag
+  // repositionne l'image (clampée aux bords au release).
   const pan = Gesture.Pan()
     .onUpdate((e) => {
       "worklet";
+      if (scale.value > ZOOMED_EPSILON) {
+        translateX.value = savedTranslateX.value + e.translationX;
+        translateY.value = savedTranslateY.value + e.translationY;
+        return;
+      }
       translateX.value = e.translationX;
       translateY.value = e.translationY;
     })
     .onEnd((e) => {
       "worklet";
-      const { translationX: tx, translationY: ty, velocityX: vx, velocityY: vy } = e;
-      const verticalDominates = Math.abs(ty) > Math.abs(tx);
-      if (
-        verticalDominates &&
-        (Math.abs(ty) > DISMISS_Y_DIST || Math.abs(vy) > DISMISS_Y_VELOCITY)
-      ) {
+      const intent = resolveLightboxPanIntent({
+        scale: scale.value,
+        translationX: e.translationX,
+        translationY: e.translationY,
+        velocityX: e.velocityX,
+        velocityY: e.velocityY,
+        coversCount: covers.length,
+      });
+
+      if (intent === "pan-zoom") {
+        // Clamp aux bords de l'image zoomée, puis mémorise la position pour
+        // le prochain pan.
+        const maxX = (imageWidth * (scale.value - 1)) / 2;
+        const maxY = (imageHeight * (scale.value - 1)) / 2;
+        const clampedX = Math.min(maxX, Math.max(-maxX, translateX.value));
+        const clampedY = Math.min(maxY, Math.max(-maxY, translateY.value));
+        savedTranslateX.value = clampedX;
+        savedTranslateY.value = clampedY;
+        if (reduceMotion) {
+          translateX.value = clampedX;
+          translateY.value = clampedY;
+        } else {
+          translateX.value = withSpring(clampedX, SPRING);
+          translateY.value = withSpring(clampedY, SPRING);
+        }
+        return;
+      }
+
+      if (intent === "dismiss") {
         runOnJS(onClose)();
         translateX.value = 0;
         translateY.value = 0;
         return;
       }
-      if (covers.length > 1) {
-        if (tx < -SWIPE_X_DIST || vx < -SWIPE_X_VELOCITY) {
-          runOnJS(next)();
-          if (reduceMotion) {
-            translateX.value = 0;
-            translateY.value = 0;
-          } else {
-            translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
-            translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
-          }
-          return;
-        }
-        if (tx > SWIPE_X_DIST || vx > SWIPE_X_VELOCITY) {
-          runOnJS(prev)();
-          if (reduceMotion) {
-            translateX.value = 0;
-            translateY.value = 0;
-          } else {
-            translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
-            translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
-          }
-          return;
-        }
+
+      if (intent === "next") {
+        runOnJS(next)();
+      } else if (intent === "prev") {
+        runOnJS(prev)();
       }
+      // settle (ou retour après swipe) : recentre l'image.
       if (reduceMotion) {
         translateX.value = 0;
         translateY.value = 0;
       } else {
-        translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
-        translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
+        translateX.value = withSpring(0, SPRING);
+        translateY.value = withSpring(0, SPRING);
       }
     });
 
+  // Pinch-to-zoom : reprend depuis savedScale, clamp [1, MAX_SCALE] au
+  // release (zoom < 1 → spring back à 1 et recentrage).
+  const pinch = Gesture.Pinch()
+    .onUpdate((e) => {
+      "worklet";
+      scale.value = savedScale.value * e.scale;
+    })
+    .onEnd(() => {
+      "worklet";
+      const target = Math.min(MAX_SCALE, Math.max(1, scale.value));
+      if (target !== scale.value) {
+        scale.value = reduceMotion ? target : withSpring(target, SPRING);
+      }
+      savedScale.value = target;
+      if (target <= ZOOMED_EPSILON) {
+        savedTranslateX.value = 0;
+        savedTranslateY.value = 0;
+        if (reduceMotion) {
+          translateX.value = 0;
+          translateY.value = 0;
+        } else {
+          translateX.value = withSpring(0, SPRING);
+          translateY.value = withSpring(0, SPRING);
+        }
+      }
+    });
+
+  // Tap-to-zoom : double-tap toggle 1 ↔ DOUBLE_TAP_SCALE. Un simple tap
+  // continue de fermer via le Pressable backdrop (le double-tap échoue vite).
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd(() => {
+      "worklet";
+      const target = nextDoubleTapScale(scale.value);
+      scale.value = reduceMotion ? target : withSpring(target, SPRING);
+      savedScale.value = target;
+      if (target === 1) {
+        savedTranslateX.value = 0;
+        savedTranslateY.value = 0;
+        if (reduceMotion) {
+          translateX.value = 0;
+          translateY.value = 0;
+        } else {
+          translateX.value = withSpring(0, SPRING);
+          translateY.value = withSpring(0, SPRING);
+        }
+      }
+    });
+
+  // Composition : double-tap prioritaire sur le reste (Exclusive — un pan ne
+  // démarre qu'une fois le double-tap échoué), pinch et pan simultanés
+  // (zoomer en déplaçant, pattern recommandé par la doc gesture-handler).
+  const gesture = Gesture.Exclusive(doubleTap, Gesture.Simultaneous(pinch, pan));
+
   const imageStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: scale.value },
+    ],
   }));
 
   // Backdrop noir : opacity diminue avec le drag vertical (feedback dismiss).
+  // Zoomé : le drag repositionne l'image, pas de feedback dismiss → opacité fixe.
   const backdropStyle = useAnimatedStyle(() => {
+    if (scale.value > ZOOMED_EPSILON) return { opacity: 0.95 };
     const dist = Math.abs(translateY.value);
     const opacity = Math.max(0.4, 0.95 - dist / 400);
     return { opacity };
@@ -213,11 +374,11 @@ export function CoverLightbox({ covers, initialIndex = 0, open, onClose }: Cover
                 </>
               ) : null}
 
-              <GestureDetector gesture={pan}>
+              <GestureDetector gesture={gesture}>
                 <Animated.View style={imageStyle}>
                   <Image
                     source={{ uri: cover.url }}
-                    style={{ width: width * 0.9, height: height * 0.8 }}
+                    style={{ width: imageWidth, height: imageHeight }}
                     contentFit="contain"
                     transition={150}
                   />

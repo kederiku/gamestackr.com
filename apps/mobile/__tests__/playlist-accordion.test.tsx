@@ -44,14 +44,25 @@ jest.mock("@/components/GameImage", () => ({
 }));
 
 // VideoStackedList : rend chaque vidéo comme un bouton pressable par titre.
+// Capture les props watchedIds/progressByYoutubeId pour vérifier le
+// pass-through des indicateurs « vu » / « en cours ».
+let lastStackedListProps: {
+  watchedIds?: Set<string>;
+  progressByYoutubeId?: Map<string, number>;
+} | null = null;
 jest.mock("@/components/VideoStackedList", () => ({
   VideoStackedList: ({
     videos,
     onSelect,
+    watchedIds,
+    progressByYoutubeId,
   }: {
     videos: components["schemas"]["Video"][];
     onSelect: (v: components["schemas"]["Video"]) => void;
+    watchedIds?: Set<string>;
+    progressByYoutubeId?: Map<string, number>;
   }) => {
+    lastStackedListProps = { watchedIds, progressByYoutubeId };
     const { Pressable, Text, View } = require("react-native");
     return (
       <View testID="video-stacked-list">
@@ -68,6 +79,14 @@ jest.mock("@/components/VideoStackedList", () => ({
       </View>
     );
   },
+}));
+
+// useWatchedVideos : branche api/queries (createApiHooks) + auth — hors scope
+// du test de l'accordéon, couvert par useWatchedVideos.test.tsx. Contrôlé par
+// test pour vérifier le suffixe « X/Y vues » et le pass-through.
+const mockUseWatchedVideos = jest.fn();
+jest.mock("@/watch/useWatchedVideos", () => ({
+  useWatchedVideos: (playlistId: number | undefined) => mockUseWatchedVideos(playlistId),
 }));
 
 // requireSlug : retourne le slug s'il existe, throw sinon.
@@ -142,6 +161,13 @@ function renderAccordion(props: Partial<React.ComponentProps<typeof PlaylistAcco
 describe("PlaylistAccordion", () => {
   beforeEach(() => {
     // mockRouter est remis à zéro automatiquement par jest.setup.ts.
+    lastStackedListProps = null;
+    mockUseWatchedVideos.mockReset();
+    mockUseWatchedVideos.mockReturnValue({
+      completed: new Set<string>(),
+      inProgress: new Set<string>(),
+      progressByYoutubeId: new Map<string, number>(),
+    });
   });
 
   // ─── État replié par défaut ────────────────────────────────────────────────
@@ -305,5 +331,47 @@ describe("PlaylistAccordion", () => {
       pathname: "/playlists/[id]/videos/[youtubeId]",
       params: { id: "10", youtubeId: "vid-2" },
     });
+  });
+
+  // ─── Indicateurs « vu » : suffixe X/Y vues + pass-through ───────────────────
+
+  it("affiche le suffixe '· X/Y vues' quand au moins une vidéo est vue", () => {
+    mockUseWatchedVideos.mockReturnValue({
+      completed: new Set(["vid-1"]),
+      inProgress: new Set<string>(),
+      progressByYoutubeId: new Map([["vid-1", 1750]]),
+    });
+    renderAccordion();
+    expect(screen.getByText("2 vidéos · 1h 10min · 1/2 vues")).toBeTruthy();
+  });
+
+  it("pas de suffixe 'vues' quand aucune vidéo n'est vue", () => {
+    renderAccordion();
+    expect(screen.getByText("2 vidéos · 1h 10min")).toBeTruthy();
+    expect(screen.queryByText(/vues/)).toBeNull();
+  });
+
+  it("interroge useWatchedVideos avec l'id de la playlist", () => {
+    renderAccordion();
+    expect(mockUseWatchedVideos).toHaveBeenCalledWith(10);
+  });
+
+  it("propage watchedIds et progressByYoutubeId à la VideoStackedList", async () => {
+    const completed = new Set(["vid-1"]);
+    const progressByYoutubeId = new Map([
+      ["vid-1", 1750],
+      ["vid-2", 600],
+    ]);
+    mockUseWatchedVideos.mockReturnValue({
+      completed,
+      inProgress: new Set(["vid-2"]),
+      progressByYoutubeId,
+    });
+    renderAccordion();
+    fireEvent.press(screen.getByRole("button", { name: "Déplier la playlist" }));
+    await waitFor(() => expect(screen.getByTestId("video-stacked-list")).toBeTruthy());
+
+    expect(lastStackedListProps?.watchedIds).toBe(completed);
+    expect(lastStackedListProps?.progressByYoutubeId).toBe(progressByYoutubeId);
   });
 });

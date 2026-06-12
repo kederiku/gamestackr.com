@@ -1,9 +1,10 @@
 import { type Game, requireSlug } from "@gamestackr/api-client";
 import { TAXONOMY_KIND_LABELS, type TaxonomyKind } from "@gamestackr/constants";
-import { PackageX } from "lucide-react-native";
+import { PackageX, ServerCrash } from "lucide-react-native";
 import { type ReactNode, useCallback } from "react";
 import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
+import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GameCardGrid } from "@/components/GameCardGrid";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -27,6 +28,12 @@ interface TaxonomyHubScreenProps {
   games: Game[];
   isLoading: boolean;
   isError: boolean;
+  /** Erreur du fetch secondaire (jeux de la taxonomy) — affiche un état
+   *  d'erreur + Réessayer dans la section jeux au lieu d'un "aucun jeu"
+   *  trompeur. L'erreur de la taxonomy elle-même reste portée par isError. */
+  gamesError?: boolean;
+  /** Relance le fetch des jeux (bouton Réessayer de l'état gamesError). */
+  onRetryGames?: () => void;
   /** Slot pour un bloc custom (ex: avatar, logo). */
   headerExtra?: ReactNode;
   /** Slot rendu en bas du hero, après la description (ex: bouton de
@@ -55,6 +62,8 @@ export function TaxonomyHubScreen({
   games,
   isLoading,
   isError,
+  gamesError = false,
+  onRetryGames,
   headerExtra,
   heroFooter,
 }: TaxonomyHubScreenProps) {
@@ -77,6 +86,8 @@ export function TaxonomyHubScreen({
         slug={requireSlug(item)}
         name={item.name}
         assets={item.assets}
+        year={item.first_release_year}
+        category={item.category}
         width={cardWidth}
       />
     ),
@@ -142,7 +153,27 @@ export function TaxonomyHubScreen({
         scrollY={scrollY}
         revealAt={HERO_REVEAL_AT}
       />
-      {games.length === 0 ? (
+      {gamesError ? (
+        // Le fetch des jeux a échoué (réseau / 5xx) — distinct du "aucun jeu
+        // rattaché" qui serait trompeur quand la requête a planté (parité web).
+        <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
+          {Hero}
+          <View className="items-center px-6 pt-10">
+            <EmptyState
+              icon={ServerCrash}
+              title="Erreur de chargement"
+              description="Impossible de récupérer les jeux pour l'instant."
+              action={
+                onRetryGames ? (
+                  <View className="w-40">
+                    <Button label="Réessayer" variant="secondary" onPress={onRetryGames} />
+                  </View>
+                ) : undefined
+              }
+            />
+          </View>
+        </Animated.ScrollView>
+      ) : games.length === 0 ? (
         <Animated.ScrollView onScroll={scrollHandler} scrollEventThrottle={16}>
           {Hero}
           <View className="items-center px-6 pt-10">

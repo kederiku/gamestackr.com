@@ -1,8 +1,35 @@
-import { render, screen } from "@testing-library/react-native";
+/**
+ * Tests de l'écran lecteur (app/(app)/playlists/[id]/videos/[youtubeId].tsx).
+ *
+ * Couvre :
+ *   (1) Orientation : unlockAsync au mount, lockAsync(PORTRAIT_UP) au unmount,
+ *       layouts portrait/paysage, loading, playlist introuvable.
+ *   (2) Bloc info épisode : eyebrow « Épisode X sur N », titre, description.
+ *   (3) Rangée d'actions (parité web) : Partager (Share.share avec l'URL web
+ *       canonique), « Sur YouTube » (Linking.openURL watch?v=), toggle
+ *       « Lecture auto » persisté dans useDisplayPrefsStore.
+ *   (4) Lecture auto : onChangeState("ended") → router.replace vers l'épisode
+ *       suivant si autoplayNext ; rien si désactivé.
+ *   (5) Note RGPD : lien « En savoir plus » → WebBrowser.openBrowserAsync
+ *       (LEGAL_URLS.privacy + #youtube).
+ *   (6) Navigation contextuelle : ligne créateur → /creators/<slug>, nom du
+ *       jeu → /games/<slug>.
+ *   (7) Indicateurs vu/en cours dans la liste d'épisodes — anonyme (store
+ *       AsyncStorage du lot B) ET connecté (sessions backend).
+ */
+
+import type { ContinueWatchingEntry } from "@gamestackr/api-client";
+import { canonicalUrl, LEGAL_URLS } from "@gamestackr/constants";
+import { act, render, screen, waitFor } from "@testing-library/react-native";
+import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import * as RN from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import VideoPlayerScreen from "@/../app/(app)/playlists/[id]/videos/[youtubeId]";
+import { useAuthStore } from "@/auth/store";
+import { useDisplayPrefsStore } from "@/prefs/store";
+import { useLocalContinueWatchingStore } from "@/watch/localContinueWatching";
+import { fireEvent, mockRouter } from "./test-utils";
 
 // SAFE_AREA_METRICS non utilisé ici : ce test a besoin de métriques iPhone
 // réalistes (390×844, insets notch/home) pour tester le layout portrait/paysage.
@@ -13,7 +40,8 @@ const useWindowDimensionsSpy = jest.spyOn(RN, "useWindowDimensions");
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ id: "1", youtubeId: "abc123" }),
-  useRouter: () => ({ replace: jest.fn(), back: jest.fn(), canGoBack: () => false }),
+  // Spies globaux de jest.setup.ts — assertables via mockRouter (test-utils).
+  useRouter: () => (globalThis as Record<string, unknown>).__mockRouter,
 }));
 
 const mockUnlockAsync = jest.fn().mockResolvedValue(undefined);
@@ -24,29 +52,49 @@ jest.mock("expo-screen-orientation", () => ({
   OrientationLock: { PORTRAIT_UP: "PORTRAIT_UP" },
 }));
 
-// react-native-youtube-iframe : mocké globalement (jest.setup.ts) en forwardRef
-// inerte exposant un player stubbé → pas de redéclaration locale ici.
+// react-native-youtube-iframe : mock LOCAL (au lieu du forwardRef inerte de
+// jest.setup.ts) — capture les props du player sur globalThis pour que les
+// tests puissent déclencher onChangeState("ended") (lecture auto).
+jest.mock("react-native-youtube-iframe", () => {
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const React = require("react") as any;
+  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
+  const { View } = require("react-native") as any;
+  const YoutubeIframe = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({
+      getCurrentTime: jest.fn().mockResolvedValue(42),
+      getDuration: jest.fn().mockResolvedValue(600),
+      seekTo: jest.fn(),
+    }));
+    (globalThis as Record<string, unknown>).__ytProps = props;
+    return React.createElement(View, { testID: "youtube-iframe" });
+  });
+  return { __esModule: true, default: YoutubeIframe };
+});
+
+/** Props capturées du dernier render du player mocké. */
+function ytProps() {
+  return (globalThis as Record<string, unknown>).__ytProps as {
+    onChangeState?: (state: string) => void;
+  };
+}
 
 // FavoriteButton : branche useFavorites (React Query + auth + toast) — hors
-// scope du test du player. Les variantes pill/icon et les types game/video
-// sont couverts séparément par favorite-button.test.tsx, mais la combinaison
-// exacte utilisée ici (variant="pill" + type="video") ne l'est pas : c'est
-// assumé acceptable car la logique de rendu est partagée (pas de branche
-// spécifique "pill+video").
+// scope du test du player, couvert par favorite-button.test.tsx.
 jest.mock("@/components/FavoriteButton", () => ({
   FavoriteButton: () => null,
 }));
 
 const mockUsePlaylist = jest.fn();
-const mockUpsertMutate = jest.fn();
+const mockUseWatchSessionsByPlaylist = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     usePlaylist: () => mockUsePlaylist(),
-    // Suivi de lecture : useResumePosition lit by-playlist ; le player écrit
-    // via le hook unifié useContinueWatching (continue + mutations watch).
-    useWatchSessionsByPlaylist: () => ({ data: undefined }),
+    // Suivi de lecture : useResumePosition + useWatchedVideos lisent
+    // by-playlist ; le player écrit via le hook unifié useContinueWatching.
+    useWatchSessionsByPlaylist: () => mockUseWatchSessionsByPlaylist(),
     useWatchSessionsContinue: () => ({ data: undefined, isLoading: false }),
-    useUpsertWatchSession: () => ({ mutate: mockUpsertMutate }),
+    useUpsertWatchSession: () => ({ mutate: jest.fn() }),
     useDeleteWatchSession: () => ({ mutate: jest.fn() }),
     useResetWatchSession: () => ({ mutate: jest.fn() }),
     useClearAllWatchSessions: () => ({ mutate: jest.fn() }),
@@ -73,23 +121,60 @@ const playlistFixture = {
   ],
 };
 
-describe("VideoPlayerScreen — orientation responsive", () => {
-  beforeEach(() => {
-    useWindowDimensionsSpy.mockReset();
-    mockUsePlaylist.mockReset();
-    mockUnlockAsync.mockClear();
-    mockLockAsync.mockClear();
-    mockUsePlaylist.mockReturnValue({ data: playlistFixture, isLoading: false, isError: false });
-  });
+/** Entrée locale valide pour le store continue-watching anonyme — même
+ *  pattern que useWatchedVideos.test.tsx. */
+function makeLocalEntry(overrides: Partial<ContinueWatchingEntry> = {}): ContinueWatchingEntry {
+  return {
+    videoId: 2,
+    youtubeId: "def456",
+    playlistId: 1,
+    videoTitle: "Video 2",
+    videoThumbnail: "https://img/2.jpg",
+    videoDurationSeconds: 900,
+    epNum: 2,
+    totalEpisodes: 2,
+    gameSlug: "test-game",
+    gameName: "Test Game",
+    creatorName: "Alice",
+    creatorSlug: "alice",
+    creatorAvatarUrl: null,
+    progressSeconds: 0,
+    watchedAt: new Date().toISOString(),
+    completed: false,
+    ...overrides,
+  };
+}
 
+function setPortrait() {
+  useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+}
+
+beforeEach(() => {
+  useWindowDimensionsSpy.mockReset();
+  mockUsePlaylist.mockReset();
+  mockUseWatchSessionsByPlaylist.mockReset();
+  mockUnlockAsync.mockClear();
+  mockLockAsync.mockClear();
+  (WebBrowser.openBrowserAsync as jest.Mock).mockClear();
+  mockUsePlaylist.mockReturnValue({ data: playlistFixture, isLoading: false, isError: false });
+  mockUseWatchSessionsByPlaylist.mockReturnValue({ data: undefined });
+  // États par défaut : visiteur anonyme, store local vide, lecture auto ON
+  // (défaut du store — identique au web).
+  useAuthStore.setState({ status: "unauthenticated", user: null, sessionExpired: false });
+  useLocalContinueWatchingStore.setState({ items: [], hydrated: true });
+  useDisplayPrefsStore.setState({ autoplayNext: true });
+  delete (globalThis as Record<string, unknown>).__ytProps;
+});
+
+describe("VideoPlayerScreen — orientation responsive", () => {
   it("appelle unlockAsync au mount pour laisser le device tourner", () => {
-    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
     expect(mockUnlockAsync).toHaveBeenCalled();
   });
 
   it("rend le player + la liste de vidéos (portrait : layout column)", () => {
-    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
     // Le player YouTube est présent.
     expect(screen.getByTestId("youtube-iframe")).toBeTruthy();
@@ -106,23 +191,18 @@ describe("VideoPlayerScreen — orientation responsive", () => {
   });
 
   it("affiche un EmptyState avec bouton Retour si la playlist est introuvable", () => {
-    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    setPortrait();
     mockUsePlaylist.mockReturnValue({ data: undefined, isLoading: false, isError: true });
     render(<VideoPlayerScreen />, { wrapper });
     expect(screen.getByText("Playlist introuvable")).toBeTruthy();
     expect(screen.getByText("Retour")).toBeTruthy();
   });
 
-  // ─── Gap 84 : état loading ────────────────────────────────────────────────
-
   it("affiche un spinner (ActivityIndicator) pendant le chargement de la playlist", () => {
-    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    setPortrait();
     mockUsePlaylist.mockReturnValue({ data: undefined, isLoading: true, isError: false });
     render(<VideoPlayerScreen />, { wrapper });
 
-    // Pendant le loading, ni le player ni l'EmptyState ne doivent être rendus.
-    // C'est le comportement observable : l'ActivityIndicator est présent et
-    // les deux autres états sont absents.
     expect(screen.queryByTestId("youtube-iframe")).toBeNull();
     expect(screen.queryByText("Playlist introuvable")).toBeNull();
     // RNTL ne mappe pas ActivityIndicator sur un rôle ARIA standardisé —
@@ -132,21 +212,203 @@ describe("VideoPlayerScreen — orientation responsive", () => {
     expect(screen.UNSAFE_getAllByType(ActivityIndicator)).toHaveLength(1);
   });
 
-  // ─── Gap 84 : re-verrouillage d'orientation au unmount ───────────────────
-  // mockLockAsync est défini et reseté dans beforeEach, mais n'était jamais
-  // asserté — une régression laisserait l'app entière libre de tourner après
-  // fermeture du player.
-
   it("appelle lockAsync(PORTRAIT_UP) au unmount pour restaurer le verrou portrait", () => {
-    useWindowDimensionsSpy.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    setPortrait();
     const { unmount } = render(<VideoPlayerScreen />, { wrapper });
 
-    // Au mount, lockAsync ne doit pas encore avoir été appelé.
     expect(mockLockAsync).not.toHaveBeenCalled();
 
     unmount();
 
-    // Le cleanup du useEffect doit appeler lockAsync avec PORTRAIT_UP.
     expect(mockLockAsync).toHaveBeenCalledWith("PORTRAIT_UP");
+  });
+});
+
+describe("VideoPlayerScreen — bloc info épisode", () => {
+  it("affiche l'eyebrow « Épisode X sur N » et le titre de l'épisode", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+    expect(screen.getByText("Épisode 1 sur 2")).toBeTruthy();
+    // « Video 1 » apparaît dans le bloc meta ET dans la liste d'épisodes.
+    expect(screen.getAllByText("Video 1").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("affiche la description (subtitle) quand elle existe", () => {
+    setPortrait();
+    mockUsePlaylist.mockReturnValue({
+      data: {
+        ...playlistFixture,
+        videos: [
+          { ...playlistFixture.videos[0], subtitle: "Une looongue description d'épisode." },
+          playlistFixture.videos[1],
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+    // La description apparaît dans le bloc meta (complète) ET tronquée dans
+    // la ligne de la liste d'épisodes (subtitle de VideoRow).
+    expect(
+      screen.getAllByText("Une looongue description d'épisode.").length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("VideoPlayerScreen — rangée d'actions", () => {
+  it("Partager : appelle Share.share avec l'URL web canonique de l'épisode", () => {
+    setPortrait();
+    const shareSpy = jest
+      .spyOn(RN.Share, "share")
+      .mockResolvedValue({ action: "sharedAction" } as Awaited<ReturnType<typeof RN.Share.share>>);
+    render(<VideoPlayerScreen />, { wrapper });
+
+    fireEvent.press(screen.getByTestId("share-video"));
+
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    const arg = shareSpy.mock.calls[0]?.[0] as { title?: string; message?: string; url?: string };
+    expect(arg.title).toBe("Video 1 — Test Game");
+    // iOS : champ `url` dédié ; Android : URL intégrée au `message`.
+    const sharedUrl = `${arg.url ?? ""}\n${arg.message ?? ""}`;
+    expect(sharedUrl).toContain(canonicalUrl("/playlists/1/videos/abc123"));
+    shareSpy.mockRestore();
+  });
+
+  it("« Sur YouTube » : ouvre watch?v=<id> via Linking.openURL", () => {
+    setPortrait();
+    const openURLSpy = jest.spyOn(RN.Linking, "openURL").mockResolvedValue(undefined);
+    render(<VideoPlayerScreen />, { wrapper });
+
+    fireEvent.press(screen.getByTestId("open-youtube"));
+
+    expect(openURLSpy).toHaveBeenCalledWith("https://www.youtube.com/watch?v=abc123");
+    openURLSpy.mockRestore();
+  });
+
+  it("toggle « Lecture auto » : bascule et persiste la préférence du store", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    expect(screen.getByText("Lecture auto : activée")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("autoplay-toggle"));
+    expect(useDisplayPrefsStore.getState().autoplayNext).toBe(false);
+    expect(screen.getByText("Lecture auto : désactivée")).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId("autoplay-toggle"));
+    expect(useDisplayPrefsStore.getState().autoplayNext).toBe(true);
+  });
+
+  it("affiche le bouton de signalement de la vidéo", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+    expect(screen.getByText("Signaler un problème")).toBeTruthy();
+  });
+});
+
+describe("VideoPlayerScreen — lecture auto (onEnded)", () => {
+  it("enchaîne sur l'épisode suivant à la fin si autoplayNext est actif", async () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    await act(async () => {
+      ytProps().onChangeState?.("ended");
+    });
+
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        pathname: "/playlists/[id]/videos/[youtubeId]",
+        params: { id: "1", youtubeId: "def456" },
+      });
+    });
+  });
+
+  it("ne navigue PAS à la fin si autoplayNext est désactivé", async () => {
+    setPortrait();
+    useDisplayPrefsStore.setState({ autoplayNext: false });
+    render(<VideoPlayerScreen />, { wrapper });
+
+    await act(async () => {
+      ytProps().onChangeState?.("ended");
+    });
+
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("VideoPlayerScreen — note RGPD", () => {
+  it("« En savoir plus » ouvre la politique de confidentialité ancrée #youtube", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    fireEvent.press(screen.getByText("En savoir plus"));
+
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(`${LEGAL_URLS.privacy}#youtube`);
+  });
+});
+
+describe("VideoPlayerScreen — navigation contextuelle", () => {
+  it("tap sur la ligne créateur → router.push('/creators/<slug>')", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    fireEvent.press(screen.getByLabelText("Voir le profil de Alice"));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/creators/alice");
+  });
+
+  it("tap sur le nom du jeu → router.push('/games/<slug>')", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+
+    fireEvent.press(screen.getByLabelText("Voir la fiche de Test Game"));
+
+    expect(mockRouter.push).toHaveBeenCalledWith("/games/test-game");
+  });
+});
+
+describe("VideoPlayerScreen — indicateurs vu/en cours", () => {
+  it("anonyme : coche « vu » sur une vidéo complétée du store local", async () => {
+    setPortrait();
+    useLocalContinueWatchingStore.setState({
+      items: [makeLocalEntry({ progressSeconds: 890, completed: true })],
+      hydrated: true,
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("video-watched-def456")).toBeTruthy();
+    });
+  });
+
+  it("anonyme : barre de progression sur une vidéo en cours du store local", async () => {
+    setPortrait();
+    useLocalContinueWatchingStore.setState({
+      items: [makeLocalEntry({ progressSeconds: 450, completed: false })],
+      hydrated: true,
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("video-progress-def456")).toBeTruthy();
+    });
+  });
+
+  it("connecté : coche « vu » depuis les sessions backend", async () => {
+    setPortrait();
+    useAuthStore.setState({ status: "authenticated", user: null, sessionExpired: false });
+    mockUseWatchSessionsByPlaylist.mockReturnValue({
+      data: {
+        results: [{ youtube_id: "def456", progress_seconds: 890, completed: true }],
+        count: 1,
+        next: null,
+        previous: null,
+      },
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("video-watched-def456")).toBeTruthy();
+    });
   });
 });
