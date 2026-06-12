@@ -1,19 +1,53 @@
 import type { components } from "@gamestackr/api-types";
-import { groupAlternativeNames, hasAnyAlternativeName, KIND_LABELS } from "@gamestackr/utils";
+import {
+  EXTERNAL_LINK_LABELS,
+  groupAlternativeNames,
+  hasAnyAlternativeName,
+  KIND_LABELS,
+} from "@gamestackr/utils";
 import { useRouter } from "expo-router";
-import { memo, useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { ExternalLink } from "lucide-react-native";
+import { memo, useCallback, useMemo, useState } from "react";
+import { Linking, Pressable, Text, View } from "react-native";
 import { ReportButton } from "@/feedback/ReportButton";
+import { tapLight } from "@/lib/haptics";
+import { useColors } from "@/lib/useThemeSync";
 import { Chip } from "../Chip";
 import { ChipsSection } from "../ChipsSection";
+import { EXTERNAL_LINK_ICONS } from "./externalLinks";
 
 type GameDetail = components["schemas"]["GameDetail"];
+type PlatformMini = components["schemas"]["PlatformMini"];
 
 interface TabAboutProps {
   game: GameDetail;
 }
 
 const TAGS_COLLAPSED_LIMIT = 6;
+
+// Même format que la sidebar méta web (`GameMetaSidebar.DATE_FMT_LONG`) :
+// "10 décembre 2020". Hermes embarque Intl — le try/catch du helper couvre
+// les dates invalides, pas un manque d'API.
+const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** Date de sortie la plus ancienne, formatée en toutes lettres. Mirror du
+ *  calcul web (ISO se trie lexicographiquement OK). `null` si aucune date
+ *  ou date inparsable → la section est omise. */
+function earliestReleaseDateLabel(releases: GameDetail["releases"]): string | null {
+  const dates = (releases ?? []).map((r) => r.release_date).filter((d): d is string => Boolean(d));
+  if (dates.length === 0) return null;
+  const earliest = [...dates].sort()[0];
+  if (!earliest) return null;
+  try {
+    return DATE_FMT_LONG.format(new Date(earliest));
+  } catch {
+    return null;
+  }
+}
 
 /** Lien inline vers la page d'un studio. Extrait + memoized pour éviter
  * la recréation de la closure `onPress` à chaque render parent (un re-render
@@ -35,13 +69,38 @@ const CompanyLink = memo(function CompanyLink({ slug, name }: { slug: string; na
   );
 });
 
-/** Onglet "À propos" : taxonomie + studios + DLC. Mirror du composant web. */
+/** Onglet "À propos" : date de sortie + taxonomie + plateformes + studios +
+ * DLC + liens externes. Mirror du composant web (sections réparties entre
+ * `SectionDetails` et `GameMetaSidebar` côté web). */
 export function TabAbout({ game }: TabAboutProps) {
   const router = useRouter();
+  const colors = useColors();
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
   const developers = (game.companies ?? []).filter((c) => c.role === "DEVELOPER");
   const publishers = (game.companies ?? []).filter((c) => c.role === "PUBLISHER");
+
+  // Plateformes déduites des releases, dédupliquées par id dans l'ordre
+  // d'apparition (mirror de GameMetaSidebar web l.64-74 — l'ordre serveur met
+  // souvent les plateformes les plus pertinentes en premier).
+  const platforms = useMemo<PlatformMini[]>(() => {
+    const seen = new Set<number>();
+    const result: PlatformMini[] = [];
+    for (const r of game.releases ?? []) {
+      if (!r.platform) continue;
+      if (seen.has(r.platform.id)) continue;
+      seen.add(r.platform.id);
+      result.push(r.platform);
+    }
+    return result;
+  }, [game.releases]);
+
+  const fullReleaseDateLabel = useMemo(
+    () => earliestReleaseDateLabel(game.releases),
+    [game.releases],
+  );
+
+  const externalLinks = game.external_links ?? [];
 
   // Slug embarqué pour router vers les hub pages `/<taxonomy>/<slug>` au
   // lieu de `/browse?<filter>=<id>` — page canonique avec H1/description
@@ -62,6 +121,17 @@ export function TabAbout({ game }: TabAboutProps) {
       <View className="mb-4">
         <ReportButton target={{ kind: "game", id: game.id, label: game.name }} />
       </View>
+
+      {/* Date de sortie complète (parité GameMetaSidebar web "Première
+          sortie") : le hero n'affiche que l'année, la date exacte n'existait
+          nulle part sur mobile. */}
+      {fullReleaseDateLabel ? (
+        <View>
+          <Text className="mb-1 text-sm text-text-muted">Première sortie</Text>
+          <Text className="font-medium text-base text-text">{fullReleaseDateLabel}</Text>
+        </View>
+      ) : null}
+
       <ChipsSection
         title="Genres"
         items={(game.genres ?? []).map((g) => ({ id: g.id, slug: g.slug, label: g.name }))}
@@ -74,6 +144,19 @@ export function TabAbout({ game }: TabAboutProps) {
         items={(game.franchises ?? []).map((f) => ({ id: f.id, slug: f.slug, label: f.name }))}
         onSelect={(f) =>
           router.push({ pathname: "/franchises/[slug]", params: { slug: f.slug ?? "" } })
+        }
+      />
+      {/* Plateformes navigables (parité GameMetaSidebar web) : abbreviation en
+          libellé court, navigation vers le hub /platforms/<slug>. */}
+      <ChipsSection
+        title="Plateformes"
+        items={platforms.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          label: p.abbreviation || p.name,
+        }))}
+        onSelect={(p) =>
+          router.push({ pathname: "/platforms/[slug]", params: { slug: p.slug ?? "" } })
         }
       />
       {allTags.length > 0 ? (
@@ -237,6 +320,41 @@ export function TabAbout({ game }: TabAboutProps) {
                 }
               />
             ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Liens externes (Steam / GOG / Wikipédia / site officiel…) — parité
+          avec les rows "Liens" de GameMetaSidebar web. Libellés FR partagés
+          (EXTERNAL_LINK_LABELS), icônes locales lucide-react-native, ouverture
+          dans le navigateur via Linking (pattern de creators/[slug].tsx). */}
+      {externalLinks.length > 0 ? (
+        <View className="mt-5">
+          <Text className="mb-2 text-sm text-text-muted">Liens</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {externalLinks.map((link) => {
+              const Icon = EXTERNAL_LINK_ICONS[link.kind];
+              const label = EXTERNAL_LINK_LABELS[link.kind];
+              return (
+                <Pressable
+                  key={link.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Ouvrir ${label}`}
+                  accessibilityHint="Ouvre le lien dans le navigateur"
+                  onPress={() => {
+                    tapLight();
+                    void Linking.openURL(link.url);
+                  }}
+                  className="flex-row items-center gap-1.5 rounded-full bg-bg-chip px-3 py-1.5 active:opacity-70"
+                >
+                  <Icon size={13} color={colors.textMuted} strokeWidth={2} />
+                  <Text className="font-medium text-sm text-text" numberOfLines={1}>
+                    {label}
+                  </Text>
+                  <ExternalLink size={11} color={colors.textDim} strokeWidth={2} />
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       ) : null}

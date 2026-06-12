@@ -11,6 +11,8 @@ export {
 // D1 — utilitaires purs (durées, salutation, shuffle, couleurs, pluriel)
 export { colorFromString } from "./colors";
 export { formatDuration, formatDurationLong } from "./duration";
+// Libellés des liens externes de jeu, typés sur l'OpenAPI généré
+export { EXTERNAL_LINK_LABELS, type ExternalLinkKind } from "./externalLinks";
 // D6 — libellés des signalements (feedback), typés sur l'OpenAPI généré
 export {
   REPORT_CATEGORIES_BY_TARGET,
@@ -40,3 +42,5 @@ export {
 } from "./passwordStrength";
 export { pluralize } from "./pluralize";
 export { shuffle } from "./shuffle";
+// Progression de visionnage (cards de reprise / historique)
+export { computeWatchProgress, type WatchProgress } from "./watchProgress";

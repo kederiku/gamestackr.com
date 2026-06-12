@@ -15,7 +15,7 @@ interface GameTabsPanelsProps {
   state: GameTabsState;
   games: ReactNode;
   playlists: ReactNode;
-  about: ReactNode;
+  details: ReactNode;
   versions: ReactNode;
 }
 
@@ -29,7 +29,13 @@ interface GameTabsPanelsProps {
  *  - Hauteur du container = hauteur du panel actif (mesurée via onLayout). Snap
  *    au switch (pas de morphing) — évite le clipping Reanimated v4 + Fabric.
  *  - Mount strategy 2 phases : actif + voisins au boot, tous après 300ms. */
-export function GameTabsPanels({ state, games, playlists, about, versions }: GameTabsPanelsProps) {
+export function GameTabsPanels({
+  state,
+  games,
+  playlists,
+  details,
+  versions,
+}: GameTabsPanelsProps) {
   const { width: screenWidth } = useWindowDimensions();
   const { tabs, active, activeIndex, select, translateX } = state;
 
@@ -148,7 +154,7 @@ export function GameTabsPanels({ state, games, playlists, about, versions }: Gam
     return activeHeight;
   }, [tabHeights, activeIndex]);
 
-  const panelByTab: Record<GameTabId, ReactNode> = { games, playlists, about, versions };
+  const panelByTab: Record<GameTabId, ReactNode> = { games, playlists, details, versions };
 
   // overflow:hidden : seul le panel actif est visible, les voisins hors-cadre.
   return (

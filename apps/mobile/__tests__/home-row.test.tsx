@@ -1,30 +1,25 @@
 /**
- * Tests du composant HomeRow (apps/mobile/src/components/HomeRow.tsx).
- *
- * Divergence documentée dans CLAUDE.md : HomeRow mobile ≠ HomeRow web.
- * Ce test fige le comportement mobile spécifiquement.
- *
- * Couvre :
- *   (1) row.kind='recent' → titre 'Récemment ajoutés', hook appelé avec
- *       {ordering:'-created_at'} + cap HOME_RECENT_CAP, compteur = games.length
- *   (2) row.kind='tag' → hook appelé avec {ordering:'-created_at', tags:[id]},
- *       titre = row.title
- *   (3) TagRow avec !isLoading && games.length===0 → rend null
- *       (la row disparaît) alors que RecentRow reste rendue même vide
- *   (4) compteur TagRow affiche '' (pas '0') quand games.length===0 pendant le loading
- *   (5) props onLoadMore/hasNextPage/isFetchingNextPage transmises au Carousel
+ * Tests du composant HomeRow (apps/mobile/src/components/HomeRow.tsx) —
+ * parité web (apps/web/src/components/HomeRow.tsx) :
+ *   (1) dispatch tag/genre/franchise → useHomeRowQuery avec les bons filtres
+ *   (2) titres cliquables vers les hubs `/tags|genres|franchises/<slug>`
+ *   (3) collapse si < 10 jeux ET !hasNextPage (et pas pendant le loading)
+ *   (4) dispatch creator → CreatorRow (stub)
  */
 
-import { HOME_RECENT_CAP } from "@gamestackr/constants";
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import type { HomeRow as HomeRowType } from "@/home/store";
-import { renderWithProviders } from "./test-utils";
+import { mockRouter, renderWithProviders } from "./test-utils";
 
 // ─── Stubs ────────────────────────────────────────────────────────────────────
 
 // useReduceMotionEnabled : pas d'animation en tests.
 jest.mock("@/lib/useReduceMotionEnabled", () => ({
   useReduceMotionEnabled: () => true,
+}));
+
+jest.mock("@/lib/useThemeSync", () => ({
+  useColors: () => ({ accentTo: "#7c3aed", textMuted: "#888", textDim: "#666" }),
 }));
 
 // api.useHomeRowQuery : stub pilotable par les tests.
@@ -53,9 +48,6 @@ jest.mock("@/api/queries", () => ({
 }));
 
 // Carousel : stub qui expose les props reçues via testID pour assertions.
-// On utilise du JSX direct (pas React.createElement) pour éviter que le plugin
-// NativeWind (react-native-css-interop) n'injecte _ReactNativeCSSInterop dans
-// la factory hoistée, ce qui provoquerait une ReferenceError au build Jest.
 jest.mock("@/components/Carousel", () => ({
   Carousel: ({
     games,
@@ -82,13 +74,50 @@ jest.mock("@/components/Carousel", () => ({
   },
 }));
 
+// CreatorRow : stub — sa logique (fetch playlists, collapse) est testée dans
+// creator-row.test.tsx. Ici on vérifie uniquement le dispatch + les props.
+jest.mock("@/components/home/CreatorRow", () => ({
+  CreatorRow: ({
+    slug,
+    title,
+    playlistsCount,
+  }: {
+    slug: string;
+    title: string;
+    playlistsCount?: number | null;
+  }) => {
+    const { View, Text } = require("react-native");
+    return (
+      <View testID="creator-row">
+        <Text testID="creator-row-slug">{slug}</Text>
+        <Text testID="creator-row-title">{title}</Text>
+        <Text testID="creator-row-count">{String(playlistsCount)}</Text>
+      </View>
+    );
+  },
+}));
+
 // Import APRÈS les mocks.
 import { HomeRow } from "@/components/HomeRow";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-const rowRecent: HomeRowType = { kind: "recent", key: "recent" };
-const rowTag: HomeRowType = { kind: "tag", id: 42, title: "Action", key: "tag-42" };
+const rowTag: HomeRowType = { kind: "tag", id: 42, slug: "action", title: "Action", key: "tag:42" };
+const rowGenre: HomeRowType = { kind: "genre", id: 7, slug: "rpg", title: "RPG", key: "genre:7" };
+const rowFranchise: HomeRowType = {
+  kind: "franchise",
+  id: 3,
+  slug: "zelda",
+  title: "Zelda",
+  key: "franchise:3",
+};
+const rowCreator: HomeRowType = {
+  kind: "creator",
+  slug: "alice",
+  title: "Alice",
+  key: "creator:alice",
+  playlistsCount: 42,
+};
 
 // biome-ignore lint/suspicious/noExplicitAny: fixture jeu minimale
 const makeGame = (id: number): any => ({
@@ -103,6 +132,8 @@ const makeGame = (id: number): any => ({
   updated_at: "2024-01-01T00:00:00Z",
 });
 
+const makeGames = (count: number) => Array.from({ length: count }, (_, i) => makeGame(i + 1));
+
 function renderRow(row: HomeRowType) {
   return renderWithProviders(<HomeRow row={row} />);
 }
@@ -112,7 +143,7 @@ describe("HomeRow", () => {
     mockCapturedFilters = null;
     mockCapturedOptions = null;
     mockHomeRowResult = {
-      games: [],
+      games: makeGames(10),
       isLoading: false,
       onLoadMore: undefined,
       hasNextPage: false,
@@ -120,135 +151,93 @@ describe("HomeRow", () => {
     };
   });
 
-  // ─── row.kind='recent' ───────────────────────────────────────────────────────
+  // ─── Dispatch des filtres par kind ───────────────────────────────────────────
 
-  it("recent : affiche le titre 'Récemment ajoutés'", () => {
-    renderRow(rowRecent);
-    expect(screen.getByText("Récemment ajoutés")).toBeTruthy();
-  });
-
-  it("recent : useHomeRowQuery appelé avec ordering='-created_at'", () => {
-    renderRow(rowRecent);
-    expect(mockCapturedFilters).toEqual({ ordering: "-created_at" });
-  });
-
-  it("recent : useHomeRowQuery appelé avec cap=HOME_RECENT_CAP", () => {
-    renderRow(rowRecent);
-    expect(mockCapturedOptions).toEqual({ cap: HOME_RECENT_CAP });
-  });
-
-  it("recent : compteur affiche le nombre de jeux chargés", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [makeGame(1), makeGame(2), makeGame(3)] };
-    renderRow(rowRecent);
-    // Le header du row et le Carousel stub affichent tous les deux "3".
-    // On vérifie le compteur du Carousel stub via testID (comportement le plus
-    // précis et sans ambiguïté sur l'origine du texte).
-    expect(screen.getByTestId("carousel-games-count").props.children).toBe("3");
-  });
-
-  it("recent : reste rendue même quand games est vide", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [] };
-    renderRow(rowRecent);
-    // La row est toujours rendue (pas de return null pour RecentRow).
-    expect(screen.getByText("Récemment ajoutés")).toBeTruthy();
-  });
-
-  // ─── row.kind='tag' ──────────────────────────────────────────────────────────
-
-  it("tag : affiche le titre = row.title", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [makeGame(1)] };
+  it("tag : useHomeRowQuery appelé avec ordering='-created_at' et tags=[id]", () => {
     renderRow(rowTag);
+    expect(mockCapturedFilters).toEqual({ ordering: "-created_at", tags: [42] });
+    expect(mockCapturedOptions).toBeUndefined();
     expect(screen.getByText("Action")).toBeTruthy();
   });
 
-  it("tag : useHomeRowQuery appelé avec ordering='-created_at' et tags=[id]", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [makeGame(1)] };
-    renderRow(rowTag);
-    expect(mockCapturedFilters).toEqual({ ordering: "-created_at", tags: [42] });
+  it("genre : useHomeRowQuery appelé avec genres=[id]", () => {
+    renderRow(rowGenre);
+    expect(mockCapturedFilters).toEqual({ ordering: "-created_at", genres: [7] });
+    expect(screen.getByText("RPG")).toBeTruthy();
   });
 
-  it("tag : useHomeRowQuery appelé SANS option cap (undefined)", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [makeGame(1)] };
-    renderRow(rowTag);
-    // TagRow ne passe pas d'option cap à useHomeRowQuery.
-    expect(mockCapturedOptions).toBeUndefined();
+  it("franchise : useHomeRowQuery appelé avec franchise=id", () => {
+    renderRow(rowFranchise);
+    expect(mockCapturedFilters).toEqual({ ordering: "-created_at", franchise: 3 });
+    expect(screen.getByText("Zelda")).toBeTruthy();
   });
 
-  it("tag : !isLoading && games vide → rend null (row disparaît)", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [], isLoading: false };
+  // ─── Titres cliquables vers les hubs ─────────────────────────────────────────
+
+  it("tag : tap sur le titre → push vers /tags/<slug>", () => {
     renderRow(rowTag);
-    // TagRow retourne null → aucun contenu de row rendu.
-    // renderWithProviders enveloppe dans SafeAreaProvider donc toJSON() != null.
-    // On vérifie que ni le titre ni le Carousel ne sont rendus.
+    fireEvent.press(screen.getByLabelText("Voir tout : Action"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/tags/action");
+  });
+
+  it("genre : tap sur le titre → push vers /genres/<slug>", () => {
+    renderRow(rowGenre);
+    fireEvent.press(screen.getByLabelText("Voir tout : RPG"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/genres/rpg");
+  });
+
+  it("franchise : tap sur le titre → push vers /franchises/<slug>", () => {
+    renderRow(rowFranchise);
+    fireEvent.press(screen.getByLabelText("Voir tout : Zelda"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/franchises/zelda");
+  });
+
+  // ─── Collapse < MIN_GAMES_PER_ROW ────────────────────────────────────────────
+
+  it("collapse : < 10 jeux ET !hasNextPage → rend null", () => {
+    mockHomeRowResult = { ...mockHomeRowResult, games: makeGames(3), hasNextPage: false };
+    renderRow(rowTag);
     expect(screen.queryByText("Action")).toBeNull();
     expect(screen.queryByTestId("carousel")).toBeNull();
   });
 
-  it("tag : isLoading=true && games vide → la row est rendue (pas de return null)", () => {
+  it("pas de collapse : < 10 jeux mais hasNextPage=true (≥ 20 jeux dispo serveur)", () => {
+    mockHomeRowResult = { ...mockHomeRowResult, games: makeGames(3), hasNextPage: true };
+    renderRow(rowTag);
+    expect(screen.getByText("Action")).toBeTruthy();
+  });
+
+  it("pas de collapse pendant le loading (anti-flash)", () => {
     mockHomeRowResult = { ...mockHomeRowResult, games: [], isLoading: true };
     renderRow(rowTag);
     expect(screen.getByText("Action")).toBeTruthy();
   });
 
-  // ─── Compteur TagRow pendant le loading ──────────────────────────────────────
-
-  it("tag : compteur affiche '' (chaîne vide) quand games vide pendant loading", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, games: [], isLoading: true };
+  it("rendue avec exactement 10 jeux", () => {
+    mockHomeRowResult = { ...mockHomeRowResult, games: makeGames(10) };
     renderRow(rowTag);
-    // games.length || "" → chaîne vide si 0 jeux.
-    // Le Carousel stub affiche "0" dans carousel-games-count, mais le compteur
-    // du header (à côté du titre) doit être une chaîne vide — vérifiable via le
-    // testID du Carousel stub qui reçoit String(games.length) = "0".
-    // La logique métier : le header Text affiche games.length || "" = "",
-    // ce qui se traduit par aucun Text enfant avec le contenu "0" hors Carousel.
-    expect(screen.getByTestId("carousel-games-count").props.children).toBe("0");
-    // Et le titre est bien rendu (loading = true → pas de return null).
     expect(screen.getByText("Action")).toBeTruthy();
+    expect(screen.getByTestId("carousel-games-count").props.children).toBe("10");
   });
 
-  it("tag : compteur affiche le nombre quand des jeux sont chargés", () => {
-    mockHomeRowResult = {
-      ...mockHomeRowResult,
-      games: [makeGame(1), makeGame(2)],
-      isLoading: false,
-    };
-    renderRow(rowTag);
-    // Le header et le Carousel stub affichent tous les deux "2".
-    // On vérifie via le testID du Carousel stub (plus précis).
-    expect(screen.getByTestId("carousel-games-count").props.children).toBe("2");
+  // ─── Dispatch creator ────────────────────────────────────────────────────────
+
+  it("creator : délègue à CreatorRow avec slug/title/playlistsCount", () => {
+    renderRow(rowCreator);
+    expect(screen.getByTestId("creator-row")).toBeTruthy();
+    expect(screen.getByTestId("creator-row-slug").props.children).toBe("alice");
+    expect(screen.getByTestId("creator-row-title").props.children).toBe("Alice");
+    expect(screen.getByTestId("creator-row-count").props.children).toBe("42");
+    // Pas de fetch jeux pour un rang creator.
+    expect(mockCapturedFilters).toBeNull();
   });
 
   // ─── Props transmises au Carousel ────────────────────────────────────────────
 
-  it("recent : hasNextPage=true transmis au Carousel", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, hasNextPage: true };
-    renderRow(rowRecent);
-    expect(screen.getByTestId("carousel-has-next").props.children).toBe("true");
-  });
-
-  it("recent : isFetchingNextPage=true transmis au Carousel", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, isFetchingNextPage: true };
-    renderRow(rowRecent);
-    expect(screen.getByTestId("carousel-is-fetching").props.children).toBe("true");
-  });
-
-  it("recent : onLoadMore défini transmis au Carousel", () => {
-    const mockOnLoadMore = jest.fn();
-    mockHomeRowResult = { ...mockHomeRowResult, onLoadMore: mockOnLoadMore };
-    renderRow(rowRecent);
-    expect(screen.getByTestId("carousel-has-on-load-more").props.children).toBe("yes");
-  });
-
-  it("recent : onLoadMore undefined → Carousel reçoit undefined", () => {
-    mockHomeRowResult = { ...mockHomeRowResult, onLoadMore: undefined };
-    renderRow(rowRecent);
-    expect(screen.getByTestId("carousel-has-on-load-more").props.children).toBe("no");
-  });
-
-  it("tag : props onLoadMore/hasNextPage/isFetchingNextPage transmises au Carousel", () => {
+  it("props onLoadMore/hasNextPage/isFetchingNextPage transmises au Carousel", () => {
     const mockOnLoadMore = jest.fn();
     mockHomeRowResult = {
-      games: [makeGame(1)],
+      games: makeGames(10),
       isLoading: false,
       onLoadMore: mockOnLoadMore,
       hasNextPage: true,

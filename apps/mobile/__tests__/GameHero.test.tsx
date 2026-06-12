@@ -122,4 +122,40 @@ describe("GameHero (mobile)", () => {
     render(<GameHero game={buildGame({ name: "Cyberpunk 2077" })} />);
     expect(screen.queryByText(/aka/i)).toBeNull();
   });
+
+  // ---------------- Eyebrow franchise / catégorie (parité hero web) ----------
+
+  it("affiche 'Franchise · <nom>' quand le jeu a une franchise", () => {
+    const game = buildGame({ franchises: [{ id: 1, name: "The Witcher", slug: "the-witcher" }] });
+    render(<GameHero game={game} />);
+    expect(screen.getByText("Franchise · The Witcher")).toBeTruthy();
+  });
+
+  it("affiche le libellé de catégorie sans franchise NI parent_game (régression : il disparaissait)", () => {
+    // Une compilation orpheline (sans parent_game) doit garder son eyebrow.
+    const game = buildGame({ category: "COLLECTION", parent_game: null, franchises: [] });
+    render(<GameHero game={game} />);
+    expect(screen.getByText("Compilation")).toBeTruthy();
+  });
+
+  it("affiche 'Extension' pour une EXPANSION sans franchise", () => {
+    const game = buildGame({ category: "EXPANSION" });
+    render(<GameHero game={game} />);
+    expect(screen.getByText("Extension")).toBeTruthy();
+  });
+
+  it("affiche 'Jeu vidéo' par défaut (MAIN_GAME sans franchise)", () => {
+    render(<GameHero game={buildGame()} />);
+    expect(screen.getByText("Jeu vidéo")).toBeTruthy();
+  });
+
+  it("la franchise prime sur la catégorie quand les deux existent", () => {
+    const game = buildGame({
+      category: "REMAKE",
+      franchises: [{ id: 2, name: "Resident Evil", slug: "resident-evil" }],
+    });
+    render(<GameHero game={game} />);
+    expect(screen.getByText("Franchise · Resident Evil")).toBeTruthy();
+    expect(screen.queryByText("Remake")).toBeNull();
+  });
 });

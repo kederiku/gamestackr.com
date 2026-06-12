@@ -2,30 +2,24 @@
  * Tests du composant FavoriteButton (apps/mobile/src/components/FavoriteButton.tsx).
  *
  * Couvre :
- *   - Visiteur anonyme : tap → toast « Connecte-toi pour sauvegarder » + push('/login'),
- *     toggle() NON appelé.
- *   - Utilisateur authentifié : tap → état optimiste basculé + toggle(target) appelé.
- *   - Réalignement sur la vérité serveur : quand la mutation échoue et que `active`
- *     revient à son ancienne valeur, l'état optimiste se reset (useEffect).
+ *   - Aucun mur de connexion : un visiteur anonyme toggle directement (le hook
+ *     useFavorites route vers le path local) — plus de toast ni de push('/login').
+ *   - Tap → état optimiste basculé + toggle(entry) appelé avec le snapshot complet.
+ *   - Réalignement sur la vérité (cache / AsyncStorage) : quand `active` rejoint
+ *     l'état optimiste, l'override se reset (useEffect).
  *   - Labels par type (game / video) et accessibilityState.selected.
  *   - Variantes pill et icon rendent toutes deux un bouton accessible.
  *
- * On stub useFavorites (couvert dans useFavorites.test.tsx) et les autres
- * dépendances pour isoler la logique propre au composant.
+ * On stub useFavorites (couvert dans useFavorites.test.tsx) pour isoler la
+ * logique propre au composant.
  */
 
+import type { FavoriteEntry } from "@gamestackr/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { mockRouter, renderWithProviders } from "./test-utils";
 
 // ─── Stubs des dépendances ───────────────────────────────────────────────────
-
-// Toast : on mocke pour capturer les appels show() sans dépendre du vrai provider.
-const mockShow = jest.fn();
-jest.mock("@/components/Toast", () => ({
-  useToast: () => ({ show: mockShow }),
-  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 // useColors : retourne les clés consommées par FavoriteButton.
 jest.mock("@/lib/useThemeSync", () => ({
@@ -33,13 +27,6 @@ jest.mock("@/lib/useThemeSync", () => ({
 }));
 
 // expo-haptics : déjà mocké globalement (jest.setup.ts), pas de redéclaration.
-
-// Store auth : piloté par mockAuthStatus, réinitialisé en beforeEach.
-let mockAuthStatus = "unauthenticated";
-jest.mock("@/auth/store", () => ({
-  // biome-ignore lint/suspicious/noExplicitAny: sélecteur zustand stubbé
-  useAuthStore: (selector: any) => selector({ status: mockAuthStatus }),
-}));
 
 // useFavorites : piloté par mockIsFavorite / mockToggle pour isoler le composant.
 let mockIsFavoriteReturn = false;
@@ -53,54 +40,66 @@ jest.mock("@/favorites/useFavorites", () => ({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const gameTarget = { type: "game" as const, id: 1 };
-const videoTarget = { type: "video" as const, id: 2 };
+const gameEntry: FavoriteEntry = {
+  type: "game",
+  targetId: 1,
+  addedAt: "",
+  serverId: null,
+  game: { id: 1, name: "Zelda", slug: "zelda", assets: [] } as unknown as FavoriteEntry["game"],
+  video: null,
+};
 
-/** Rend FavoriteButton en s'appuyant sur renderWithProviders (QueryClient + SafeArea).
- *  Le ToastProvider est court-circuité par le mock ci-dessus (toast: false). */
-function renderBtn(props: Parameters<typeof FavoriteButton>[0] = { target: gameTarget }) {
+const videoEntry: FavoriteEntry = {
+  type: "video",
+  targetId: 2,
+  addedAt: "",
+  serverId: null,
+  game: null,
+  video: {
+    id: 2,
+    youtube_id: "yt-2",
+    name: "Épisode 1",
+    thumbnail_url: "",
+    playlist_id: 1,
+    game_name: "Zelda",
+    game_slug: "zelda",
+  },
+};
+
+/** Rend FavoriteButton en s'appuyant sur renderWithProviders (QueryClient + SafeArea). */
+function renderBtn(props: Parameters<typeof FavoriteButton>[0] = { entry: gameEntry }) {
   return renderWithProviders(<FavoriteButton {...props} />, { toast: false });
 }
 
 describe("FavoriteButton", () => {
   beforeEach(() => {
-    mockAuthStatus = "unauthenticated";
     mockIsFavoriteReturn = false;
     mockToggle.mockReset();
-    mockShow.mockReset();
     // mockRouter est remis à zéro automatiquement par jest.setup.ts
   });
 
-  // ─── Visiteur anonyme ──────────────────────────────────────────────────────
+  // ─── Plus de mur de connexion ─────────────────────────────────────────────
 
-  it("anonyme : tap déclenche le toast 'Connecte-toi pour sauvegarder'", () => {
-    renderBtn();
-    const btn = screen.getByRole("button");
-    fireEvent.press(btn);
-    expect(mockShow).toHaveBeenCalledTimes(1);
-    expect(mockShow).toHaveBeenCalledWith("Connecte-toi pour sauvegarder", "info");
-  });
-
-  it("anonyme : tap redirige vers /login", () => {
+  it("anonyme : tap appelle toggle(entry) — sauvegarde locale, pas de mur de login", () => {
     renderBtn();
     fireEvent.press(screen.getByRole("button"));
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    expect(mockRouter.push).toHaveBeenCalledWith("/login");
+    expect(mockToggle).toHaveBeenCalledTimes(1);
+    expect(mockToggle).toHaveBeenCalledWith(gameEntry);
   });
 
-  it("anonyme : tap n'appelle PAS toggle()", () => {
+  it("anonyme : tap ne redirige PLUS vers /login", () => {
     renderBtn();
     fireEvent.press(screen.getByRole("button"));
-    expect(mockToggle).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  // ─── Utilisateur authentifié ──────────────────────────────────────────────
+  // ─── Toggle + état optimiste ──────────────────────────────────────────────
 
-  it("authentifié non-favori : tap bascule immédiatement l'état optimiste", async () => {
-    mockAuthStatus = "authenticated";
+  it("non-favori : tap bascule immédiatement l'état optimiste", async () => {
     mockIsFavoriteReturn = false;
 
-    renderBtn({ target: gameTarget });
+    renderBtn({ entry: gameEntry });
 
     // Avant le tap : label « Sauvegarder » (not selected)
     expect(screen.getByRole("button").props.accessibilityState.selected).toBe(false);
@@ -113,34 +112,23 @@ describe("FavoriteButton", () => {
     });
   });
 
-  it("authentifié : tap appelle toggle(target)", () => {
-    mockAuthStatus = "authenticated";
-    mockIsFavoriteReturn = false;
-
-    renderBtn({ target: gameTarget });
+  it("tap appelle toggle avec le snapshot complet", () => {
+    renderBtn({ entry: videoEntry });
     fireEvent.press(screen.getByRole("button"));
 
     expect(mockToggle).toHaveBeenCalledTimes(1);
-    expect(mockToggle).toHaveBeenCalledWith(gameTarget);
-  });
-
-  it("authentifié : tap n'appelle PAS le toast ni le router.push", () => {
-    mockAuthStatus = "authenticated";
-    renderBtn({ target: gameTarget });
-    fireEvent.press(screen.getByRole("button"));
-    expect(mockShow).not.toHaveBeenCalled();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockToggle).toHaveBeenCalledWith(videoEntry);
   });
 
   // ─── Réalignement optimiste ───────────────────────────────────────────────
 
-  it("l'état optimiste se reset quand active se réaligne (mutation réussie)", async () => {
-    // Simule : active=false → tap → optimistic=true → serveur confirme (active passe à true)
-    // → useEffect voit optimistic===active → reset optimistic à null (re-rend depuis active).
-    mockAuthStatus = "authenticated";
+  it("l'état optimiste se reset quand active se réaligne (mutation propagée)", async () => {
+    // Simule : active=false → tap → optimistic=true → la vérité confirme
+    // (active passe à true) → useEffect voit optimistic===active → reset
+    // optimistic à null (re-rend depuis active).
     mockIsFavoriteReturn = false;
 
-    const { rerender } = renderWithProviders(<FavoriteButton target={gameTarget} />, {
+    const { rerender } = renderWithProviders(<FavoriteButton entry={gameEntry} />, {
       toast: false,
     });
 
@@ -150,10 +138,10 @@ describe("FavoriteButton", () => {
       expect(screen.getByRole("button").props.accessibilityState.selected).toBe(true),
     );
 
-    // Serveur confirme : active devient true (même valeur que optimistic) →
+    // La vérité confirme : active devient true (même valeur que optimistic) →
     // useEffect doit reset optimistic à null (pas de flicker).
     mockIsFavoriteReturn = true;
-    rerender(<FavoriteButton target={gameTarget} />);
+    rerender(<FavoriteButton entry={gameEntry} />);
 
     await waitFor(() => {
       // Le bouton affiche toujours selected=true (piloté par active maintenant)
@@ -161,84 +149,43 @@ describe("FavoriteButton", () => {
     });
   });
 
-  it("l'état optimiste se reset quand la mutation échoue et active revient à sa valeur initiale", async () => {
-    // Simule : active=false → tap → optimistic=true → mutation échoue →
-    // active reste false → useEffect ne reset pas (optimistic !== active) →
-    // si active passe à false explicitement, le bouton doit re-refléter false.
-    mockAuthStatus = "authenticated";
-    mockIsFavoriteReturn = false;
-
-    const { rerender } = renderWithProviders(<FavoriteButton target={gameTarget} />, {
-      toast: false,
-    });
-
-    fireEvent.press(screen.getByRole("button"));
-    await waitFor(() =>
-      expect(screen.getByRole("button").props.accessibilityState.selected).toBe(true),
-    );
-
-    // Échec de mutation : active reste false, mais optimistic est true → pas de reset.
-    // Puis le serveur renvoie l'état false (ex. réponse d'erreur + refetch) :
-    // active reste false → optimistic (true) !== active (false) → pas de reset encore.
-    // Si le serveur confirme finalement l'échec et que l'état serveur = false (optimistic passe à false),
-    // le useEffect voit optimistic===active → reset.
-    // On simule en passant explicitement l'état false (même que active initial = false).
-    // Ici on teste que si le composant reçoit active=false ET optimistic est non-null,
-    // le useEffect ne reset PAS immédiatement (la condition est optimistic === active).
-    // Pour déclencher le reset : optimistic doit DEVENIR égal à active.
-    // → on force mockIsFavoriteReturn à true (optimistic true, active true → reset).
-    mockIsFavoriteReturn = true;
-    rerender(<FavoriteButton target={gameTarget} />);
-
-    await waitFor(() => {
-      // Après reset de l'optimiste, le composant lit active=true → selected=true
-      expect(screen.getByRole("button").props.accessibilityState.selected).toBe(true);
-    });
-  });
-
   // ─── Labels par type de cible ─────────────────────────────────────────────
 
   it("type game non-favori : accessibilityLabel = 'Sauvegarder'", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = false;
-    renderBtn({ target: gameTarget });
+    renderBtn({ entry: gameEntry });
     expect(screen.getByRole("button").props.accessibilityLabel).toBe("Sauvegarder");
   });
 
   it("type game favori : accessibilityLabel = 'Sauvegardé'", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = true;
-    renderBtn({ target: gameTarget });
+    renderBtn({ entry: gameEntry });
     expect(screen.getByRole("button").props.accessibilityLabel).toBe("Sauvegardé");
   });
 
   it("type video non-favori : accessibilityLabel = 'Ajouter à ma file'", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = false;
-    renderBtn({ target: videoTarget });
+    renderBtn({ entry: videoEntry });
     expect(screen.getByRole("button").props.accessibilityLabel).toBe("Ajouter à ma file");
   });
 
   it("type video favori : accessibilityLabel = 'Dans ma file'", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = true;
-    renderBtn({ target: videoTarget });
+    renderBtn({ entry: videoEntry });
     expect(screen.getByRole("button").props.accessibilityLabel).toBe("Dans ma file");
   });
 
   it("accessibilityState.selected reflète l'état favori", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = true;
-    renderBtn({ target: gameTarget });
+    renderBtn({ entry: gameEntry });
     expect(screen.getByRole("button").props.accessibilityState.selected).toBe(true);
   });
 
   // ─── Variantes pill et icon ───────────────────────────────────────────────
 
   it("variante pill : rend un bouton avec un label texte visible", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = false;
-    renderBtn({ target: gameTarget, variant: "pill" });
+    renderBtn({ entry: gameEntry, variant: "pill" });
     const btn = screen.getByRole("button");
     expect(btn).toBeTruthy();
     // Le label est aussi rendu comme Text enfant dans la variante pill
@@ -246,9 +193,8 @@ describe("FavoriteButton", () => {
   });
 
   it("variante icon : rend un bouton accessible SANS texte visible", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = false;
-    renderBtn({ target: gameTarget, variant: "icon" });
+    renderBtn({ entry: gameEntry, variant: "icon" });
     const btn = screen.getByRole("button");
     // Bouton accessible (accessibilityLabel présent)
     expect(btn.props.accessibilityLabel).toBe("Sauvegarder");
@@ -257,9 +203,8 @@ describe("FavoriteButton", () => {
   });
 
   it("variante icon favori : accessibilityState.selected=true", () => {
-    mockAuthStatus = "authenticated";
     mockIsFavoriteReturn = true;
-    renderBtn({ target: gameTarget, variant: "icon" });
+    renderBtn({ entry: gameEntry, variant: "icon" });
     expect(screen.getByRole("button").props.accessibilityState.selected).toBe(true);
   });
 });

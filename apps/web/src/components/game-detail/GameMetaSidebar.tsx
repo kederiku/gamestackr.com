@@ -1,11 +1,11 @@
 import type { components } from "@gamestackr/api-types";
-import { groupAlternativeNames, pluralize } from "@gamestackr/utils";
+import { EXTERNAL_LINK_LABELS, groupAlternativeNames, pluralize } from "@gamestackr/utils";
 import { ExternalLink } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
 import { Chip } from "@/components/Chip";
 import { cn } from "@/lib/cn";
-import { EXTERNAL_LINK_ICONS, EXTERNAL_LINK_LABELS } from "./externalLinks";
+import { EXTERNAL_LINK_ICONS } from "./externalLinks";
 import { MetaBadges } from "./MetaBadges";
 
 type GameDetail = components["schemas"]["GameDetail"];
@@ -46,7 +46,8 @@ const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
  *   - Props : `game` (GameDetail, contient toutes les méta nested)
  *   - `groupAlternativeNames` (@gamestackr/utils) pour les noms alternatifs
  *   - `MetaBadges` (sous-composant)
- *   - `EXTERNAL_LINK_LABELS` / `_ICONS` (externalLinks.ts co-localisé)
+ *   - `EXTERNAL_LINK_LABELS` (@gamestackr/utils, partagé web/mobile) +
+ *     `EXTERNAL_LINK_ICONS` (externalLinks.ts co-localisé, lucide web-only)
  */
 export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
   const developers = useMemo(

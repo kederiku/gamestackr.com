@@ -5,7 +5,12 @@ import { TaxonomyHubScreen } from "@/components/TaxonomyHubScreen";
 export default function TagHubScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { data: tag, isLoading: isTagLoading, isError } = api.useTag(slug || undefined);
-  const { data: gamesData, isLoading: isGamesLoading } = api.useGamesByTag(tag?.id);
+  const {
+    data: gamesData,
+    isLoading: isGamesLoading,
+    isError: isGamesError,
+    refetch: refetchGames,
+  } = api.useGamesByTag(tag?.id);
 
   if (!slug) return <Redirect href="/(app)/tags" />;
 
@@ -18,6 +23,8 @@ export default function TagHubScreen() {
       games={gamesData?.results ?? []}
       isLoading={isTagLoading || isGamesLoading}
       isError={isError}
+      gamesError={isGamesError}
+      onRetryGames={() => refetchGames()}
     />
   );
 }

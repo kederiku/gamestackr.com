@@ -1,25 +1,35 @@
 /**
  * Écran « Ma file » (`/favorites`) — rendu des deux sections (Jeux / Let's Play),
- * de l'état vide, et de l'appel au login pour un visiteur anonyme (remote-only en
- * Phase B). On stub `useFavorites` (couvert ailleurs) + les composants lourds
- * (ScreenHeader, GameCardGrid, expo-image) pour cibler la logique de l'écran.
+ * compteur total dans le header, état vide avec CTA « Explorer le catalogue »,
+ * fallback miniature ytimg, et support anonyme (plus de mur de connexion : le
+ * hook `useFavorites` route local/remote de façon transparente). On stub
+ * `useFavorites` (couvert ailleurs) + les composants lourds (ScreenHeader,
+ * GameCardGrid) pour cibler la logique de l'écran.
  */
 
-import { render, screen } from "@testing-library/react-native";
+import type { FavoriteEntry } from "@gamestackr/api-client";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import FavoritesScreen from "@/../app/(app)/favorites";
+import { mockRouter } from "./test-utils";
 
-// expo-router : le mock global de jest.setup.ts suffit (push n'est pas asserté ici).
-
-// expo-image rendu null pour que les GameCardGrid stubés ne rendent que le Text.
-jest.mock("expo-image", () => ({ Image: () => null }));
+// expo-router / expo-image : les mocks globaux de jest.setup.ts suffisent
+// (expo-image rend une View testID="expo-image" qui propage `source`).
 
 jest.mock("@/lib/useThemeSync", () => ({
   useColors: () => ({ accentTo: "#7c3aed", text: "#fff", textMuted: "#888" }),
 }));
 
+// ScreenHeader stubé mais rend title + trailingNode (compteur testé ici).
 jest.mock("@/components/ScreenHeader", () => {
-  const { Text } = require("react-native");
-  return { ScreenHeader: ({ title }: { title?: string }) => <Text>{title}</Text> };
+  const { Text, View } = require("react-native");
+  return {
+    ScreenHeader: ({ title, trailingNode }: { title?: string; trailingNode?: React.ReactNode }) => (
+      <View>
+        <Text>{title}</Text>
+        {trailingNode ?? null}
+      </View>
+    ),
+  };
 });
 
 jest.mock("@/components/GameCardGrid", () => {
@@ -30,20 +40,29 @@ jest.mock("@/components/GameCardGrid", () => {
 const mockUseFavorites = jest.fn();
 jest.mock("@/favorites/useFavorites", () => ({
   useFavorites: () => mockUseFavorites(),
+  favoriteKey: (type: string, id: number) => `${type}:${id}`,
 }));
 
-const mockAuthStatus = { value: "authenticated" };
-jest.mock("@/auth/store", () => ({
-  // biome-ignore lint/suspicious/noExplicitAny: sélecteur zustand stubbé
-  useAuthStore: (selector: any) => selector({ status: mockAuthStatus.value }),
-}));
-
-const gameFav = {
-  id: 1,
-  game: { id: 11, slug: "zelda", name: "The Legend of Zelda", assets: [] },
+const gameEntry: FavoriteEntry = {
+  type: "game",
+  targetId: 11,
+  addedAt: "",
+  serverId: null,
+  game: {
+    id: 11,
+    slug: "zelda",
+    name: "The Legend of Zelda",
+    assets: [],
+  } as unknown as FavoriteEntry["game"],
+  video: null,
 };
-const videoFav = {
-  id: 2,
+
+const videoEntry: FavoriteEntry = {
+  type: "video",
+  targetId: 22,
+  addedAt: "",
+  serverId: null,
+  game: null,
   video: {
     id: 22,
     youtube_id: "yt-1",
@@ -60,24 +79,22 @@ function setFavorites(over: Partial<ReturnType<typeof baseReturn>> = {}) {
 }
 function baseReturn() {
   return {
-    items: [],
-    games: [] as unknown[],
-    videos: [] as unknown[],
+    items: [] as FavoriteEntry[],
     isLoading: false,
     isFavorite: () => false,
     toggle: jest.fn(),
     remove: jest.fn(),
+    clear: jest.fn(),
   };
 }
 
 describe("FavoritesScreen (Ma file)", () => {
   beforeEach(() => {
     mockUseFavorites.mockReset();
-    mockAuthStatus.value = "authenticated";
   });
 
   it("rend les deux sections avec leurs favoris", () => {
-    setFavorites({ games: [gameFav], videos: [videoFav] });
+    setFavorites({ items: [gameEntry, videoEntry] });
     render(<FavoritesScreen />);
     expect(screen.getByText("Jeux")).toBeTruthy();
     expect(screen.getByText("Let's Play")).toBeTruthy();
@@ -86,18 +103,61 @@ describe("FavoritesScreen (Ma file)", () => {
     expect(screen.getAllByText("The Legend of Zelda").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("affiche l'état vide quand l'utilisateur n'a aucun favori", () => {
-    setFavorites({ games: [], videos: [] });
+  it("affiche le compteur total dans le header", () => {
+    setFavorites({ items: [gameEntry, videoEntry] });
     render(<FavoritesScreen />);
-    expect(screen.getByText("Ta file est vide")).toBeTruthy();
-    expect(screen.queryByText("Jeux")).toBeNull();
+    expect(screen.getByText("2 favoris")).toBeTruthy();
   });
 
-  it("pousse l'anonyme au login (pas de file locale en v1)", () => {
-    mockAuthStatus.value = "unauthenticated";
-    setFavorites({ games: [], videos: [] });
+  it("pas de compteur quand la file est vide", () => {
+    setFavorites({ items: [] });
     render(<FavoritesScreen />);
-    expect(screen.getByText("Connecte-toi pour retrouver ta file")).toBeTruthy();
-    expect(screen.getByText("Se connecter")).toBeTruthy();
+    expect(screen.queryByText(/favori/)).toBeNull();
+  });
+
+  it("état vide : CTA « Explorer le catalogue » pousse vers le browse", () => {
+    setFavorites({ items: [] });
+    render(<FavoritesScreen />);
+    expect(screen.getByText("Ta file est vide")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Explorer le catalogue"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/(app)/(tabs)/browse");
+  });
+
+  it("anonyme : affiche les favoris (locaux) — plus de mur de connexion", () => {
+    // Le hook route local/remote de façon transparente : l'écran rend les
+    // items quels qu'ils soient, sans appel à se connecter.
+    setFavorites({ items: [gameEntry] });
+    render(<FavoritesScreen />);
+    expect(screen.queryByText("Connecte-toi pour retrouver ta file")).toBeNull();
+    expect(screen.queryByText("Se connecter")).toBeNull();
+    expect(screen.getByText("Jeux")).toBeTruthy();
+  });
+
+  it("remove est appelé avec (type, targetId) au tap sur le X", () => {
+    const remove = jest.fn();
+    setFavorites({ items: [gameEntry], remove });
+    render(<FavoritesScreen />);
+
+    fireEvent.press(screen.getByLabelText("Retirer The Legend of Zelda de ma file"));
+    expect(remove).toHaveBeenCalledWith("game", 11);
+  });
+
+  it("miniature vidéo : utilise thumbnail_url quand présent", () => {
+    setFavorites({ items: [videoEntry] });
+    render(<FavoritesScreen />);
+    const image = screen.getByTestId("expo-image");
+    expect(image.props.source).toEqual({ uri: "https://img/1.jpg" });
+  });
+
+  it("miniature vidéo : fallback ytimg dérivé du youtube_id si absente", () => {
+    const noThumb: FavoriteEntry = {
+      ...videoEntry,
+      video: { ...(videoEntry.video as NonNullable<FavoriteEntry["video"]>), thumbnail_url: "" },
+    };
+    setFavorites({ items: [noThumb] });
+    render(<FavoritesScreen />);
+    const image = screen.getByTestId("expo-image");
+    expect(image.props.source).toEqual({ uri: "https://i.ytimg.com/vi/yt-1/hqdefault.jpg" });
   });
 });

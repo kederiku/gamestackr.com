@@ -83,13 +83,32 @@ jest.mock("react-native-reanimated", () => {
 
 // react-native-gesture-handler : GestureHandlerRootView/GestureDetector/Gesture
 // requièrent un binding natif absent en Jest. GestureHandlerRootView est rendu
-// comme un View simple, GestureDetector passe ses enfants, Gesture.Pan() est
-// un objet no-op (la logique de navigation utilise les boutons fallback).
+// comme un View simple, GestureDetector passe ses enfants, et les builders
+// Gesture.Pan/Pinch/Tap retournent un objet chaînable no-op (la logique pure
+// du gestuel est testée via resolveLightboxPanIntent / nextDoubleTapScale,
+// la navigation via les boutons fallback).
 jest.mock("react-native-gesture-handler", () => {
   // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
   const React = require("react") as any;
   // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
   const { View } = require("react-native") as any;
+  // Builder chaînable : chaque méthode (onUpdate, onEnd, numberOfTaps…)
+  // retourne le même objet — couvre toutes les compositions du composant.
+  const chainable = () => {
+    const gesture: Record<string, unknown> = {};
+    const ret = () => gesture;
+    for (const m of [
+      "onUpdate",
+      "onEnd",
+      "onStart",
+      "numberOfTaps",
+      "activeOffsetX",
+      "failOffsetY",
+    ]) {
+      gesture[m] = ret;
+    }
+    return gesture;
+  };
   return {
     __esModule: true,
     GestureHandlerRootView: ({
@@ -101,12 +120,11 @@ jest.mock("react-native-gesture-handler", () => {
     }) => React.createElement(View, { style }, children),
     GestureDetector: ({ children }: { children?: React.ReactNode }) => children ?? null,
     Gesture: {
-      Pan: () => ({
-        onUpdate: (_cb: unknown) => ({
-          onEnd: (_cb2: unknown) => ({}),
-        }),
-        onEnd: (_cb: unknown) => ({}),
-      }),
+      Pan: chainable,
+      Pinch: chainable,
+      Tap: chainable,
+      Simultaneous: (...gestures: unknown[]) => ({ gestures }),
+      Exclusive: (...gestures: unknown[]) => ({ gestures }),
     },
     Pressable: View,
   };
@@ -122,7 +140,11 @@ jest.mock("@/lib/useReduceMotionEnabled", () => ({
 // On n'override pas pour rester aligné sur la vraie table.
 
 // Import APRÈS les mocks.
-import { CoverLightbox } from "@/components/CoverLightbox";
+import {
+  CoverLightbox,
+  nextDoubleTapScale,
+  resolveLightboxPanIntent,
+} from "@/components/CoverLightbox";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -324,5 +346,87 @@ describe("CoverLightbox", () => {
     renderLightbox({ onClose });
     fireEvent.press(screen.getAllByRole("button", { name: "Fermer la galerie" })[0]);
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+// ─── Logique pure du gestuel zoom (le pan worklet n'est pas simulable en
+// Jest : on teste la fonction de décision extraite) ──────────────────────────
+
+describe("resolveLightboxPanIntent", () => {
+  const base = {
+    scale: 1,
+    translationX: 0,
+    translationY: 0,
+    velocityX: 0,
+    velocityY: 0,
+    coversCount: 3,
+  };
+
+  it("drag vertical au-delà du seuil à l'échelle 1 → dismiss", () => {
+    expect(resolveLightboxPanIntent({ ...base, translationY: 150 })).toBe("dismiss");
+    expect(resolveLightboxPanIntent({ ...base, translationY: -150 })).toBe("dismiss");
+  });
+
+  it("flick vertical rapide (velocity) à l'échelle 1 → dismiss même sous le seuil de distance", () => {
+    expect(resolveLightboxPanIntent({ ...base, translationY: 40, velocityY: 900 })).toBe("dismiss");
+  });
+
+  it("zoomé (scale > 1) : le même drag vertical NE dismiss PAS (pan-zoom)", () => {
+    expect(resolveLightboxPanIntent({ ...base, scale: 2.5, translationY: 150 })).toBe("pan-zoom");
+    expect(
+      resolveLightboxPanIntent({ ...base, scale: 2.5, translationY: 40, velocityY: 900 }),
+    ).toBe("pan-zoom");
+  });
+
+  it("dézoomé (retour à 1 via double-tap/pinch) : le dismiss redevient actif", () => {
+    // Le zoom n'« avale » pas le dismiss : une fois scale revenu à 1 (cible
+    // de nextDoubleTapScale), le même geste ferme à nouveau.
+    const unzoomed = nextDoubleTapScale(2.5);
+    expect(resolveLightboxPanIntent({ ...base, scale: unzoomed, translationY: 150 })).toBe(
+      "dismiss",
+    );
+  });
+
+  it("swipe horizontal à l'échelle 1 → next/prev", () => {
+    expect(resolveLightboxPanIntent({ ...base, translationX: -100 })).toBe("next");
+    expect(resolveLightboxPanIntent({ ...base, translationX: 100 })).toBe("prev");
+  });
+
+  it("zoomé : le swipe horizontal repositionne au lieu de naviguer", () => {
+    expect(resolveLightboxPanIntent({ ...base, scale: 2, translationX: -100 })).toBe("pan-zoom");
+  });
+
+  it("une seule cover : pas de next/prev, settle", () => {
+    expect(resolveLightboxPanIntent({ ...base, coversCount: 1, translationX: -100 })).toBe(
+      "settle",
+    );
+  });
+
+  it("micro-mouvement sous tous les seuils → settle (spring back)", () => {
+    expect(resolveLightboxPanIntent({ ...base, translationX: 10, translationY: 12 })).toBe(
+      "settle",
+    );
+  });
+
+  it("le drag vertical dominant prime sur l'horizontal (pattern Photos iOS)", () => {
+    expect(resolveLightboxPanIntent({ ...base, translationX: -90, translationY: 140 })).toBe(
+      "dismiss",
+    );
+  });
+});
+
+describe("nextDoubleTapScale", () => {
+  it("échelle 1 → zoom à 2.5", () => {
+    expect(nextDoubleTapScale(1)).toBe(2.5);
+  });
+
+  it("zoomé (peu importe le niveau) → retour à 1", () => {
+    expect(nextDoubleTapScale(2.5)).toBe(1);
+    expect(nextDoubleTapScale(4)).toBe(1);
+    expect(nextDoubleTapScale(1.2)).toBe(1);
+  });
+
+  it("scale résiduel d'animation (≈1) traité comme dézoomé → zoom", () => {
+    expect(nextDoubleTapScale(1.005)).toBe(2.5);
   });
 });

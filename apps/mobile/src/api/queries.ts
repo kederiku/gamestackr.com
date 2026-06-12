@@ -75,8 +75,8 @@ const auth: AuthAdapter = {
 };
 
 // Surface UNIQUE des hooks : `api.useX(...)` (plus de destructuring nommé).
-// `api` expose TOUTE la factory ; les écrans mobiles n'en consomment qu'un
-// sous-ensemble (RGPD web-only, favoris/historique pas encore d'écran mobile —
-// cf. chantier parité mobile). `apiHooksContract.test.ts` (mobile) vérifie via
-// une deny-list explicite quels hooks restent volontairement non consommés.
+// `api` expose TOUTE la factory : un hook ajouté à `createApiHooks` est
+// immédiatement disponible côté mobile, sans re-câblage ici.
+// `apiHooksContract.test.ts` (mobile) verrouille que cette surface reste
+// exactement celle de la factory (ni trou, ni ajout local).
 export const api = createApiHooks({ fetcher: apiFetch, auth });

@@ -96,6 +96,8 @@ describe("TwoFactorSetupModal", () => {
     expect(screen.getByText("BBBB-2222")).toBeTruthy();
     // a11y : la liste des codes est exposée comme `list` au lecteur d'écran.
     expect(screen.getByLabelText("2 codes de récupération")).toBeTruthy();
+    // Le partage natif des codes est disponible dans le flux setup.
+    expect(screen.getByTestId("recovery-codes-share")).toBeTruthy();
   });
 
   it("n'envoie pas la confirmation tant que le mot de passe est vide", () => {
@@ -170,6 +172,8 @@ describe("TwoFactorManageModal — disable", () => {
       expect.any(Object),
     );
     expect(screen.getByText("CCCC-3333")).toBeTruthy();
+    // Le partage natif des codes est aussi disponible dans le flux regenerate.
+    expect(screen.getByTestId("recovery-codes-share")).toBeTruthy();
   });
 
   it("expose des accessibilityLabel sur les champs de réauth", () => {

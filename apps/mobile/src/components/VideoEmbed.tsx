@@ -90,6 +90,10 @@ export function VideoEmbed({
         webViewProps={{
           allowsInlineMediaPlayback: true,
           mediaPlaybackRequiresUserAction: false,
+          // Mitigation RGPD : la lib ne supporte pas le domaine youtube-nocookie
+          // (l'embed reste sur youtube.com) — la WebView éphémère évite au moins
+          // de persister les cookies YouTube dans le storage de l'app.
+          incognito: true,
         }}
       />
     </View>

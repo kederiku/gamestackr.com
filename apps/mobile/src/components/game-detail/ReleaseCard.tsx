@@ -5,6 +5,7 @@ import { Image } from "expo-image";
 import { Pressable, Text, View } from "react-native";
 import { RADIUS } from "@/lib/theme";
 import { useColors, useShadow } from "@/lib/useThemeSync";
+import type { ReleasesDensity } from "@/prefs/store";
 import type { LightboxCover } from "../CoverLightbox";
 import { SmartImage } from "../SmartImage";
 
@@ -13,6 +14,10 @@ type Country = components["schemas"]["Country"];
 
 const COVER_W = 96;
 const COVER_H = 136;
+// Variante compacte (mirror web ReleaseCard "compact" : h-16 w-12 = 64×48) —
+// scan rapide pour les jeux à 20+ releases.
+const COVER_W_COMPACT = 48;
+const COVER_H_COMPACT = 64;
 
 interface ReleaseCardProps {
   release: GameRelease;
@@ -23,6 +28,9 @@ interface ReleaseCardProps {
   /** Click sur la cover ouvre le lightbox sur toutes les covers de la release
    *  (front + back + slipcase + disc, dans cet ordre). */
   onOpenLightbox: (covers: LightboxCover[], initialIndex: number) => void;
+  /** Densité d'affichage (parité web). "comfortable" (défaut) : cover 96×136 +
+   *  EAN visible. "compact" : cover 48×64, layout serré, EAN caché. */
+  density?: ReleasesDensity;
 }
 
 export function ReleaseCard({
@@ -30,6 +38,7 @@ export function ReleaseCard({
   gameName,
   countriesByCode,
   onOpenLightbox,
+  density = "comfortable",
 }: ReleaseCardProps) {
   const colors = useColors();
   const coverShadow = useShadow("card");
@@ -44,6 +53,9 @@ export function ReleaseCard({
   // L'édition n'est affichée que si non-standard (vide = édition standard).
   const editionLabel = release.edition?.trim() || null;
   const year = release.release_date ? new Date(release.release_date).getFullYear() : null;
+  const isCompact = density === "compact";
+  const coverW = isCompact ? COVER_W_COMPACT : COVER_W;
+  const coverH = isCompact ? COVER_H_COMPACT : COVER_H;
 
   return (
     <View
@@ -54,7 +66,9 @@ export function ReleaseCard({
         borderColor: colors.bgDivider,
       }}
     >
-      <View className="flex-row items-start gap-4 p-4">
+      <View
+        className={isCompact ? "flex-row items-center gap-3 p-2" : "flex-row items-start gap-4 p-4"}
+      >
         {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
          * les covers de cette release. */}
         <Pressable
@@ -63,8 +77,8 @@ export function ReleaseCard({
           }}
           disabled={allCovers.length === 0}
           style={{
-            width: COVER_W,
-            height: COVER_H,
+            width: coverW,
+            height: coverH,
             borderRadius: RADIUS.button,
             overflow: "hidden",
             backgroundColor: colors.bg,
@@ -80,7 +94,7 @@ export function ReleaseCard({
           {front?.image ? (
             <Image
               source={{ uri: front.image }}
-              style={{ width: COVER_W, height: COVER_H }}
+              style={{ width: coverW, height: coverH }}
               contentFit="cover"
             />
           ) : null}
@@ -88,7 +102,10 @@ export function ReleaseCard({
 
         <View className="flex-1">
           <View className="flex-row items-center gap-2">
-            <Text className="flex-1 font-medium text-base text-text" numberOfLines={1}>
+            <Text
+              className={`flex-1 font-medium text-text ${isCompact ? "text-sm" : "text-base"}`}
+              numberOfLines={1}
+            >
               {editionLabel ?? "Édition standard"}
             </Text>
             {release.status && release.status !== "RELEASED" ? (
@@ -100,17 +117,25 @@ export function ReleaseCard({
             ) : null}
           </View>
 
-          <View className="mt-2 flex-row flex-wrap items-center gap-x-2 gap-y-1">
-            <Text className="text-sm text-text-muted">{year ?? "TBA"}</Text>
+          <View
+            className={`flex-row flex-wrap items-center gap-x-2 gap-y-1 ${
+              isCompact ? "mt-0.5" : "mt-2"
+            }`}
+          >
+            <Text className={`text-text-muted ${isCompact ? "text-xs" : "text-sm"}`}>
+              {year ?? "TBA"}
+            </Text>
             {!release.is_worldwide ? (
               <>
-                <Text className="text-sm text-text-dim">·</Text>
+                <Text className={`text-text-dim ${isCompact ? "text-xs" : "text-sm"}`}>·</Text>
                 <GeoBadge release={release} countriesByCode={countriesByCode} />
               </>
             ) : null}
           </View>
 
-          {release.barcode ? (
+          {/* EAN : mode confortable uniquement (parité web — le compact vise
+              le scan rapide, le code-barres n'y apporte rien). */}
+          {!isCompact && release.barcode ? (
             <Text className="mt-2 font-mono text-text-dim text-xs tracking-wide" numberOfLines={1}>
               EAN {release.barcode}
             </Text>

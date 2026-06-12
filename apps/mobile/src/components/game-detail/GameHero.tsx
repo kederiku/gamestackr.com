@@ -1,6 +1,6 @@
-import { requireSlug } from "@gamestackr/api-client";
+import { type FavoriteEntry, requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { gameParentLabel, getOriginalName } from "@gamestackr/utils";
+import { CATEGORY_EYEBROW_LABELS_FR, gameParentLabel, getOriginalName } from "@gamestackr/utils";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
@@ -33,6 +33,18 @@ export function GameHero({ game }: GameHeroProps) {
 
   const parentLabel = gameParentLabel(game.category, game.parent_game?.name);
 
+  // Eyebrow line — même choix éditorial que le web (GameHero web) :
+  // - Franchise présente → "Franchise · {Nom}"
+  // - Sinon catégorie → "Jeu vidéo" / "Extension" / "Remake" / "Compilation".
+  // Avant, seul le parent label existait : une compilation/remake sans
+  // parent_game perdait tout libellé de catégorie.
+  const primaryFranchise = game.franchises?.[0];
+  const eyebrowLabel = primaryFranchise
+    ? `Franchise · ${primaryFranchise.name}`
+    : (CATEGORY_EYEBROW_LABELS_FR[game.category ?? "MAIN_GAME"] ?? "Jeu vidéo");
+
+  const favoriteEntry = toFavoriteEntry(game);
+
   return (
     <>
       <View className="relative">
@@ -55,29 +67,36 @@ export function GameHero({ game }: GameHeroProps) {
       </View>
 
       <View className="px-4 pt-5">
-        {parentLabel && game.parent_game ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={parentLabel}
-            onPress={() =>
-              router.push({
-                pathname: "/games/[slug]",
-                params: { slug: game.parent_game?.slug ?? "" },
-              })
-            }
-            className="mb-1.5 flex-row items-center gap-1"
-          >
-            <ChevronLeft size={14} color={colors.accentFrom} />
-            <Text className="text-accent-from text-sm">{parentLabel}</Text>
-          </Pressable>
-        ) : null}
+        {/* Eyebrow franchise/catégorie + parent label (DLC de X / Remake de X)
+            sur la même ligne — mirror du hero web. */}
+        <View className="mb-1.5 flex-row flex-wrap items-center gap-x-3 gap-y-1">
+          <Text className="font-medium text-text-dim text-xs uppercase tracking-wider">
+            {eyebrowLabel}
+          </Text>
+          {parentLabel && game.parent_game ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={parentLabel}
+              onPress={() =>
+                router.push({
+                  pathname: "/games/[slug]",
+                  params: { slug: game.parent_game?.slug ?? "" },
+                })
+              }
+              className="flex-row items-center gap-1"
+            >
+              <ChevronLeft size={14} color={colors.accentFrom} />
+              <Text className="text-accent-from text-sm">{parentLabel}</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
         <View className="flex-row items-start gap-3">
           <Text className="flex-1 font-bold text-3xl text-text">{game.name}</Text>
           {/* Favori jeu — icône seule (le titre prend le reste de la largeur).
-              Anonyme → poussé au login (cf. FavoriteButton). */}
+              Anonyme → sauvegarde locale, migrée au login (cf. FavoriteButton). */}
           <View className="pt-1">
-            <FavoriteButton target={{ type: "game", id: game.id }} variant="icon" />
+            <FavoriteButton entry={favoriteEntry} variant="icon" />
           </View>
         </View>
         {originalName ? (
@@ -120,4 +139,39 @@ export function GameHero({ game }: GameHeroProps) {
       </View>
     </>
   );
+}
+
+/**
+ * Snapshot `FavoriteEntry` complet depuis le `GameDetail` — porte la donnée
+ * de rendu pour la persistance locale anonyme. Même construction que le web
+ * (`HeroPrimaryCTA.toFavoriteEntry`) : le serializer liste (`Game`) expose
+ * `platforms: string[]` et `primary_age_rating` que le détail n'a pas — on
+ * dérive les plateformes des releases (mêmes noms) et on laisse l'age rating
+ * à null (la card favoris ne rend ni l'un ni l'autre).
+ */
+function toFavoriteEntry(game: GameDetail): FavoriteEntry {
+  const platforms = [
+    ...new Set((game.releases ?? []).map((release) => release.platform?.name).filter(Boolean)),
+  ] as string[];
+  return {
+    type: "game",
+    targetId: game.id,
+    addedAt: "",
+    serverId: null,
+    game: {
+      id: game.id,
+      name: game.name,
+      slug: game.slug,
+      category: game.category,
+      status: game.status,
+      first_release_year: game.first_release_year,
+      genres: game.genres,
+      assets: game.assets,
+      platforms,
+      primary_age_rating: null,
+      created_at: game.created_at,
+      updated_at: game.updated_at,
+    },
+    video: null,
+  };
 }

@@ -1,5 +1,5 @@
 import { formatEpisodeLabel } from "@gamestackr/api-client";
-import { formatDurationLong } from "@gamestackr/utils";
+import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { CreatorChip } from "@/components/CreatorChip";
@@ -8,7 +8,6 @@ import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 import { cn } from "@/lib/cn";
 import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContinueWatching";
 import { useEmblaRow } from "@/lib/useEmblaRow";
-import { computeWatchProgress } from "@/lib/watchProgress";
 
 /**
  * Section "Continue à regarder" de la home — désormais branchée sur le

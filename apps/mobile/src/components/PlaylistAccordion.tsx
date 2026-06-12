@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";
@@ -28,6 +29,16 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
 
   const totalSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
   const videoCount = playlist.videos.length;
+  // Indicateurs « vu » / « en cours » par vidéo — source automatique : API
+  // pour user connecté, AsyncStorage côté visiteur anonyme (parité web).
+  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(playlist.id);
+  const watchedCount = playlist.videos.reduce(
+    (n, v) => n + (watchedIds.has(v.youtube_id) ? 1 : 0),
+    0,
+  );
+  // Suffixe « · X/Y vues » seulement si au moins une vidéo vue (pas de bruit
+  // visuel sinon) — même règle que le PlaylistAccordion web.
+  const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
 
   const handleSelectVideo = (video: Video) => {
     router.push({
@@ -91,8 +102,9 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           <Text className="font-bold text-base text-text" numberOfLines={1}>
             {headerTitle}
           </Text>
-          <Text className="mt-0.5 text-xs text-text-dim">
+          <Text className="mt-0.5 text-text-dim text-xs">
             {videoCount} vidéo{videoCount > 1 ? "s" : ""} · {formatDurationLong(totalSeconds)}
+            {watchedSuffix}
           </Text>
         </Pressable>
         <Pressable
@@ -115,7 +127,12 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       </View>
       {open ? (
         <View className="border-bg-divider border-t bg-bg p-3">
-          <VideoStackedList videos={playlist.videos} onSelect={handleSelectVideo} />
+          <VideoStackedList
+            videos={playlist.videos}
+            onSelect={handleSelectVideo}
+            watchedIds={watchedIds}
+            progressByYoutubeId={progressByYoutubeId}
+          />
         </View>
       ) : null}
     </View>

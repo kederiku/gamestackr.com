@@ -1,4 +1,6 @@
-import { type Href, useLocalSearchParams, useRouter } from "expo-router";
+import { LEGAL_URLS } from "@gamestackr/constants";
+import { type Href, Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { Eye, EyeOff } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
@@ -13,6 +15,8 @@ import {
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
+import { safeNext } from "@/auth/safeNext";
+import { useAuthStore } from "@/auth/store";
 import { AuthBackground } from "@/components/AuthBackground";
 import { AuthGlassCard } from "@/components/AuthGlassCard";
 import { AuthWordmark } from "@/components/AuthWordmark";
@@ -23,16 +27,6 @@ import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 import { TwoFactorLoginForm } from "@/security/TwoFactorLoginForm";
-
-/** Sanitise le `?next=` reçu (potentiellement via deep link non fiable) : on
- *  n'accepte qu'un chemin interne commençant par "/" sans "//" — sinon repli
- *  sur la home, pour éviter toute redirection vers une destination externe. */
-function safeNext(raw: string | undefined): Href {
-  if (!raw?.startsWith("/") || raw.startsWith("//")) {
-    return "/(app)/(tabs)" as Href;
-  }
-  return raw as Href;
-}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -50,6 +44,7 @@ export default function LoginScreen() {
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const login = api.useLogin();
   const acceptTerms = api.useAcceptTerms();
+  const authStatus = useAuthStore((s) => s.status);
 
   // Succès final (login direct OU complétion 2FA) : repli RGPD comptes legacy
   // (idempotent côté serveur, fire-and-forget) + navigation. Aligné sur le web.
@@ -104,6 +99,14 @@ export default function LoginScreen() {
   // Durée d'animation : 0 si reduce motion activé, sinon durée normale.
   const fadeDuration = reduceMotion ? 0 : 280;
 
+  // Déjà connecté (deep link gamestackr://login, course pendant l'hydratation
+  // depuis FavoriteButton…) : redirection immédiate vers la cible sanitisée —
+  // parité web (login.tsx). Le statut "loading" n'est PAS redirigé : on laisse
+  // l'hydratation trancher (et l'écran rester utilisable pour un anonyme).
+  if (authStatus === "authenticated") {
+    return <Redirect href={safeNext(next)} />;
+  }
+
   return (
     <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
       <AuthBackground>
@@ -121,7 +124,14 @@ export default function LoginScreen() {
                 // Étape 2FA — fade in depuis le bas pour signaler la progression
                 <Animated.View entering={FadeInDown.duration(fadeDuration)}>
                   <AuthGlassCard>
-                    <TwoFactorLoginForm pendingToken={pendingToken} onSuccess={onAuthenticated} />
+                    {/* Retour in-flow : on efface seulement le pendingToken — l'écran
+                        login reste monté, les identifiants saisis sont conservés. */}
+                    <TwoFactorLoginForm
+                      pendingToken={pendingToken}
+                      username={username}
+                      onBack={() => setPendingToken(null)}
+                      onSuccess={onAuthenticated}
+                    />
                   </AuthGlassCard>
                 </Animated.View>
               ) : (
@@ -233,6 +243,31 @@ export default function LoginScreen() {
                       Pas de compte ? <Text className="text-accent">S'inscrire</Text>
                     </Text>
                   </Pressable>
+
+                  {/* Rappel RGPD — la connexion enregistre le consentement CGU +
+                      confidentialité (repli comptes legacy, cf. onAuthenticated) :
+                      le rappel doit figurer là où le consentement est posé.
+                      Pages ouvertes dans le navigateur in-app (source canonique
+                      web, URLs centralisées dans @gamestackr/constants). */}
+                  <Text className="mt-4 px-4 text-center text-text-dim text-xs leading-relaxed">
+                    En vous connectant, vous acceptez nos{" "}
+                    <Text
+                      testID="login-legal-terms"
+                      className="text-accent"
+                      onPress={() => void WebBrowser.openBrowserAsync(LEGAL_URLS.terms)}
+                    >
+                      CGU
+                    </Text>{" "}
+                    et notre{" "}
+                    <Text
+                      testID="login-legal-privacy"
+                      className="text-accent"
+                      onPress={() => void WebBrowser.openBrowserAsync(LEGAL_URLS.privacy)}
+                    >
+                      politique de confidentialité
+                    </Text>
+                    .
+                  </Text>
                 </Animated.View>
               )}
             </View>

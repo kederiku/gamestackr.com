@@ -1,4 +1,6 @@
+import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { pluralize } from "@gamestackr/utils";
 import { useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { GRID_GAP, GRID_PADDING } from "@/lib/dimensions";
@@ -23,7 +25,10 @@ export function TabGames({ game }: TabGamesProps) {
   // GameTabs ajoute déjà `px-4` (= GRID_PADDING) sur son panel parent ; on
   // calcule la largeur de carte en partant de la même formule que le browse.
   const cardWidth = (windowWidth - GRID_PADDING * 2 - GRID_GAP) / 2;
-  const included = game.included_games ?? [];
+  // Filtre les jeux sans slug AVANT le comptage (parité SectionGames web) :
+  // un GameMini sans slug produirait un lien cassé, et la phrase d'intro doit
+  // compter ce qui est réellement rendu.
+  const included = (game.included_games ?? []).filter(hasSlug);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   if (included.length === 0) return null;
   const visible = included.slice(0, visibleCount);
@@ -31,16 +36,17 @@ export function TabGames({ game }: TabGamesProps) {
   return (
     <View>
       <Text className="mb-4 text-sm text-text-muted">
-        Cette compilation regroupe {included.length} jeu{included.length > 1 ? "x" : ""} accessible
-        {included.length > 1 ? "s" : ""} individuellement.
+        Cette compilation regroupe {included.length} {pluralize(included.length, "jeu", "jeux")}{" "}
+        {pluralize(included.length, "accessible")} individuellement.
       </Text>
       <View className="flex-row flex-wrap" style={{ gap: GRID_GAP }}>
         {visible.map((g) => (
           <GameCardGrid
             key={g.id}
-            slug={g.slug ?? ""}
+            slug={g.slug}
             name={g.name}
             assets={g.assets}
+            category={g.category}
             width={cardWidth}
           />
         ))}

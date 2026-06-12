@@ -1,6 +1,14 @@
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOutUp } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/api/queries";
@@ -10,13 +18,16 @@ import { AuthWordmark } from "@/components/AuthWordmark";
 import { GradientButton } from "@/components/GradientButton";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useToast } from "@/components/Toast";
-import { notifyError, notifySuccess } from "@/lib/haptics";
+import { notifyError, notifySuccess, tapLight } from "@/lib/haptics";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { useColors } from "@/lib/useThemeSync";
 import { OtpField } from "@/security/OtpField";
 import { PasswordStrengthMeter } from "@/security/PasswordStrengthMeter";
 
 type Step = "request" | "confirm";
+
+/** Cooldown anti-spam UI avant de pouvoir renvoyer un code (parité web). */
+const RESEND_COOLDOWN_S = 30;
 
 // Réponse 400 du backend sur un nouveau mot de passe trop faible.
 function passwordError(error: unknown): string | null {
@@ -30,7 +41,10 @@ function passwordError(error: unknown): string | null {
  * Mot de passe oublié — deux étapes.
  * 1. Saisie de l'e-mail → `useRequestPasswordReset` (réponse neutre
  *    anti-énumération : on affiche toujours « si un compte existe… »).
- * 2. Saisie du code reçu + nouveau mot de passe → `useConfirmPasswordReset`.
+ *    Raccourci « Vous avez déjà reçu un code ? » pour sauter directement à
+ *    l'étape 2 (reprise du flow), actif seulement si l'e-mail est saisi.
+ * 2. Saisie du code reçu + nouveau mot de passe → `useConfirmPasswordReset`,
+ *    avec renvoi de code (cooldown 30 s, même pattern que verify-email).
  */
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -45,9 +59,18 @@ export default function ForgotPasswordScreen() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
 
   const requestReset = api.useRequestPasswordReset();
   const confirmReset = api.useConfirmPasswordReset();
+
+  // Décompte du cooldown de renvoi (tick chaque seconde tant que > 0) —
+  // même pattern que verify-email.tsx.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const handleRequest = () => {
     if (requestReset.isPending || email.trim().length === 0) return;
@@ -68,6 +91,41 @@ export default function ForgotPasswordScreen() {
         },
       },
     );
+  };
+
+  // Renvoi du code à l'étape confirm — sans perdre le code ni le mot de passe
+  // déjà saisis (contrairement au détour « Modifier » → re-submit).
+  const handleResend = () => {
+    if (requestReset.isPending || cooldown > 0 || email.trim().length === 0) return;
+    tapLight();
+    requestReset.mutate(
+      { email: email.trim() },
+      {
+        onSuccess: () => {
+          // Anti-énumération : message neutre, on ne révèle pas si l'e-mail existe.
+          toast.show("Si un compte existe, un nouveau code a été envoyé", "info");
+          setCooldown(RESEND_COOLDOWN_S);
+        },
+        onError: () => {
+          notifyError();
+          toast.show("Le renvoi a échoué", "error");
+        },
+      },
+    );
+  };
+
+  // Raccourci reprise du flow : l'utilisateur a déjà reçu un code (session
+  // précédente). UX retenue : actif seulement si l'e-mail est saisi — l'étape
+  // confirm consomme l'e-mail de cette étape (bandeau lecture seule + lien
+  // « Modifier ») ; on garde ainsi une source unique pour l'e-mail plutôt que
+  // de dupliquer un champ éditable à l'étape 2. Aucun envoi déclenché, donc
+  // pas de cooldown posé : « Renvoyer un code » reste immédiatement utilisable.
+  const canSkipToConfirm = email.trim().length > 0;
+  const handleSkipToConfirm = () => {
+    if (!canSkipToConfirm) return;
+    tapLight();
+    setErrorMessage(null);
+    setStep("confirm");
   };
 
   const handleConfirm = () => {
@@ -174,6 +232,23 @@ export default function ForgotPasswordScreen() {
                         onPress={handleRequest}
                       />
                     </View>
+
+                    {/* Raccourci vers l'étape confirm — parité web (« Vous avez
+                        déjà reçu un code ? »). Actif seulement si e-mail saisi. */}
+                    <Pressable
+                      testID="forgot-skip-to-confirm"
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !canSkipToConfirm }}
+                      disabled={!canSkipToConfirm}
+                      onPress={handleSkipToConfirm}
+                      className="mt-6"
+                      style={{ opacity: canSkipToConfirm ? 1 : 0.5 }}
+                    >
+                      <Text className="text-center text-sm text-text-muted">
+                        Vous avez déjà reçu un code ?{" "}
+                        <Text className="text-accent">Passer à l'étape suivante</Text>
+                      </Text>
+                    </Pressable>
                   </AuthGlassCard>
                 </Animated.View>
               ) : (
@@ -260,6 +335,28 @@ export default function ForgotPasswordScreen() {
                         onPress={handleConfirm}
                       />
                     </View>
+
+                    {/* Renvoi de code avec cooldown — même pattern que
+                        verify-email.tsx (et parité web mot-de-passe-oublie). */}
+                    <Pressable
+                      testID="forgot-resend"
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: cooldown > 0 || requestReset.isPending }}
+                      disabled={cooldown > 0 || requestReset.isPending}
+                      onPress={handleResend}
+                      className="mt-6"
+                      style={{ opacity: cooldown > 0 ? 0.5 : 1 }}
+                    >
+                      <Text className="text-center text-sm text-text-muted">
+                        {cooldown > 0 ? (
+                          `Renvoyer un code (${cooldown}s)`
+                        ) : (
+                          <>
+                            Pas reçu ? <Text className="text-accent">Renvoyer un code</Text>
+                          </>
+                        )}
+                      </Text>
+                    </Pressable>
                   </AuthGlassCard>
                 </Animated.View>
               )}
