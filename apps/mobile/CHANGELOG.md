@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.10.0...mobile-v0.11.0) (2026-06-12)
+
+
+### Features
+
+* **mobile:** parité fonctionnelle avec le web ([#81](https://github.com/kederiku/gamestackr.com/issues/81)) ([d423983](https://github.com/kederiku/gamestackr.com/commit/d423983d0ec662c89ea6f7dde3135dff0f2f6b46))
+
 ## [0.10.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.9.0...mobile-v0.10.0) (2026-06-11)
 
 
