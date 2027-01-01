@@ -1,13 +1,12 @@
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { useId, useState } from "react";
-import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
 import { TwoFactorReauthDialog, type TwoFactorReauthInput } from "@/auth/TwoFactorReauthDialog";
 import { TwoFactorSetupDialog } from "@/auth/TwoFactorSetupDialog";
+import { DialogSurface } from "@/components/DialogSurface";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface TwoFactorSectionProps {
   /** Source de vérité de l'état 2FA — `User.two_factor_enabled` (cache `me`). */
@@ -21,7 +20,6 @@ interface TwoFactorSectionProps {
  */
 function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const titleId = useId();
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onClose });
 
   const handleDownload = () => {
     const blob = new Blob([codes.join("\n")], { type: "text/plain" });
@@ -33,38 +31,24 @@ function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: 
     URL.revokeObjectURL(url);
   };
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-    >
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
-      />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-4 shadow-popover sm:p-6">
-        <h2 id={titleId} tabIndex={-1} className="font-semibold text-xl text-text outline-none">
-          Nouveaux codes de secours
-        </h2>
-        <p className="mt-1 text-sm text-text-muted">
-          Ces codes remplacent les anciens qui sont maintenant invalides. Sauvegarde-les maintenant
-          — ils ne seront plus affichés.
-        </p>
-        <div className="mt-4">
-          <RecoveryCodesPanel codes={codes} onDownload={handleDownload} />
-        </div>
-        <div className="mt-6 flex justify-end">
-          <button type="button" onClick={onClose} className="action-primary">
-            Fermer — codes sauvegardés
-          </button>
-        </div>
+  return (
+    <DialogSurface titleId={titleId} onDismiss={onClose}>
+      <h2 id={titleId} tabIndex={-1} className="font-semibold text-xl text-text outline-none">
+        Nouveaux codes de secours
+      </h2>
+      <p className="mt-1 text-sm text-text-muted">
+        Ces codes remplacent les anciens qui sont maintenant invalides. Sauvegarde-les maintenant —
+        ils ne seront plus affichés.
+      </p>
+      <div className="mt-4">
+        <RecoveryCodesPanel codes={codes} onDownload={handleDownload} />
       </div>
-    </div>,
-    document.body,
+      <div className="mt-6 flex justify-end">
+        <button type="button" onClick={onClose} className="action-primary">
+          Fermer — codes sauvegardés
+        </button>
+      </div>
+    </DialogSurface>
   );
 }
 

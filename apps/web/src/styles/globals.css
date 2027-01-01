@@ -28,6 +28,8 @@
   --color-success: #40d6af;
   --color-success-bg: rgb(64 214 175 / 13%);
   --color-danger: #e44257;
+  --color-danger-solid: #b4243c;
+  --color-danger-hover: #9c1931;
   --color-warning: #ffba52;
   --color-status-error: #ff929c;
   --color-status-success: #6aebc8;
@@ -85,25 +87,26 @@
 
 @layer components {
   .page-shell { @apply mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-8; }
-  .action-primary, .action-secondary, .action-icon {
+  .action-primary, .action-secondary, .action-icon, .action-danger {
     @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-button px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
   }
   .action-primary { @apply bg-accent text-on-accent; }
+  .action-danger { @apply bg-danger-solid text-text enabled:hover:bg-danger-hover; }
   .action-primary:is(:enabled, a):not([aria-disabled="true"]) { @apply hover:bg-accent-hover; }
   .action-secondary, .action-icon { @apply bg-bg-chip text-text; }
   :is(.action-secondary, .action-icon):is(:enabled, a):not([aria-disabled="true"]) { @apply hover:bg-bg-chip-active; }
-  :is(.action-primary, .action-secondary, .action-icon, .pressable) {
+  :is(.action-primary, .action-secondary, .action-icon, .action-danger, .pressable) {
     transition: background-color var(--duration-fast) var(--ease-out),
       border-color var(--duration-fast) var(--ease-out),
       color var(--duration-fast) var(--ease-out),
       scale var(--duration-fast) var(--ease-out);
     touch-action: manipulation;
   }
-  :is(.action-primary, .action-secondary, .action-icon, .pressable):is(:disabled, [aria-disabled="true"]) {
+  :is(.action-primary, .action-secondary, .action-icon, .action-danger, .pressable):is(:disabled, [aria-disabled="true"]) {
     cursor: not-allowed;
   }
   @media (prefers-reduced-motion: no-preference) {
-    :is(.action-primary, .action-secondary, .action-icon, .pressable):active:not(:disabled, [aria-disabled="true"]) {
+    :is(.action-primary, .action-secondary, .action-icon, .action-danger, .pressable):active:not(:disabled, [aria-disabled="true"]) {
       scale: 0.97;
       transition-duration: 60ms;
     }

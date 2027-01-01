@@ -8,14 +8,13 @@ import {
 } from "@gamestackr/utils";
 import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
+import { DialogSurface } from "@/components/DialogSurface";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { HoneypotField } from "@/feedback/HoneypotField";
 import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 
 /** Cible d'un signalement — pilote les catégories proposées et la FK envoyée. */
 export interface ReportTarget {
@@ -57,7 +56,7 @@ function targetPayload(target: ReportTarget): Pick<ReportInput, "game" | "compan
  *   framer-motion — un ancêtre transformé piégerait le `fixed` + z-index dans
  *   son stacking context, et les barres sticky de la page (nav z-40)
  *   passeraient au-dessus de la modale. `z-[100]` = niveau overlay du repo.
- * DEPS : `useFocusTrap`, `useFeedbackSubmission`, `api.useSubmitReport()`,
+ * DEPS : `DialogSurface`, `useFeedbackSubmission`, `api.useSubmitReport()`,
  *   `api.useMe()`, labels @gamestackr/utils.
  */
 export function ReportDialog({ target, onClose }: ReportDialogProps) {
@@ -88,10 +87,6 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
   const requestClose = () => {
     if (!isSubmitting) onClose();
   };
-
-  // Focus trap a11y : focus initial sur le 1er focusable (1ʳᵉ radio), Tab
-  // cyclique, ESC ferme, restauration du focus au déclencheur au démontage.
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: requestClose });
 
   // A11y : au passage à l'état succès, focus le bouton « Fermer » — le contenu
   // de la modale est remplacé et le focus serait sinon perdu (un role=status
@@ -134,135 +129,119 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
   const displayedError = validationError ?? submitError;
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-    >
-      {/* Backdrop hors focus-trap (div non focusable + aria-hidden) — la
-          fermeture au clic reste assurée ; ESC et « Annuler » couvrent l'a11y. */}
-      <div
-        aria-hidden="true"
-        onClick={requestClose}
-        className="absolute inset-0 cursor-default bg-overlay-strong"
-      />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-modal border border-bg-divider bg-bg-elevated p-5 shadow-popover sm:p-6">
-        {submitted ? (
-          <div role="status" className="text-center">
-            <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
-              <CheckCircle2 size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
-            </div>
-            <h2 id={titleId} className="h-display-lg">
-              Merci pour ton signalement !
-            </h2>
-            <p className="mt-2 text-sm text-text-muted">
-              On va vérifier ça rapidement. Merci de nous aider à garder le catalogue fiable.
-            </p>
-            <button
-              ref={successCloseRef}
-              type="button"
-              onClick={onClose}
-              className="mt-6 action-secondary"
-            >
-              Fermer
-            </button>
+  return (
+    <DialogSurface titleId={titleId} onDismiss={requestClose}>
+      {submitted ? (
+        <div role="status" className="text-center">
+          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
+            <CheckCircle2 size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
           </div>
-        ) : (
-          <>
-            <h2 id={titleId} className="h-display-lg">
-              {REPORT_TARGET_TITLES[target.kind]}
-            </h2>
-            <p className="mt-1 truncate text-sm text-text-muted">{target.label}</p>
+          <h2 id={titleId} className="h-display-lg">
+            Merci pour ton signalement !
+          </h2>
+          <p className="mt-2 text-sm text-text-muted">
+            On va vérifier ça rapidement. Merci de nous aider à garder le catalogue fiable.
+          </p>
+          <button
+            ref={successCloseRef}
+            type="button"
+            onClick={onClose}
+            className="mt-6 action-secondary"
+          >
+            Fermer
+          </button>
+        </div>
+      ) : (
+        <>
+          <h2 id={titleId} className="h-display-lg">
+            {REPORT_TARGET_TITLES[target.kind]}
+          </h2>
+          <p className="mt-1 truncate text-sm text-text-muted">{target.label}</p>
 
-            {/* `relative` : ancre le conteneur hors-viewport du honeypot. */}
-            <form onSubmit={handleSubmit} noValidate className="relative mt-4">
-              <fieldset>
-                <legend className="mb-2 block font-medium text-sm text-text-muted">
-                  Quel est le problème ?
-                </legend>
-                <div className="space-y-1.5">
-                  {categories.map((cat) => (
-                    <label
-                      key={cat}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors",
-                        category === cat
-                          ? "border-accent/40 bg-accent/10 text-text"
-                          : "border-bg-divider bg-bg-card text-text-muted hover:bg-bg-chip",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={categoryName}
-                        value={cat}
-                        checked={category === cat}
-                        onChange={() => setCategory(cat)}
-                        className="accent-accent"
-                      />
-                      <span>{REPORT_CATEGORY_LABELS[cat]}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              <label className="mt-4 block">
-                <span className="mb-2 block font-medium text-sm text-text-muted">
-                  Message {category === "OTHER" ? "(obligatoire)" : "(optionnel)"}
-                </span>
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  maxLength={2000}
-                  rows={3}
-                  placeholder="Détaille ce qui ne va pas…"
-                  className="field-control resize-y"
-                />
-              </label>
-
-              <label className="mt-3 block">
-                <span className="mb-2 block font-medium text-sm text-text-muted">
-                  E-mail (optionnel — pour te tenir au courant)
-                </span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  placeholder="toi@exemple.fr"
-                  className="field-control"
-                />
-              </label>
-
-              <HoneypotField value={website} onChange={setWebsite} />
-
-              {displayedError ? (
-                <p role="alert" className="mt-3 text-status-error text-sm">
-                  {displayedError}
-                </p>
-              ) : null}
-
-              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                  className="action-secondary"
-                >
-                  Annuler
-                </button>
-                <button type="submit" disabled={isSubmitting} className="action-primary">
-                  {isSubmitting ? <LoadingSpinner size="sm" /> : null}
-                  <span>Envoyer</span>
-                </button>
+          {/* `relative` : ancre le conteneur hors-viewport du honeypot. */}
+          <form onSubmit={handleSubmit} noValidate className="relative mt-4">
+            <fieldset>
+              <legend className="mb-2 block font-medium text-sm text-text-muted">
+                Quel est le problème ?
+              </legend>
+              <div className="space-y-1.5">
+                {categories.map((cat) => (
+                  <label
+                    key={cat}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors",
+                      category === cat
+                        ? "border-accent/40 bg-accent/10 text-text"
+                        : "border-bg-divider bg-bg-card text-text-muted hover:bg-bg-chip",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={categoryName}
+                      value={cat}
+                      checked={category === cat}
+                      onChange={() => setCategory(cat)}
+                      className="accent-accent"
+                    />
+                    <span>{REPORT_CATEGORY_LABELS[cat]}</span>
+                  </label>
+                ))}
               </div>
-            </form>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+            </fieldset>
+
+            <label className="mt-4 block">
+              <span className="mb-2 block font-medium text-sm text-text-muted">
+                Message {category === "OTHER" ? "(obligatoire)" : "(optionnel)"}
+              </span>
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                maxLength={2000}
+                rows={3}
+                placeholder="Détaille ce qui ne va pas…"
+                className="field-control resize-y"
+              />
+            </label>
+
+            <label className="mt-3 block">
+              <span className="mb-2 block font-medium text-sm text-text-muted">
+                E-mail (optionnel — pour te tenir au courant)
+              </span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="toi@exemple.fr"
+                className="field-control"
+              />
+            </label>
+
+            <HoneypotField value={website} onChange={setWebsite} />
+
+            {displayedError ? (
+              <p role="alert" className="mt-3 text-status-error text-sm">
+                {displayedError}
+              </p>
+            ) : null}
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="action-secondary"
+              >
+                Annuler
+              </button>
+              <button type="submit" disabled={isSubmitting} className="action-primary">
+                {isSubmitting ? <LoadingSpinner size="sm" /> : null}
+                <span>Envoyer</span>
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </DialogSurface>
   );
 }

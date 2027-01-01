@@ -31,6 +31,24 @@ describe("ConfirmDialog", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /annuler/i })).toHaveFocus());
   });
 
+  it("isole le dialogue du défilement du document, même si la page contient un parent transformé", () => {
+    const initial = document.body.style.overflow;
+    const { unmount } = render(
+      <div style={{ transform: "scale(1)" }}>
+        <ConfirmDialog
+          title="Test"
+          confirmLabel="Confirmer"
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </div>,
+    );
+    expect(screen.getByRole("dialog").parentElement).toBe(document.body);
+    expect(document.body.style.overflow).toBe("hidden");
+    unmount();
+    expect(document.body.style.overflow).toBe(initial);
+  });
+
   it("ferme sur Échap", async () => {
     const user = userEvent.setup();
     const { onCancel } = setup();
