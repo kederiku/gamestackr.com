@@ -34,16 +34,16 @@ vi.mock("@/components/VideoEmbed", () => ({
     startSeconds,
     onEnded,
   }: {
-    onProgress?: (s: number) => void;
+    onProgress?: (seconds: number, duration: number) => void;
     beaconUrl?: string;
     startSeconds?: number;
     onEnded?: () => void;
   }) => (
     <div data-testid="video-embed" data-beacon={beaconUrl ?? ""} data-start={startSeconds ?? 0}>
-      <button type="button" onClick={() => onProgress?.(20)}>
+      <button type="button" onClick={() => onProgress?.(20, 600)}>
         trigger-progress
       </button>
-      <button type="button" onClick={() => onProgress?.(42)}>
+      <button type="button" onClick={() => onProgress?.(42, 600)}>
         advance-progress
       </button>
       <button type="button" onClick={() => onEnded?.()}>

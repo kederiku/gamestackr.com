@@ -1,5 +1,4 @@
-import type { FavoriteEntry } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { type Video, videoFavoriteEntry } from "@gamestackr/api-client";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import { ChevronLeft, ListVideo, PackageX, Youtube } from "lucide-react";
@@ -19,7 +18,7 @@ import { useEpisodePlayback } from "./useEpisodePlayback";
 interface VideoPlayerScreenProps {
   playlistId: number | undefined;
   youtubeId: string | undefined;
-  onSelect: (video: components["schemas"]["Video"]) => void;
+  onSelect: (video: Video) => void;
 }
 
 export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlayerScreenProps) {
@@ -48,26 +47,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
 
   const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
 
-  // Snapshot favori (bouton « Ajouter à ma file ») — sauve LA VIDÉO COURANTE
-  // (l'épisode regardé), pas la playlist. Forme FavoriteVideo pour rendre la
-  // card de la page favoris sans re-fetch (path local anonyme).
-  const videoFavorite: FavoriteEntry = {
-    type: "video",
-    targetId: currentVideo.id,
-    addedAt: "",
-    serverId: null,
-    game: null,
-    video: {
-      id: currentVideo.id,
-      youtube_id: currentVideo.youtube_id,
-      // Nom de la vidéo = titre YouTube (subtitle) ; fallback title « Épisode N ».
-      name: currentVideo.subtitle || currentVideo.title,
-      thumbnail_url: currentVideo.thumbnail_url ?? "",
-      playlist_id: playlist.id,
-      game_name: playlist.game.name,
-      game_slug: playlist.game.slug ?? "",
-    },
-  };
+  const videoFavorite = videoFavoriteEntry(playlist, currentVideo);
 
   // URL YouTube de la vidéo — ouverture externe via le bouton "Voir sur
   // YouTube" pour les users qui préfèrent l'app YT native (mobile / app TV).

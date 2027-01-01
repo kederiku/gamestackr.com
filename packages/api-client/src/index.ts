@@ -25,6 +25,7 @@ export {
   LOCAL_FAVORITES_MAX_ENTRIES,
   remoteToFavoriteEntry,
   sanitizeLocalFavorites,
+  videoFavoriteEntry,
 } from "./favorites/favoritesLocal";
 export {
   type FavoritesApi,
@@ -124,6 +125,7 @@ export {
   useContinueWatchingList,
   useLocalWatchList,
 } from "./watch/useContinueWatching";
+export { useEpisodeSession } from "./watch/useEpisodeSession";
 export { usePlaylistProgress, type WatchedVideosState } from "./watch/usePlaylistProgress";
 export {
   COMPLETION_THRESHOLD,

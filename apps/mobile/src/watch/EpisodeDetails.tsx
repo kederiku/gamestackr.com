@@ -1,5 +1,4 @@
-import type { FavoriteEntry } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { type Playlist, type Video, videoFavoriteEntry } from "@gamestackr/api-client";
 import { canonicalUrl, LEGAL_URLS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import * as WebBrowser from "expo-web-browser";
@@ -12,8 +11,8 @@ import { tapLight } from "@/lib/haptics";
 import { useColors } from "@/lib/useThemeSync";
 
 interface EpisodeDetailsProps {
-  playlist: components["schemas"]["Playlist"];
-  currentVideo: components["schemas"]["Video"];
+  playlist: Playlist;
+  currentVideo: Video;
   videoIndex: number;
   autoplayNext: boolean;
   toggleAutoplay: () => void;
@@ -31,27 +30,7 @@ export function EpisodeDetails({
   onOpenCreator,
 }: EpisodeDetailsProps) {
   const colors = useColors();
-  // Snapshot favori (bouton « Ajouter à ma file ») — sauve LA VIDÉO COURANTE
-  // (l'épisode regardé), pas la playlist. Forme FavoriteVideo pour rendre la
-  // card de l'écran favoris sans re-fetch (path local anonyme) — même
-  // construction que la route web `playlists.$id.videos.$youtubeId`.
-  const videoFavorite: FavoriteEntry = {
-    type: "video",
-    targetId: currentVideo.id,
-    addedAt: "",
-    serverId: null,
-    game: null,
-    video: {
-      id: currentVideo.id,
-      youtube_id: currentVideo.youtube_id,
-      // Nom de la vidéo = titre YouTube (subtitle) ; fallback title « Épisode N ».
-      name: currentVideo.subtitle || currentVideo.title,
-      thumbnail_url: currentVideo.thumbnail_url ?? "",
-      playlist_id: playlist.id,
-      game_name: playlist.game.name,
-      game_slug: playlist.game.slug ?? "",
-    },
-  };
+  const videoFavorite = videoFavoriteEntry(playlist, currentVideo);
 
   const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
 
