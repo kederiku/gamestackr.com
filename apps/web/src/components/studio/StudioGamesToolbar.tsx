@@ -118,7 +118,7 @@ export function StudioGamesToolbar({
       {availableDecades.length > 1 ? (
         // biome-ignore lint/a11y/useSemanticElements: `role="group"` sur <div> est valide ARIA — fieldset apporterait un styling indésirable
         <div
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
+          className="-mx-4 flex gap-2 no-scrollbar overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
           role="group"
           aria-label="Filtrer par décennie"
         >

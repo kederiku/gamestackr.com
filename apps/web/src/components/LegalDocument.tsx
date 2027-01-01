@@ -26,7 +26,7 @@ const MARKDOWN_COMPONENTS: ComponentProps<typeof ReactMarkdown>["components"] = 
   h3: ({ children }) => <h3 className="mt-7 font-semibold text-lg text-text">{children}</h3>,
   table: ({ children }) => (
     <div className="mt-5 max-w-full overflow-x-auto">
-      <table className="w-full border-collapse max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5 max-sm:[&_td:first-child]:w-[30%] max-sm:[&_td_code]:text-xs max-sm:[&_td:nth-child(2)]:w-1/4 [&_td]:align-top [&_th]:whitespace-nowrap text-left text-sm text-text-muted [&_td]:p-3 [&_th]:bg-bg-chip [&_th]:p-3 [&_th]:text-text [&_tr]:border-bg-divider [&_tr]:border-b">
+      <table className="w-full border-collapse max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5 max-sm:[&_td:first-child]:w-[34%] max-sm:[&_td_code]:text-xs max-sm:[&_td:nth-child(2)]:w-[23%] [&_td]:align-top [&_th]:whitespace-nowrap text-left text-sm text-text-muted [&_td]:p-3 [&_th]:bg-bg-chip [&_th]:p-3 [&_th]:text-text [&_tr]:border-bg-divider [&_tr]:border-b">
         {children}
       </table>
     </div>
