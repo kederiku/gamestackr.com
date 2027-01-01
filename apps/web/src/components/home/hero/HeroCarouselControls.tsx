@@ -106,7 +106,7 @@ export function HeroCarouselControls({
             ref={pauseRef}
             type="button"
             onClick={onToggleManualPause}
-            aria-label={manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"}
+            aria-label={manuallyPaused ? "Reprendre le carrousel" : "Mettre en pause le carrousel"}
             className="pressable grid size-full place-items-center rounded-full border border-text/20 bg-bg/50 text-text hover:border-accent hover:text-accent"
           >
             {manuallyPaused ? (

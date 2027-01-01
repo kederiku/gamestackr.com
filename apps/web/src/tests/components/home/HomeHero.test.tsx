@@ -9,7 +9,7 @@ import { prefetchHome } from "@/lib/routeData";
 import { server } from "../../msw/server";
 import { renderRoute, withQueryClientAndRouter } from "../../utils";
 
-// Fixture : 3 jeux avec HERO assets pour alimenter le carousel.
+// Fixture : 3 jeux avec HERO assets pour alimenter le carrousel.
 const gamesWithHero = [
   {
     id: 1,
@@ -56,7 +56,7 @@ async function renderCarousel() {
   return screen.findByRole("tabpanel", { name: /Hollow Knight/i });
 }
 
-describe("HomeHero — rendu et carousel", () => {
+describe("HomeHero — rendu et carrousel", () => {
   it("livre un panorama statique avec son lien de fiche dès le rendu serveur", async () => {
     server.use(
       recentGames,
@@ -80,10 +80,10 @@ describe("HomeHero — rendu et carousel", () => {
     expect(screen.getByRole("heading", { name: /hollow knight/i, level: 1 })).toBeVisible();
   });
 
-  it("affiche région avec aria-roledescription 'carousel'", async () => {
+  it("affiche région avec aria-roledescription 'carrousel'", async () => {
     await renderCarousel();
     const region = screen.getByRole("region", { name: /jeux à découvrir/i });
-    expect(region).toHaveAttribute("aria-roledescription", "carousel");
+    expect(region).toHaveAttribute("aria-roledescription", "carrousel");
   });
 
   it("CTA 'Voir la fiche' navigue vers /games/:slug du slide courant", async () => {
@@ -97,8 +97,8 @@ describe("HomeHero — rendu et carousel", () => {
   it("bouton 'Mettre en pause' bascule en 'Reprendre' au click", async () => {
     const user = userEvent.setup();
     await renderCarousel();
-    await user.click(screen.getByRole("button", { name: /mettre en pause le carousel/i }));
-    expect(screen.getByRole("button", { name: /reprendre le carousel/i })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /mettre en pause le carrousel/i }));
+    expect(screen.getByRole("button", { name: /reprendre le carrousel/i })).toBeVisible();
   });
 
   it("met en pause au survol de la souris et reprend à sa sortie", async () => {
@@ -139,7 +139,7 @@ describe("HomeHero — rendu et carousel", () => {
     act(() => report([{ isIntersecting: false }]));
     act(() => report([{ isIntersecting: true }]));
     expect(panel).toHaveAttribute("aria-live", "polite");
-    fireEvent.click(screen.getByRole("button", { name: /reprendre le carousel/i }));
+    fireEvent.click(screen.getByRole("button", { name: /reprendre le carrousel/i }));
     expect(panel).toHaveAttribute("aria-live", "off");
     expect(observe).toHaveBeenCalledTimes(1);
     unmount();
@@ -160,8 +160,11 @@ describe("HomeHero — rendu et carousel", () => {
         ).toBeInTheDocument(),
       { timeout: 3000 },
     );
+    expect(screen.getByRole("region", { name: "Jeux à découvrir" })).not.toHaveAttribute(
+      "aria-roledescription",
+    );
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /pause le carousel/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pause le carrousel/i })).not.toBeInTheDocument();
   });
 
   it("retire le panorama une fois la liste vide reçue", async () => {
@@ -257,7 +260,7 @@ it("garde la sélection manuelle quand le mouvement est réduit en cours de lect
   setReduced(true);
   expect(document.body).toHaveFocus();
   expect(panel).toHaveAttribute("aria-live", "polite");
-  expect(screen.queryByRole("button", { name: /pause le carousel/i })).toBeNull();
+  expect(screen.queryByRole("button", { name: /pause le carrousel/i })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: /Celeste/i }));
   expect(screen.getByRole("heading", { name: "Celeste" })).toBeVisible();
 });

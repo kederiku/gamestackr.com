@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { easeOut, motionDuration } from "@/lib/motion";
 import theme from "../../styles/globals.css?raw";
 
 function luminance(token: string) {
@@ -33,5 +34,24 @@ describe("Lisibilité des couleurs de l'interface", () => {
 
   it.each(["accent", "accent-hover"])("garde les actions lisibles sur %s", (surface) => {
     expect(contrast("on-accent", surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    "danger-solid",
+    "danger-hover",
+  ])("garde les confirmations destructives lisibles sur %s", (surface) => {
+    expect(contrast("text", surface)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("Cohérence du mouvement entre CSS et Framer Motion", () => {
+  it.each(Object.entries(motionDuration))("partage la durée %s", (name, seconds) => {
+    const css = theme.match(new RegExp(`--duration-${name}:\\s*([0-9.]+)ms;`));
+    expect(Number(css?.[1])).toBeCloseTo(seconds * 1000);
+  });
+
+  it("partage la courbe de décélération", () => {
+    const curve = theme.match(/--ease-out:\s*cubic-bezier\(([^)]+)\)/);
+    expect(curve?.[1]?.split(",").map(Number)).toEqual(easeOut);
   });
 });

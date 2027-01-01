@@ -58,7 +58,7 @@ export function HomeHero() {
     <section
       ref={sectionRef}
       aria-label="Jeux à découvrir"
-      aria-roledescription="carousel"
+      aria-roledescription={slides.length > 1 ? "carrousel" : undefined}
       className="spotlight"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHoverPaused(true);
