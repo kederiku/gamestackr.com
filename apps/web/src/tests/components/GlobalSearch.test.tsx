@@ -98,6 +98,22 @@ describe("GlobalSearch — interaction modal", () => {
     });
   });
 
+  it("relance la partie manquante de la recherche et conserve les jeux reçus", async () => {
+    const { http, HttpResponse } = await import("msw");
+    const { server } = await import("../msw/server");
+    server.use(
+      http.get("*/v1/companies/", () => new HttpResponse(null, { status: 503 }), { once: true }),
+    );
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/résultats incomplets/i);
+    expect(screen.getByText("Jeux")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Studios")).toBeVisible();
+    expect(screen.getByRole("searchbox")).toHaveValue("hollow");
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
   it("ferme sans clavier et rend le focus au bouton de recherche", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);

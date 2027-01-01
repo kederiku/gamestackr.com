@@ -31,6 +31,8 @@ import { ChevronRight, Loader2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { easeOut, motionDuration } from "@/lib/motion";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
@@ -39,7 +41,7 @@ import { useReducedMotion } from "@/lib/useReducedMotion";
 import { useScrollLock } from "@/lib/useScrollLock";
 import { GlobalSearchEmptyState } from "./GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./GlobalSearchResults";
-import { GlobalSearchError, GlobalSearchNoResults, KbdHint } from "./internals";
+import { GlobalSearchNoResults, KbdHint, SearchPending } from "./internals";
 import { useGlobalSearchData } from "./useGlobalSearchData";
 
 const MIN_QUERY_LENGTH = 2;
@@ -65,7 +67,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useFocusTrap<HTMLDivElement>({ initialFocus: inputRef, onEscape: onClose });
   const listboxId = useId();
-  const debouncedQuery = useDebounced(query, 250);
+  const trimmedQuery = query.trim();
+  const debouncedQuery = useDebounced(trimmedQuery, 250);
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
   const { items: recentlyViewed } = useRecentlyViewed();
 
@@ -73,11 +76,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   // l'AnimatePresence parent) — évite le double-scroll du contenu derrière.
   useScrollLock();
 
-  const isSearching = debouncedQuery.length >= MIN_QUERY_LENGTH;
+  const isSearching = trimmedQuery.length >= MIN_QUERY_LENGTH;
+  const settled = isSearching && trimmedQuery === debouncedQuery;
 
   // Data : useQueries x4 + results + flatItems — extrait dans le hook.
-  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData } =
-    useGlobalSearchData(debouncedQuery, isSearching);
+  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData, retryFailed } =
+    useGlobalSearchData(debouncedQuery, settled);
 
   // Reset highlight quand la requête (donc la liste de résultats) change
   // (pattern React "ajuster un state pendant le render" plutôt qu'un effet —
@@ -138,16 +142,18 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     } else if (event.key === "Enter") {
       event.preventDefault();
       const target = flatItems[highlightedIdx];
-      if (target && debouncedQuery === query) navigateTo(target.kind, target.slug);
+      if (target && settled) navigateTo(target.kind, target.slug);
       else submitGlobalSearch();
     }
   }
 
-  const showEmptyState = !isSearching;
-  // Erreur réseau / 5xx sur au moins un endpoint : on l'affiche tant qu'aucun
-  // résultat n'a pu être récupéré (sinon on laisse voir le partiel chargé).
-  const showError = isSearching && !isFetching && isError && !hasAnyResult;
-  const showNoResults = isSearching && !isFetching && !hasAnyResult && firstQueryHasData;
+  const pending = isSearching && (!settled || (isFetching && !hasAnyResult));
+  const showResults = settled && hasAnyResult;
+  function retrySearch() {
+    inputRef.current?.focus();
+    setHighlightedIdx(-1);
+    retryFailed();
+  }
 
   // Portal vers document.body : le `<header>` du site applique
   // `backdrop-blur` qui crée un nouveau containing block CSS pour les
@@ -211,9 +217,11 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             placeholder="Jeu, studio, créateur…"
             aria-label="Recherche globale"
             aria-autocomplete="list"
-            aria-controls={listboxId}
+            aria-controls={showResults ? listboxId : undefined}
             aria-activedescendant={
-              highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
+              showResults && highlightedIdx >= 0
+                ? `${listboxId}-option-${highlightedIdx}`
+                : undefined
             }
             className="h-10 min-w-0 flex-1 text-ellipsis rounded bg-transparent px-1 text-base text-text placeholder:text-text-dim [&::-webkit-search-cancel-button]:hidden"
           />
@@ -244,13 +252,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         </div>
 
         {/* Body */}
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label="Résultats de recherche"
-          className="min-h-0 overflow-y-auto overscroll-contain"
-        >
-          {showEmptyState ? (
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {!isSearching ? (
             <GlobalSearchEmptyState
               recentSearches={recentSearches}
               recentlyViewed={recentlyViewed}
@@ -264,19 +267,34 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               }}
               onNavigateGame={(slug) => navigateTo("game", slug)}
             />
-          ) : showError ? (
-            <GlobalSearchError />
-          ) : showNoResults ? (
+          ) : pending ? (
+            <SearchPending />
+          ) : isError && !hasAnyResult ? (
+            <QueryError
+              title="Erreur de chargement"
+              description="La recherche est momentanément indisponible."
+              onRetry={retrySearch}
+            />
+          ) : !hasAnyResult && firstQueryHasData ? (
             <GlobalSearchNoResults query={debouncedQuery} />
           ) : (
-            <GlobalSearchResults
-              results={results}
-              query={debouncedQuery}
-              highlightedIdx={highlightedIdx}
-              onHover={setHighlightedIdx}
-              onNavigate={navigateTo}
-              listboxId={listboxId}
-            />
+            <>
+              {isError && !isFetching && (
+                <div className="px-4">
+                  <RetryNotice message="Résultats incomplets." onRetry={retrySearch} />
+                </div>
+              )}
+              <div id={listboxId} role="listbox" aria-label="Résultats de recherche">
+                <GlobalSearchResults
+                  results={results}
+                  query={debouncedQuery}
+                  highlightedIdx={highlightedIdx}
+                  onHover={setHighlightedIdx}
+                  onNavigate={navigateTo}
+                  listboxId={listboxId}
+                />
+              </div>
+            </>
           )}
         </div>
 
@@ -287,7 +305,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <KbdHint keys={["↵"]} label="Ouvrir" />
             <KbdHint keys={["Esc"]} label="Fermer" />
           </div>
-          {isSearching && hasAnyResult ? (
+          {showResults ? (
             <button
               type="button"
               onClick={submitGlobalSearch}

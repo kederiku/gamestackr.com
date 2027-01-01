@@ -1,22 +1,6 @@
-/**
- * Helpers internes de `GlobalSearch` — composants utilitaires partagés.
- *
- * WHY : extraction des 4 composants utilitaires utilisés par les sections
- *   du modal (EmptyState + Results + footer). Évite les imports croisés
- *   et regroupe les petits composants qui n'ont pas leur propre identité
- *   produit. Tous sont exports nommés pour permettre l'import sélectif.
- * COMPOSANTS :
- *   - `SectionWrapper` : header section "Recherches récentes / Jeux / etc."
- *   - `InitialBadge` : badge initiale pour items sans visuel
- *   - `KbdHint` : pill kbd + label pour le footer ("↑↓ Naviguer", etc.)
- *   - `GlobalSearchNoResults` : empty state quand search non-vide → 0 match
- *   - `GlobalSearchError` : feedback quand un endpoint de recherche échoue
- * DEPS : `cn`, `Library` icon comme typeof (référence générique LucideIcon),
- *   `TriangleAlert` pour le no-results, `ServerCrash` pour l'erreur réseau.
- */
-
-import { type Library, ServerCrash, TriangleAlert } from "lucide-react";
+import { type Library, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
 
 interface SectionWrapperProps {
@@ -93,44 +77,32 @@ export function KbdHint({ keys, label }: KbdHintProps) {
   );
 }
 
-/**
- * Empty state du modal quand `isSearching && !hasAnyResult` — query non-vide
- * mais aucun résultat dans aucune des 4 sections.
- */
 export function GlobalSearchNoResults({ query }: { query: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
-        <TriangleAlert size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
-      </div>
-      <div className="space-y-1">
-        <p className="font-medium text-sm text-text">Aucun résultat</p>
-        <p className="text-text-muted text-xs">
-          Pour <span className="font-medium italic text-text">« {query} »</span> — essaie avec
-          d'autres mots-clés.
+    <div role="status" className="flex flex-col items-center gap-3 px-5 py-9 text-center">
+      <SearchX size={26} className="text-accent" aria-hidden />
+      <div className="max-w-full space-y-1">
+        <p className="font-semibold text-text">Aucun résultat</p>
+        <p className="wrap-anywhere text-pretty text-sm text-text-muted">
+          Aucun titre ne correspond à « {query} ». Essaie avec moins de mots.
         </p>
       </div>
     </div>
   );
 }
 
-/**
- * État d'erreur du modal quand au moins un endpoint de recherche échoue
- * (réseau / 5xx). Sans ce feedback, le corps du modal resterait entièrement
- * vide (ni résultats, ni no-results), laissant l'utilisateur sans repère.
- */
-export function GlobalSearchError() {
+export function SearchPending() {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
-        <ServerCrash size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
-      </div>
-      <div className="space-y-1">
-        <p className="font-medium text-sm text-text">Erreur de chargement</p>
-        <p className="text-text-muted text-xs">
-          La recherche est momentanément indisponible. Vérifie ta connexion et réessaie.
-        </p>
-      </div>
+    <div role="status" aria-label="Recherche en cours" aria-busy="true" className="space-y-4 p-4">
+      {[0, 1, 2].map((id) => (
+        <div key={id} className="flex items-center gap-3">
+          <Skeleton className="size-10 shrink-0 rounded-button" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3 w-2/3 max-w-64" />
+            <Skeleton className="h-2 w-1/3 max-w-28" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
