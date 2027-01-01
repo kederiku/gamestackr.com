@@ -102,8 +102,8 @@ export function ContactForm() {
 
   return (
     // `relative` : ancre le conteneur hors-viewport du honeypot.
-    <form onSubmit={handleSubmit} noValidate className="relative min-w-0 space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
+    <form onSubmit={handleSubmit} noValidate className="relative min-w-0 space-y-4 sm:space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
         <TextField
           label="Nom"
           type="text"
@@ -141,9 +141,9 @@ export function ContactForm() {
           onChange={(e) => setMessage(e.target.value)}
           required
           maxLength={5000}
-          rows={6}
+          rows={4}
           placeholder="Ton message…"
-          className="field-control min-h-36 resize-y"
+          className="field-control block min-h-28 resize-y sm:min-h-40"
         />
       </label>
 

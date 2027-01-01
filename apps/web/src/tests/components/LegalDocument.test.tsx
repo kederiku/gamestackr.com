@@ -4,7 +4,7 @@
  * échappe le HTML brut (pas de rehype-raw / dangerouslySetInnerHTML).
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { LegalDocument } from "@/components/LegalDocument";
@@ -42,6 +42,10 @@ describe("LegalDocument", () => {
         <LegalDocument doc={doc} />
       </MemoryRouter>,
     );
+    const toggle = screen.getByRole("button", { name: "Sommaire" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     const nav = within(screen.getByRole("navigation", { name: "Sommaire" }));
     expect(nav.getByRole("link", { name: /Conditions/ })).toHaveAttribute("href", "#conditions");
     const section = screen
