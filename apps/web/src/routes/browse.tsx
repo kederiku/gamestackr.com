@@ -74,8 +74,16 @@ export default function BrowseRoute() {
   // state (return null si l'historique est vide).
   const showContinueWatching = !filters.hasActiveFilters;
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } =
-    api.useGamesInfinite(filters.filters);
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isLoading,
+    isError,
+    refetch,
+  } = api.useGamesInfinite(filters.filters);
 
   // Filtre défensif : un jeu sans slug ferait throw `requireSlug` au rendu de
   // la grille. Le slug est read-only côté DRF (toujours présent en lecture),
@@ -90,7 +98,7 @@ export default function BrowseRoute() {
     void fetchNextPage();
   }, [fetchNextPage]);
   const sentinelRef = useInfiniteScroll(handleLoadMore, {
-    enabled: hasNextPage && !isFetchingNextPage,
+    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
   });
 
   function renderResults() {
@@ -106,7 +114,7 @@ export default function BrowseRoute() {
     }
     // Erreur réseau / 5xx : sans ce check, `games` serait `[]` et on
     // afficherait à tort le "Aucun jeu trouvé" alors que la requête a échoué.
-    if (isError) {
+    if (isError && !isFetchNextPageError) {
       return (
         <EmptyState
           icon={ServerCrash}
@@ -188,6 +196,18 @@ export default function BrowseRoute() {
         {isFetchingNextPage ? (
           <div className="flex justify-center py-8">
             <LoadingSpinner size="sm" />
+          </div>
+        ) : null}
+        {isFetchNextPageError ? (
+          <div role="alert" className="py-6 text-center text-sm text-text-muted">
+            Impossible de charger la suite du catalogue.{" "}
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              className="font-medium text-accent-from underline-offset-4 hover:underline"
+            >
+              Réessayer
+            </button>
           </div>
         ) : null}
       </>

@@ -3,13 +3,66 @@
  * + toggle viewMode + ouverture du FilterSheet mobile.
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import BrowseRoute from "@/routes/browse";
 import { server } from "../msw/server";
 import { mockApiError, renderRoute } from "../utils";
+
+describe("BrowseRoute — pagination", () => {
+  it("conserve la première page quand la suite échoue et permet de la redemander", async () => {
+    const user = userEvent.setup();
+    let intersect: (() => void) | undefined;
+    class Observer extends IntersectionObserver {
+      constructor(private callback: IntersectionObserverCallback) {
+        super(callback);
+      }
+
+      override observe = (target: Element) => {
+        if (target.getAttribute("aria-label") === "Chargement de plus de jeux") {
+          intersect = () =>
+            this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
+        }
+      };
+    }
+
+    vi.stubGlobal("IntersectionObserver", Observer);
+    try {
+      let failed = false;
+      const first = { id: 1, name: "Celeste", slug: "celeste", assets: [] };
+      const second = { id: 2, name: "Hades", slug: "hades", assets: [] };
+      server.use(
+        http.get("*/v1/games/", ({ request }) => {
+          if (!new URL(request.url).searchParams.has("cursor")) {
+            return HttpResponse.json({ results: [first], next: "/v1/games/?cursor=page2" });
+          }
+          if (!failed) {
+            failed = true;
+            return new HttpResponse(null, { status: 503 });
+          }
+          return HttpResponse.json({ results: [second], next: null });
+        }),
+      );
+      renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+        initialEntries: ["/browse?year_min=2010"],
+      });
+
+      await screen.findByRole("link", { name: /celeste/i });
+      if (!intersect) throw new Error("Sentinelle de pagination absente");
+      act(intersect);
+      const retry = await screen.findByRole("button", { name: /réessayer/i });
+      expect(screen.getByRole("link", { name: /celeste/i })).toBeInTheDocument();
+      await user.click(retry);
+      expect(await screen.findByRole("link", { name: /hades/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /celeste/i })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /réessayer/i })).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("BrowseRoute — empty state branches", () => {
   it("zéro jeu sans filtre → EmptyState 'catalogue vide'", async () => {
