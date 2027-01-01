@@ -5,6 +5,7 @@ from django.db.models import (
     Count,
     Max,
     Min,
+    Q,
     QuerySet,
 )
 from django.http import Http404, HttpResponseRedirect
@@ -94,9 +95,7 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
     cache_swr = 3600
     # Override-able par sous-classe ; si None, retrieve utilise serializer_class.
     detail_serializer_class: type[serializers.Serializer] | None = None
-    # Lookup M2M reverse name pour annoter `games_count` sur retrieve. Genre →
-    # `games`, Tag → `games`, Company → `games` (via GameCompany), etc.
-    # On laisse vide → pas d'annotation.
+    # Chemin jusqu'au modèle Game pour annoter `games_count`. Vide → pas d'annotation.
     games_relation: str = ""
 
     def get_serializer_class(self) -> type[serializers.Serializer]:
@@ -114,7 +113,16 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
         # NB : CompanyViewSet override ce get_queryset → garde sa propre
         # logique de stats annotées pour le détail.
         if self.action in ("retrieve", "list") and self.games_relation:
-            qs = qs.annotate(games_count=Count(self.games_relation, distinct=True))
+            # Même sélection que /v1/games/ pour que le total corresponde à la grille.
+            # Filtrer le Count préserve les taxonomies sans jeu visible.
+            listed = GameService.list_queryset().values("pk")
+            qs = qs.annotate(
+                games_count=Count(
+                    self.games_relation,
+                    filter=Q(**{f"{self.games_relation}__in": listed}),
+                    distinct=True,
+                )
+            )
             # L'annotation `Count` introduit un GROUP BY : Django considère alors
             # que le default ordering Meta ne s'applique plus (`queryset.ordered`
             # devient False), d'où l'UnorderedObjectListWarning de la pagination
@@ -496,9 +504,8 @@ class AgeRatingViewSet(_TaxonomyViewSet):
     queryset = AgeRating.objects.all()
     serializer_class = AgeRatingSerializer
     detail_serializer_class = AgeRatingDetailSerializer
-    # `games` = related_name de GameAgeRating.age_rating → un AgeRating est
-    # rattaché à plusieurs jeux via la table de jointure.
-    games_relation = "games"
+    # `games` pointe sur la table de jointure GameAgeRating.
+    games_relation = "games__game"
     filter_backends = (DjangoFilterBackend,)
     filterset_class = AgeRatingFilter
 

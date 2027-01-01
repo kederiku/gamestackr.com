@@ -189,7 +189,8 @@ def get_region_groups_by_hash() -> dict[str, int]:
 #  v11 → GameMini.assets ne filtre plus sur HERO : les cards portrait
 #        (GameCardGrid) lisent LIBRARY, le hero détail lit HERO. Renvoyer
 #        tous les types laisse le frontend choisir selon le contexte.
-_CACHE_VERSION = 11
+#  v12 → les compteurs des taxonomies se limitent aux jeux des listes publiques.
+_CACHE_VERSION = 12
 
 
 def _etag_from_parts(*parts: object) -> str:

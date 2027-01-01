@@ -5,7 +5,7 @@ Game + post_save/delete Playlist), et le filtrage du browse via `GameService`.
 """
 
 import pytest
-from catalogs.models import Game
+from catalogs.models import Game, GameAgeRating, GameRelease
 from catalogs.services import GameService
 from streaming.models import Creator, Playlist
 
@@ -173,3 +173,36 @@ def test_list_queryset_no_duplicate_with_multiple_playlists(creator):
 
     rows = list(GameService.list_queryset())
     assert [g.name for g in rows].count("Multi Playlist DLC") == 1
+
+
+@pytest.mark.django_db
+def test_taxonomy_counts_match_public_games(
+    api_client, creator, genre_action, franchise_witcher, tag_indie, platform_pc, age_rating_pegi_18
+):
+    main = Game.objects.create(name="Main")
+    listed = _dlc(name="DLC with playlist")
+    Playlist.objects.create(name="Walk", creator=creator, game=listed)
+    unpublished = Game.objects.create(name="Draft", published_at=None)
+    for game in (main, listed, unpublished, _dlc(name="Orphan")):
+        game.genres.add(genre_action)
+        game.franchises.add(franchise_witcher)
+        game.tags.add(tag_indie)
+        GameAgeRating.objects.create(game=game, age_rating=age_rating_pegi_18)
+        GameRelease.objects.create(game=game, platform=platform_pc, is_worldwide=True)
+    # Deux éditions sur une plateforme ne comptent que pour un jeu.
+    GameRelease.objects.create(game=main, platform=platform_pc, is_worldwide=True, edition="Deluxe")
+
+    for path, param, taxonomy in (
+        ("genres", "genre", genre_action),
+        ("franchises", "franchise", franchise_witcher),
+        ("tags", "tag", tag_indie),
+        ("platforms", "platform", platform_pc),
+        ("age-ratings", "age_rating", age_rating_pegi_18),
+    ):
+        games = api_client.get("/v1/games/", {param: taxonomy.pk}).json()["results"]
+        assert {game["id"] for game in games} == {main.pk, listed.pk}
+        detail = api_client.get(f"/v1/{path}/{taxonomy.slug}/").json()
+        assert detail["games_count"] == 2, path
+        if path in ("genres", "franchises", "tags"):
+            index = api_client.get(f"/v1/{path}/").json()["results"]
+            assert next(item for item in index if item["id"] == taxonomy.pk)["games_count"] == 2
