@@ -102,7 +102,7 @@ function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
       onMouseEnter={onIntent}
       aria-label="Ouvrir la recherche"
       aria-keyshortcuts="Control+k Meta+k"
-      className="group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:h-10 sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
+      className="@container group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
     >
       <Search
         size={20}
@@ -110,7 +110,9 @@ function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
         aria-hidden
         className="shrink-0 group-hover/trigger:text-accent"
       />
-      <span className="hidden flex-1 truncate sm:block">Rechercher un jeu, studio…</span>
+      <span className="hidden flex-1 truncate sm:block">
+        Rechercher<span className="@min-[265px]:inline hidden"> un jeu, studio</span>…
+      </span>
       <kbd className="hidden shrink-0 items-center gap-1 rounded bg-bg-chip px-1.5 py-0.5 font-mono text-text-muted text-xs sm:inline-flex">
         {modifier} K
       </kbd>

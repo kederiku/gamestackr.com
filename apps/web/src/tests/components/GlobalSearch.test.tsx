@@ -98,6 +98,16 @@ describe("GlobalSearch — interaction modal", () => {
     });
   });
 
+  it("ferme sans clavier et rend le focus au bouton de recherche", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("button", { name: "Fermer la recherche" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it("Escape ferme le modal", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);

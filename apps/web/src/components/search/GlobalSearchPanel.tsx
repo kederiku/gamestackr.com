@@ -272,10 +272,10 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
         exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.98 }}
         transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] flex w-[min(640px,calc(100vw-2rem))] max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-popover"
+        className="-translate-x-1/2 fixed top-4 left-1/2 z-[61] flex w-[min(640px,calc(100%-1.5rem))] max-h-[calc(100dvh-2rem)] sm:top-[10dvh] sm:max-h-[80dvh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-popover"
       >
         {/* Input header */}
-        <div className="flex h-14 items-center gap-3 border-bg-divider/60 border-b px-4">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-bg-divider/60 border-b pr-2 pl-3 sm:gap-3 sm:px-4">
           {isFetching && isSearching ? (
             <Loader2
               size={18}
@@ -296,14 +296,14 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher un jeu, studio, créateur, franchise…"
+            placeholder="Jeu, studio, créateur…"
             aria-label="Recherche globale"
             aria-autocomplete="list"
             aria-controls={listboxId}
             aria-activedescendant={
               highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
             }
-            className="h-10 min-w-0 flex-1 rounded bg-transparent text-base text-text placeholder:text-text-dim"
+            className="h-10 min-w-0 flex-1 text-ellipsis rounded bg-transparent px-1 text-base text-text placeholder:text-text-dim [&::-webkit-search-cancel-button]:hidden"
           />
           {query.length > 0 ? (
             <button
@@ -313,14 +313,22 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
                 inputRef.current?.focus();
               }}
               aria-label="Effacer la recherche"
-              className="grid size-10 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip hover:text-text"
+              className="grid size-11 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip hover:text-text"
             >
               <X size={16} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
-          <kbd className="hidden shrink-0 rounded-md bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-text-muted text-xs sm:block">
-            Esc
-          </kbd>
+          <button
+            type="button"
+            aria-label="Fermer la recherche"
+            onClick={close}
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-button px-1 text-text-muted hover:text-accent"
+          >
+            <span className="font-medium text-sm sm:hidden">Fermer</span>
+            <kbd className="hidden rounded-md bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-xs sm:block">
+              Esc
+            </kbd>
+          </button>
         </div>
 
         {/* Body */}
@@ -328,7 +336,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
           id={listboxId}
           role="listbox"
           aria-label="Résultats de recherche"
-          className="max-h-[calc(80vh-3.5rem-2.5rem)] overflow-y-auto"
+          className="min-h-0 overflow-y-auto overscroll-contain"
         >
           {showEmptyState ? (
             <GlobalSearchEmptyState

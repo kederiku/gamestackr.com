@@ -1,6 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { ChevronRight, Clock, Eye, Search, X } from "lucide-react";
 import { GameImage } from "../GameImage";
+import { coverIndices } from "../PlaceholderImage";
 import { SectionWrapper } from "./internals";
 
 interface GlobalSearchEmptyStateProps {
@@ -18,6 +19,7 @@ export function GlobalSearchEmptyState({
   onRemoveRecent,
   onNavigateGame,
 }: GlobalSearchEmptyStateProps) {
+  const covers = coverIndices(recentlyViewed);
   const hasContent = recentSearches.length > 0 || recentlyViewed.length > 0;
   if (!hasContent) {
     return (
@@ -58,7 +60,7 @@ export function GlobalSearchEmptyState({
                 type="button"
                 onClick={() => onRemoveRecent(s.query)}
                 aria-label={`Supprimer la recherche « ${s.query} »`}
-                className="grid size-9 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip-active hover:text-text"
+                className="grid size-11 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip-active hover:text-text"
               >
                 <X size={12} strokeWidth={2.5} aria-hidden="true" />
               </button>
@@ -69,7 +71,7 @@ export function GlobalSearchEmptyState({
 
       {recentlyViewed.length > 0 ? (
         <SectionWrapper title="Vus récemment" icon={Eye}>
-          {recentlyViewed.slice(0, 5).map((g) => (
+          {recentlyViewed.slice(0, 5).map((g, index) => (
             <button
               key={g.slug}
               type="button"
@@ -81,6 +83,7 @@ export function GlobalSearchEmptyState({
                 className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40"
               >
                 <GameImage
+                  illustrationIndex={covers[index]}
                   slug={g.slug}
                   name={g.name}
                   assets={g.assets}
@@ -88,7 +91,9 @@ export function GlobalSearchEmptyState({
                   aspectRatio="portrait"
                 />
               </div>
-              <p className="min-w-0 flex-1 truncate font-medium text-sm text-text">{g.name}</p>
+              <p className="line-clamp-2 min-w-0 flex-1 wrap-anywhere font-medium text-sm text-text">
+                {g.name}
+              </p>
               <ChevronRight
                 size={14}
                 strokeWidth={2}

@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { highlightMatch } from "@/lib/highlightMatch";
 import { GameImage } from "../GameImage";
+import { coverIndices } from "../PlaceholderImage";
 import { InitialBadge, SectionWrapper } from "./internals";
 import type { SearchResults } from "./useGlobalSearchData";
 
@@ -35,6 +36,7 @@ export function GlobalSearchResults({
   onNavigate,
   listboxId,
 }: GlobalSearchResultsProps) {
+  const covers = coverIndices(results.games);
   let cursor = 0;
 
   /** Generic renderSection : un item doit avoir au moins `slug?` + `name`.
@@ -47,7 +49,7 @@ export function GlobalSearchResults({
     icon: typeof Library,
     items: T[],
     kind: string,
-    renderVisual?: (item: T) => ReactNode,
+    renderVisual?: (item: T, index: number) => ReactNode,
     renderMeta?: (item: T) => ReactNode,
   ) => {
     if (items.length === 0) return null;
@@ -73,9 +75,9 @@ export function GlobalSearchResults({
                 isHighlighted && "bg-bg-chip/80",
               )}
             >
-              {renderVisual ? renderVisual(item) : <InitialBadge name={item.name} kind={kind} />}
+              {renderVisual ? renderVisual(item, i) : <InitialBadge name={item.name} kind={kind} />}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-sm text-text">
+                <p className="line-clamp-2 wrap-anywhere font-medium text-sm text-text">
                   {highlightMatch(item.name, query)}
                 </p>
                 {renderMeta ? renderMeta(item) : null}
@@ -85,7 +87,7 @@ export function GlobalSearchResults({
                 strokeWidth={2}
                 aria-hidden="true"
                 className={cn(
-                  "shrink-0 transition-opacity",
+                  "hidden shrink-0 transition-opacity sm:block",
                   isHighlighted
                     ? "text-accent opacity-100"
                     : "text-text-dim opacity-0 group-hover/item:opacity-100",
@@ -105,15 +107,13 @@ export function GlobalSearchResults({
         Gamepad2,
         results.games,
         "game",
-        // Visuel : cover ratio 2:3 (= 600×900 source) en 64×96 px.
-        // Plus grand que l'ancienne version 36×48 → meilleure lecture
-        // de la cover quand on scanne les résultats.
-        (game) => (
+        (game, index) => (
           <div
             aria-hidden="true"
-            className="h-[72px] w-12 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40"
+            className="h-[60px] w-10 shrink-0 sm:h-[72px] sm:w-12 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40"
           >
             <GameImage
+              illustrationIndex={covers[index]}
               slug={game.slug ?? ""}
               name={game.name}
               assets={game.assets}
@@ -136,7 +136,7 @@ export function GlobalSearchResults({
                   ·
                 </span>
               ) : null}
-              {category ? <span>{category}</span> : null}
+              {category ? <span> {category}</span> : null}
             </p>
           );
         },
