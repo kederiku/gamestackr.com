@@ -46,12 +46,8 @@ function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: 
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
       />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-6 shadow-2xl">
-        <h2
-          id={titleId}
-          tabIndex={-1}
-          className="font-display font-semibold text-lg text-text outline-none"
-        >
+      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-4 shadow-popover sm:p-6">
+        <h2 id={titleId} tabIndex={-1} className="font-semibold text-xl text-text outline-none">
           Nouveaux codes de secours
         </h2>
         <p className="mt-1 text-sm text-text-muted">
@@ -62,11 +58,7 @@ function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: 
           <RecoveryCodesPanel codes={codes} onDownload={handleDownload} />
         </div>
         <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-          >
+          <button type="button" onClick={onClose} className="action-primary">
             Fermer — codes sauvegardés
           </button>
         </div>
@@ -128,11 +120,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           La double authentification (2FA) ajoute une étape de vérification à la connexion. Tu auras
           besoin d'une application d'authentification.
         </p>
-        <button
-          type="button"
-          onClick={() => setSetupOpen(true)}
-          className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-        >
+        <button type="button" onClick={() => setSetupOpen(true)} className="action-primary mt-4">
           <ShieldCheck size={ICON_SIZE.md} strokeWidth={2} aria-hidden="true" />
           <span>Activer la 2FA</span>
         </button>
@@ -156,12 +144,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
 
       {/* Actions : Régénérer (action neutre) à gauche, Désactiver (destructif) à droite
           avec un traitement visuel différencié pour marquer la hiérarchie. */}
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={() => setRegenOpen(true)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
-        >
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <button type="button" onClick={() => setRegenOpen(true)} className="action-secondary">
           Régénérer les codes de secours
         </button>
 
@@ -173,7 +157,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
         <button
           type="button"
           onClick={() => setDisableOpen(true)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button border border-red-500/30 bg-red-500/[0.08] px-4 font-medium text-red-300 text-sm transition-colors hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-200"
+          className="action-secondary text-status-error"
         >
           <ShieldOff size={ICON_SIZE.md} strokeWidth={2} aria-hidden="true" />
           <span>Désactiver la 2FA</span>

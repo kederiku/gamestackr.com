@@ -1,7 +1,8 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { api } from "@/api/queries";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { TextField } from "@/components/TextField";
 import { notify } from "@/lib/toast";
 
 /**
@@ -19,7 +20,6 @@ export function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const changePassword = api.useChangePassword();
-  const mismatchId = useId();
 
   const mismatch = confirm.length > 0 && newPassword !== confirm;
   const canSubmit =
@@ -44,57 +44,38 @@ export function ChangePasswordForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-      <label htmlFor="current-password" className="block">
-        <span className="font-medium text-sm text-text">Mot de passe actuel</span>
-        <input
-          id="current-password"
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-        />
-      </label>
+      <TextField
+        label="Mot de passe actuel"
+        id="current-password"
+        type="password"
+        autoComplete="current-password"
+        value={currentPassword}
+        onChange={(e) => setCurrentPassword(e.target.value)}
+      />
 
       <div>
-        <label htmlFor="new-password" className="block">
-          <span className="font-medium text-sm text-text">Nouveau mot de passe</span>
-          <input
-            id="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-          />
-        </label>
+        <TextField
+          label="Nouveau mot de passe"
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+        />
         <PasswordStrengthMeter password={newPassword} />
       </div>
 
-      <label htmlFor="confirm-password" className="block">
-        <span className="font-medium text-sm text-text">Confirmer le nouveau mot de passe</span>
-        <input
-          id="confirm-password"
-          type="password"
-          autoComplete="new-password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          aria-invalid={mismatch}
-          aria-describedby={mismatch ? mismatchId : undefined}
-          className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-        />
-      </label>
-      {mismatch ? (
-        <p id={mismatchId} role="alert" className="text-red-400 text-sm">
-          Les mots de passe ne correspondent pas.
-        </p>
-      ) : null}
+      <TextField
+        label="Confirmer le nouveau mot de passe"
+        id="confirm-password"
+        type="password"
+        autoComplete="new-password"
+        value={confirm}
+        onChange={(e) => setConfirm(e.target.value)}
+        error={mismatch ? "Les mots de passe ne correspondent pas." : undefined}
+      />
 
-      <button
-        type="submit"
-        disabled={!canSubmit}
-        className="inline-flex h-10 items-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
+      <button type="submit" disabled={!canSubmit} className="action-primary">
         {changePassword.isPending ? <LoadingSpinner size="sm" /> : null}
         <span>Changer le mot de passe</span>
       </button>

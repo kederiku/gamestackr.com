@@ -5,7 +5,7 @@
  */
 
 import type { components } from "@gamestackr/api-types";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -64,6 +64,17 @@ describe("HistoryRow", () => {
     renderRow(buildSession({ completed: true, progress_seconds: 600 }));
     expect(screen.getByText("Vue")).toBeInTheDocument();
     expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+  });
+
+  it("conserve le lien et les actions quand la miniature est indisponible", () => {
+    const { container } = renderRow(buildSession());
+    fireEvent.error(screen.getByAltText(""));
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("link", { name: /La descente/ })).toHaveAttribute(
+      "href",
+      "/playlists/42/videos/abc123",
+    );
+    expect(screen.getByRole("button", { name: /actions pour/i })).toBeVisible();
   });
 
   it("kebab > « Recommencer du début » POST sur /reset/", async () => {

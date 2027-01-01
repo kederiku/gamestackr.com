@@ -1,7 +1,8 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { TextField } from "@/components/TextField";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
@@ -86,11 +87,11 @@ export function TwoFactorReauthDialog({
       />
       <div
         className={cn(
-          "relative max-h-full w-full max-w-md overflow-y-auto rounded-card border bg-bg-elevated p-6 shadow-2xl",
+          "relative max-h-full w-full max-w-md overflow-y-auto rounded-card border bg-bg-elevated p-4 shadow-popover sm:p-6",
           destructive ? "border-red-500/30" : "border-bg-divider",
         )}
       >
-        <h2 id={titleId} className="font-display font-semibold text-lg text-text">
+        <h2 id={titleId} className="font-semibold text-xl text-text">
           {title}
         </h2>
         <div id={descId} className="mt-1 text-sm text-text-muted">
@@ -98,43 +99,35 @@ export function TwoFactorReauthDialog({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <label htmlFor="reauth-password" className="block">
-            <span className="font-medium text-sm text-text">Mot de passe</span>
-            <input
-              id="reauth-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
-            />
-          </label>
+          <TextField
+            label="Mot de passe"
+            id="reauth-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
 
           {useRecovery ? (
-            <label htmlFor="reauth-recovery" className="block">
-              <span className="font-medium text-sm text-text">Code de secours</span>
-              <input
-                id="reauth-recovery"
-                type="text"
-                autoComplete="one-time-code"
-                value={recoveryCode}
-                onChange={(e) => setRecoveryCode(e.target.value)}
-                placeholder="xxxx-xxxx"
-                className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to"
-              />
-            </label>
+            <TextField
+              label="Code de secours"
+              id="reauth-recovery"
+              type="text"
+              autoComplete="one-time-code"
+              value={recoveryCode}
+              onChange={(e) => setRecoveryCode(e.target.value)}
+              placeholder="xxxx-xxxx"
+              className="text-center font-mono tracking-widest"
+            />
           ) : (
-            <label htmlFor="reauth-code" className="block">
-              <span className="font-medium text-sm text-text">Code de vérification</span>
-              <AuthOtpInput id="reauth-code" value={code} onChange={setCode} className="mt-1.5" />
-            </label>
+            <AuthCodeField value={code} onChange={setCode} />
           )}
 
           <button
             type="button"
             onClick={() => setUseRecovery((v) => !v)}
-            className="text-accent-to text-sm underline-offset-2 hover:underline"
+            className="min-h-11 text-accent text-sm underline-offset-2 hover:underline"
           >
             {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
           </button>
@@ -145,22 +138,23 @@ export function TwoFactorReauthDialog({
             </p>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
+              className="action-secondary"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className={cn(
-                "inline-flex h-10 items-center justify-center gap-1.5 rounded-button px-4 font-medium text-sm text-white transition-colors disabled:opacity-50",
-                destructive ? "bg-red-500 hover:bg-red-600" : "bg-accent-to hover:opacity-90",
-              )}
+              className={
+                destructive
+                  ? "action-secondary bg-red-700 text-white hover:bg-red-800"
+                  : "action-primary"
+              }
             >
               {isPending ? <LoadingSpinner size="sm" /> : null}
               <span>{confirmLabel}</span>

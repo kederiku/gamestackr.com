@@ -1,6 +1,6 @@
 import { pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bookmark, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { FavoritesEmptyState } from "@/components/favorites/FavoritesEmptyState";
@@ -39,15 +39,10 @@ export default function FavoritesRoute() {
   const videos = useMemo(() => items.filter((it) => it.type === "video" && it.video), [items]);
 
   return (
-    <div className="mx-auto max-w-[1680px] px-4 pt-8 pb-12 sm:px-6 lg:px-8">
-      <div className="mb-7 flex items-center gap-2.5">
-        <Bookmark size={22} strokeWidth={2} className="text-accent-to" aria-hidden="true" />
-        <h1 className="font-bold text-2xl text-text sm:text-3xl">Ma file</h1>
-        <span
-          aria-live="polite"
-          aria-atomic="true"
-          className="font-medium font-mono text-[13px] text-text-dim tabular-nums"
-        >
+    <div className="page-shell py-8 sm:py-12">
+      <div className="mb-8 flex flex-wrap items-baseline gap-4 border-bg-divider border-b pb-6">
+        <h1 className="h-display-xl">Ma file</h1>
+        <span aria-live="polite" aria-atomic="true" className="text-meta">
           {items.length > 0 ? `${items.length} ${pluralize(items.length, "favori")}` : ""}
         </span>
       </div>
@@ -124,15 +119,11 @@ function FavoritesSection({
   return (
     <section>
       <header className="mb-4 flex items-baseline gap-3">
-        <h2 className="font-display font-semibold text-[20px] text-text -tracking-[0.02em] sm:text-[22px]">
-          {title}
-        </h2>
-        <span className="font-medium font-mono text-[12px] text-text-dim tabular-nums">
-          {items.length}
-        </span>
+        <h2 className="h-display-lg">{title}</h2>
+        <span className="text-meta">{items.length}</span>
       </header>
       <ul className={gridClass}>
-        <AnimatePresence mode="popLayout">
+        <AnimatePresence initial={false} mode="popLayout">
           {items.map((entry, i) => {
             const name = getName(entry);
             return (
@@ -150,16 +141,18 @@ function FavoritesSection({
                   duration: reduceMotion ? 0 : 0.25,
                   delay: reduceMotion ? 0 : Math.min(i * 0.03, 0.3),
                 }}
-                className="group/fav relative"
+                className="relative min-w-0"
               >
                 {renderCard(entry)}
                 <button
                   type="button"
                   onClick={() => onRemove(entry.type, entry.targetId)}
                   aria-label={name ? `Retirer ${name} de ma file` : "Retirer de ma file"}
-                  className="absolute top-1.5 right-1.5 z-10 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 focus-visible:opacity-100 group-hover/fav:opacity-100"
+                  className="absolute top-0 left-0 z-10 grid size-11 place-items-center rounded-button text-text"
                 >
-                  <X size={15} strokeWidth={2.5} aria-hidden="true" />
+                  <span className="grid size-8 place-items-center rounded-full bg-overlay-strong transition-colors hover:bg-bg-chip-active">
+                    <X size={18} aria-hidden="true" />
+                  </span>
                 </button>
               </motion.li>
             );

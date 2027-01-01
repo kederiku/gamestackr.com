@@ -2,9 +2,10 @@ import { Check, Copy } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
-import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { TextField } from "@/components/TextField";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -134,10 +135,12 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
         onClick={requestClose}
         className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
       />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-6 shadow-2xl">
+      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-4 shadow-popover sm:p-6">
         {/* En-tête avec indicateur de phase */}
         <div className="mb-4 flex items-center justify-between">
-          <p className="eyebrow">Activation 2FA &nbsp;·&nbsp; Étape {phaseLabel[phase]}</p>
+          <p className="font-medium text-sm text-text-muted">
+            Activation 2FA &nbsp;·&nbsp; Étape {phaseLabel[phase]}
+          </p>
         </div>
 
         {phase === "codes" && recoveryCodes ? (
@@ -147,7 +150,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
               ref={recoveryHeadingRef}
               id={titleId}
               tabIndex={-1}
-              className="font-display font-semibold text-lg text-text outline-none"
+              className="font-semibold text-xl text-text outline-none"
             >
               Tes codes de secours
             </h2>
@@ -158,11 +161,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
               <RecoveryCodesPanel codes={recoveryCodes} onDownload={handleDownloadCodes} />
             </div>
             <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={close}
-                className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-              >
+              <button type="button" onClick={close} className="action-primary">
                 Fermer — codes sauvegardés
               </button>
             </div>
@@ -170,7 +169,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
         ) : phase === "confirm" ? (
           // Phase 2 : saisie du code TOTP + mot de passe.
           <>
-            <h2 id={titleId} className="font-display font-semibold text-lg text-text">
+            <h2 id={titleId} className="font-semibold text-xl text-text">
               Confirmer l'activation
             </h2>
             <p className="mt-1 text-sm text-text-muted">
@@ -184,27 +183,17 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             </div>
 
             <form onSubmit={handleConfirm} className="mt-5 space-y-4">
-              <label htmlFor="totp-confirm-code" className="block">
-                <span className="mb-1.5 block font-medium text-sm text-text-muted">
-                  Code de vérification
-                </span>
-                <AuthOtpInput id="totp-confirm-code" value={code} onChange={setCode} autoFocus />
-              </label>
+              <AuthCodeField value={code} onChange={setCode} autoFocus />
 
-              <label htmlFor="totp-confirm-password" className="block">
-                <span className="mb-1.5 block font-medium text-sm text-text-muted">
-                  Mot de passe
-                </span>
-                <input
-                  id="totp-confirm-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
-                />
-              </label>
+              <TextField
+                label="Mot de passe"
+                id="totp-confirm-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
 
               {confirm.isError ? (
                 <p role="alert" className="text-sm text-status-error">
@@ -212,19 +201,19 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                 </p>
               ) : null}
 
-              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setPhase("qr")}
                   disabled={confirm.isPending}
-                  className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
+                  className="action-secondary"
                 >
                   Retour
                 </button>
                 <button
                   type="submit"
                   disabled={code.length !== 6 || !password || confirm.isPending}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="action-primary"
                 >
                   {confirm.isPending ? <LoadingSpinner size="sm" /> : null}
                   <span>Activer la 2FA</span>
@@ -235,7 +224,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
         ) : (
           // Phase 1 : QR code + secret copiable + instruction de scan.
           <>
-            <h2 id={titleId} className="font-display font-semibold text-lg text-text">
+            <h2 id={titleId} className="font-semibold text-xl text-text">
               Scanner le QR code
             </h2>
             <p className="mt-1 text-sm text-text-muted">
@@ -277,7 +266,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                       type="button"
                       onClick={handleCopySecret}
                       aria-label={secretCopied ? "Clé secrète copiée" : "Copier la clé secrète"}
-                      className="inline-flex size-10 shrink-0 items-center justify-center rounded-button border border-bg-divider bg-bg-card text-text transition-colors hover:bg-bg-chip"
+                      className="action-icon"
                     >
                       {secretCopied ? (
                         <Check
@@ -294,20 +283,15 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
               </>
             )}
 
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                ref={cancelRef}
-                type="button"
-                onClick={close}
-                className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
-              >
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+              <button ref={cancelRef} type="button" onClick={close} className="action-secondary">
                 Annuler
               </button>
               {setup.data ? (
                 <button
                   type="button"
                   onClick={() => setPhase("confirm")}
-                  className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
+                  className="action-primary"
                 >
                   J'ai scanné, continuer
                 </button>

@@ -37,10 +37,7 @@ export function FavoritesEmptyState({ tab }: { tab: FavoritesTab }) {
       title={title}
       description={description}
       action={
-        <Link
-          to="/browse"
-          className="inline-flex h-11 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-5 font-medium text-white transition-all hover:brightness-110"
-        >
+        <Link to="/browse" className="action-primary">
           Explorer le catalogue
         </Link>
       }

@@ -5,6 +5,7 @@ import { CheckCircle2, Play } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { CreatorChip } from "@/components/CreatorChip";
+import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 
 type WatchSession = components["schemas"]["WatchSession"];
@@ -14,7 +15,7 @@ interface HistoryRowProps {
 }
 
 /**
- * Card horizontale d'une session — thumbnail YouTube 160px + bloc texte +
+ * Card horizontale d'une session — miniature + bloc texte +
  * menu kebab (reset / remove).
  *
  * WHY : extrait de la route `/profile/history` (la plus longue du repo) pour
@@ -34,74 +35,58 @@ export function HistoryRow({ session }: HistoryRowProps) {
   );
 
   return (
-    <li className="group/row relative rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color] hover:border-white/10 hover:bg-bg-card">
+    <li className="relative">
       <Link
         to={`/playlists/${session.playlist_id}/videos/${session.youtube_id}`}
-        className="flex items-stretch gap-3 p-3 sm:gap-4 sm:p-4"
+        className="group/row flex items-center gap-3 rounded-button py-4 pr-14 sm:gap-5"
       >
-        {/* Thumbnail 16/9 fixe à 160px (desktop) / 120px (mobile). */}
-        <div className="relative aspect-video w-[120px] shrink-0 overflow-hidden rounded-md ring-1 ring-white/[0.06] sm:w-[160px]">
-          <img
-            src={session.video_thumbnail}
-            alt={session.video_title}
-            loading="lazy"
-            className="size-full object-cover"
-          />
+        <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-button bg-bg-card sm:w-48">
+          <VideoThumbnail src={session.video_thumbnail} />
           {session.completed ? (
-            <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-emerald-500 text-white">
-              <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span className="absolute right-1 bottom-1 grid size-6 place-items-center rounded-full bg-overlay-strong text-status-success">
+              <CheckCircle2 size={16} aria-hidden="true" />
             </span>
           ) : (
-            <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 py-px font-mono font-medium text-[10px] text-white tabular-nums backdrop-blur-md">
+            <span className="absolute right-1 bottom-1.5 rounded bg-overlay-strong px-1.5 py-0.5 font-medium text-text text-xs tabular-nums">
               {formatDurationLong(remainingSeconds)}
             </span>
           )}
-          {/* Barre de progression pour les sessions en cours (>0 et non terminées). */}
           {!session.completed && progressRatio > 0 ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-white/15"
-            >
-              <div
-                className="h-full bg-gradient-to-r from-accent-from to-accent-to"
-                style={{ width: `${percent}%` }}
-              />
+            <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-overlay">
+              <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
             </div>
           ) : null}
         </div>
 
-        {/* Bloc texte */}
         <div className="min-w-0 flex-1">
-          <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]">
-            <span className="text-accent-to">{formatEpisodeLabel(session.ep_num)}</span>
-            <span aria-hidden="true" className="text-text-faint">
-              ·
+          <div className="flex items-center gap-2 text-text-muted text-xs sm:text-sm">
+            <span className="shrink-0 font-semibold text-accent">
+              {formatEpisodeLabel(session.ep_num)}
             </span>
-            <span>{session.game_name}</span>
+            <span className="truncate">{session.game_name}</span>
           </div>
-          <p className="line-clamp-2 font-display font-semibold text-[14px] text-text -tracking-[0.005em] sm:text-[15px]">
+          <p className="mt-1 line-clamp-2 font-semibold text-sm leading-snug [overflow-wrap:anywhere] group-hover/row:text-accent sm:text-lg">
             {session.video_title}
           </p>
-          <div className="mt-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-text-dim">
-            <CreatorChip
-              name={session.creator_name}
-              slug={session.creator_slug}
-              avatarUrl={session.creator_avatar_url}
-            />
-            <span aria-hidden="true" className="text-text-faint">
-              ·
+          <div className="mt-2 flex items-center gap-2 text-text-muted text-xs sm:text-sm">
+            <span className="flex min-w-0 items-center gap-1.5 [&>span:last-child]:truncate [&>*:first-child]:shrink-0">
+              <CreatorChip
+                name={session.creator_name}
+                slug={session.creator_slug}
+                avatarUrl={session.creator_avatar_url}
+              />
             </span>
-            <span className="text-accent-to">{session.completed ? "Vue" : `${percent}%`}</span>
+            <span className="shrink-0 text-accent tabular-nums">
+              {session.completed ? "Vue" : `${percent}%`}
+            </span>
           </div>
         </div>
-
-        {/* Icône play hover */}
-        <div
+        <Play
           aria-hidden="true"
-          className="hidden shrink-0 items-center pr-2 opacity-0 transition-opacity group-hover/row:opacity-100 sm:flex"
-        >
-          <Play size={20} fill="currentColor" strokeWidth={0} className="text-accent-to" />
-        </div>
+          size={20}
+          fill="currentColor"
+          className="mr-3 hidden text-text-muted group-hover/row:text-accent sm:block"
+        />
       </Link>
 
       {/* Menu kebab — absolute top-right, en dehors du Link pour ne pas être
@@ -109,8 +94,8 @@ export function HistoryRow({ session }: HistoryRowProps) {
       <WatchActionsMenu
         triggerLabel={`Actions pour ${session.video_title}`}
         menuLabel={`Actions pour ${session.video_title}`}
-        triggerClassName="grid size-7 place-items-center rounded-full bg-bg-elevated/80 text-text-muted backdrop-blur-md transition-[opacity,color,background-color] hover:bg-bg-elevated hover:text-text focus-visible:opacity-100"
-        triggerIdleClassName="opacity-0 group-hover/row:opacity-100"
+        triggerClassName="action-icon"
+        triggerIdleClassName="opacity-100"
         onReset={() => reset.mutate(session.id)}
         onRemove={() => remove.mutate(session.id)}
         removeLabel="Retirer de l'historique"
