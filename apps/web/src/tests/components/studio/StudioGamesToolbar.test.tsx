@@ -67,7 +67,7 @@ describe("StudioGamesToolbar — interactions", () => {
         <StudioGamesToolbar {...baseProps} onSearchChange={onSearchChange} />,
       ),
     );
-    const input = screen.getByPlaceholderText(/rechercher un jeu/i);
+    const input = screen.getByRole("searchbox", { name: "Rechercher dans les jeux du studio" });
     await user.type(input, "h");
     expect(onSearchChange).toHaveBeenCalled();
   });

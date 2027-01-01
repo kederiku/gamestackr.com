@@ -1,6 +1,7 @@
 import { ArrowDownAZ, Hourglass, Search, Sparkles, X } from "lucide-react";
-import { useId } from "react";
+import { useRef } from "react";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
+import { Chip } from "@/components/Chip";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { cn } from "@/lib/cn";
 
@@ -64,7 +65,7 @@ export function StudioGamesToolbar({
   onDecadeFilterChange,
   availableDecades,
 }: StudioGamesToolbarProps) {
-  const searchId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="flex flex-col gap-3" role="toolbar" aria-label="Outils de la liste des jeux">
@@ -90,22 +91,28 @@ export function StudioGamesToolbar({
               className="-translate-y-1/2 absolute top-1/2 left-3 text-text-dim"
             />
             <input
-              id={searchId}
+              ref={searchRef}
               type="search"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Rechercher un jeu…"
+              placeholder="Rechercher…"
               aria-label="Rechercher dans les jeux du studio"
-              className="field-control h-11 pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden"
+              className={cn(
+                "field-control h-11 pl-9 [&::-webkit-search-cancel-button]:hidden",
+                search ? "pr-11" : "pr-3",
+              )}
             />
             {search ? (
               <button
                 type="button"
-                onClick={() => onSearchChange("")}
+                onClick={() => {
+                  onSearchChange("");
+                  searchRef.current?.focus();
+                }}
                 aria-label="Effacer la recherche"
-                className="absolute inset-y-0 right-0 grid size-11 place-items-center rounded-button text-text-muted hover:text-text"
+                className="pressable absolute inset-y-0 right-0 grid size-11 place-items-center rounded-button text-text-muted hover:text-text"
               >
-                <X size={12} strokeWidth={2.5} aria-hidden="true" />
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -122,44 +129,24 @@ export function StudioGamesToolbar({
           role="group"
           aria-label="Filtrer par décennie"
         >
-          <DecadeChip active={decadeFilter === null} onClick={() => onDecadeFilterChange(null)}>
-            Toutes
-          </DecadeChip>
+          <Chip
+            label="Toutes"
+            active={decadeFilter === null}
+            onClick={() => onDecadeFilterChange(null)}
+            className="min-h-11 shrink-0"
+          />
           {availableDecades.map((d) => (
-            <DecadeChip
+            <Chip
               key={d.decade}
+              label={`${d.decade}–${d.decade + 9}`}
+              trailing={<span className="tabular-nums">({d.count})</span>}
               active={decadeFilter === d.decade}
               onClick={() => onDecadeFilterChange(d.decade)}
-            >
-              {d.decade}s <span className="tabular-nums">({d.count})</span>
-            </DecadeChip>
+              className="min-h-11 shrink-0"
+            />
           ))}
         </div>
       ) : null}
     </div>
-  );
-}
-
-interface DecadeChipProps {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}
-
-function DecadeChip({ active, onClick, children }: DecadeChipProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button px-3 font-medium text-sm",
-        active
-          ? "bg-accent text-on-accent"
-          : "bg-bg-chip text-text-muted hover:bg-bg-chip-active hover:text-text",
-      )}
-    >
-      {children}
-    </button>
   );
 }

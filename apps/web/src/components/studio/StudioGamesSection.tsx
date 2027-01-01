@@ -41,8 +41,8 @@ function loadDecadeState(key: string): Record<number, boolean> {
  * WHY : agrège la toolbar (sort + recherche + view-mode + chips décennies)
  *   et la liste de `StudioGamesDecadeBlock`. Une fiche studio peut avoir
  *   2 instances de cette section : une pour les jeux développés, une pour
- *   les jeux édités. Logique d'ouverture intelligente : décennie la plus
- *   récente ouverte par défaut, résultats filtrés ouverts à chaque recherche.
+ *   les jeux édités. Première décennie du tri
+ *   ouverte par défaut, résultats filtrés ouverts à chaque recherche.
  * STRUCTURE :
  *   - Header h2 "Développés par X" / "Édités par X" + count
  *   - `StudioGamesToolbar` (sort + recherche debouncée + view-mode + chips)
@@ -75,24 +75,14 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
 
   const { data: decadesData } = api.useCompanyGamesDecades(slug);
 
-  // Filtre les décennies pour le rôle courant + dédoublonne (1 entrée
-  // par décennie). Trié desc (récent d'abord). availableDecades pilote
-  // les chips + les blocks rendus.
+  // L’ordre des blocs et des filtres suit celui des jeux. Seuls les choix
+  // explicites sont mémorisés, la première décennie s’ouvre par défaut.
   const availableDecades = useMemo(() => {
     const filtered = (decadesData ?? []).filter((d) => d.role === role);
-    return filtered.sort((a, b) => b.decade - a.decade);
-  }, [decadesData, role]);
-
-  // Ouverture par défaut : la décennie la plus récente, si pas encore
-  // d'état utilisateur stocké pour cette décennie spécifique.
-  useEffect(() => {
-    if (availableDecades.length === 0) return;
-    const latest = availableDecades[0]?.decade;
-    if (latest !== undefined && openMap[latest] === undefined) {
-      setOpenMap((prev) => ({ ...prev, [latest]: true }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availableDecades.length, openMap, availableDecades[0]?.decade]);
+    const direction = sort === "oldest" ? 1 : -1;
+    return filtered.sort((a, b) => direction * (a.decade - b.decade));
+  }, [decadesData, role, sort]);
+  const firstDecade = availableDecades[0]?.decade;
 
   // Les résultats filtrés s’ouvrent par défaut. Les replier ne modifie pas
   // la préférence mémorisée pour la liste complète.
@@ -110,9 +100,15 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
     return availableDecades;
   }, [availableDecades, decadeFilter]);
 
+  const isDecadeOpen = (decade: number) =>
+    filtered ? (filteredOpen[decade] ?? true) : (openMap[decade] ?? decade === firstDecade);
+
   const toggleDecade = (decade: number) => {
     const update = filtered ? setFilteredOpen : setOpenMap;
-    update((prev) => ({ ...prev, [decade]: !(prev[decade] ?? filtered) }));
+    update((prev) => ({
+      ...prev,
+      [decade]: !(prev[decade] ?? (filtered || decade === firstDecade)),
+    }));
   };
 
   // Empty state quand le studio n'a aucun jeu pour ce rôle.
@@ -150,7 +146,7 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
             count={d.count}
             ordering={sortToOrdering(sort)}
             search={search}
-            isOpen={filtered ? (filteredOpen[d.decade] ?? true) : Boolean(openMap[d.decade])}
+            isOpen={isDecadeOpen(d.decade)}
             onToggle={() => toggleDecade(d.decade)}
             viewMode={viewMode}
           />

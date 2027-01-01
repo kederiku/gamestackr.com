@@ -86,6 +86,34 @@ describe("StudioGamesSection — totalCount===0", () => {
 // ---------------------------------------------------------------------------
 
 describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
+  it("Anciens présente la première décennie puis Récents respecte les replis explicites", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    render(
+      withQueryClient(
+        // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
+        <StudioGamesSection
+          slug="team-cherry"
+          role="DEVELOPER"
+          title="Développés"
+          totalCount={8}
+        />,
+      ),
+    );
+    const latest = await screen.findByRole("button", { name: /Années 2020/ });
+    const oldest = screen.getByRole("button", { name: /Années 2010/ });
+    await user.click(screen.getByRole("button", { name: "Anciens" }));
+    expect(screen.getAllByRole("button", { name: /Années / })[0]).toBe(oldest);
+    expect(oldest).toHaveAttribute("aria-expanded", "true");
+    expect(latest).toHaveAttribute("aria-expanded", "false");
+    await user.click(oldest);
+    await user.click(screen.getByRole("button", { name: "Récents" }));
+    expect(screen.getAllByRole("button", { name: /Années / })[0]).toBe(latest);
+    expect(latest).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Anciens" }));
+    expect(oldest).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("seules les décennies DEVELOPER apparaissent, triées 2020 avant 2010", async () => {
     mockDecades();
 
@@ -304,7 +332,9 @@ describe("StudioGamesSection — recherche", () => {
     );
 
     // Saisir dans le champ de recherche
-    const searchInput = screen.getByPlaceholderText(/rechercher un jeu/i);
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Rechercher dans les jeux du studio",
+    });
     await user.type(searchInput, "hollow");
 
     // Après debounce (250ms) : les deux décennies doivent être ouvertes
@@ -321,7 +351,8 @@ describe("StudioGamesSection — recherche", () => {
     expect(latest).toHaveAttribute("aria-expanded", "true");
     await user.click(latest);
     expect(latest).toHaveAttribute("aria-expanded", "false");
-    await user.clear(searchInput);
+    await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    expect(searchInput).toHaveFocus();
     await waitFor(() => expect(latest).toHaveAttribute("aria-expanded", "true"));
     expect(screen.getByRole("button", { name: /années 2010/i })).toHaveAttribute(
       "aria-expanded",
