@@ -55,8 +55,10 @@ export async function ssrFetch<T>(path: string): Promise<T> {
     headers["X-Render-Token"] = process.env.RENDER_BYPASS_TOKEN;
   }
 
+  // Le proxy /v1 de Vite ne résout les chemins relatifs que dans le navigateur.
+  const origin = API_URL || (onServer && import.meta.env.DEV ? "http://localhost:8000" : "");
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${API_URL}${path}`, { headers });
+    const res = await fetch(`${origin}${path}`, { headers });
     if (res.status === 429 && onServer && attempt < 3) {
       const retryAfter = Number(res.headers.get("retry-after"));
       const waitMs =
