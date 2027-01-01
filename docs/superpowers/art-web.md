@@ -84,3 +84,7 @@ Primary request: An ominous industrial space station lost in red fog. Seen from 
 Style: very polished hand-painted indie game illustration, dramatic graphic edge silhouettes and fine engraved mark making, cel painted shapes with rich gouache texture. Luminous pools of light, high contrast, layers of atmosphere. Deep black silhouettes, a few white highlights, glowing vermilion atmosphere. Intricate retro industrial sci-fi details.
 Composition: all the action and bright colors on right. Calm dark charcoal black shadowy shapes in entire LEFT third. Astronaut center x=75%, y=54%, height 24% of frame, huge circular airlock x=59%, y=43%, an immense wall of industrial machinery behind. Designed for a very wide center crop. No lettering, typography, logos, border, overlays or recognizable franchise elements.
 ```
+
+## Aperçu de partage
+
+Le fichier `apps/web/public/og-default.png` de 1 200 × 630 px est un rendu de `og-default.svg`. Il reprend le pictogramme de `favicon.svg`, le nom du site et la scène `art/vista.jpg` décrite plus haut. Pour reproduire le PNG avec Sharp, incorporer le JPEG en URI de données au rendu du SVG, conserver le cadrage à droite et exporter en PNG avec palette, qualité 96. La police de repli du rendu local est DIN Condensed.

@@ -3,6 +3,7 @@ import { useId } from "react";
 import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
 import { Skeleton } from "@/components/Skeleton";
+import { gameScenes } from "@/lib/gameScene";
 import { HeroCarouselControls } from "./hero/HeroCarouselControls";
 import { HeroContent } from "./hero/HeroContent";
 import { useHeroCarousel } from "./hero/useHeroCarousel";
@@ -92,7 +93,7 @@ export function HomeHero() {
               preferredType="HERO"
               fallbackTypes={["BANNER", "KEY_ART", "LIBRARY"]}
               aspectRatio="landscape"
-              illustrationIndex={index}
+              illustrationIndex={gameScenes(slides)[index]}
               className="size-full rounded-none"
               priority
             />

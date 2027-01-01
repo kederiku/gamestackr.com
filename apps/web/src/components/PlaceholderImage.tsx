@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { SCENES } from "@/lib/gameScene";
 import type { AspectRatio } from "@/lib/imageVariants";
 
 export const ASPECT_CLASSES: Record<AspectRatio, string> = {
@@ -7,7 +8,6 @@ export const ASPECT_CLASSES: Record<AspectRatio, string> = {
   square: "aspect-square",
 };
 
-const SCENES = ["vista", "frost", "orbit", "maple", "station"] as const;
 const COVER_COUNT = 24;
 
 /** Le slug définit le premier choix, y compris au rendu serveur. */
