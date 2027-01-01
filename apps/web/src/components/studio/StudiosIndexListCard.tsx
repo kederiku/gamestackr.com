@@ -17,7 +17,7 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
       to={`/studios/${studio.slug}`}
       className="card-interactive group/row flex h-full items-center gap-3 p-3"
     >
-      <TaxonomyMark name={studio.name} logo={studio.logo_url} />
+      <TaxonomyMark name={studio.name} logo={studio.logo_url} logoOnly />
       <div className="min-w-0 flex-1">
         <p className="wrap-anywhere font-semibold text-sm group-hover/row:text-accent">
           {studio.name}

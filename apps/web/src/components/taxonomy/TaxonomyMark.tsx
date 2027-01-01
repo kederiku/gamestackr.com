@@ -5,12 +5,20 @@ interface TaxonomyMarkProps {
   name: string;
   logo?: string | null;
   hero?: boolean;
+  logoOnly?: boolean;
   className?: string;
 }
 
 /** Le nom est toujours affiché à côté. Une initiale remplace aussi les logos indisponibles. */
-export function TaxonomyMark({ name, logo, hero = false, className }: TaxonomyMarkProps) {
+export function TaxonomyMark({
+  name,
+  logo,
+  hero = false,
+  logoOnly = false,
+  className,
+}: TaxonomyMarkProps) {
   const [failed, setFailed] = useState<string>();
+  if (logoOnly && (!logo || failed === logo)) return null;
   const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
   return (
     <span

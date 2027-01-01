@@ -30,7 +30,7 @@ describe("StudiosIndexListCard — branches", () => {
     expect(container.querySelector('img[src="https://cdn/logo.png"]')).toBeTruthy();
   });
 
-  it("logo_url null → initiale", () => {
+  it("ne répète pas la lettre du groupe sans logo", () => {
     render(
       withQueryClientAndRouter(
         <StudiosIndexListCard
@@ -49,7 +49,7 @@ describe("StudiosIndexListCard — branches", () => {
         />,
       ),
     );
-    expect(screen.getByText("A")).toBeInTheDocument();
+    expect(screen.queryByText("A")).toBeNull();
   });
 
   it("country.flag_url + founded + games > 1 → flag + year + 'jeux'", () => {
@@ -148,7 +148,7 @@ describe("StudiosIndexListCard — branches", () => {
 // ---------------------------------------------------------------------------
 
 describe("StudiosIndexListCard — variantes", () => {
-  it("rend l'initiale fallback sans logo", () => {
+  it("conserve le nom complet sans logo", () => {
     const studio = {
       id: 1,
       name: "Team Cherry",
@@ -160,7 +160,8 @@ describe("StudiosIndexListCard — variantes", () => {
       games_count: 0,
     };
     render(withQueryClientAndRouter(<StudiosIndexListCard studio={studio as never} />));
-    expect(screen.getByText("T")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Team Cherry" })).toBeInTheDocument();
+    expect(screen.queryByText("T")).toBeNull();
   });
 
   it("rend l'image du logo quand présent", () => {

@@ -28,7 +28,7 @@ export function IndexLetterSection<T extends { id: number }>({
       id={letterToSectionId(letter)}
       tabIndex={-1}
       className={cn(
-        "mb-8",
+        "mb-8 rounded-card focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4",
         hasSearch ? "scroll-mt-10" : "scroll-mt-4",
         hasSearch && visibleCount === 0 && "hidden",
       )}

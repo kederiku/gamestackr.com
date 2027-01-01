@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 import { formatYearRange } from "./formatYearRange";
 
 type Franchise = components["schemas"]["Franchise"];
@@ -18,7 +18,6 @@ export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardPr
       to={`/franchises/${franchise.slug}`}
       className="card-interactive group/row flex h-full items-center gap-3 p-3"
     >
-      <TaxonomyMark name={franchise.name} />
       <div className="min-w-0 flex-1">
         <p className="wrap-anywhere font-semibold text-sm group-hover/row:text-accent">
           {franchise.name}
@@ -37,6 +36,11 @@ export function FranchisesIndexListCard({ franchise }: FranchisesIndexListCardPr
           ) : null}
         </p>
       </div>
+      <ChevronRight
+        className="shrink-0 text-text-dim group-hover/row:text-accent"
+        size={16}
+        aria-hidden
+      />
     </Link>
   );
 }
