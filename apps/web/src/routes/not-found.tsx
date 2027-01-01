@@ -1,7 +1,7 @@
 import { Compass } from "lucide-react";
 import { data, useNavigate } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
-import { GradientButton } from "@/components/GradientButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 
@@ -28,8 +28,8 @@ export function meta() {
  *   - Wrapper `min-h-[70vh]` centré (visuel calé sur l'esthétique des
  *     autres empty states fullHeight)
  *   - `EmptyState` avec icône Compass (boussole = "perdu, retrouve ton chemin")
- *   - `GradientButton` "Retour à l'accueil" qui navigate vers "/"
- * DEPS : `useNavigate` (react-router), `EmptyState` + `GradientButton`
+ *   - `PrimaryButton` "Retour à l'accueil" qui navigate vers "/"
+ * DEPS : `useNavigate` (react-router), `EmptyState` + `PrimaryButton`
  *   (composants frères).
  */
 export default function NotFoundRoute() {
@@ -43,7 +43,7 @@ export default function NotFoundRoute() {
         description="Cette page n'existe pas ou a été déplacée."
       />
       <div className="mt-2 w-full max-w-xs">
-        <GradientButton label="Retour à l'accueil" onClick={() => navigate("/")} />
+        <PrimaryButton label="Retour à l'accueil" onClick={() => navigate("/")} />
       </div>
     </div>
   );

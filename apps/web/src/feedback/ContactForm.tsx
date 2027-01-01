@@ -2,7 +2,7 @@ import type { ContactMessageInput } from "@gamestackr/api-client";
 import { MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/api/queries";
-import { GradientButton } from "@/components/GradientButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { HoneypotField } from "@/feedback/HoneypotField";
 import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { ICON_SIZE } from "@/lib/icons";
@@ -24,7 +24,7 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
  *   - champs contrôlés + validation locale (nom / e-mail / message requis) ;
  *   - `HoneypotField` (website) + flow token via `useFeedbackSubmission`.
  * DEPS : `api.useSubmitContact()`, `api.useMe()`, `useFeedbackSubmission`,
- *   `HoneypotField`, `GradientButton`.
+ *   `HoneypotField`, `PrimaryButton`.
  */
 export function ContactForm() {
   const { data: user } = api.useMe();
@@ -166,7 +166,7 @@ export function ContactForm() {
       ) : null}
 
       <div className="mt-6">
-        <GradientButton
+        <PrimaryButton
           type="submit"
           label="Envoyer"
           loading={isSubmitting}

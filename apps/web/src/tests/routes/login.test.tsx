@@ -2,7 +2,7 @@
  * Tests de la page de connexion — notice de consentement + capture au login.
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -24,6 +24,14 @@ describe("LoginRoute — consentement", () => {
   beforeEach(() => {
     // Pas connecté → le formulaire s'affiche.
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
+  });
+
+  it("propose un retour à l'accueil et un titre principal dans le cadre de connexion", () => {
+    renderLogin();
+    const page = within(screen.getByRole("main"));
+    expect(page.getByRole("link", { name: /gamestackr.*accueil/i })).toHaveAttribute("href", "/");
+    expect(page.getByRole("heading", { name: "Connexion", level: 1 })).toBeVisible();
+    expect(page.getByRole("textbox", { name: /nom d'utilisateur/i })).toBeVisible();
   });
 
   it("affiche la notice de consentement + le lien d'inscription", () => {

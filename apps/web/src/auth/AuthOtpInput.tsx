@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import type { InputHTMLAttributes } from "react";
+import { type InputHTMLAttributes, useId } from "react";
 import { cn } from "@/lib/cn";
 
 interface AuthOtpInputProps
@@ -63,12 +63,24 @@ export function AuthOtpInput({
         maxLength={maxLength}
         placeholder="123456"
         className={cn(
-          "h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to",
+          "field-control text-center font-mono text-2xl tracking-[0.4em] placeholder:tracking-normal",
           hasError && "border-danger/60",
           className,
         )}
         {...props}
       />
     </motion.div>
+  );
+}
+
+export function AuthCodeField(props: AuthOtpInputProps) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="field-label">
+        Code de vérification
+      </label>
+      <AuthOtpInput id={id} {...props} />
+    </div>
   );
 }

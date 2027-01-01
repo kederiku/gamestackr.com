@@ -1,14 +1,13 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ShieldCheck } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
-import { AuthBackdrop } from "@/auth/AuthBackdrop";
-import { AuthOtpInput } from "@/auth/AuthOtpInput";
-import { AuthPageHeader } from "@/auth/AuthPageHeader";
-import { AuthWordmark } from "@/auth/AuthWordmark";
-import { GradientButton } from "@/components/GradientButton";
+import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { TextField } from "@/components/TextField";
 import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
@@ -33,7 +32,7 @@ export function safeNext(raw: string | null): string {
 /**
  * Page de connexion — formulaire username/password, avec second facteur (2FA).
  *
- * WHY : seule route hors `AppLayout` (pas de Header/Footer) — full-screen
+ * WHY : route hors `AppLayout` (pas de Header/Footer) — full-screen
  *   centré. Supporte `?next=<path>` pour rediriger après login (sanitisé
  *   contre les open-redirects via `safeNext`).
  * STRUCTURE : deux sous-états (`useState`) — `credentials` (username/password)
@@ -41,8 +40,7 @@ export function safeNext(raw: string | null): string {
  *   réponse est `2fa_required`, AUCUNE session n'est posée et on bascule sur
  *   l'écran de saisie du code en conservant le `pendingToken` (en `useState`
  *   local, JAMAIS persisté). `completeTwoFactorLogin` établit alors la session.
- * IDENTITY : AuthBackdrop (halos CSS) + carte glass (auth-glass-card) +
- *   AuthWordmark avec tagline + AnimatePresence pour la transition vers 2FA.
+
  * DEPS :
  *   - `api.useMe()` (redirect si déjà connecté)
  *   - `api.useLogin()` (mutation — renvoie un `LoginResult` discriminé)
@@ -127,152 +125,139 @@ export default function LoginRoute() {
   const direction = isIn2fa ? 1 : -1;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-4 py-10">
-      <AuthBackdrop />
+    <AuthFrame>
+      <AnimatePresence initial={false} mode="wait" custom={direction}>
+        {isIn2fa ? (
+          <motion.div
+            key="2fa"
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <TwoFactorStep
+              username={username}
+              isPending={completeTwoFactor.isPending}
+              isError={completeTwoFactor.isError}
+              onBack={() => {
+                setPendingToken(null);
+                completeTwoFactor.reset();
+              }}
+              onSubmit={(payload) =>
+                completeTwoFactor.mutate(
+                  // biome-ignore lint/style/noNonNullAssertion: pendingToken non-null quand isIn2fa est true
+                  { pendingToken: pendingToken!, ...payload },
+                  {
+                    onSuccess: onAuthenticated,
+                    onError: () => notify.error("Code invalide. Réessaie."),
+                  },
+                )
+              }
+              onChange={() => {
+                if (completeTwoFactor.isError) completeTwoFactor.reset();
+              }}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="credentials"
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <form onSubmit={handleSubmit}>
+              <AuthHeading title="Connexion" subtitle="Tes jeux, tes créateurs, tes let’s plays." />
 
-      <div className="auth-glass-card relative z-10 w-full max-w-md">
-        <AnimatePresence mode="wait" custom={direction}>
-          {isIn2fa ? (
-            <motion.div
-              key="2fa"
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <TwoFactorStep
-                username={username}
-                isPending={completeTwoFactor.isPending}
-                isError={completeTwoFactor.isError}
-                onBack={() => {
-                  setPendingToken(null);
-                  completeTwoFactor.reset();
+              <div className="mb-4">
+                <TextField
+                  label="Nom d'utilisateur"
+                  type="text"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    // Masque le message d'erreur dès que l'utilisateur recommence
+                    // à saisir (sinon l'erreur reste affichée jusqu'au prochain submit).
+                    if (login.isError) login.reset();
+                  }}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  autoComplete="username"
+                />
+              </div>
+
+              <TextField
+                label="Mot de passe"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (login.isError) login.reset();
                 }}
-                onSubmit={(payload) =>
-                  completeTwoFactor.mutate(
-                    // biome-ignore lint/style/noNonNullAssertion: pendingToken non-null quand isIn2fa est true
-                    { pendingToken: pendingToken!, ...payload },
-                    {
-                      onSuccess: onAuthenticated,
-                      onError: () => notify.error("Code invalide. Réessaie."),
-                    },
-                  )
-                }
-                onChange={() => {
-                  if (completeTwoFactor.isError) completeTwoFactor.reset();
-                }}
+                autoComplete="current-password"
               />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="credentials"
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <form onSubmit={handleSubmit}>
-                <AuthWordmark showTagline />
 
-                <label className="mb-4 block">
-                  <span className="mb-2 block font-medium text-sm text-text-muted">
-                    Nom d'utilisateur
-                  </span>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => {
-                      setUsername(e.target.value);
-                      // Masque le message d'erreur dès que l'utilisateur recommence
-                      // à saisir (sinon l'erreur reste affichée jusqu'au prochain submit).
-                      if (login.isError) login.reset();
-                    }}
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    autoComplete="username"
-                    placeholder="admin"
-                    className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
-                  />
-                </label>
+              <p className="text-right">
+                <Link
+                  to="/mot-de-passe-oublie"
+                  className="inline-flex min-h-11 items-center text-accent text-sm underline-offset-4 hover:underline"
+                >
+                  Mot de passe oublié ?
+                </Link>
+              </p>
 
-                <label className="block">
-                  <span className="mb-2 block font-medium text-sm text-text-muted">
-                    Mot de passe
-                  </span>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (login.isError) login.reset();
-                    }}
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
-                  />
-                </label>
-
-                <p className="mt-2 text-right">
-                  <Link
-                    to="/mot-de-passe-oublie"
-                    className="text-accent-to text-sm underline-offset-2 hover:underline"
-                  >
-                    Mot de passe oublié ?
-                  </Link>
+              {login.isError ? (
+                <p role="alert" className="mt-3 text-sm text-status-error">
+                  Échec de la connexion. Vérifiez vos identifiants.
                 </p>
+              ) : null}
 
-                {login.isError ? (
-                  <p role="alert" className="mt-3 text-sm text-status-error">
-                    Échec de la connexion. Vérifiez vos identifiants.
-                  </p>
-                ) : null}
+              <div className="mt-6">
+                <PrimaryButton
+                  type="submit"
+                  label="Se connecter"
+                  loading={login.isPending}
+                  disabled={!username || !password || login.isPending}
+                />
+              </div>
 
-                <div className="mt-8">
-                  <GradientButton
-                    type="submit"
-                    label="Se connecter"
-                    loading={login.isPending}
-                    disabled={!username || !password || login.isPending}
-                  />
-                </div>
+              <p className="mt-6 text-center text-sm text-text-muted">
+                Pas de compte ?{" "}
+                <Link
+                  to="/register"
+                  className="font-medium text-accent underline-offset-4 hover:underline"
+                >
+                  S'inscrire
+                </Link>
+              </p>
 
-                <p className="mt-6 text-center text-sm text-text-muted">
-                  Pas de compte ?{" "}
-                  <Link
-                    to="/register"
-                    className="text-accent-to underline-offset-2 hover:underline"
-                  >
-                    S'inscrire
-                  </Link>
-                </p>
-
-                <p className="mt-4 text-center text-text-dim text-xs leading-relaxed">
-                  En vous connectant, vous acceptez nos{" "}
-                  <Link
-                    to={LEGAL_PATHS.terms}
-                    className="underline-offset-2 hover:text-text-muted hover:underline"
-                  >
-                    CGU
-                  </Link>{" "}
-                  et notre{" "}
-                  <Link
-                    to={LEGAL_PATHS.privacy}
-                    className="underline-offset-2 hover:text-text-muted hover:underline"
-                  >
-                    politique de confidentialité
-                  </Link>
-                  .
-                </p>
-              </form>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </div>
+              <p className="mt-4 text-center text-text-dim text-xs leading-relaxed">
+                En vous connectant, vous acceptez nos{" "}
+                <Link
+                  to={LEGAL_PATHS.terms}
+                  className="underline underline-offset-2 hover:text-text"
+                >
+                  CGU
+                </Link>{" "}
+                et notre{" "}
+                <Link
+                  to={LEGAL_PATHS.privacy}
+                  className="underline underline-offset-2 hover:text-text"
+                >
+                  politique de confidentialité
+                </Link>
+                .
+              </p>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AuthFrame>
   );
 }
 
@@ -323,49 +308,40 @@ function TwoFactorStep({
       <button
         type="button"
         onClick={onBack}
-        className="mb-6 inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"
+        className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm text-text-muted hover:text-text"
       >
         <ChevronLeft size={ICON_SIZE.sm} aria-hidden="true" />
         Retour à la connexion
       </button>
 
-      <AuthPageHeader
-        icon={ShieldCheck}
+      <AuthHeading
         title="Vérification en deux étapes"
         subtitle={useRecovery ? "Saisis l'un de tes codes de secours." : `Code pour @${username}`}
-        eyebrow="Connexion · Étape 2 sur 2"
+        step={2}
       />
 
       {useRecovery ? (
-        <label className="block">
-          <span className="mb-2 block font-medium text-sm text-text-muted">Code de secours</span>
-          <input
-            type="text"
-            autoComplete="one-time-code"
-            value={recoveryCode}
-            onChange={(e) => {
-              setRecoveryCode(e.target.value);
-              onChange();
-            }}
-            placeholder="xxxx-xxxx"
-            className="h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to"
-          />
-        </label>
+        <TextField
+          label="Code de secours"
+          type="text"
+          autoComplete="one-time-code"
+          value={recoveryCode}
+          onChange={(e) => {
+            setRecoveryCode(e.target.value);
+            onChange();
+          }}
+          placeholder="xxxx-xxxx"
+          className="text-center font-mono tracking-widest"
+        />
       ) : (
-        // biome-ignore lint/a11y/noLabelWithoutControl: AuthOtpInput rend l'<input> associé (association implicite par imbrication) — Biome ne traverse pas le composant.
-        <label className="block">
-          <span className="mb-2 block font-medium text-sm text-text-muted">
-            Code de vérification
-          </span>
-          <AuthOtpInput
-            value={code}
-            hasError={isError}
-            onChange={(v) => {
-              setCode(v);
-              onChange();
-            }}
-          />
-        </label>
+        <AuthCodeField
+          value={code}
+          hasError={isError}
+          onChange={(v) => {
+            setCode(v);
+            onChange();
+          }}
+        />
       )}
 
       {isError ? (
@@ -374,8 +350,8 @@ function TwoFactorStep({
         </p>
       ) : null}
 
-      <div className="mt-8">
-        <GradientButton
+      <div className="mt-6">
+        <PrimaryButton
           type="submit"
           label="Confirmer la connexion"
           loading={isPending}
@@ -390,7 +366,7 @@ function TwoFactorStep({
             setUseRecovery((v) => !v);
             onChange();
           }}
-          className="text-accent-to underline-offset-2 hover:underline"
+          className="font-medium text-accent underline-offset-4 hover:underline"
         >
           {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
         </button>

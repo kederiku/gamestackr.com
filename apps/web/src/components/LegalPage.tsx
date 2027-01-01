@@ -2,7 +2,7 @@ import type { LegalDocKey } from "@gamestackr/api-client";
 import { PackageOpen } from "lucide-react";
 import { api } from "@/api/queries";
 import { EmptyState } from "@/components/EmptyState";
-import { GradientButton } from "@/components/GradientButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { LegalDocument } from "@/components/LegalDocument";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 
@@ -41,7 +41,7 @@ export function LegalPage({ docKey }: LegalPageProps) {
         description="Impossible de charger cette page pour le moment. Réessaie dans un instant."
         action={
           <div className="w-48">
-            <GradientButton label="Réessayer" onClick={() => void refetch()} />
+            <PrimaryButton label="Réessayer" onClick={() => void refetch()} />
           </div>
         }
       />

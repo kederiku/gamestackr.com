@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
-import { GradientButton } from "@/components/GradientButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
 
 /** Le titre du document et le message visible décrivent la même erreur. */
 export function routeErrorContent(error: unknown) {
@@ -53,7 +53,7 @@ export function routeErrorContent(error: unknown) {
  *   - `EmptyState` icône AlertTriangle + titre/desc localisés
  *   - 2 actions : Rafraîchir la page + Retour à l'accueil
  * DEPS : react-router (useRouteError, useNavigate, isRouteErrorResponse),
- *   `EmptyState` + `GradientButton`.
+ *   `EmptyState` + `PrimaryButton`.
  */
 export function RouteError() {
   const error = useRouteError();
@@ -65,7 +65,7 @@ export function RouteError() {
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">
       <EmptyState icon={AlertTriangle} title={title} description={description} />
       <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
-        <GradientButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
+        <PrimaryButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
         <button
           type="button"
           onClick={() => navigate("/")}
