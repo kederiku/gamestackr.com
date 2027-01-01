@@ -118,7 +118,7 @@ function GameDetailContent() {
   const { data: game, isLoading, error, isRefetchError, isFetching, refetch } = api.useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
-  const { data: franchiseGames } = api.useGamesByFranchise(primaryFranchise?.id);
+  const franchiseGames = api.useGamesByFranchise(primaryFranchise?.id);
 
   // Track "Vous regardiez" : ajoute le jeu courant à l'historique local
   // dès que les données sont chargées. Lecture côté Browse pour afficher
@@ -149,13 +149,13 @@ function GameDetailContent() {
     };
     const versions: GameSection = {
       id: "versions",
-      label: "Versions",
+      label: pluralize(game.releases?.length ?? 0, "Version"),
       count: game.releases?.length ?? 0,
     };
     const details: GameSection = { id: "details", label: "Détails" };
     const games: GameSection = {
       id: "games",
-      label: "Jeux inclus",
+      label: pluralize(game.included_games?.length ?? 0, "Jeu inclus", "Jeux inclus"),
       count: game.included_games?.length ?? 0,
     };
 
@@ -204,7 +204,8 @@ function GameDetailContent() {
     );
   }
 
-  const otherFranchiseGames = (franchiseGames?.results ?? []).filter((g) => g.id !== game.id);
+  const otherFranchiseGames = (franchiseGames.data?.results ?? []).filter((g) => g.id !== game.id);
+  const loadingFranchise = franchiseGames.isLoading && (primaryFranchise?.games_count ?? 0) > 1;
   // FAQ factuelle (date/plateformes/studio/genre/classif) — reflète le FAQPage
   // JSON-LD émis par le `meta`. Fort signal de citation IA.
   const faq = buildGameFAQ(game);
@@ -308,10 +309,23 @@ function GameDetailContent() {
         </aside>
       </div>
 
-      {otherFranchiseGames.length > 0 && primaryFranchise ? (
+      {primaryFranchise &&
+      (otherFranchiseGames.length > 0 || franchiseGames.isError || loadingFranchise) ? (
         <section className="mx-auto mt-12 max-w-[1680px]">
           <h2 className="page-shell h-display-lg mb-4">Plus de {primaryFranchise.name}</h2>
-          <Carousel games={otherFranchiseGames} />
+          {franchiseGames.isError && !franchiseGames.isFetching && (
+            <RetryNotice
+              message="Impossible de charger les autres jeux de la franchise."
+              onRetry={franchiseGames.refetch}
+            />
+          )}
+          {loadingFranchise ? (
+            <div role="status" aria-label="Chargement des autres jeux de la franchise">
+              <Carousel games={[]} isLoading />
+            </div>
+          ) : otherFranchiseGames.length > 0 ? (
+            <Carousel games={otherFranchiseGames} />
+          ) : null}
         </section>
       ) : null}
     </div>

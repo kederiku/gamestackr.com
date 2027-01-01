@@ -1,6 +1,7 @@
 import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
+import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -122,7 +123,7 @@ function StudioContent() {
           <StudioGamesSection
             slug={company.slug ?? ""}
             role="DEVELOPER"
-            title={`Développés par ${company.name}`}
+            title={`${pluralize(company.developed_count, "Développé")} par ${company.name}`}
             totalCount={company.developed_count}
           />
         ) : null}
@@ -133,7 +134,7 @@ function StudioContent() {
           <StudioGamesSection
             slug={company.slug ?? ""}
             role="PUBLISHER"
-            title={`Édités par ${company.name}`}
+            title={`${pluralize(company.published_count, "Édité")} par ${company.name}`}
             totalCount={company.published_count}
           />
         ) : null}

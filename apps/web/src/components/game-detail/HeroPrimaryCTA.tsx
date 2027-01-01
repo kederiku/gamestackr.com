@@ -114,8 +114,8 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   // explore d'abord le contenu de la compilation.
   if (game.category === "COLLECTION" && includedCount > 0) {
     return {
-      label: `Explorer les ${includedCount} jeux`,
-      shortLabel: `${includedCount} jeux`,
+      label: includedCount === 1 ? "Voir le jeu inclus" : `Explorer les ${includedCount} jeux`,
+      shortLabel: includedCount === 1 ? "Jeu inclus" : `${includedCount} jeux`,
       icon: LayoutGrid,
       action: { type: "scroll-to-section", sectionId: "games" },
     };
@@ -126,7 +126,7 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   // on adopte ici le wording produit.)
   if (playlistsCount > 0) {
     return {
-      label: "Voir les Let's Play",
+      label: playlistsCount === 1 ? "Voir le Let's Play" : "Voir les Let's Play",
       shortLabel: "Let's Play",
       icon: Film,
       action: { type: "scroll-to-section", sectionId: "playlists" },
@@ -146,7 +146,7 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   // Dernier fallback : on a au moins des releases, on pousse vers Versions.
   if (releasesCount > 0) {
     return {
-      label: "Voir les versions",
+      label: releasesCount === 1 ? "Voir la version" : "Voir les versions",
       icon: Disc3,
       action: { type: "scroll-to-section", sectionId: "versions" },
     };

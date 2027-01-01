@@ -29,6 +29,22 @@ describe("StudioStatBanner — branches", () => {
     expect(screen.getByRole("definition")).toHaveTextContent("5");
   });
 
+  it("accorde les informations d’un studio avec un seul jeu et un seul événement", () => {
+    render(
+      <StudioStatBanner
+        company={buildDetail({
+          games_count: 1,
+          developed_count: 1,
+          published_count: 1,
+          events: [{ id: 1 }],
+        })}
+      />,
+    );
+    for (const label of ["Jeu", "Développé", "Édité", "Événement"]) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
+  });
+
   it("tous les counts > 0 → 4 stats rendues", () => {
     render(
       <StudioStatBanner
