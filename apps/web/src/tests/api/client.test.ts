@@ -186,19 +186,36 @@ describe("apiFetch — branches", () => {
     }
   });
 
-  it("refresh erreur réseau → refreshAccessToken retourne false, signal émis, ApiError 401", async () => {
-    // Couvre le catch (ligne 65-66) de refreshAccessToken : si le fetch throw
-    // (pas de réponse HTTP), la promise retourne false et on émet emitSessionExpired.
+  it("une coupure pendant le renouvellement ne signale pas une expiration", async () => {
     server.use(
       http.get("*/v1/guarded/", () => HttpResponse.json({ detail: "expired" }, { status: 401 })),
-      // Erreur réseau côté refresh (pas de réponse du tout).
       http.post("*/v1/auth/web/refresh/", () => HttpResponse.error()),
     );
     const listener = vi.fn();
     const unsubscribe = onSessionExpired(listener);
-    await expect(apiFetch("/v1/guarded/")).rejects.toBeInstanceOf(ApiError);
-    expect(listener).toHaveBeenCalledTimes(1);
-    unsubscribe();
+    try {
+      await expect(apiFetch("/v1/guarded/")).rejects.toBeInstanceOf(TypeError);
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it.each([
+    429, 503,
+  ])("conserve le statut %i du renouvellement sans expirer la session", async (status) => {
+    server.use(
+      http.get("*/v1/me/", () => HttpResponse.json({}, { status: 401 })),
+      http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({}, { status })),
+    );
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    try {
+      await expect(apiFetch("/v1/me/")).rejects.toMatchObject({ status });
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
   });
 
   it("retry après refresh préserve method + body + headers de la requête originale", async () => {

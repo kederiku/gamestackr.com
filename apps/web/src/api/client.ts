@@ -38,17 +38,21 @@ interface FetchOptions extends Omit<RequestInit, "headers"> {
 
 let refreshInFlight: Promise<boolean> | null = null;
 
+export function isUnauthorized(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
+}
+
 async function refreshAccessToken(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_URL}/v1/auth/web/refresh/`, {
-        method: "POST",
-        credentials: "include",
-      });
-      return response.ok;
-    } catch {
-      return false;
+      await apiFetch("/v1/auth/web/refresh/", { method: "POST" });
+      return true;
+    } catch (error) {
+      // Seul le refus du cookie confirme l’absence de session. Une panne
+      // pendant le renouvellement doit pouvoir être retentée par useMe.
+      if (isUnauthorized(error)) return false;
+      throw error;
     } finally {
       refreshInFlight = null;
     }
