@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { server } from "../../msw/server";
-import { withQueryClient } from "../../utils";
+import { mockLocalStorageFailure, withQueryClient, withQueryClientAndRouter } from "../../utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures MSW
@@ -57,6 +57,54 @@ function mockDecades(slug = "team-cherry") {
 beforeEach(() => {
   localStorage.clear();
   mockEmptyGames();
+});
+
+describe("StudioGamesSection — chargement des décennies", () => {
+  const section = (
+    // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
+    <StudioGamesSection slug="team-cherry" role="DEVELOPER" title="Développés" totalCount={1} />
+  );
+  const endpoint = "*/v1/companies/team-cherry/games-decades/";
+
+  it("annonce le chargement, puis permet de réessayer sans perdre la section", async () => {
+    const user = userEvent.setup();
+    server.use(http.get(endpoint, () => HttpResponse.error(), { once: true }));
+    render(withQueryClient(section));
+    const title = screen.getByRole("heading", { name: /Développés/ });
+    expect(screen.getByRole("status", { name: /chargement des jeux/i })).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
+    expect(title).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("présente les jeux sans filtre de décennie si aucune année n’est renseignée", async () => {
+    server.use(
+      http.get(endpoint, () => HttpResponse.json([])),
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        expect(new URL(request.url).searchParams.has("decade")).toBe(false);
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: 1, name: "Hades", slug: "hades", assets: [], first_release_year: null }],
+        });
+      }),
+    );
+    render(withQueryClientAndRouter(section));
+    expect(await screen.findByRole("link", { name: /Hades/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Années/ })).toBeNull();
+  });
+
+  it("laisse les décennies consultables quand le stockage est bloqué", async () => {
+    const restore = mockLocalStorageFailure();
+    try {
+      render(withQueryClient(section));
+      expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
+    } finally {
+      restore();
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

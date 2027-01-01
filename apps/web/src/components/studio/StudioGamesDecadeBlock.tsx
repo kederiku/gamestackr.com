@@ -32,8 +32,8 @@ interface StudioGamesDecadeBlockProps {
  * Bloc d'une décennie — header collapsible + lazy fetch des jeux.
  *
  * WHY : pour les studios à long historique (Nintendo, EA, Square), grouper
- *   les jeux par décennie + collapse rend la lecture digérable. Lazy fetch
- *   (slug `undefined` si fermé → `enabled: false`) évite N requêtes au mount.
+ *   les jeux par décennie + collapse rend la lecture digérable. Le panneau
+ *   ne monte la liste et sa requête qu’à l’ouverture.
  * STRUCTURE :
  *   - Header button (aria-expanded, aria-controls) avec chevron rotatif
  *   - Grille ou liste selon `viewMode` parent
@@ -57,33 +57,6 @@ export function StudioGamesDecadeBlock({
 }: StudioGamesDecadeBlockProps) {
   const disclosure = useDisclosure(`decade-${decade}-${role}`, isOpen, onToggle);
 
-  // Le hook fetch dès qu'il est `enabled`. On ne le veut actif que si la
-  // section est ouverte (sinon on déclencherait N requêtes au mount pour
-  // toutes les décennies fermées). Trick : passer un slug undefined quand
-  // collapsed → `enabled: Boolean(slug)` empêche le fetch.
-  const developed = api.useCompanyDevelopedGames(
-    isOpen && role === "DEVELOPER" ? slug : undefined,
-    {
-      decade,
-      ordering,
-      q: search || undefined,
-    },
-  );
-  const published = api.useCompanyPublishedGames(
-    isOpen && role === "PUBLISHER" ? slug : undefined,
-    {
-      decade,
-      ordering,
-      q: search || undefined,
-    },
-  );
-  const query = role === "DEVELOPER" ? developed : published;
-
-  const games = useMemo(
-    () => query.data?.pages.flatMap((p) => p.results).filter(hasSlug) ?? [],
-    [query.data],
-  );
-
   return (
     <section
       className={cn(
@@ -104,35 +77,89 @@ export function StudioGamesDecadeBlock({
         </DisclosureButton>
       </h3>
       <DisclosurePanel {...disclosure} className="border-bg-divider border-t p-3 sm:p-5">
-        {query.isLoading ? (
-          <div className="flex items-center justify-center py-6 text-text-muted">
-            <Loader2 size={16} className="mr-2 motion-safe:animate-spin" aria-hidden="true" />
-            Chargement…
-          </div>
-        ) : query.isError && !query.data ? (
-          <RetryNotice
-            message="Impossible de charger les jeux de cette décennie."
-            onRetry={query.refetch}
-          />
-        ) : games.length === 0 ? (
-          <p className="py-4 text-center text-sm text-text-muted">
-            {search
-              ? `Aucun jeu ne correspond à « ${search} » dans cette décennie.`
-              : "Aucun jeu dans cette décennie."}
-          </p>
-        ) : (
-          <GameResults games={games} viewMode={viewMode} />
-        )}
-
-        {isOpen && query.hasNextPage && (
-          <LoadMore
-            items="jeux"
-            loading={query.isFetchingNextPage}
-            failed={query.isFetchNextPageError}
-            onLoadMore={() => void query.fetchNextPage({ cancelRefetch: false })}
-          />
-        )}
+        <StudioGamesList
+          slug={slug}
+          studioRole={role}
+          decade={decade}
+          ordering={ordering}
+          search={search}
+          viewMode={viewMode}
+        />
       </DisclosurePanel>
     </section>
+  );
+}
+
+interface StudioGamesListProps {
+  slug: string;
+  studioRole: Role;
+  decade?: number;
+  ordering: string;
+  search: string;
+  viewMode: BrowseViewMode;
+}
+
+/** Sans décennie, le même endpoint renvoie les jeux du studio toutes années confondues. */
+export function StudioGamesList({
+  slug,
+  studioRole,
+  decade,
+  ordering,
+  search,
+  viewMode,
+}: StudioGamesListProps) {
+  const params = { decade, ordering, q: search || undefined };
+  const developed = api.useCompanyDevelopedGames(
+    studioRole === "DEVELOPER" ? slug : undefined,
+    params,
+  );
+  const published = api.useCompanyPublishedGames(
+    studioRole === "PUBLISHER" ? slug : undefined,
+    params,
+  );
+  const query = studioRole === "DEVELOPER" ? developed : published;
+  const games = useMemo(
+    () => query.data?.pages.flatMap((p) => p.results).filter(hasSlug) ?? [],
+    [query.data],
+  );
+
+  const context = decade === undefined ? "du studio" : "de cette décennie";
+  if (query.isError && !query.data) {
+    return (
+      <RetryNotice message={`Impossible de charger les jeux ${context}.`} onRetry={query.refetch} />
+    );
+  }
+
+  return (
+    <>
+      {(query.isPending || query.isPlaceholderData) && (
+        <div
+          role="status"
+          className="flex items-center justify-center py-6 text-sm text-text-muted"
+        >
+          <Loader2 size={16} className="mr-2 motion-safe:animate-spin" aria-hidden="true" />
+          {query.isPlaceholderData ? "Mise à jour des jeux…" : "Chargement des jeux…"}
+        </div>
+      )}
+      {games.length > 0 ? (
+        <GameResults games={games} viewMode={viewMode} />
+      ) : !query.isPending && !query.isPlaceholderData ? (
+        <p role="status" className="wrap-anywhere py-4 text-center text-sm text-text-muted">
+          {search
+            ? `Aucun jeu ne correspond à « ${search} »${decade === undefined ? "" : " dans cette décennie"}.`
+            : decade === undefined
+              ? "Aucun jeu à afficher."
+              : "Aucun jeu dans cette décennie."}
+        </p>
+      ) : null}
+      {!query.isPlaceholderData && query.hasNextPage && (
+        <LoadMore
+          items="jeux"
+          loading={query.isFetchingNextPage}
+          failed={query.isFetchNextPageError}
+          onLoadMore={() => void query.fetchNextPage({ cancelRefetch: false })}
+        />
+      )}
+    </>
   );
 }

@@ -1,9 +1,11 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
+import { RetryNotice } from "@/components/LoadMore";
+import { Skeleton } from "@/components/Skeleton";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { useDisplayPrefsStore } from "@/prefs/store";
-import { StudioGamesDecadeBlock } from "./StudioGamesDecadeBlock";
+import { StudioGamesDecadeBlock, StudioGamesList } from "./StudioGamesDecadeBlock";
 import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
 type Role = "DEVELOPER" | "PUBLISHER";
@@ -29,7 +31,7 @@ function loadDecadeState(key: string): Record<number, boolean> {
   if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : {};
+    return raw ? (JSON.parse(raw) ?? {}) : {};
   } catch {
     return {};
   }
@@ -57,7 +59,7 @@ function loadDecadeState(key: string): Record<number, boolean> {
 export function StudioGamesSection({ slug, role, title, totalCount }: StudioGamesSectionProps) {
   const [sort, setSort] = useState<StudioGamesSort>("recent");
   const [searchInput, setSearchInput] = useState("");
-  const search = useDebounced(searchInput, 250);
+  const search = useDebounced(searchInput.trim(), 250);
   const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
   // View-mode global (toutes fiches studios) — store prefs persistant,
   // selectors ciblés.
@@ -68,12 +70,14 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
 
   // Persiste openMap (par slug+role) à chaque change.
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    try {
       window.localStorage.setItem(openKey, JSON.stringify(openMap));
+    } catch {
+      // Si le navigateur refuse l’écriture, les panneaux restent utilisables en mémoire.
     }
   }, [openMap, openKey]);
 
-  const { data: decadesData } = api.useCompanyGamesDecades(slug);
+  const { data: decadesData, isError, refetch } = api.useCompanyGamesDecades(slug);
 
   // L’ordre des blocs et des filtres suit celui des jeux. Seuls les choix
   // explicites sont mémorisés, la première décennie s’ouvre par défaut.
@@ -84,21 +88,17 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
   }, [decadesData, role, sort]);
   const firstDecade = availableDecades[0]?.decade;
 
+  // Une actualisation du catalogue peut faire disparaître la décennie sélectionnée.
+  const selected = availableDecades.find((d) => d.decade === decadeFilter);
+  const decadesToShow = selected ? [selected] : availableDecades;
+
   // Les résultats filtrés s’ouvrent par défaut. Les replier ne modifie pas
   // la préférence mémorisée pour la liste complète.
-  const filtered = search.trim() !== "" || decadeFilter !== null;
+  const filtered = search !== "" || Boolean(selected);
   const [filteredOpen, setFilteredOpen] = useState<Record<number, boolean>>({});
   useEffect(() => {
-    if (search.trim() || decadeFilter !== null) setFilteredOpen({});
-  }, [search, decadeFilter]);
-
-  // Si decadeFilter actif, on n'affiche que cette décennie. Sinon, toutes.
-  const decadesToShow = useMemo(() => {
-    if (decadeFilter !== null) {
-      return availableDecades.filter((d) => d.decade === decadeFilter);
-    }
-    return availableDecades;
-  }, [availableDecades, decadeFilter]);
+    if (search || selected) setFilteredOpen({});
+  }, [search, selected]);
 
   const isDecadeOpen = (decade: number) =>
     filtered ? (filteredOpen[decade] ?? true) : (openMap[decade] ?? decade === firstDecade);
@@ -114,6 +114,8 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
   // Empty state quand le studio n'a aucun jeu pour ce rôle.
   if (totalCount === 0) return null;
 
+  const listProps = { slug, viewMode, ordering: sortToOrdering(sort), search };
+
   return (
     <section>
       <header className="mb-4">
@@ -122,36 +124,43 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
         </h2>
       </header>
 
-      <div className="mb-4">
-        <StudioGamesToolbar
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          sort={sort}
-          onSortChange={setSort}
-          search={searchInput}
-          onSearchChange={setSearchInput}
-          decadeFilter={decadeFilter}
-          onDecadeFilterChange={setDecadeFilter}
-          availableDecades={availableDecades}
-        />
-      </div>
-
-      <div className="space-y-3">
-        {decadesToShow.map((d) => (
-          <StudioGamesDecadeBlock
-            key={d.decade}
-            slug={slug}
-            role={role}
-            decade={d.decade}
-            count={d.count}
-            ordering={sortToOrdering(sort)}
-            search={search}
-            isOpen={isDecadeOpen(d.decade)}
-            onToggle={() => toggleDecade(d.decade)}
+      {!decadesData ? (
+        isError ? (
+          <RetryNotice message="Impossible de charger les jeux du studio." onRetry={refetch} />
+        ) : (
+          <div role="status" aria-label="Chargement des jeux du studio" className="space-y-3">
+            <Skeleton className="h-11 w-full max-w-sm rounded-button" />
+            <Skeleton className="h-16 w-full rounded-card" />
+          </div>
+        )
+      ) : (
+        <div className="space-y-3">
+          <StudioGamesToolbar
             viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            sort={sort}
+            onSortChange={setSort}
+            search={searchInput}
+            onSearchChange={setSearchInput}
+            decadeFilter={selected?.decade ?? null}
+            onDecadeFilterChange={setDecadeFilter}
+            availableDecades={availableDecades}
           />
-        ))}
-      </div>
+          {/* Les jeux sans année de sortie ne figurent pas dans l’index par décennie. */}
+          {availableDecades.length === 0 && <StudioGamesList {...listProps} studioRole={role} />}
+          {decadesToShow.map((d) => (
+            <StudioGamesDecadeBlock
+              key={d.decade}
+              {...listProps}
+              role={role}
+              decade={d.decade}
+              count={d.count}
+              isOpen={isDecadeOpen(d.decade)}
+              onToggle={() => toggleDecade(d.decade)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
