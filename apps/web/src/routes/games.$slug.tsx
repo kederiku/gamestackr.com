@@ -1,11 +1,11 @@
-import { queryKeys } from "@gamestackr/api-client";
+import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { Carousel } from "@/components/Carousel";
@@ -20,6 +20,8 @@ import { SectionDetails } from "@/components/game-detail/SectionDetails";
 import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { buildGameFAQ } from "@/lib/gameFaq";
 import { catalogNotFound, prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -113,7 +115,7 @@ export function meta({ data }: Route.MetaArgs) {
  */
 function GameDetailContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: game, isLoading, isError } = api.useGame(slug);
+  const { data: game, isLoading, error, isRefetchError, isFetching, refetch } = api.useGame(slug);
 
   const primaryFranchise = game?.franchises?.[0];
   const { data: franchiseGames } = api.useGamesByFranchise(primaryFranchise?.id);
@@ -180,12 +182,23 @@ function GameDetailContent() {
     return <GameDetailSkeleton />;
   }
 
-  if (isError || !game) {
+  if (!game) {
+    if (slug && !(error instanceof ApiError && error.status === 404)) {
+      return (
+        <QueryError title="Impossible de charger la fiche du jeu" onRetry={refetch} fullHeight />
+      );
+    }
+
     return (
       <EmptyState
         icon={PackageX}
         title="Jeu introuvable"
         description="Ce jeu n'existe pas ou a été retiré du catalogue."
+        action={
+          <Link to="/browse" className="action-secondary">
+            Explorer le catalogue
+          </Link>
+        }
         fullHeight
       />
     );
@@ -234,6 +247,9 @@ function GameDetailContent() {
           `meta` export ci-dessus — plus de StructuredData/useDocumentMeta client. */}
       <div className="page-shell">
         <Breadcrumbs items={breadcrumbs} />
+        {isRefetchError && !isFetching && (
+          <RetryNotice message="Impossible d’actualiser la fiche du jeu." onRetry={refetch} />
+        )}
         <GameHero game={game} />
       </div>
 

@@ -1,4 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
+import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -15,6 +15,8 @@ import {
 import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 import { DetailFAQ } from "@/components/DetailFAQ";
 import { EmptyState } from "@/components/EmptyState";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
 import { buildCreatorFAQ } from "@/lib/creatorFaq";
 import { prefetchDetail } from "@/lib/routeData";
@@ -95,7 +97,14 @@ function sortToOrdering(sort: SortKey): string | undefined {
  */
 function CreatorContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: creator, isLoading, isError } = api.useCreator(slug);
+  const {
+    data: creator,
+    isLoading,
+    error,
+    isRefetchError,
+    isFetching,
+    refetch,
+  } = api.useCreator(slug);
 
   // Sort + filtre lifted ici parce qu'ils paramètrent la requête backend.
   // L'UI (toggle sort + autocomplete) vit dans CreatorPlaylistsSection en
@@ -150,12 +159,27 @@ function CreatorContent() {
     return <CreatorSkeleton />;
   }
 
-  if (isError || !creator) {
+  if (!creator) {
+    if (slug && !(error instanceof ApiError && error.status === 404)) {
+      return (
+        <QueryError
+          title="Impossible de charger la fiche du créateur"
+          onRetry={refetch}
+          fullHeight
+        />
+      );
+    }
+
     return (
       <EmptyState
         icon={PackageX}
         title="Créateur introuvable"
         description="Ce créateur n'existe pas ou a été retiré."
+        action={
+          <Link to="/browse" className="action-secondary">
+            Explorer le catalogue
+          </Link>
+        }
         fullHeight
       />
     );
@@ -167,6 +191,9 @@ function CreatorContent() {
     <div className="page-shell pb-12">
       {/* Head + JSON-LD (Person + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
+      {isRefetchError && !isFetching && (
+        <RetryNotice message="Impossible d’actualiser la fiche du créateur." onRetry={refetch} />
+      )}
 
       <CreatorHero creator={creator} />
       <CreatorStatBanner creator={creator} />
@@ -225,10 +252,10 @@ function CreatorContent() {
 
 function CreatorSkeleton() {
   return (
-    <div className="page-shell py-6">
+    <div className="page-shell py-6" role="status" aria-label="Chargement de la fiche du créateur">
       <Skeleton className="h-6 w-44" />
-      <div className="flex flex-col gap-4 py-7 sm:flex-row sm:items-center">
-        <Skeleton className="size-[104px] shrink-0 rounded-full" />
+      <div className="flex items-center gap-4 py-6 sm:gap-6">
+        <Skeleton className="size-20 shrink-0 rounded-full sm:size-[104px]" />
         <Skeleton className="h-14 w-1/2" />
       </div>
       <Skeleton className="h-24 w-full" />
@@ -236,7 +263,7 @@ function CreatorSkeleton() {
       <div className="mt-10 space-y-3">
         <Skeleton className="mb-3 h-7 w-32" />
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[72px] rounded-2xl" />
+          <Skeleton key={i} className="h-24 rounded-card" />
         ))}
       </div>
     </div>
@@ -247,7 +274,7 @@ function CreatorSkeleton() {
 export default function CreatorRoute({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData?.dehydratedState}>
-      <CreatorContent />
+      <CreatorContent key={loaderData?.data?.slug} />
     </HydrationBoundary>
   );
 }

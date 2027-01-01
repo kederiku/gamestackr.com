@@ -1,80 +1,82 @@
-/**
- * Tests P1 des états d'erreur — 404, 500, network failure.
- *
- * Le baseline coverage actuel touche les branches "data loaded" mais peu
- * les branches "isError". Ce fichier exerce explicitement les empty states
- * d'erreur sur les routes principales (game, studio, creator, browse).
- * Garantit que l'app dégrade gracieusement (pas de crash, EmptyState
- * cohérent) face aux erreurs serveur ou réseau.
- */
-
-import { screen, waitFor } from "@testing-library/react";
+import { queryKeys } from "@gamestackr/api-client";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import CreatorRoute from "@/routes/creators.$slug";
 import GameDetailRoute from "@/routes/games.$slug";
 import StudioHubRoute from "@/routes/studios.$slug";
+import { server } from "../msw/server";
 import { mockApiError, mockNetworkError, renderRoute } from "../utils";
 
-describe("Game detail — error states (P1)", () => {
-  it("500 sur /v1/games/:slug/ affiche l'EmptyState 'Jeu introuvable'", async () => {
-    mockApiError("get", "/v1/games/:slug/", 500);
-    renderRoute([{ path: "/games/:slug", Component: GameDetailRoute }], {
-      initialEntries: ["/games/hollow-knight"],
-    });
-    await waitFor(() => expect(screen.getByText(/jeu introuvable/i)).toBeInTheDocument());
+describe.each([
+  {
+    route: { path: "/games/:slug", Component: GameDetailRoute },
+    slug: "hollow-knight",
+    name: "Hollow Knight",
+    missing: "Jeu introuvable",
+    back: "/browse",
+    resource: "games",
+  },
+  {
+    route: { path: "/creators/:slug", Component: CreatorRoute },
+    slug: "squeezie",
+    name: "Squeezie",
+    missing: "Créateur introuvable",
+    back: "/browse",
+    resource: "creators",
+  },
+  {
+    route: { path: "/studios/:slug", Component: StudioHubRoute },
+    slug: "team-cherry",
+    name: "Team Cherry",
+    missing: "Studio introuvable",
+    back: "/studios",
+    resource: "companies",
+  },
+] as const)("Fiche $name", ({ route, slug, name, missing, back, resource }) => {
+  const endpoint = `/v1/${resource}/:slug/`;
+  function open() {
+    return renderRoute([route], { initialEntries: [route.path.replace(":slug", slug)] });
+  }
+
+  it("annonce le chargement puis permet de réessayer après une panne serveur", async () => {
+    server.use(
+      http.get(`*${endpoint}`, () => new HttpResponse(null, { status: 500 }), { once: true }),
+    );
+    const user = userEvent.setup();
+    open();
+    expect(screen.getByRole("status", { name: /chargement de la fiche/i })).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/impossible de charger/i);
+    expect(screen.queryByText(missing)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("heading", { name, level: 1 })).toBeVisible();
   });
 
-  it("Network error sur /v1/games/:slug/ affiche aussi l'EmptyState", async () => {
-    mockNetworkError("get", "/v1/games/:slug/");
-    renderRoute([{ path: "/games/:slug", Component: GameDetailRoute }], {
-      initialEntries: ["/games/hollow-knight"],
-    });
-    await waitFor(() => expect(screen.getByText(/jeu introuvable/i)).toBeInTheDocument());
+  it("une erreur réseau permet aussi de réessayer", async () => {
+    mockNetworkError("get", endpoint);
+    open();
+    expect(await screen.findByRole("button", { name: "Réessayer" })).toBeVisible();
+    expect(screen.queryByText(missing)).toBeNull();
   });
 
-  it("404 (route inexistante) affiche l'EmptyState", async () => {
-    // Pas de mockApiError → handler default qui renvoie 404 pour slug
-    // inexistant (cf. handlers.ts).
-    renderRoute([{ path: "/games/:slug", Component: GameDetailRoute }], {
-      initialEntries: ["/games/no-such-slug"],
-    });
-    await waitFor(() => expect(screen.getByText(/jeu introuvable/i)).toBeInTheDocument());
-  });
-});
-
-describe("Studio detail — error states (P1)", () => {
-  it("500 sur /v1/companies/:slug/ affiche 'Studio introuvable'", async () => {
-    mockApiError("get", "/v1/companies/:slug/", 500);
-    renderRoute([{ path: "/studios/:slug", Component: StudioHubRoute }], {
-      initialEntries: ["/studios/team-cherry"],
-    });
-    await waitFor(() => expect(screen.getByText(/studio introuvable/i)).toBeInTheDocument());
+  it("propose une autre destination sur 404", async () => {
+    mockApiError("get", endpoint, 404);
+    open();
+    expect(await screen.findByRole("heading", { name: missing })).toBeVisible();
+    expect(screen.getByRole("link")).toHaveAttribute("href", back);
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
   });
 
-  it("Network error sur /v1/companies/:slug/ affiche aussi l'EmptyState", async () => {
-    mockNetworkError("get", "/v1/companies/:slug/");
-    renderRoute([{ path: "/studios/:slug", Component: StudioHubRoute }], {
-      initialEntries: ["/studios/team-cherry"],
+  it("conserve la fiche précédente si son actualisation échoue", async () => {
+    const { queryClient } = open();
+    const title = await screen.findByRole("heading", { name, level: 1 });
+    mockApiError("get", endpoint, 503);
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys[resource].detail(slug) });
     });
-    await waitFor(() => expect(screen.getByText(/studio introuvable/i)).toBeInTheDocument());
-  });
-});
-
-describe("Creator detail — error states (P1)", () => {
-  it("500 sur /v1/creators/:slug/ affiche 'Créateur introuvable'", async () => {
-    mockApiError("get", "/v1/creators/:slug/", 500);
-    renderRoute([{ path: "/creators/:slug", Component: CreatorRoute }], {
-      initialEntries: ["/creators/squeezie"],
-    });
-    await waitFor(() => expect(screen.getByText(/créateur introuvable/i)).toBeInTheDocument());
-  });
-
-  it("Network error sur /v1/creators/:slug/ affiche aussi l'EmptyState", async () => {
-    mockNetworkError("get", "/v1/creators/:slug/");
-    renderRoute([{ path: "/creators/:slug", Component: CreatorRoute }], {
-      initialEntries: ["/creators/squeezie"],
-    });
-    await waitFor(() => expect(screen.getByText(/créateur introuvable/i)).toBeInTheDocument());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/actualiser/i);
+    expect(title).toBeVisible();
   });
 });
 

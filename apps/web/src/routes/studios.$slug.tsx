@@ -1,13 +1,15 @@
-import { queryKeys } from "@gamestackr/api-client";
+import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { GameGrid } from "@/components/GameGrid";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
 import { StudioExternalLinks } from "@/components/studio/StudioExternalLinks";
 import { StudioFamily } from "@/components/studio/StudioFamily";
@@ -58,18 +60,36 @@ export function meta({ data }: Route.MetaArgs) {
 
 function StudioContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: company, isLoading, isError } = api.useCompany(slug);
+  const {
+    data: company,
+    isLoading,
+    error,
+    isRefetchError,
+    isFetching,
+    refetch,
+  } = api.useCompany(slug);
 
   if (isLoading) {
     return <StudioSkeleton />;
   }
 
-  if (isError || !company) {
+  if (!company) {
+    if (slug && !(error instanceof ApiError && error.status === 404)) {
+      return (
+        <QueryError title="Impossible de charger la fiche du studio" onRetry={refetch} fullHeight />
+      );
+    }
+
     return (
       <EmptyState
         icon={PackageX}
         title="Studio introuvable"
         description="Ce studio n'existe pas ou a été retiré."
+        action={
+          <Link to="/studios" className="action-secondary">
+            Voir tous les studios
+          </Link>
+        }
         fullHeight
       />
     );
@@ -87,6 +107,9 @@ function StudioContent() {
     <div className="page-shell pb-12">
       {/* Head + JSON-LD (Organization + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
+      {isRefetchError && !isFetching && (
+        <RetryNotice message="Impossible d’actualiser la fiche du studio." onRetry={refetch} />
+      )}
 
       <div className="space-y-5 wrap-anywhere pt-2 sm:space-y-8 sm:pt-5">
         <StudioHero company={company} />
@@ -120,7 +143,12 @@ function StudioContent() {
           <EmptyState
             icon={PackageX}
             title="Aucun jeu rattaché"
-            description="Ce studio n'a pas encore de jeu référencé dans le catalogue."
+            description="Ce studio n’a pas encore de jeu référencé dans le catalogue."
+            action={
+              <Link to="/studios" className="action-secondary">
+                Voir tous les studios
+              </Link>
+            }
           />
         ) : null}
 
@@ -138,33 +166,28 @@ function StudioContent() {
 export default function StudioHubRoute({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData?.dehydratedState}>
-      <StudioContent />
+      <StudioContent key={loaderData?.data?.slug} />
     </HydrationBoundary>
   );
 }
 
 function StudioSkeleton() {
   return (
-    <div className="page-shell pt-6 pb-12">
-      {/* Hero skeleton : logo carré + bloc texte. Anti-CLS. */}
-      <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start">
-        <Skeleton className="size-[120px] shrink-0 rounded-2xl" />
-        <div className="min-w-0 max-w-full flex-1 space-y-3">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-10 w-72 max-w-full" />
+    <div
+      className="page-shell pt-6 pb-12"
+      role="status"
+      aria-label="Chargement de la fiche du studio"
+    >
+      <Skeleton className="h-6 w-44" />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-6 sm:gap-6">
+        <Skeleton className="size-14 rounded-card sm:row-span-2 sm:size-28 sm:self-start" />
+        <Skeleton className="h-10 w-72 max-w-full" />
+        <div className="col-span-2 min-w-0 space-y-3 sm:col-span-1">
           <Skeleton className="h-4 w-80 max-w-full" />
           <Skeleton className="h-10 w-44 rounded-button" />
         </div>
       </div>
-
-      {/* Timeline skeleton : 3 events. */}
-      <div className="mt-10 space-y-4">
-        <Skeleton className="h-7 w-32" />
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-16 rounded-xl" />
-        ))}
-      </div>
-
+      <Skeleton className="h-24 w-full" />
       {/* Games grid skeleton. */}
       <div className="mt-10">
         <Skeleton className="mb-3 h-7 w-48" />
