@@ -3,7 +3,7 @@ import type { components } from "@gamestackr/api-types";
 import { Compass, Play } from "lucide-react";
 import { Link } from "react-router";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import type { FavoriteEntry } from "@/lib/useFavorites";
+import type { FavoriteEntry } from "@/favorites/useFavorites";
 
 type GameList = components["schemas"]["Game"];
 type Franchise = components["schemas"]["Franchise"];

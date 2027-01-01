@@ -12,7 +12,7 @@ import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { useWatchedVideos } from "@/lib/useWatchedVideos";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { server } from "../msw/server";
 
 // ---------------------------------------------------------------------------
@@ -42,8 +42,7 @@ function writeLocalEntries(
     progressSeconds: number;
   }>,
 ) {
-  // useWatchedVideos lit directement le raw storage — on écrit la shape complète
-  // attendue par JSON.parse (les champs supplémentaires sont ignorés).
+  // La reprise et les indicateurs utilisent les mêmes instantanés persistés.
   const full = entries.map((e) => ({
     videoId: 1,
     youtubeId: e.youtubeId,
@@ -243,6 +242,23 @@ describe("useWatchedVideos — anonyme (401)", () => {
     await waitFor(() => expect(result.current.completed.size).toBe(1));
     expect(result.current.completed.has("mine")).toBe(true);
     expect(result.current.completed.has("other")).toBe(false);
+  });
+
+  it("applique le même délai de conservation et la même complétion que la reprise", () => {
+    writeLocalEntries([
+      { youtubeId: "ancien", playlistId: 10, completed: true, progressSeconds: 600 },
+      { youtubeId: "récent", playlistId: 10, completed: false, progressSeconds: 580 },
+    ]);
+    const key = STORAGE_KEYS.continueWatching;
+    const entries = JSON.parse(localStorage.getItem(key) ?? "[]");
+    entries[0].watchedAt = new Date(Date.now() - 15 * 86400000).toISOString();
+    delete entries[1].completed;
+    localStorage.setItem(key, JSON.stringify([null, ...entries]));
+
+    const { wrapper } = makeWrapper();
+    const { result } = renderHook(() => useWatchedVideos(10), { wrapper });
+    expect([...result.current.completed]).toEqual(["récent"]);
+    expect([...result.current.progressByYoutubeId]).toEqual([["récent", 580]]);
   });
 
   it("JSON corrompu en storage → EMPTY sans throw", async () => {

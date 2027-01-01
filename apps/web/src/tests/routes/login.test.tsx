@@ -10,6 +10,16 @@ import LoginRoute from "@/routes/login";
 import { server } from "../msw/server";
 import { fillLoginForm, renderRoute } from "../utils";
 
+function renderLogin() {
+  return renderRoute(
+    [
+      { path: "/login", Component: LoginRoute },
+      { path: "/", element: <h1>Accueil</h1> },
+    ],
+    { initialEntries: ["/login"] },
+  );
+}
+
 describe("LoginRoute — consentement", () => {
   beforeEach(() => {
     // Pas connecté → le formulaire s'affiche.
@@ -17,7 +27,7 @@ describe("LoginRoute — consentement", () => {
   });
 
   it("affiche la notice de consentement + le lien d'inscription", () => {
-    renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
+    renderLogin();
     expect(screen.getByRole("link", { name: /cgu/i })).toHaveAttribute("href", "/cgu");
     expect(screen.getByRole("link", { name: /politique de confidentialité/i })).toHaveAttribute(
       "href",
@@ -27,7 +37,7 @@ describe("LoginRoute — consentement", () => {
   });
 
   it("affiche le lien mot de passe oublié", () => {
-    renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
+    renderLogin();
     expect(screen.getByRole("link", { name: /mot de passe oublié/i })).toHaveAttribute(
       "href",
       "/mot-de-passe-oublie",
@@ -48,10 +58,11 @@ describe("LoginRoute — consentement", () => {
       }),
     );
 
-    renderRoute([{ path: "/login", Component: LoginRoute }], { initialEntries: ["/login"] });
+    renderLogin();
     await fillLoginForm(user, { username: "admin", password: "secret" });
     await user.click(screen.getByRole("button", { name: /se connecter/i }));
 
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
     // CGU + confidentialité enregistrées (fire-and-forget).
     await waitFor(() => expect(acceptedDocs).toEqual(expect.arrayContaining(["terms", "privacy"])));
   });
@@ -62,17 +73,9 @@ describe("LoginRoute — second facteur (2FA)", () => {
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
   });
 
-  /**
-   * Saisit des identifiants déclenchant la branche 2FA (mot de passe `2fa`).
-   * Retourne `user` + le `queryClient` pour observer le cache `["me"]` (la
-   * navigation post-succès touche le bug rr7+jsdom AbortSignal — on assert sur
-   * l'effet observable, pas sur le rendu de la destination, cf. auth-flows).
-   */
   async function submitCredentials() {
     const user = userEvent.setup();
-    const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
-      initialEntries: ["/login"],
-    });
+    const { queryClient } = renderLogin();
     await fillLoginForm(user, { username: "admin", password: "2fa" });
     await user.click(screen.getByRole("button", { name: /se connecter/i }));
     await screen.findByRole("heading", { name: /vérification en deux étapes/i });
@@ -90,11 +93,8 @@ describe("LoginRoute — second facteur (2FA)", () => {
     const { user, queryClient } = await submitCredentials();
     await user.type(screen.getByPlaceholderText("123456"), "123456");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
-    // `completeTwoFactorLogin.onSuccess` → setQueryData(["me"], user).
-    await waitFor(() => {
-      const me = queryClient.getQueryData<{ username: string }>(["me"]);
-      expect(me?.username).toBe("admin");
-    });
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
+    expect(queryClient.getQueryData(["me"])).toMatchObject({ username: "admin" });
   });
 
   it("affiche une erreur sur code TOTP invalide", async () => {
@@ -111,9 +111,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
     await user.click(screen.getByRole("button", { name: /utiliser un code de secours/i }));
     await user.type(screen.getByPlaceholderText("xxxx-xxxx"), "recovery-1");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
-    await waitFor(() => {
-      const me = queryClient.getQueryData<{ username: string }>(["me"]);
-      expect(me?.username).toBe("admin");
-    });
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
+    expect(queryClient.getQueryData(["me"])).toMatchObject({ username: "admin" });
   });
 });

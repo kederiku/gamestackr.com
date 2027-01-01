@@ -1,8 +1,9 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
+import { type HomeRow as HomeRowType, MIN_GAMES_PER_ROW } from "@gamestackr/utils";
+import type { Href } from "expo-router";
 import { memo } from "react";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { api } from "@/api/queries";
-import type { HomeRow as HomeRowType } from "@/home/store";
 import { ANIMATION_DURATIONS } from "@/lib/theme";
 import { useReduceMotionEnabled } from "@/lib/useReduceMotionEnabled";
 import { Carousel } from "./Carousel";
@@ -50,17 +51,11 @@ function HomeRowComponent({ row }: HomeRowProps) {
   );
 }
 
-/** Seuil minimum de jeux pour qu'une row apparaisse — parité web. Sous ce
- *  seuil le carousel paraît squelettique. Si `hasNextPage` est true, on a au
- *  moins page_size (20) jeux dispo → la row passe même si la 1ʳᵉ page n'a pas
- *  encore atteint le seuil côté client. */
-const MIN_GAMES_PER_ROW = 10;
-
 interface FilteredRowProps {
   filters: InfiniteFilters;
   title: string;
   /** Chemin du hub canonique (ex: `/genres/rpg`) — rend le titre cliquable. */
-  to: string;
+  to: Href;
 }
 
 function FilteredRow({ filters, title, to }: FilteredRowProps) {

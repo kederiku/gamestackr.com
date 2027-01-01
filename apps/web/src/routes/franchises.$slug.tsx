@@ -1,5 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
@@ -10,17 +9,8 @@ import type { Route } from "./+types/franchises.$slug";
 
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
-type FranchiseDetail = components["schemas"]["FranchiseDetail"];
-
-/** Loader — détail franchise + ses jeux (cascade), déshydratés pour le build. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<FranchiseDetail>(
-    queryKeys.franchises.detail,
-    queryKeys.games.byFranchise,
-    "franchises",
-    "franchise",
-    params.slug,
-  );
+  prefetchTaxonomyHub(taxonomyHubs.franchises, params.slug);
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {

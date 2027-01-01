@@ -3,7 +3,7 @@
 Web app en **React Router 7 framework mode** (`@react-router/dev`, **`ssr: true`**) : **SSR à la demande** — chaque page rendue côté serveur à la requête (head + JSON-LD + contenu réel pour crawlers IA/Google/scrapers sociaux), toujours frais. React 19 + TanStack Query + Zustand + Tailwind 4 (plugin `@tailwindcss/vite`). Auth par cookies httpOnly. Types partagés via `@gamestackr/api-types`, hooks via `@gamestackr/api-client`.
 
 - **Routing** : config dans `src/routes.ts` (`route()/index()/layout()`), document racine `src/root.tsx` (`<Layout>` + providers + `meta` defaults). Head d'une route = export `meta` (`src/lib/routeMeta.ts` → `pageMeta`). Données rendues côté serveur = export `loader` (`src/lib/routeData.ts` : `prefetchDetail`/`prefetchTaxonomyHub`/`prefetchList` → `dehydrate`) lu via `<HydrationBoundary>`. Les loaders tournent **par requête** (serveur) + **client** (navigation).
-- **Fetch des loaders** : `ssrFetch` (routeData.ts) — en SSR : cache mémoire (TTL 5 min, borne la charge API) + header `X-Render-Token` (exemption throttle, cf. `apps/api/core/throttling.py`). Le secret n'est jamais dans le bundle client (garde `import.meta.env.SSR`).
+- **Fetch des loaders** : `ssrFetch` (`src/ssr/publicFetch.ts`) — en SSR : cache mémoire (TTL 5 min, borne la charge API) + header `X-Render-Token` (exemption throttle, cf. `apps/api/core/throttling.py`). Le secret n'est jamais dans le bundle client (garde `import.meta.env.SSR`).
 - **Prod** : serveur Node `apps/web/server.mjs` (express + `@react-router/express`) servi par Passenger sur o2switch. Déploiement : `deploy/o2switch/README-web-ssr.md`.
 - **Tests** : config séparée `vitest.config.ts` (le plugin reactRouter est incompatible avec Vitest dans le même fichier). Tailwind tests via `postcss.config.js`.
 
@@ -45,11 +45,15 @@ Tests ciblés : `pnpm --filter web test path/to/file.test.tsx`. Watch : `pnpm --
 
 ```
 src/
-├── api/                 # apiFetch + AuthAdapter + hooks de api-client (re-export)
+├── api/                 # apiFetch, AuthAdapter et instance api de createApiHooks
+├── auth/                # session et migration des données locales
+├── favorites/           # adaptateurs des favoris
 ├── routes/              # React Router 7 (file-based)
 ├── components/          # Carousel, Chip, GameImage, *FilterChips…
-├── home/store.ts        # Zustand
-├── lib/                 # hooks utilitaires (useDocumentMeta…)
+├── home/store.ts        # Zustand, rangées calculées dans @gamestackr/utils
+├── lib/                 # utilitaires communs, stockage et loaders routeData
+├── ssr/                 # transport et cache des réponses publiques
+├── watch/               # écran vidéo, progression, autoplay et lecteur YouTube
 └── tests/               # Vitest + handlers MSW
 ```
 

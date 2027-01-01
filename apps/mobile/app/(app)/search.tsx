@@ -1,5 +1,5 @@
 import { useDebounced } from "@gamestackr/api-client";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { Search, SearchX, ServerCrash, X } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
@@ -23,7 +23,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 
 /** Cibles de navigation par type d'entité — mêmes 4 routes que le web
  *  (`GlobalSearchPanel.navigateTo`). */
-const ENTITY_PATHS: Record<SearchEntityKind, (slug: string) => string> = {
+const ENTITY_PATHS: Record<SearchEntityKind, (slug: string) => Href> = {
   game: (slug) => `/(app)/games/${slug}`,
   company: (slug) => `/(app)/studios/${slug}`,
   creator: (slug) => `/(app)/creators/${slug}`,

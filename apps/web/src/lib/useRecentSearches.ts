@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { usePersistedList } from "@/lib/usePersistedList";
+import { createPersistedList } from "@/lib/usePersistedList";
 
 /** Recherche persistée dans localStorage. Snapshot minimal : juste le
  *  texte saisi + timestamp pour ordering. Pas de résultats stockés
@@ -18,7 +18,7 @@ const MAX_ENTRIES = 5;
 const RECENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Validation métier des entrées parsées : shape + TTL. Module-level
- *  (stabilité requise par `usePersistedList`). */
+ *  (stabilité requise par `createPersistedList`). */
 function sanitize(parsed: unknown[]): RecentSearch[] {
   const now = Date.now();
   return parsed.filter((it): it is RecentSearch => {
@@ -32,10 +32,12 @@ function sanitize(parsed: unknown[]): RecentSearch[] {
   });
 }
 
+const useStoredSearches = createPersistedList(STORAGE_KEY, sanitize);
+
 /** Hook recherches récentes pour la GlobalSearch modal. État vide au
  *  focus = on affiche les 5 dernières recherches faites par l'utilisateur
  *  (raccourci pour reprendre une session). Cross-tab sync via storage event
- *  (scaffolding partagé : `usePersistedList`).
+ *  (scaffolding partagé : `createPersistedList`).
  *
  *  Workflow :
  *  - `add(query)` quand l'utilisateur soumet (Enter ou click résultat)
@@ -43,7 +45,7 @@ function sanitize(parsed: unknown[]): RecentSearch[] {
  *  - `clear()` pour vider entièrement
  */
 export function useRecentSearches() {
-  const [items, setItems] = usePersistedList<RecentSearch>(STORAGE_KEY, sanitize);
+  const [items, setItems] = useStoredSearches();
 
   const add = useCallback(
     (rawQuery: string) => {

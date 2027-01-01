@@ -163,6 +163,10 @@ web-start: ## Démarre Vite dev server (http://localhost:5173)
 web-build: ## Build SSR (apps/web/build/{server,client}/)
 	$(PNPM) --filter web build
 
+web-build-check: ## Compile et vérifie un bundle SSR isolé avec une API simulée
+	GAMESTACKR_SSR_CHECK=1 VITE_API_URL=http://localhost:8000 $(PNPM) --filter web build
+	node apps/web/scripts/check-ssr.mjs
+
 web-preview: ## Preview du build production
 	$(PNPM) --filter web preview
 
@@ -204,5 +208,5 @@ clean: ## Supprime conteneurs, volumes et caches
         api-test api-test-cov api-lint api-format api-check api-requirements deploy-api deploy-web \
         mobile-start mobile-ios mobile-android mobile-test mobile-e2e mobile-typecheck \
         mobile-eas-login mobile-preview mobile-preview-ios mobile-update mobile-builds \
-        web-start web-build web-preview web-test web-typecheck \
+        web-start web-build web-build-check web-preview web-test web-typecheck \
         gen-types lint format format-check clean

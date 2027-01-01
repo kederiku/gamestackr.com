@@ -9,7 +9,7 @@
  *   des deux plateformes.
  */
 
-import type { Favorite, FavoriteType } from "../types";
+import type { Favorite, FavoriteType, Playlist, Video } from "../types";
 
 /** Cible nichée d'un favori telle que rendue par l'API (GameListSerializer pour
  *  un jeu, FavoriteVideoSerializer pour une vidéo). On réutilise les types du
@@ -64,4 +64,29 @@ export function remoteToFavoriteEntry(f: Favorite): FavoriteEntry {
     game: f.game ?? null,
     video: f.video ?? null,
   };
+}
+
+/** Le titre YouTube est le sous-titre de l'épisode dans la playlist. */
+export function videoFavoriteEntry(playlist: Playlist, video: Video): FavoriteEntry {
+  return {
+    type: "video",
+    targetId: video.id,
+    addedAt: "",
+    serverId: null,
+    game: null,
+    video: {
+      id: video.id,
+      youtube_id: video.youtube_id,
+      name: video.subtitle || video.title,
+      thumbnail_url: video.thumbnail_url ?? "",
+      playlist_id: playlist.id,
+      game_name: playlist.game.name,
+      game_slug: playlist.game.slug ?? "",
+    },
+  };
+}
+
+/** Un identifiant de ligne serveur n'est jamais fiable dans le stockage anonyme. */
+export function sanitizeLocalFavorites(entries: unknown[]): FavoriteEntry[] {
+  return entries.filter(isValidFavoriteEntry).map((entry) => ({ ...entry, serverId: null }));
 }

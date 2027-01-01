@@ -73,6 +73,7 @@ ignore = [
 "**/tests/**" = ["S101"]
 # Django ModelAdmin attend des dict/list mutables (prepopulated_fields, fieldsets, etc.)
 "**/admin.py" = ["RUF012"]
+"apps/catalogs/admin/{company,game,taxonomy}.py" = ["RUF012"]
 
 [tool.ruff.format]
 quote-style = "double"

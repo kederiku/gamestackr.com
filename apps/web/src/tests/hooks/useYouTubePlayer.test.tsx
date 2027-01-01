@@ -9,7 +9,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useYouTubePlayer } from "@/lib/useYouTubePlayer";
+import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
 
 interface MockYTPlayer {
   destroy: ReturnType<typeof vi.fn>;

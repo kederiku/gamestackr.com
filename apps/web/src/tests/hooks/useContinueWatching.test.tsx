@@ -6,10 +6,9 @@
  * d'intégration sur ce wrapper se feraient via MSW + QueryClientProvider.
  */
 
-import { renderHook } from "@testing-library/react";
-import { act } from "react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ContinueWatchingEntry, useLocalContinueWatching } from "@/lib/useContinueWatching";
+import { type ContinueWatchingEntry, useLocalContinueWatching } from "@/watch/useContinueWatching";
 
 const STORAGE_KEY = "gamestackr.continue-watching";
 

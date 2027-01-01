@@ -281,31 +281,18 @@ describe("AppLayout + ProtectedRoute (chrome global)", () => {
     );
     // Le spinner role=status est rendu pendant que useMe résout.
     expect(container.querySelector('[role="status"]')).toBeTruthy();
-    // Gap 44 : une fois le 401 résolu, le spinner disparaît (isLoading → false)
-    // et le contenu protégé ne doit jamais avoir été rendu.
-    // Note : rr7+jsdom a un bug AbortSignal qui empêche le rendu de la
-    // destination — on asserte l'absence du spinner + absence du contenu protégé.
-    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
-      timeout: 5000,
-    });
+    expect(await screen.findByText("Page de connexion")).toBeInTheDocument();
+    expect(container.querySelector('[role="status"]')).toBeFalsy();
     expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
   });
 
-  // --------------------------------------------------------------------------
-  // Gap 32 : garde d'auth — comportement de ProtectedRoute quand non connecté
-  //
-  // Note sur rr7+jsdom : la navigation déclenchée par <Navigate> aboutit à un
-  // corps HTML vide (pas de rendu de /login) à cause du bug AbortSignal de
-  // React Router 7 en environnement jsdom. Ce qui est fiable : le spinner
-  // disparaît (isLoading → false), et le contenu protégé n'est JAMAIS rendu.
-  // La logique d'encodage de ?next= est testée unitairement dans safeNext.test.ts.
-  // --------------------------------------------------------------------------
-
-  it("ProtectedRoute n'affiche pas le contenu protégé quand /v1/me/ retourne 401", async () => {
+  it.each([
+    401, 500,
+  ])("ProtectedRoute conserve la destination dans ?next après un statut %i", async (status) => {
     const { default: ProtectedRoute } = await import("@/routes/_protected");
-    // MSW : /v1/me/ renvoie 401 (non connecté).
-    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
-    const { container } = renderRoute(
+    server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status })));
+    const destination = "/p?tab=settings&view=details";
+    const { router } = renderRoute(
       [
         {
           path: "/p",
@@ -314,39 +301,13 @@ describe("AppLayout + ProtectedRoute (chrome global)", () => {
         },
         { path: "/login", element: <div>Page de connexion</div> },
       ],
-      { initialEntries: ["/p"] },
+      { initialEntries: [destination] },
     );
-    // Attendre la fin du loading (spinner disparaît).
-    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
-      timeout: 5000,
-    });
-    // Le contenu protégé ne doit jamais être rendu — ProtectedRoute a déclenché
-    // <Navigate to="/login?next=..."> qui remplace le contenu par rien (rr7+jsdom).
-    expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
-  });
 
-  it("ProtectedRoute n'affiche pas le contenu protégé quand /v1/me/ retourne 500 (isError)", async () => {
-    const { default: ProtectedRoute } = await import("@/routes/_protected");
-    // MSW : /v1/me/ renvoie 500. Le retry dans useMe (failureCount < 2) s'exécute
-    // mais le QueryClient de renderRoute est configuré retry:false → isError immédiat.
-    server.use(
-      http.get("*/v1/me/", () => HttpResponse.json({ detail: "Erreur serveur" }, { status: 500 })),
-    );
-    const { container } = renderRoute(
-      [
-        {
-          path: "/p",
-          Component: ProtectedRoute,
-          children: [{ index: true, element: <div>Zone privée</div> }],
-        },
-        { path: "/login", element: <div>Page de connexion</div> },
-      ],
-      { initialEntries: ["/p"] },
-    );
-    // isError → même comportement que 401 (le garde n'autorise pas le passage).
-    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeFalsy(), {
-      timeout: 5000,
-    });
+    // useMe réessaie deux fois en cas d'erreur serveur.
+    expect(await screen.findByText("Page de connexion", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("next")).toBe(destination);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
   });
 });

@@ -7,18 +7,9 @@
  *   (4) caps par type de source (15 tags / 15 genres / 25 franchises)
  *   (5) pagination interne (visibleCount / loadMore / hasMore / reset)
  *   (6) migration persist v4 → v5 (reset propre du rowOrder)
- *
- * `shuffle` est mocké en identité : l'algo (filtre, dédup, interleave) devient
- * déterministe sans changer sa logique — les positions assertées découlent
- * de l'ordre d'entrée.
  */
 
 import { useHomeStore } from "@/home/store";
-
-jest.mock("@gamestackr/utils", () => ({
-  ...jest.requireActual("@gamestackr/utils"),
-  shuffle: <T>(arr: T[]): T[] => [...arr],
-}));
 
 interface SourceItem {
   id: number;
@@ -42,6 +33,38 @@ describe("useHomeStore", () => {
     // pendant les tests (AsyncStorage mocké renvoie null), donc setState
     // suffit.
     useHomeStore.setState({ rowOrder: null, visibleCount: 3 });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("conserve l'ordre des rangées pour une même suite de tirages", () => {
+    const draws = [0.1, 0.9, 0.5, 0.2, 0.8, 0.6, 0.3];
+    let index = 0;
+    jest.spyOn(Math, "random").mockImplementation(() => draws[index++ % draws.length] ?? 0);
+    const categories = (name: string) => [1, 2, 3].map((id) => tag(id, `${name} ${id}`, 10));
+    useHomeStore.getState().generate({
+      tags: categories("Tag"),
+      genres: categories("Genre"),
+      franchises: categories("Franchise"),
+      creators: [
+        { name: "Alice", slug: "alice" },
+        { name: "Bob", slug: "bob" },
+      ],
+    });
+    expect(useHomeStore.getState().rowOrder?.map((row) => row.key)).toEqual([
+      "tag:1",
+      "tag:2",
+      "franchise:2",
+      "franchise:3",
+      "genre:1",
+      "creator:bob",
+      "franchise:1",
+      "tag:3",
+      "genre:3",
+      "genre:2",
+    ]);
   });
 
   describe("generate — filtre des sources", () => {
@@ -126,6 +149,7 @@ describe("useHomeStore", () => {
 
   describe("generate — interleave creator", () => {
     it("insère un rang creator toutes les 5 positions jeux", () => {
+      jest.spyOn(Math, "random").mockReturnValue(0.999);
       useHomeStore.getState().generate({
         ...EMPTY_SOURCES,
         tags: Array.from({ length: 12 }, (_, i) => tag(i + 1, `Tag${i + 1}`, 15)),
@@ -175,6 +199,14 @@ describe("useHomeStore", () => {
       useHomeStore.getState().generate({
         ...EMPTY_SOURCES,
         tags: Array.from({ length: 20 }, (_, i) => tag(i + 1, `Tag${i + 1}`, 15)),
+      });
+      expect(useHomeStore.getState().rowOrder).toHaveLength(15);
+    });
+
+    it("cape les genres à 15 rows", () => {
+      useHomeStore.getState().generate({
+        ...EMPTY_SOURCES,
+        genres: Array.from({ length: 20 }, (_, i) => tag(i + 1, `Genre${i + 1}`, 10)),
       });
       expect(useHomeStore.getState().rowOrder).toHaveLength(15);
     });

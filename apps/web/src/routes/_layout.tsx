@@ -5,9 +5,9 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RouteError } from "@/components/RouteError";
 import { SessionExpiredWatcher } from "@/components/SessionExpiredWatcher";
+import { useMigrateLocalFavoritesOnLogin } from "@/favorites/useMigrateLocalFavoritesOnLogin";
 import { publicCacheHeaders } from "@/lib/routeHeaders";
-import { useMigrateLocalFavoritesOnLogin } from "@/lib/useMigrateLocalFavoritesOnLogin";
-import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
+import { useMigrateLocalWatchOnLogin } from "@/watch/useMigrateLocalWatchOnLogin";
 
 /**
  * Cache-Control public par défaut pour TOUT le shell app (routes indexables) —

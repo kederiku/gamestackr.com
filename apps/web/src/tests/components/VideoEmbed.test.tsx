@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // La logique stateful du player (chargement script YT, polling) est hors scope :
 // on isole le rendu de l'iframe.
-vi.mock("@/lib/useYouTubePlayer", () => ({ useYouTubePlayer: () => undefined }));
+vi.mock("@/watch/useYouTubePlayer", () => ({ useYouTubePlayer: () => undefined }));
 
 import { VideoEmbed } from "@/components/VideoEmbed";
 

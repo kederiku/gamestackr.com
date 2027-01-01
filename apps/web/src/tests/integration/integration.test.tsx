@@ -13,22 +13,19 @@ describe("Login flow", () => {
     const user = userEvent.setup();
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
 
-    const { queryClient } = renderRoute([{ path: "/login", Component: LoginRoute }], {
-      initialEntries: ["/login"],
-    });
+    const { queryClient } = renderRoute(
+      [
+        { path: "/login", Component: LoginRoute },
+        { path: "/", element: <h1>Accueil</h1> },
+      ],
+      { initialEntries: ["/login"] },
+    );
 
     await fillLoginForm(user, { username: "admin", password: "secret" });
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
-    // Le useLogin onSuccess fait setQueryData(["me"], user) — vérifions ça plutôt
-    // que la nav (RR7+MSW2+jsdom ont une interaction AbortSignal cassée).
-    await waitFor(
-      () => {
-        const me = queryClient.getQueryData<{ username: string }>(["me"]);
-        expect(me?.username).toBe("admin");
-      },
-      { timeout: 3000 },
-    );
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
+    expect(queryClient.getQueryData(["me"])).toMatchObject({ username: "admin" });
   });
 
   it("affiche une erreur quand les identifiants sont invalides", async () => {

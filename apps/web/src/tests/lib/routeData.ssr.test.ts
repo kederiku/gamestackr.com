@@ -93,6 +93,19 @@ describe("ssrFetch — adresse de l'API", () => {
 });
 
 describe("ssrFetch — cache mémoire serveur", () => {
+  it("ne met pas en cache un échec temporaire pour les requêtes suivantes", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(makeErrorResponse(503))
+      .mockResolvedValueOnce(makeOkResponse({ id: 17 }));
+    vi.stubGlobal("fetch", fetch);
+    const ssrFetch = await freshSsrFetch();
+    await expect(ssrFetch("/v1/games/test/")).rejects.toMatchObject({ status: 503 });
+    await expect(ssrFetch("/v1/games/test/")).resolves.toEqual({ id: 17 });
+    await expect(ssrFetch("/v1/games/test/")).resolves.toEqual({ id: 17 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("deux appels au même path → 1 seul fetch upstream (cache hit sur le 2e)", async () => {
     let callCount = 0;
     vi.stubGlobal(

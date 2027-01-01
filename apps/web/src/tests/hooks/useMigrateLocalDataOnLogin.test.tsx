@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useMigrateLocalDataOnLogin } from "@/lib/useMigrateLocalDataOnLogin";
+import { useMigrateLocalDataOnLogin } from "@/auth/useMigrateLocalDataOnLogin";
 
 const STORAGE_KEY = "gamestackr.test-migrate";
 
@@ -42,7 +42,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("lib/useMigrateLocalDataOnLogin", () => {
+describe("auth/useMigrateLocalDataOnLogin", () => {
   it("pousse le payload au login puis clear le storage au succès", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }, { id: 2 }]));
     const mutate = vi.fn((_items: Payload[], options: { onSuccess: () => void }) => {

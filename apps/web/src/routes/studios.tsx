@@ -1,5 +1,4 @@
-import type { Company } from "@gamestackr/api-client";
-import { queryKeys } from "@gamestackr/api-client";
+import { catalogLists } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { api } from "@/api/queries";
 import { StudiosIndexPage } from "@/components/StudiosIndexPage";
@@ -7,13 +6,7 @@ import { prefetchList } from "@/lib/routeData";
 import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/studios";
 
-/** Loader — studios (Companies avec ≥1 jeu), déshydraté pour le SSR. Même
- *  queryKey/URL que `useStudios` → l'hydratation est synchrone. */
-export const loader = () =>
-  prefetchList<Company>(
-    queryKeys.companies.withGames(),
-    "/v1/companies/?has_games=true&ordering=name",
-  );
+export const loader = () => prefetchList(catalogLists.studios);
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {

@@ -54,7 +54,13 @@ app/                       # Expo Router (file-based)
     ├── (tabs)/            # index / browse / profile
     └── <taxonomies>/      # games, genres, franchises, platforms, tags, studios,
                            # creators, age-ratings, playlists
-src/                       # composants, hooks, lib
+src/
+├── api/                   # client Bearer et instance api de createApiHooks
+├── auth/                  # session et migration des données locales
+├── components/            # interface et composants réutilisables
+├── favorites/             # adaptateurs des favoris
+├── home/store.ts          # Zustand, rangées calculées dans @gamestackr/utils
+└── watch/                 # écran vidéo, progression et lecteur YouTube
 __tests__/                 # Jest + RNTL
 .maestro/                  # tests E2E Maestro
 ```

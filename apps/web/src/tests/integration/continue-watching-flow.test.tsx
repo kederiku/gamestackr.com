@@ -98,7 +98,7 @@ describe("ContinueWatching — flow connecté", () => {
     await waitFor(() => expect(deleteCalls).toEqual([7]));
   });
 
-  it("menu kebab > Recommencer : POST /reset/ est tapé", async () => {
+  it("Recommencer réinitialise la session et ouvre le bon épisode", async () => {
     const resetCalls: number[] = [];
     server.use(
       http.get("*/v1/me/watch-sessions/continue/", () =>
@@ -113,18 +113,17 @@ describe("ContinueWatching — flow connecté", () => {
         );
       }),
     );
-    renderRoute([{ path: "/", Component: () => <ContinueWatching /> }], {
-      initialEntries: ["/"],
-    });
+    const { router } = renderRoute([
+      { path: "/", Component: ContinueWatching },
+      { path: "/playlists/:id/videos/:youtubeId", element: <div>Lecteur</div> },
+    ]);
     await waitFor(() => screen.getByText("Hollow Knight"));
 
     fireEvent.click(screen.getByRole("button", { name: /Plus d'actions pour Hollow Knight/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Recommencer du début/ }));
 
-    // La mutation POST /reset/ est déclenchée. La navigation /playlists/...
-    // est testée indirectement (le composant appelle useNavigate avant reset
-    // dans le handler côté composant, donc la nav se fait même si la mutation
-    // tarde — pas critique à vérifier ici).
+    expect(await screen.findByText("Lecteur")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/playlists/42/videos/yt-a");
     await waitFor(() => expect(resetCalls).toEqual([11]));
   });
 });

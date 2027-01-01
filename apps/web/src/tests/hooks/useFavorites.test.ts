@@ -2,7 +2,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { type FavoriteEntry, useLocalFavorites } from "@/lib/useFavorites";
+import { type FavoriteEntry, useLocalFavorites } from "@/favorites/useFavorites";
 
 const STORAGE_KEY = "gamestackr.favorites";
 
@@ -59,6 +59,16 @@ describe("useLocalFavorites", () => {
     expect(result.current.items).toHaveLength(0);
   });
 
+  it("conserve les ajouts faits depuis deux boutons montés dans le même onglet", () => {
+    const first = renderHook(() => useLocalFavorites());
+    const second = renderHook(() => useLocalFavorites());
+    act(() => first.result.current.toggle(gameEntry));
+    act(() => second.result.current.toggle(videoEntry));
+    expect(first.result.current.isFavorite("video", 12)).toBe(true);
+    expect(second.result.current.isFavorite("game", 5)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")).toHaveLength(2);
+  });
+
   it("distingue jeu et vidéo de même id", () => {
     const { result } = renderHook(() => useLocalFavorites());
     const gameSameId: FavoriteEntry = { ...gameEntry, targetId: 12 };
@@ -92,6 +102,20 @@ describe("useLocalFavorites", () => {
 
     act(() => result.current.clear());
     expect(result.current.items).toHaveLength(0);
+  });
+
+  it("ignore les entrées corrompues et détache les identifiants serveur du stockage local", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([null, { ...gameEntry, serverId: 42 }, { type: "video" }]),
+    );
+    const { result } = renderHook(() => useLocalFavorites());
+    expect(result.current.items).toEqual([gameEntry]);
+    const { toggle, remove, clear } = result.current;
+    act(() => toggle(videoEntry));
+    expect(result.current.toggle).toBe(toggle);
+    expect(result.current.remove).toBe(remove);
+    expect(result.current.clear).toBe(clear);
   });
 
   it("hydrate depuis un localStorage existant", () => {

@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { ArrowUpRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -13,7 +13,7 @@ interface RowHeaderProps {
   /** Chemin du hub canonique (ex: `/genres/rpg`). Rend le titre cliquable
    *  (parité web : titre + flèche ↗ vers la page hub). Absent → titre
    *  statique (ex: row Tendances, pas de hub dédié). */
-  to?: string;
+  to?: Href;
   /** Eyebrow au-dessus du titre (« Creator », « Tendances »...). Peut être un
    *  node pour embarquer une icône. */
   eyebrow?: ReactNode;

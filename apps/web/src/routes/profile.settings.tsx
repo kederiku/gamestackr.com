@@ -9,6 +9,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { notify } from "@/lib/toast";
+import { removePersistedList } from "@/lib/usePersistedList";
 
 // localStorage anonyme à purger à la suppression (clean slate après effacement).
 const ANON_LOCAL_KEYS = [
@@ -94,13 +95,7 @@ export default function ProfileSettingsRoute() {
       { password },
       {
         onSuccess: () => {
-          for (const key of ANON_LOCAL_KEYS) {
-            try {
-              window.localStorage.removeItem(key);
-            } catch {
-              // mode privé / quota — non bloquant.
-            }
-          }
+          for (const key of ANON_LOCAL_KEYS) removePersistedList(key);
           notify.success("Ton compte a été supprimé.");
           navigate("/", { replace: true });
         },

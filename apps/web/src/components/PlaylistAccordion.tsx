@@ -6,7 +6,7 @@ import { ChevronDown, Youtube } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
-import { useWatchedVideos } from "@/lib/useWatchedVideos";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";

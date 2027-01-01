@@ -311,16 +311,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
   });
 
   it("Enter avec item highlighted déclenche la navigation (modal se ferme, recent-search ajouté)", async () => {
-    /**
-     * NOTE rr7+jsdom : navigate() via window.keydown handler déclenche bien
-     * navigateTo() (close() + navigate()) mais le routeur jsdom peut jeter
-     * un AbortSignal avant de mettre à jour location. On asserte donc les
-     * effets observables sans router.state.location :
-     *   1. Le modal se ferme → prouve que close() a été appelé (donc navigateTo OK)
-     *   2. La query est ajoutée aux recherches récentes → prouve addRecent()
-     */
     const user = userEvent.setup();
-    await openModalAndSearch(user, "hollow", [
+    const { router } = await openModalAndSearch(user, "hollow", [
       { path: "/games/:slug", element: <div data-testid="game-page" /> },
       { path: "/browse", element: <div data-testid="browse-page" /> },
     ]);
@@ -337,6 +329,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
     });
+    expect(await screen.findByTestId("game-page")).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: "/games/hollow-knight" });
     // La query "hollow" a été ajoutée dans les recherches récentes.
     const raw = localStorage.getItem("gamestackr.recent-searches");
     expect(raw).not.toBeNull();
@@ -345,16 +339,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
   });
 
   it("Enter sans highlight (idx=-1) avec query → ferme le modal et ajoute la query en recent", async () => {
-    /**
-     * NOTE rr7+jsdom : même contrainte que le test précédent.
-     * submitGlobalSearch appelle navigate() AVANT onClose() (ordre inverse de
-     * navigateTo) mais le bug jsdom empêche quand même la mise à jour de
-     * router.state.location. On valide les effets de bord fiables :
-     *   1. Modal fermé → prouve submitGlobalSearch a été appelé
-     *   2. Recent search ajouté → prouve addRecent() dans submitGlobalSearch
-     */
     const user = userEvent.setup();
-    renderRoute([
+    const { router } = renderRoute([
       { path: "/", element: <GlobalSearch /> },
       { path: "/browse", element: <div data-testid="browse-page" /> },
     ]);
@@ -376,6 +362,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
     });
+    expect(await screen.findByTestId("browse-page")).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: "/browse", search: "?search=hollow" });
     // La query est persistée dans les recherches récentes.
     await waitFor(() => {
       const raw = localStorage.getItem("gamestackr.recent-searches");
@@ -412,15 +400,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
   });
 
   it("bouton 'Voir tous les résultats' ferme le modal et ajoute la query en recent", async () => {
-    /**
-     * NOTE rr7+jsdom : navigate() depuis submitGlobalSearch a le même comportement
-     * que les autres navigations impératives — router.state.location ne se met
-     * pas à jour à cause du bug AbortSignal. On asserte les effets observables :
-     *   1. Modal fermé → prouve que submitGlobalSearch (click handler) a été appelé
-     *   2. Recent search ajouté → prouve addRecent() dans submitGlobalSearch
-     */
     const user = userEvent.setup();
-    renderRoute([
+    const { router } = renderRoute([
       { path: "/", element: <GlobalSearch /> },
       { path: "/browse", element: <div data-testid="browse-page" /> },
     ]);
@@ -436,6 +417,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
     });
+    expect(await screen.findByTestId("browse-page")).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: "/browse", search: "?search=hollow" });
     // La query est persistée dans les recherches récentes (addRecent dans submitGlobalSearch).
     const raw = localStorage.getItem("gamestackr.recent-searches");
     expect(raw).not.toBeNull();

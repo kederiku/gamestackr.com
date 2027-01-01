@@ -1,7 +1,7 @@
 /**
  * Tests du hook useWatchedVideos (apps/mobile/src/watch/useWatchedVideos.ts) —
  * état de visionnage par vidéo pour une playlist, équivalent mobile de
- * apps/web/src/lib/useWatchedVideos.ts.
+ * apps/web/src/watch/useWatchedVideos.ts.
  *
  * Couvre :
  *   (1) connecté : mapping des sessions backend → completed / inProgress /

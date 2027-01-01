@@ -14,6 +14,8 @@ export {
   toggleId,
   VALID_ORDERINGS,
 } from "./browseFilters";
+export { gameDetailQuery, gamesInfiniteQuery } from "./catalog/games";
+export { catalogLists, type TaxonomyHub, taxonomyHubs } from "./catalog/taxonomies";
 export {
   type FavoriteEntry,
   type FavoriteGame,
@@ -22,7 +24,14 @@ export {
   isValidFavoriteEntry,
   LOCAL_FAVORITES_MAX_ENTRIES,
   remoteToFavoriteEntry,
+  sanitizeLocalFavorites,
+  videoFavoriteEntry,
 } from "./favorites/favoritesLocal";
+export {
+  type FavoritesApi,
+  useLocalFavoriteList,
+  useRemoteFavoriteList,
+} from "./favorites/useFavorites";
 export { createApiHooks, type GameYearRange } from "./hooks";
 export {
   type FormTokenQueryLike,
@@ -31,6 +40,7 @@ export {
   submitWithFormToken,
   waitForFormTokenAge,
 } from "./hooks/feedback";
+export { favoriteMigrationPayload, watchMigrationPayload } from "./localMigration";
 export { queryKeys } from "./queryKeys";
 export type {
   AcceptTermsInput,
@@ -105,6 +115,18 @@ export {
   requireSlug,
   useTabs,
 } from "./utils";
+export {
+  CONTINUE_WATCHING_MAX_ENTRIES,
+  CONTINUE_WATCHING_TTL_MS,
+  sanitizeLocalWatch,
+} from "./watch/localWatch";
+export {
+  type ContinueWatchingApi,
+  useContinueWatchingList,
+  useLocalWatchList,
+} from "./watch/useContinueWatching";
+export { useEpisodeSession } from "./watch/useEpisodeSession";
+export { usePlaylistProgress, type WatchedVideosState } from "./watch/usePlaylistProgress";
 export {
   COMPLETION_THRESHOLD,
   type ContinueWatchingEntry,

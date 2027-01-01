@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { useCallback } from "react";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { usePersistedList } from "@/lib/usePersistedList";
+import { createPersistedList } from "@/lib/usePersistedList";
 
 type Game = components["schemas"]["Game"];
 type GameDetail = components["schemas"]["GameDetail"];
@@ -29,7 +29,7 @@ const MAX_ENTRIES = 10;
 const RECENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Validation métier des entrées parsées : shape attendu + TTL. Module-level
- *  (stabilité requise par `usePersistedList`). */
+ *  (stabilité requise par `createPersistedList`). */
 function sanitize(parsed: unknown[]): RecentlyViewedGame[] {
   const now = Date.now();
   return parsed.filter((it): it is RecentlyViewedGame => {
@@ -44,16 +44,18 @@ function sanitize(parsed: unknown[]): RecentlyViewedGame[] {
   });
 }
 
+const useStoredGames = createPersistedList(STORAGE_KEY, sanitize);
+
 /** Hook tracker de jeux vus récemment, persisté en localStorage. Utilisé
  *  par games.$slug.tsx (appel `add` au mount d'une fiche) et par browse.tsx
  *  (lecture pour afficher la row "Vous regardiez").
  *
  *  Le state initial est paresseux (lu une fois au mount). Cross-tab sync
  *  via `storage` event listener — si l'utilisateur ouvre 2 onglets, ils
- *  partagent leur historique (scaffolding partagé : `usePersistedList`).
+ *  partagent leur historique (scaffolding partagé : `createPersistedList`).
  */
 export function useRecentlyViewed() {
-  const [items, setItems] = usePersistedList<RecentlyViewedGame>(STORAGE_KEY, sanitize);
+  const [items, setItems] = useStoredGames();
 
   const add = useCallback(
     (game: Game | GameDetail) => {

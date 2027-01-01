@@ -83,7 +83,9 @@ export function useVideoTracking({
         const duration = await player.getDuration();
         if (!Number.isFinite(current) || !Number.isFinite(duration) || duration <= 0) return;
         if (!shouldFlush(current, lastFlushedRef.current, options)) return;
-        lastFlushedRef.current = current;
+        // Un envoi final de l'épisode quitté peut aboutir après le changement.
+        // Sa position ne doit pas relever le seuil du nouvel épisode.
+        if (videoId === youtubeIdRef.current) lastFlushedRef.current = current;
         // Backend = PositiveIntegerField → refuse les floats (`getCurrentTime`
         // retourne un float, ex. 6.939).
         onProgressRef.current(Math.floor(current), videoId);
@@ -152,7 +154,6 @@ export function useVideoTracking({
   // `youtubeId` : au moment où la Promise `getCurrentTime` se résout, les refs
   // pointent déjà le nouvel épisode — sans cet épinglage, la position de
   // l'ancienne vidéo serait attribuée à la nouvelle (corruption locale + API).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cleanup volontairement lié à youtubeId.
   useEffect(() => {
     return () => {
       // Pas de re-flush après « ended » : la position finale est déjà écrite.

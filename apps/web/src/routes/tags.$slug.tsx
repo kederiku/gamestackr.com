@@ -1,5 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
@@ -10,17 +9,8 @@ import type { Route } from "./+types/tags.$slug";
 
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
-type TagDetail = components["schemas"]["TagDetail"];
-
-/** Loader — détail tag + ses jeux (cascade), déshydratés pour le prerender. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<TagDetail>(
-    queryKeys.tags.detail,
-    queryKeys.games.byTag,
-    "tags",
-    "tag",
-    params.slug,
-  );
+  prefetchTaxonomyHub(taxonomyHubs.tags, params.slug);
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {

@@ -1,9 +1,5 @@
 /**
  * Tests de l'écran de vérification d'e-mail PAR CODE (/verifier-email?email=...).
- *
- * La redirection post-succès (`navigate("/login")`) touche le bug rr7+jsdom
- * AbortSignal — on assert donc sur l'effet observable (appel API avec le bon
- * payload), pas sur le rendu de la destination (cf. auth-flows.test.tsx).
  */
 
 import { screen, waitFor } from "@testing-library/react";
@@ -15,9 +11,13 @@ import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
 function renderPage(initialEntries: string[]) {
-  return renderRoute([{ path: "/verifier-email", Component: VerifierEmailRoute }], {
-    initialEntries,
-  });
+  return renderRoute(
+    [
+      { path: "/verifier-email", Component: VerifierEmailRoute },
+      { path: "/login", element: <h1>Connexion</h1> },
+    ],
+    { initialEntries },
+  );
 }
 
 describe("VerifierEmailRoute — vérification par code", () => {
@@ -40,7 +40,8 @@ describe("VerifierEmailRoute — vérification par code", () => {
     await user.type(screen.getByPlaceholderText("123456"), "123456");
     await user.click(screen.getByRole("button", { name: /^vérifier$/i }));
 
-    await waitFor(() => expect(payload).toEqual({ email: "toi@exemple.fr", code: "123456" }));
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+    expect(payload).toEqual({ email: "toi@exemple.fr", code: "123456" });
   });
 
   it("affiche une erreur quand le code est invalide", async () => {

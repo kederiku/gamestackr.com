@@ -13,7 +13,7 @@
  *   - MSW intercepte les fetch normaux (même sans node SSR transform).
  */
 
-import { queryKeys } from "@gamestackr/api-client";
+import { catalogLists, queryKeys, taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -100,10 +100,7 @@ describe("prefetchTaxonomyHub", () => {
     );
 
     const { taxonomy, games, dehydratedState } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
+      taxonomyHubs.genres,
       "metroidvania",
     );
 
@@ -123,13 +120,7 @@ describe("prefetchTaxonomyHub", () => {
       }),
     );
 
-    const { taxonomy, games } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
-      "sans-id",
-    );
+    const { taxonomy, games } = await prefetchTaxonomyHub(taxonomyHubs.genres, "sans-id");
 
     expect(taxonomy).toEqual(genreSansId);
     expect(games).toEqual([]);
@@ -143,15 +134,9 @@ describe("prefetchTaxonomyHub", () => {
       ),
     );
 
-    await expect(
-      prefetchTaxonomyHub(
-        queryKeys.genres.detail,
-        queryKeys.games.byGenre,
-        "genres",
-        "genre",
-        "inexistant",
-      ),
-    ).rejects.toMatchObject({ init: { status: 404 } });
+    await expect(prefetchTaxonomyHub(taxonomyHubs.genres, "inexistant")).rejects.toMatchObject({
+      init: { status: 404 },
+    });
   });
 
   it("conserve le genre pour le titre et la page si seuls les jeux sont indisponibles", async () => {
@@ -161,13 +146,7 @@ describe("prefetchTaxonomyHub", () => {
       http.get("*/v1/games/", () => HttpResponse.json({ detail: "Server Error" }, { status: 500 })),
     );
 
-    const { taxonomy, games } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
-      "action-only",
-    );
+    const { taxonomy, games } = await prefetchTaxonomyHub(taxonomyHubs.genres, "action-only");
 
     expect(taxonomy).toEqual(fakeGenre);
     expect(games).toEqual([]);
@@ -209,7 +188,7 @@ describe("prefetchList", () => {
       }),
     );
 
-    const { items, dehydratedState } = await prefetchList(queryKeys.genres.all(), "/v1/genres/");
+    const { items, dehydratedState } = await prefetchList(catalogLists.genres);
 
     expect(items).toHaveLength(3);
     expect(callCount).toBe(3);
@@ -223,7 +202,7 @@ describe("prefetchList", () => {
       ),
     );
 
-    const { items, dehydratedState } = await prefetchList(queryKeys.genres.all(), "/v1/genres/");
+    const { items, dehydratedState } = await prefetchList(catalogLists.genres);
 
     expect(items).toEqual([]);
     expect(dehydratedState).toBeDefined();
@@ -286,13 +265,7 @@ describe("anti-drift — prefetchTaxonomyHub ↔ useGenre + useGamesByGenre", ()
       ),
     );
 
-    const { dehydratedState } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
-      "roguelite",
-    );
+    const { dehydratedState } = await prefetchTaxonomyHub(taxonomyHubs.genres, "roguelite");
 
     // On casse le refetch client : seule la donnée hydratée peut alimenter le hook
     server.use(
@@ -333,13 +306,7 @@ describe("anti-drift — prefetchTaxonomyHub ↔ useGenre + useGamesByGenre", ()
       http.get("*/v1/games/", () => HttpResponse.json(fakeGamesPage)),
     );
 
-    const { dehydratedState } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
-      "platformer",
-    );
+    const { dehydratedState } = await prefetchTaxonomyHub(taxonomyHubs.genres, "platformer");
 
     // On casse le refetch client pour les jeux
     server.use(

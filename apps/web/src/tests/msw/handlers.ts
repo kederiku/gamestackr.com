@@ -146,6 +146,11 @@ function paginated<T>(results: T[]) {
 export const handlers = [
   // Auth
   http.get("*/v1/me/", () => HttpResponse.json(baseUser)),
+  // Par défaut, le compte de test n'a encore ni favoris ni historique.
+  // Les scénarios de lecture et de mutation fournissent leurs propres données.
+  http.get("*/v1/me/favorites/", () => HttpResponse.json(paginated([]))),
+  http.get("*/v1/me/watch-sessions/", () => HttpResponse.json(paginated([]))),
+  http.get("*/v1/me/watch-sessions/continue/", () => HttpResponse.json([])),
   http.post("*/v1/auth/web/login/", async ({ request }) => {
     const body = (await request.json()) as { username: string; password: string };
     if (body.password === "wrong") {

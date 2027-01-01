@@ -5,10 +5,10 @@
  * (useRecentSearches, useRecentlyViewed, useFavorites, useContinueWatching).
  */
 
-import { renderHook } from "@testing-library/react";
-import { act } from "react";
+import { act, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { usePersistedList } from "@/lib/usePersistedList";
+import { createPersistedList, removePersistedList } from "@/lib/usePersistedList";
 import { mockLocalStorageFailure } from "../utils";
 
 const STORAGE_KEY = "gamestackr.test-persisted-list";
@@ -25,6 +25,8 @@ function sanitize(parsed: unknown[]): Item[] {
   );
 }
 
+const useTestList = createPersistedList(STORAGE_KEY, sanitize);
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -35,25 +37,36 @@ afterEach(() => {
 
 describe("lib/usePersistedList", () => {
   it("démarre vide quand le storage est vide", () => {
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     expect(result.current[0]).toEqual([]);
   });
 
   it("lazy-init : lit et sanitize le storage au mount", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }, { bad: true }, { id: 2 }]));
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     expect(result.current[0]).toEqual([{ id: 1 }, { id: 2 }]);
   });
 
+  it("conserve la référence du premier rendu si le stockage est inchangé", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    let firstItems: Item[] | undefined;
+    const { result } = renderHook(() => {
+      const [items] = useTestList();
+      firstItems ??= items;
+      return items;
+    });
+    expect(result.current).toBe(firstItems);
+  });
+
   it("setItemsAndPersist met à jour le state ET le localStorage", () => {
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     act(() => result.current[1]((current) => [{ id: 7 }, ...current]));
     expect(result.current[0]).toEqual([{ id: 7 }]);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual([{ id: 7 }]);
   });
 
   it("updater no-op (même référence) → aucune écriture storage", () => {
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     act(() => result.current[1]((current) => current));
     // Pas d'écriture : la clé n'existe toujours pas.
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -61,16 +74,49 @@ describe("lib/usePersistedList", () => {
 
   it("payload non-tableau ou JSON corrompu → []", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: 1 }));
-    const { result: r1 } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result: r1, unmount } = renderHook(useTestList);
     expect(r1.current[0]).toEqual([]);
+    unmount();
 
     localStorage.setItem(STORAGE_KEY, "{not valid json");
-    const { result: r2 } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result: r2 } = renderHook(useTestList);
     expect(r2.current[0]).toEqual([]);
   });
 
+  it("relit le stockage après une dernière écriture au démontage du lecteur", () => {
+    const { result, unmount } = renderHook(useTestList);
+    const update = result.current[1];
+    unmount();
+    update(() => [{ id: 8 }]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual([{ id: 8 }]);
+    localStorage.removeItem(STORAGE_KEY);
+    expect(renderHook(useTestList).result.current[0]).toEqual([]);
+  });
+
+  it("propage la purge après connexion aux lecteurs encore montés", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    const { result } = renderHook(useTestList);
+    expect(result.current[0]).toEqual([{ id: 1 }]);
+    act(() => removePersistedList(STORAGE_KEY));
+    expect(result.current[0]).toEqual([]);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("prend en compte une purge entre le rendu et le premier abonnement", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    const { result } = renderHook(() => {
+      const list = useTestList();
+      useLayoutEffect(() => removePersistedList(STORAGE_KEY), []);
+      return list;
+    });
+
+    expect(result.current[0]).toEqual([]);
+    act(() => result.current[1]((current) => [{ id: 2 }, ...current]));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual([{ id: 2 }]);
+  });
+
   it("storage event sur la clé (cross-tab) déclenche un re-read", () => {
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     expect(result.current[0]).toEqual([]);
     act(() => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 42 }]));
@@ -80,7 +126,7 @@ describe("lib/usePersistedList", () => {
   });
 
   it("storage event sur une AUTRE clé est ignoré", () => {
-    const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+    const { result } = renderHook(useTestList);
     act(() => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 42 }]));
       window.dispatchEvent(new StorageEvent("storage", { key: "gamestackr.autre-cle" }));
@@ -92,7 +138,7 @@ describe("lib/usePersistedList", () => {
   it("localStorage indisponible (mode privé Safari) → pas de crash, état mémoire OK", () => {
     const restore = mockLocalStorageFailure();
     try {
-      const { result } = renderHook(() => usePersistedList<Item>(STORAGE_KEY, sanitize));
+      const { result } = renderHook(useTestList);
       expect(result.current[0]).toEqual([]);
       // L'écriture throw côté storage mais le state mémoire avance quand même.
       act(() => result.current[1](() => [{ id: 1 }]));

@@ -25,6 +25,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { ReactNode } from "react";
 import * as RN from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import type { YoutubeIframeRef } from "react-native-youtube-iframe";
 import VideoPlayerScreen from "@/../app/(app)/playlists/[id]/videos/[youtubeId]";
 import { useAuthStore } from "@/auth/store";
 import { useDisplayPrefsStore } from "@/prefs/store";
@@ -38,8 +39,9 @@ import { fireEvent, mockRouter } from "./test-utils";
 // Chaque test override les dimensions retournées via mockReturnValue.
 const useWindowDimensionsSpy = jest.spyOn(RN, "useWindowDimensions");
 
+let mockYoutubeId = "abc123";
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ id: "1", youtubeId: "abc123" }),
+  useLocalSearchParams: () => ({ id: "1", youtubeId: mockYoutubeId }),
   // Spies globaux de jest.setup.ts — assertables via mockRouter (test-utils).
   useRouter: () => (globalThis as Record<string, unknown>).__mockRouter,
 }));
@@ -55,17 +57,28 @@ jest.mock("expo-screen-orientation", () => ({
 // react-native-youtube-iframe : mock LOCAL (au lieu du forwardRef inerte de
 // jest.setup.ts) — capture les props du player sur globalThis pour que les
 // tests puissent déclencher onChangeState("ended") (lecture auto).
+type MockPlayer = Pick<YoutubeIframeRef, "getCurrentTime" | "getDuration" | "seekTo">;
+const mockSeekTo = jest.fn();
+const mockReadPosition = jest.fn<Promise<number>, [string]>();
 jest.mock("react-native-youtube-iframe", () => {
-  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
-  const React = require("react") as any;
-  // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
-  const { View } = require("react-native") as any;
-  const YoutubeIframe = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
-    React.useImperativeHandle(ref, () => ({
-      getCurrentTime: jest.fn().mockResolvedValue(42),
-      getDuration: jest.fn().mockResolvedValue(600),
-      seekTo: jest.fn(),
-    }));
+  const React = require("react") as typeof import("react");
+  const { View } = require("react-native") as typeof import("react-native");
+  const YoutubeIframe = React.forwardRef<MockPlayer, { videoId: string }>((props, ref) => {
+    // Comme la WebView, le lecteur garde la même ref et charge la vidéo
+    // suivante dans un effet, après le nettoyage de l'épisode précédent.
+    const loadedVideo = React.useRef(props.videoId);
+    React.useImperativeHandle(
+      ref,
+      () => ({
+        getCurrentTime: () => mockReadPosition(loadedVideo.current),
+        getDuration: async () => 600,
+        seekTo: mockSeekTo,
+      }),
+      [],
+    );
+    React.useEffect(() => {
+      loadedVideo.current = props.videoId;
+    }, [props.videoId]);
     (globalThis as Record<string, unknown>).__ytProps = props;
     return React.createElement(View, { testID: "youtube-iframe" });
   });
@@ -76,6 +89,7 @@ jest.mock("react-native-youtube-iframe", () => {
 function ytProps() {
   return (globalThis as Record<string, unknown>).__ytProps as {
     onChangeState?: (state: string) => void;
+    onReady?: () => void;
   };
 }
 
@@ -90,8 +104,7 @@ const mockUseWatchSessionsByPlaylist = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     usePlaylist: () => mockUsePlaylist(),
-    // Suivi de lecture : useResumePosition + useWatchedVideos lisent
-    // by-playlist ; le player écrit via le hook unifié useContinueWatching.
+    // Une lecture des sessions alimente la reprise et la liste d'épisodes.
     useWatchSessionsByPlaylist: () => mockUseWatchSessionsByPlaylist(),
     useWatchSessionsContinue: () => ({ data: undefined, isLoading: false }),
     useUpsertWatchSession: () => ({ mutate: jest.fn() }),
@@ -150,6 +163,9 @@ function setPortrait() {
 }
 
 beforeEach(() => {
+  mockYoutubeId = "abc123";
+  mockSeekTo.mockClear();
+  mockReadPosition.mockReset().mockResolvedValue(42);
   useWindowDimensionsSpy.mockReset();
   mockUsePlaylist.mockReset();
   mockUseWatchSessionsByPlaylist.mockReset();
@@ -176,7 +192,7 @@ describe("VideoPlayerScreen — orientation responsive", () => {
   it("rend le player + la liste de vidéos (portrait : layout column)", () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
-    // Le player YouTube est présent.
+    expect(mockUseWatchSessionsByPlaylist).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("youtube-iframe")).toBeTruthy();
     // Meta playlist visible.
     expect(screen.getByText("Test Game")).toBeTruthy();
@@ -348,6 +364,35 @@ describe("VideoPlayerScreen — note RGPD", () => {
 });
 
 describe("VideoPlayerScreen — navigation contextuelle", () => {
+  it("remplace l'épisode courant quand on choisit une vidéo dans la liste", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+    fireEvent.press(screen.getByLabelText("Lire la vidéo : Video 2"));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: "/playlists/[id]/videos/[youtubeId]",
+      params: { id: "1", youtubeId: "def456" },
+    });
+  });
+
+  it("revient aux onglets après un lien direct vers un épisode introuvable", () => {
+    setPortrait();
+    mockYoutubeId = "inconnu";
+    mockRouter.canGoBack.mockReturnValueOnce(false);
+    render(<VideoPlayerScreen />, { wrapper });
+    expect(screen.getByText("Vidéo introuvable dans cette playlist")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Retour"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/(app)/(tabs)");
+  });
+
+  it("revient à l'écran précédent si l'historique le permet", () => {
+    setPortrait();
+    mockRouter.canGoBack.mockReturnValueOnce(true);
+    render(<VideoPlayerScreen />, { wrapper });
+    fireEvent.press(screen.getByLabelText("Retour"));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it("tap sur la ligne créateur → router.push('/creators/<slug>')", () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
@@ -414,6 +459,81 @@ describe("VideoPlayerScreen — indicateurs vu/en cours", () => {
 });
 
 describe("VideoPlayerScreen — tracking de progression (anonyme)", () => {
+  it("reprend une seule fois sans reculer après un envoi de progression", async () => {
+    setPortrait();
+    useLocalContinueWatchingStore.setState({
+      items: [makeLocalEntry({ videoId: 1, youtubeId: "abc123", progressSeconds: 20 })],
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+    await act(async () => {
+      ytProps().onReady?.();
+      ytProps().onChangeState?.("playing");
+    });
+    expect(mockSeekTo.mock.calls).toEqual([[20, true]]);
+    expect(useLocalContinueWatchingStore.getState().items[0]?.progressSeconds).toBe(42);
+  });
+
+  it("attribue le dernier envoi à l'épisode quitté et démarre le suivi du suivant à la même position", async () => {
+    setPortrait();
+    const { rerender } = render(<VideoPlayerScreen />, { wrapper });
+    expect(useLocalContinueWatchingStore.getState().items).toHaveLength(0);
+
+    mockYoutubeId = "def456";
+    await act(async () => {
+      rerender(<VideoPlayerScreen />);
+    });
+    expect(useLocalContinueWatchingStore.getState().items).toMatchObject([
+      { videoId: 1, youtubeId: "abc123", epNum: 1, progressSeconds: 42 },
+    ]);
+
+    // Le premier envoi du second épisode doit être accepté, même si sa
+    // position est identique à la dernière position enregistrée pour le premier.
+    await act(async () => {
+      ytProps().onChangeState?.("playing");
+    });
+    expect(useLocalContinueWatchingStore.getState().items).toMatchObject([
+      { videoId: 2, youtubeId: "def456", epNum: 2, progressSeconds: 42 },
+      { videoId: 1, youtubeId: "abc123", epNum: 1, progressSeconds: 42 },
+    ]);
+  });
+
+  it("conserve les 75 s du second épisode quand les 42 s du premier arrivent après", async () => {
+    setPortrait();
+    // On contrôle ici les promesses du lecteur, indépendamment du transport natif.
+    let resolveFirst!: (seconds: number) => void;
+    const firstPosition = new Promise<number>((resolve) => {
+      resolveFirst = resolve;
+    });
+    mockReadPosition.mockImplementation((loadedId) =>
+      loadedId === "abc123" ? firstPosition : Promise.resolve(75),
+    );
+
+    const { rerender } = render(<VideoPlayerScreen />, { wrapper });
+    act(() => ytProps().onReady?.());
+    mockYoutubeId = "def456";
+    rerender(<VideoPlayerScreen />);
+    expect(mockReadPosition.mock.calls).toEqual([["abc123"]]);
+
+    await act(async () => {
+      ytProps().onChangeState?.("playing");
+    });
+    expect(mockReadPosition.mock.calls).toEqual([["abc123"], ["def456"]]);
+    const second = { videoId: 2, youtubeId: "def456", epNum: 2, progressSeconds: 75 };
+    expect(useLocalContinueWatchingStore.getState().items).toMatchObject([second]);
+
+    await act(async () => {
+      resolveFirst(42);
+    });
+    const { items } = useLocalContinueWatchingStore.getState();
+    expect(items).toHaveLength(2);
+    expect(items.find((entry) => entry.videoId === 1)).toMatchObject({
+      youtubeId: "abc123",
+      epNum: 1,
+      progressSeconds: 42,
+    });
+    expect(items.find((entry) => entry.videoId === 2)).toMatchObject(second);
+  });
+
   it("écrit la progression en local sur la vidéo identifiée par le flush", async () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });

@@ -31,7 +31,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Biome check
+      - name: Biome and workspace boundaries
         run: pnpm check
 
       - name: Setup uv
@@ -76,8 +76,8 @@ jobs:
       - name: Tests
         run: pnpm --filter web test
 
-      - name: Build
-        run: pnpm --filter web build
+      - name: Build and verify SSR
+        run: make web-build-check
 
   mobile:
     name: Mobile (typecheck + tests Jest)

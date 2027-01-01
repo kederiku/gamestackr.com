@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+import { removePersistedList } from "@/lib/usePersistedList";
 
 type WatchSession = components["schemas"]["WatchSession"];
 
@@ -143,11 +144,7 @@ export default function ProfileHistoryRoute() {
                 // Best-effort : on purge aussi le localStorage anonyme au cas où
                 // (un user qui a un peu d'historique pré-login s'attend à un
                 // vrai clean slate après confirmation).
-                try {
-                  window.localStorage.removeItem(STORAGE_KEYS.continueWatching);
-                } catch {
-                  // mode privé / quota / storage désactivé — non bloquant.
-                }
+                removePersistedList(STORAGE_KEYS.continueWatching);
                 setClearOpen(false);
               },
             })

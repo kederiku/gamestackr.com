@@ -28,8 +28,8 @@ Login dans l'app avec les credentials du superuser.
 
 ```bash
 make web-start       # dev server (port 5173)
-make web-build       # react-router build (SSR) → apps/web/build/{server,client}/
-make web-preview     # preview du build SSR en local
+make web-build-check # compile puis teste le rendu SSR sans API externe
+make web-preview     # prévisualisation des fichiers client avec Vite
 make web-test        # Vitest + Testing Library + MSW
 make web-typecheck   # react-router typegen + tsc -b --noEmit
 make gen-types       # après modification de l'API
@@ -41,7 +41,9 @@ make gen-types       # après modification de l'API
 src/
 ├── routes.ts                       # config de routes (route()/index()/layout()) — framework mode
 ├── root.tsx                        # document racine (<Layout> + providers + meta defaults)
-├── api/{auth,client,queries}.ts    # apiFetch + AuthAdapter + hooks (api-client)
+├── api/                            # origine API, client, authentification et hooks
+├── auth/                           # session et migration des données locales
+├── favorites/                      # adaptateurs des favoris
 ├── routes/                         # composants de route React Router 7
 │   ├── home.tsx · browse.tsx
 │   ├── games.$slug.tsx · creators.$slug.tsx
@@ -50,6 +52,8 @@ src/
 ├── components/                     # Carousel, Chip, GameImage, *FilterChips...
 ├── home/store.ts                   # Zustand pour l'ordre des rows home
 ├── lib/                            # hooks utilitaires, routeMeta, routeData…
+├── ssr/                            # transport des données publiques
+├── watch/                          # écran vidéo, progression et lecteur YouTube
 └── tests/                          # vitest + msw handlers
 ```
 
@@ -57,7 +61,9 @@ Auth flow : `useLogin` → POST `/v1/auth/web/login/` → cookies `access_token`
 
 ## Build & déploiement
 
-`make web-build` = `react-router build` (`ssr: true`) → `apps/web/build/server/` (handler SSR) + `apps/web/build/client/` (assets).
+`make web-build` produit le serveur dans `apps/web/build/server/` et les ressources publiques dans `apps/web/build/client/`. Définir `VITE_API_URL` avant la compilation. Une valeur vide convient au proxy de développement, mais le serveur compilé exige une URL absolue.
+
+`make web-build-check` compile un bundle séparé dans `apps/web/dist/ssr-check/` avec `VITE_API_URL=http://localhost:8000`. Le [contrôle SSR](scripts/check-ssr.mjs) utilise uniquement ce bundle et des réponses simulées pour vérifier le HTML, les statuts 404 et 503, le cache et la séparation des données serveur et client. Il laisse intact le répertoire `apps/web/build/` utilisé par `server.mjs` et le déploiement avec `--skip-build`.
 
 Déploiement sur o2switch (app Node Passenger) :
 
