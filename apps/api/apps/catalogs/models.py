@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
-from PIL import Image as PILImage
 from simple_history.models import HistoricalRecords
 
 from core.models import SluggedModel, TimeStampedModel
@@ -1274,17 +1273,11 @@ class _AbstractImageAsset(TimeStampedModel):
         if old_name and old_name != self.image.name:
             image_processing.delete_variants_for(old_name, asset_storage)
 
-        with (
-            asset_storage.open(self.image.name, "rb") as fp,
-            PILImage.open(fp) as pil,
-        ):
-            pil.load()
-            self.width, self.height = pil.size
-            generated = image_processing.generate_variants(pil, self.image.name, asset_storage)
-            self.blurhash = image_processing.compute_blurhash(pil)
-        self.variants_available = {
-            fmt: sorted(widths.keys()) for fmt, widths in generated.items() if widths
-        }
+        derivatives = image_processing.generate_derivatives(self.image.name, asset_storage)
+        self.width = derivatives.width
+        self.height = derivatives.height
+        self.blurhash = derivatives.blurhash
+        self.variants_available = derivatives.variants_available
         self.variants_generated_at = timezone.now()
         self.variants_status = AssetVariantStatus.READY
         self.variants_pending_old_name = ""

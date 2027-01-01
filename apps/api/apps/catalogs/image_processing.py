@@ -10,6 +10,7 @@ par Chrome 85+, Safari 16+, Firefox 93+, iOS 16+. Le navigateur sélectionne
 automatiquement le meilleur format via `<picture><source type="image/avif">`.
 """
 
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
@@ -34,6 +35,27 @@ from .constants import (
     WEBP_QUALITY,
 )
 from .storage import OverwriteStorage
+
+
+@dataclass(frozen=True)
+class ImageDerivatives:
+    width: int
+    height: int
+    blurhash: str
+    variants_available: dict[str, list[int]]
+
+
+def generate_derivatives(original_name: str, storage: Storage) -> ImageDerivatives:
+    """Écrit les variantes puis retourne les métadonnées de l'image."""
+    with storage.open(original_name, "rb") as source, Image.open(source) as image:
+        image.load()
+        generated = generate_variants(image, original_name, storage)
+        return ImageDerivatives(
+            width=image.width,
+            height=image.height,
+            blurhash=compute_blurhash(image),
+            variants_available={fmt: sorted(widths) for fmt, widths in generated.items() if widths},
+        )
 
 
 def variant_path(original_name: str, width: int, fmt: str = "webp") -> str:
@@ -113,7 +135,7 @@ def compute_blurhash(pil_image: Image.Image) -> str:
     img = pil_image.convert("RGB")
     img.thumbnail((BLURHASH_DOWNSCALE, BLURHASH_DOWNSCALE), Image.Resampling.LANCZOS)
     width, _ = img.size
-    flat = list(img.getdata())
+    flat = img.get_flattened_data()
     rows = [[list(px) for px in flat[y * width : (y + 1) * width]] for y in range(img.size[1])]
     return blurhash.encode(rows, BLURHASH_X_COMPONENTS, BLURHASH_Y_COMPONENTS)
 

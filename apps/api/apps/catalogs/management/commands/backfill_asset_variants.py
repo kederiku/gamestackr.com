@@ -17,7 +17,6 @@ from catalogs.image_processing import ASSET_VARIANT_FORMATS, ASSET_VARIANT_WIDTH
 from catalogs.models import Asset, asset_storage
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from PIL import Image as PILImage
 
 
 class Command(BaseCommand):
@@ -113,21 +112,11 @@ class Command(BaseCommand):
         # Nettoie les anciennes variantes pour éviter les inconsistances
         # (ex : qualité changée, largeurs changées entre deux runs).
         image_processing.delete_variants_for(asset.image.name, asset_storage)
-        with (
-            asset_storage.open(asset.image.name, "rb") as fp,
-            PILImage.open(fp) as pil,
-        ):
-            pil.load()
-            width, height = pil.size
-            generated = image_processing.generate_variants(pil, asset.image.name, asset_storage)
-            hash_ = image_processing.compute_blurhash(pil)
-        variants_available = {
-            fmt: sorted(widths.keys()) for fmt, widths in generated.items() if widths
-        }
+        derivatives = image_processing.generate_derivatives(asset.image.name, asset_storage)
         Asset.objects.filter(pk=asset.pk).update(
-            width=width,
-            height=height,
-            blurhash=hash_,
-            variants_available=variants_available,
+            width=derivatives.width,
+            height=derivatives.height,
+            blurhash=derivatives.blurhash,
+            variants_available=derivatives.variants_available,
             variants_generated_at=timezone.now(),
         )
