@@ -5,10 +5,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { notify } from "@/lib/toast";
 import LoginRoute from "@/routes/login";
 import { server } from "../msw/server";
-import { fillLoginForm, renderRoute } from "../utils";
+import { fillLoginForm, mockApiError, mockNetworkError, renderRoute } from "../utils";
+
+vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 
 function renderLogin() {
   return renderRoute(
@@ -50,6 +53,29 @@ describe("LoginRoute — consentement", () => {
       "href",
       "/mot-de-passe-oublie",
     );
+  });
+
+  it("distingue une panne réseau des identifiants refusés et permet de réessayer", async () => {
+    const user = userEvent.setup();
+    mockNetworkError("post", "/v1/auth/web/login/");
+    renderLogin();
+    await fillLoginForm(user, { username: "admin", password: "secret" });
+    const submit = screen.getByRole("button", { name: "Se connecter" });
+    await user.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/réessaie/i);
+    const password = screen.getByLabelText("Mot de passe");
+    expect(password).toHaveValue("secret");
+    expect(password).toBeValid();
+    expect(screen.getByLabelText("Nom d'utilisateur")).toBeValid();
+    expect(notify.error).not.toHaveBeenCalled();
+
+    mockApiError("post", "/v1/auth/web/login/", 401);
+    await user.click(submit);
+    await waitFor(() => expect(password).toHaveAccessibleDescription(/vérifie tes identifiants/i));
+    expect(password).toBeInvalid();
+    expect(notify.error).not.toHaveBeenCalled();
+    await user.clear(password);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("révèle et masque le mot de passe au clavier sans soumettre ni perdre la saisie", async () => {
@@ -135,6 +161,20 @@ describe("LoginRoute — second facteur (2FA)", () => {
     );
     // Échec → aucune session.
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
+  });
+
+  it("invite à revenir à la connexion si la session 2FA a expiré", async () => {
+    const { user } = await submitCredentials();
+    mockApiError("post", "/v1/auth/2fa/login/", 401);
+    const code = screen.getByLabelText("Code de vérification");
+    await user.type(code, "123456");
+    await user.click(screen.getByRole("button", { name: "Confirmer la connexion" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/session.*expiré/i);
+    expect(code).toBeValid();
+    expect(screen.getByRole("button", { name: "Confirmer la connexion" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Retour à la connexion" }));
+    expect(await screen.findByLabelText("Nom d'utilisateur")).toHaveValue("admin");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("replace le focus sur le code choisi et associe l’erreur au code de secours", async () => {

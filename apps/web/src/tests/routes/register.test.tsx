@@ -149,12 +149,32 @@ describe("RegisterRoute", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("toaste + affiche un message GLOBAL sur throttle (429)", async () => {
+  it("ne retire que les erreurs des champs corrigés", async () => {
+    const user = await submitWithBackendError({
+      username: ["Ce nom est déjà pris."],
+      non_field_errors: ["Ce mot de passe est trop courant."],
+    });
+    await screen.findByText(/déjà pris/i);
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), "2");
+    expect(screen.queryByText(/déjà pris/i)).toBeNull();
+    expect(screen.getByLabelText("Mot de passe")).toHaveAccessibleDescription(/trop courant/i);
+  });
+
+  it("invite à réessayer après une panne sans invalider la saisie", async () => {
+    await submitWithBackendError({ detail: "server error" }, 503);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/réessaie/i);
+    expect(alert).not.toHaveTextContent(/vérifie tes informations|server error/i);
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("new@example.com");
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("annonce une seule fois la limitation des tentatives (429)", async () => {
     await submitWithBackendError({ detail: "Request was throttled." }, 429);
     const alert = await screen.findByText(/trop de tentatives/i);
     expect(alert).toBeInTheDocument();
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    const msg = (toast.error as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as string;
-    expect(msg).not.toMatch(/throttled/i);
+    expect(alert).not.toHaveTextContent(/throttled/i);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

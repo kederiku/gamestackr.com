@@ -4,12 +4,13 @@ import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
+import { authRequestError } from "@/auth/authErrors";
+import { AuthAlert } from "@/components/auth/AuthAlert";
 import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { PasswordField, TextField } from "@/components/TextField";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
-import { notify } from "@/lib/toast";
 
 function safeNext(raw: string | null): string {
   if (!raw) return "/";
@@ -59,7 +60,6 @@ export default function RegisterRoute() {
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const register = api.useRegister();
   const termsErrorId = useId();
-  const generalErrorId = useId();
 
   if (user) {
     return <Navigate to={next} replace />;
@@ -72,38 +72,42 @@ export default function RegisterRoute() {
     accepted &&
     !register.isPending;
 
-  // Efface les erreurs serveur dès que l'utilisateur modifie un champ (sinon le
-  // message resterait affiché pendant la correction). Bail-out si déjà vide.
-  const clearErrors = () => setFieldErrors((prev) => (Object.keys(prev).length ? {} : prev));
-  const onField = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    clearErrors();
-    setter(e.target.value);
+  // Une correction ne doit pas masquer les autres champs encore à reprendre.
+  const clearError = (field: keyof RegisterFieldErrors) => {
+    if (fieldErrors.general || fieldErrors[field]) {
+      setFieldErrors({ ...fieldErrors, general: undefined, [field]: undefined });
+    }
   };
+  const onField =
+    (field: keyof RegisterFieldErrors, setter: (value: string) => void) =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      clearError(field);
+      setter(e.target.value);
+    };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    setFieldErrors({});
     register.mutate(
       { username, email, password, accept_terms: accepted },
       {
         onSuccess: () => {
-          setFieldErrors({});
-          notify.success("Compte créé. Vérifie ton e-mail pour l'activer.");
           // Redirection vers l'écran de saisie de code (l'e-mail est pré-rempli) :
           // l'activation se fait par code à 6 chiffres, plus par lien.
           navigate(`/verifier-email?email=${encodeURIComponent(email)}`);
         },
-        // Erreurs par champ affichées inline (cf. `fieldErrors`). On ne toaste
-        // QUE le message GLOBAL (throttle, panne réseau) ; jamais de message
-        // révélant l'existence d'un e-mail (anti-énumération côté backend +
-        // `parseRegisterErrors` qui n'écho jamais le message d'e-mail).
         onError: (error) => {
-          const errs =
-            error instanceof ApiError
+          setFieldErrors(
+            error instanceof ApiError && error.status === 400
               ? parseRegisterErrors(error.status, error.body)
-              : { general: "Inscription impossible. Vérifie tes informations et réessaie." };
-          setFieldErrors(errs);
-          if (errs.general) notify.error(errs.general);
+              : {
+                  general: authRequestError(
+                    error,
+                    "Inscription indisponible. Réessaie dans un instant.",
+                  ),
+                },
+          );
         },
       },
     );
@@ -122,7 +126,8 @@ export default function RegisterRoute() {
             autoCapitalize="off"
             autoCorrect="off"
             value={username}
-            onChange={onField(setUsername)}
+            readOnly={register.isPending}
+            onChange={onField("username", setUsername)}
             error={fieldErrors.username}
           />
           <TextField
@@ -132,14 +137,16 @@ export default function RegisterRoute() {
             autoCapitalize="off"
             autoCorrect="off"
             value={email}
-            onChange={onField(setEmail)}
+            readOnly={register.isPending}
+            onChange={onField("email", setEmail)}
             error={fieldErrors.email}
           />
           <PasswordField
             label="Mot de passe"
             autoComplete="new-password"
             value={password}
-            onChange={onField(setPassword)}
+            readOnly={register.isPending}
+            onChange={onField("password", setPassword)}
             error={fieldErrors.password}
           />
           <PasswordField
@@ -147,7 +154,8 @@ export default function RegisterRoute() {
             visibilityTarget="la confirmation"
             autoComplete="new-password"
             value={confirm}
-            onChange={onField(setConfirm)}
+            readOnly={register.isPending}
+            onChange={onField("general", setConfirm)}
             error={passwordsMismatch ? "Les mots de passe ne correspondent pas." : undefined}
           />
         </div>
@@ -156,8 +164,9 @@ export default function RegisterRoute() {
           <input
             type="checkbox"
             checked={accepted}
+            disabled={register.isPending}
             onChange={(e) => {
-              clearErrors();
+              clearError("terms");
               setAccepted(e.target.checked);
             }}
             aria-required="true"
@@ -189,16 +198,13 @@ export default function RegisterRoute() {
           </p>
         ) : null}
 
-        {fieldErrors.general ? (
-          <p id={generalErrorId} role="alert" className="mt-3 text-sm text-status-error">
-            {fieldErrors.general}
-          </p>
-        ) : null}
+        {fieldErrors.general ? <AuthAlert>{fieldErrors.general}</AuthAlert> : null}
 
         <div className="mt-6">
           <PrimaryButton
             type="submit"
             label="Créer mon compte"
+            loadingLabel="Inscription…"
             loading={register.isPending}
             disabled={!canSubmit}
           />

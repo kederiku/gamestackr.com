@@ -3,9 +3,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { authRequestError } from "@/auth/authErrors";
 import { useAuthStepMotion } from "@/auth/useAuthStepMotion";
+import { AuthAlert } from "@/components/auth/AuthAlert";
 import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { PasswordField, TextField } from "@/components/TextField";
@@ -72,6 +75,7 @@ export default function LoginRoute() {
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const login = api.useLogin();
   const loginErrorId = useId();
+  const credentialsRejected = login.error instanceof ApiError && login.error.status === 401;
   const completeTwoFactor = api.useCompleteTwoFactorLogin();
   const acceptTerms = api.useAcceptTerms();
   const stepMotion = useAuthStepMotion();
@@ -92,6 +96,7 @@ export default function LoginRoute() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!username || !password || login.isPending) return;
     login.mutate(
       { username, password },
       {
@@ -104,7 +109,6 @@ export default function LoginRoute() {
           }
           onAuthenticated();
         },
-        onError: () => notify.error("Identifiants incorrects"),
       },
     );
   };
@@ -120,7 +124,7 @@ export default function LoginRoute() {
             <TwoFactorStep
               username={username}
               isPending={completeTwoFactor.isPending}
-              isError={completeTwoFactor.isError}
+              error={completeTwoFactor.error}
               onBack={() => {
                 setPendingToken(null);
                 completeTwoFactor.reset();
@@ -129,10 +133,7 @@ export default function LoginRoute() {
                 completeTwoFactor.mutate(
                   // biome-ignore lint/style/noNonNullAssertion: pendingToken non-null quand isIn2fa est true
                   { pendingToken: pendingToken!, ...payload },
-                  {
-                    onSuccess: onAuthenticated,
-                    onError: () => notify.error("Code invalide. Réessaie."),
-                  },
+                  { onSuccess: onAuthenticated },
                 )
               }
               onChange={() => {
@@ -153,8 +154,9 @@ export default function LoginRoute() {
                   label="Nom d'utilisateur"
                   type="text"
                   value={username}
-                  aria-invalid={login.isError}
-                  aria-describedby={login.isError ? loginErrorId : undefined}
+                  readOnly={login.isPending}
+                  aria-invalid={credentialsRejected}
+                  aria-describedby={credentialsRejected ? loginErrorId : undefined}
                   onChange={(e) => {
                     setUsername(e.target.value);
                     // Masque le message d'erreur dès que l'utilisateur recommence
@@ -170,8 +172,9 @@ export default function LoginRoute() {
               <PasswordField
                 label="Mot de passe"
                 value={password}
-                aria-invalid={login.isError}
-                aria-describedby={login.isError ? loginErrorId : undefined}
+                readOnly={login.isPending}
+                aria-invalid={credentialsRejected}
+                aria-describedby={credentialsRejected ? loginErrorId : undefined}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (login.isError) login.reset();
@@ -189,15 +192,21 @@ export default function LoginRoute() {
               </p>
 
               {login.isError ? (
-                <p id={loginErrorId} role="alert" className="mt-3 text-sm text-status-error">
-                  Échec de la connexion. Vérifie tes identifiants.
-                </p>
+                <AuthAlert id={loginErrorId}>
+                  {credentialsRejected
+                    ? "Échec de la connexion. Vérifie tes identifiants."
+                    : authRequestError(
+                        login.error,
+                        "Connexion impossible pour le moment. Réessaie dans un instant.",
+                      )}
+                </AuthAlert>
               ) : null}
 
               <div className="mt-3">
                 <PrimaryButton
                   type="submit"
                   label="Se connecter"
+                  loadingLabel="Connexion…"
                   loading={login.isPending}
                   disabled={!username || !password || login.isPending}
                 />
@@ -241,7 +250,7 @@ export default function LoginRoute() {
 interface TwoFactorStepProps {
   username: string;
   isPending: boolean;
-  isError: boolean;
+  error: Error | null;
   onBack: () => void;
   onSubmit: (payload: { code?: string; recoveryCode?: string }) => void;
   onChange: () => void;
@@ -257,7 +266,7 @@ interface TwoFactorStepProps {
 function TwoFactorStep({
   username,
   isPending,
-  isError,
+  error,
   onBack,
   onSubmit,
   onChange,
@@ -267,7 +276,9 @@ function TwoFactorStep({
   const [useRecovery, setUseRecovery] = useState(false);
   const codeErrorId = useId();
 
-  const canSubmit = useRecovery ? recoveryCode.trim().length > 0 : code.length === 6;
+  const codeRejected = error instanceof ApiError && error.status === 400;
+  const expired = error instanceof ApiError && error.status === 401;
+  const canSubmit = !expired && (useRecovery ? recoveryCode.trim().length > 0 : code.length === 6);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -285,6 +296,7 @@ function TwoFactorStep({
           interactif, plus visible et logique dans la lecture. */}
       <button
         type="button"
+        disabled={isPending}
         onClick={onBack}
         className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm text-text-muted hover:text-text"
       >
@@ -309,8 +321,9 @@ function TwoFactorStep({
           autoComplete="one-time-code"
           value={recoveryCode}
           autoFocus
-          aria-invalid={isError}
-          aria-describedby={isError ? codeErrorId : undefined}
+          readOnly={isPending || expired}
+          aria-invalid={codeRejected}
+          aria-describedby={codeRejected ? codeErrorId : undefined}
           onChange={(e) => {
             setRecoveryCode(e.target.value);
             onChange();
@@ -323,9 +336,10 @@ function TwoFactorStep({
       ) : (
         <AuthCodeField
           value={code}
-          hasError={isError}
+          readOnly={isPending || expired}
+          hasError={codeRejected}
           autoFocus
-          aria-describedby={isError ? codeErrorId : undefined}
+          aria-describedby={codeRejected ? codeErrorId : undefined}
           onChange={(v) => {
             setCode(v);
             onChange();
@@ -333,16 +347,22 @@ function TwoFactorStep({
         />
       )}
 
-      {isError ? (
-        <p id={codeErrorId} role="alert" className="mt-3 text-sm text-status-error">
-          Code invalide. Réessaie.
-        </p>
+      {error ? (
+        <AuthAlert id={codeErrorId}>
+          {codeRejected
+            ? "Code invalide. Réessaie."
+            : authRequestError(
+                error,
+                "Vérification impossible pour le moment. Réessaie dans un instant.",
+              )}
+        </AuthAlert>
       ) : null}
 
       <div className="mt-6">
         <PrimaryButton
           type="submit"
           label="Confirmer la connexion"
+          loadingLabel="Vérification…"
           loading={isPending}
           disabled={!canSubmit || isPending}
         />
@@ -351,6 +371,7 @@ function TwoFactorStep({
       <p className="mt-6 text-center text-sm text-text-muted">
         <button
           type="button"
+          disabled={isPending || expired}
           onClick={() => {
             setUseRecovery((v) => !v);
             onChange();
