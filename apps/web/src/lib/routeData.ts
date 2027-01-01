@@ -9,85 +9,13 @@ import {
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { data as routeData } from "react-router";
-import { API_URL } from "@/api/client";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
+import { ssrFetch } from "@/ssr/publicFetch";
 
-// Cache serveur des réponses API (en SSR uniquement) : le serveur Node est
-// long-vécu, donc cette Map persiste entre requêtes. Un crawler qui parcourt
-// tout le catalogue ne refrappe pas l'API à chaque page → chaque chemin est
-// fetché au plus 1×/TTL. Borne la charge sur l'API (en complément du token
-// d'exemption ci-dessous + des `Cache-Control` des routes). Côté client, pas de
-// cache (requête unique par navigation).
-const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
-const ssrCache = new Map<string, { data: unknown; expiry: number }>();
+export { ssrFetch };
 
-// Purge périodique des entrées expirées. Le TTL n'évince qu'à la LECTURE d'une
-// clé : une URL fetchée une fois puis jamais re-sollicitée resterait en mémoire
-// indéfiniment. Sur un serveur SSR long-vécu (crawl complet du catalogue → des
-// milliers de clés), on balaie donc les entrées périmées toutes les ~5 min. En
-// SSR uniquement ; `unref()` pour que ce timer ne maintienne pas le process en vie.
-if (import.meta.env.SSR && typeof setInterval !== "undefined") {
-  const purge = setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of ssrCache) {
-      if (entry.expiry <= now) ssrCache.delete(key);
-    }
-  }, SSR_CACHE_TTL_MS);
-  (purge as { unref?: () => void }).unref?.();
-}
-
-/**
- * Fetch des `loader` — JSON via `API_URL`. En SSR : cache mémoire (TTL) + token
- * first-party (l'API exempte le serveur SSR du throttle anon 60/min ; lu via
- * `process.env` SOUS le garde `import.meta.env.SSR` → éliminé du bundle client,
- * le secret n'y est jamais) + retry léger sur 429. Endpoints publics du catalogue
- * → pas besoin des cookies/refresh d'`apiFetch`. Signature compatible avec le
- * `Fetcher` de `fetchAllPages`. Exporté pour les loaders « sur-mesure » dont la
- * queryKey ne suit pas le pattern slug de `prefetchDetail` (ex. détail par id
- * numérique côté playlists).
- */
-export async function ssrFetch<T>(path: string): Promise<T> {
-  const onServer = import.meta.env.SSR;
-  if (onServer) {
-    const hit = ssrCache.get(path);
-    if (hit && hit.expiry > Date.now()) return hit.data as T;
-  }
-
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (onServer && typeof process !== "undefined" && process.env.RENDER_BYPASS_TOKEN) {
-    headers["X-Render-Token"] = process.env.RENDER_BYPASS_TOKEN;
-  }
-
-  // Le proxy /v1 de Vite ne résout les chemins relatifs que dans le navigateur.
-  const origin = API_URL || (onServer && import.meta.env.DEV ? "http://localhost:8000" : "");
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${origin}${path}`, { headers });
-    if (res.status === 429 && onServer && attempt < 3) {
-      const retryAfter = Number(res.headers.get("retry-after"));
-      const waitMs =
-        (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 2 ** attempt) * 1000;
-      await new Promise((r) => setTimeout(r, waitMs));
-      continue;
-    }
-    if (!res.ok) throw new ApiError(`HTTP ${res.status} pour ${path}`, res.status, null);
-    const data = (await res.json()) as T;
-    if (onServer) ssrCache.set(path, { data, expiry: Date.now() + SSR_CACHE_TTL_MS });
-    return data;
-  }
-}
-
-/**
- * QueryClient jetable pour un `loader` de route.
- *
- * WHY : les `loader` prefetchent les données AU BUILD (prerender) puis renvoient
- *   l'état déshydraté. Le composant les enveloppe dans `<HydrationBoundary>` →
- *   les hooks `useQuery` existants (useGame, etc.) lisent le cache hydraté de
- *   façon SYNCHRONE pendant le rendu SSR → le corps de page est dans le HTML
- *   statique (lisible des crawlers IA non-JS). Côté client, l'état déshydraté
- *   hydrate le cache → pas de refetch / flash. Pas besoin de partager l'instance
- *   entre loader et rendu : le transfert se fait via l'état sérialisé.
- * `retry: false` : au prerender, on ne veut pas réessayer une route absente.
- */
+/** Un client par chargement. Seul l'état déshydraté traverse la requête.
+ * Une erreur de la ressource principale est traitée par fetchCatalogDetail. */
 export function makeLoaderClient(): QueryClient {
   return new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: STALE_TIMES.catalog } },
