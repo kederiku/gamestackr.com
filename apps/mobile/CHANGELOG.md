@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.12.0...mobile-v0.12.1) (2027-01-01)
+
+
+### Refactor
+
+* réorganiser le catalogue et les parcours web et mobile ([#88](https://github.com/kederiku/gamestackr.com/issues/88)) ([5d8ebc3](https://github.com/kederiku/gamestackr.com/commit/5d8ebc3fa24142f2425fdcdcc5fbcbdee4102a8d))
+
 ## [0.12.0](https://github.com/kederiku/gamestackr.com/compare/mobile-v0.11.0...mobile-v0.12.0) (2026-06-12)
 
 
