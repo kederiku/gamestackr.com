@@ -2,7 +2,7 @@
  * Tests GameImage — variantes (placeholder, priority, srcset, fallback).
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { GameImage } from "@/components/GameImage";
 import { withQueryClientAndRouter } from "../utils";
@@ -97,4 +97,29 @@ describe("GameImage — variantes", () => {
     );
     expect(container.querySelector("img")?.getAttribute("alt")).toBe("Hollow Knight");
   });
+});
+
+it("essaie les autres formats puis l’illustration si le CDN échoue, et retente une nouvelle URL", () => {
+  const view = (image: string) => (
+    <GameImage
+      slug="ice"
+      name="Ice"
+      preferredType="HERO"
+      fallbackTypes={["BANNER"]}
+      aspectRatio="landscape"
+      assets={
+        [
+          { type: "HERO", image },
+          { type: "BANNER", image: "/banner.jpg" },
+        ] as never
+      }
+    />
+  );
+  const { rerender } = render(view("/broken.jpg"));
+  fireEvent.error(screen.getByAltText("Ice"));
+  expect(screen.getByAltText("Ice")).toHaveAttribute("src", "/banner.jpg");
+  fireEvent.error(screen.getByAltText("Ice"));
+  expect(screen.getByText("Ice")).toBeInTheDocument();
+  rerender(view("/new.jpg"));
+  expect(screen.getByAltText("Ice")).toHaveAttribute("src", "/new.jpg");
 });

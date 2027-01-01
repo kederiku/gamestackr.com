@@ -188,3 +188,10 @@ describe("getLoopSnapOffset (helper triple-buffer — toujours utilisé par le m
     expect(getLoopSnapOffset(50, 0)).toBeNull();
   });
 });
+
+it("retire les commandes inutilisables du parcours clavier", () => {
+  embla.api.canPrev = false;
+  renderCarousel({ games: makeGames(6) });
+  expect(screen.getByRole("button", { name: "Précédent" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Suivant" })).toBeEnabled();
+});

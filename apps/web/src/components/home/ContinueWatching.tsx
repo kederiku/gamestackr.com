@@ -1,11 +1,12 @@
 import { formatEpisodeLabel } from "@gamestackr/api-client";
 import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
+import { CarouselArrows } from "@/components/CarouselArrows";
 import { CreatorChip } from "@/components/CreatorChip";
 import { Skeleton } from "@/components/Skeleton";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
-import { cn } from "@/lib/cn";
+
 import { useEmblaRow } from "@/lib/useEmblaRow";
 import { type ContinueWatchingEntry, useContinueWatching } from "@/watch/useContinueWatching";
 
@@ -30,7 +31,7 @@ import { type ContinueWatchingEntry, useContinueWatching } from "@/watch/useCont
 export function ContinueWatching() {
   const { items, isLoading, remove, reset } = useContinueWatching();
   const navigate = useNavigate();
-  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+  const { emblaRef, ...arrows } = useEmblaRow({
     slideCount: items.length,
   });
 
@@ -77,33 +78,7 @@ export function ContinueWatching() {
           </div>
         </div>
 
-        {/* Flèches au hover (desktop md+) — cohérent avec Carousel.tsx. */}
-        <button
-          type="button"
-          onClick={scrollPrev}
-          className={cn(
-            "-translate-y-1/2 absolute top-1/2 left-2 hidden size-10 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollPrev
-              ? "opacity-0 group-hover/cwrow:opacity-100 focus-visible:opacity-100"
-              : "pointer-events-none opacity-0",
-          )}
-          aria-label="Précédent"
-        >
-          <ChevronLeft size={22} strokeWidth={2} />
-        </button>
-        <button
-          type="button"
-          onClick={scrollNext}
-          className={cn(
-            "-translate-y-1/2 absolute top-1/2 right-2 hidden size-10 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-            canScrollNext
-              ? "opacity-0 group-hover/cwrow:opacity-100 focus-visible:opacity-100"
-              : "pointer-events-none opacity-0",
-          )}
-          aria-label="Suivant"
-        >
-          <ChevronRight size={22} strokeWidth={2} />
-        </button>
+        <CarouselArrows {...arrows} />
       </div>
     </section>
   );

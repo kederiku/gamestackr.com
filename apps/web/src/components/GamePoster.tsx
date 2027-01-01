@@ -1,0 +1,71 @@
+import type { components } from "@gamestackr/api-types";
+import { CATEGORY_LABELS } from "@gamestackr/utils";
+import { Play } from "lucide-react";
+import { Link } from "react-router";
+import { cn } from "@/lib/cn";
+import { GameImage } from "./GameImage";
+
+export interface GamePosterProps {
+  slug: string;
+  name: string;
+  assets?: components["schemas"]["Asset"][];
+  year?: number | null;
+  category?: components["schemas"]["CategoryEnum"] | null;
+  className?: string;
+}
+
+/** Aucun accès aux données ici. Seuls les carrousels amorcent les fiches au survol. */
+export function GamePoster({
+  slug,
+  name,
+  assets,
+  year,
+  category,
+  className,
+  onIntent,
+  playHref,
+}: GamePosterProps & { onIntent?: () => void; playHref?: string }) {
+  const categoryLabel = category && CATEGORY_LABELS[category];
+  return (
+    <Link
+      to={playHref ?? `/games/${slug}`}
+      aria-label={playHref ? `Regarder le let's play de ${name}` : undefined}
+      onMouseEnter={onIntent}
+      onFocus={onIntent}
+      className={cn("group/card block min-w-0 rounded-card", className)}
+    >
+      <div
+        aria-hidden="true"
+        className="relative aspect-[2/3] overflow-hidden rounded-card bg-bg-card transition-shadow group-hover/card:ring-2 group-hover/card:ring-accent"
+      >
+        <GameImage
+          slug={slug}
+          name={name}
+          assets={assets}
+          className="size-full rounded-none transition-transform duration-300 motion-safe:group-hover/card:scale-[1.04]"
+        />
+        {playHref && (
+          <span className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-full bg-bg/90 text-accent transition-colors group-hover/card:bg-accent group-hover/card:text-on-accent">
+            <Play size={16} fill="currentColor" />
+          </span>
+        )}
+      </div>
+      <p className="mt-2.5 line-clamp-2 font-semibold text-sm text-text leading-snug transition-colors group-hover/card:text-accent">
+        {name}
+      </p>
+      {year || categoryLabel ? (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-text-dim text-xs tabular-nums">
+          {year ? <span>{year}</span> : null}
+          {categoryLabel ? (
+            <span
+              data-kind="category"
+              className="rounded bg-bg-chip px-1.5 py-0.5 font-medium text-text-muted text-xs"
+            >
+              {categoryLabel}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </Link>
+  );
+}

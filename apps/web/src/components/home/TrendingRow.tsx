@@ -1,9 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/queries";
+import { CarouselArrows } from "@/components/CarouselArrows";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
-import { cn } from "@/lib/cn";
+
 import { useEmblaRow } from "@/lib/useEmblaRow";
 
 /** Seuil minimum de playlists pour rendre la row. Sous ce seuil le carrousel
@@ -81,7 +82,7 @@ interface TrendingRowTrackProps {
  *  que `Carousel` / `CreatorRowTrack`, sans loop ni préfetch (set fini servi
  *  en un payload). */
 function TrendingRowTrack({ playlists }: TrendingRowTrackProps) {
-  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+  const { emblaRef, ...arrows } = useEmblaRow({
     slideCount: playlists.length,
   });
 
@@ -96,7 +97,10 @@ function TrendingRowTrack({ playlists }: TrendingRowTrackProps) {
             // Garde-fou TS — déjà filtré dans TrendingRowContent.
             if (!p.first_video_youtube_id || !p.game.slug) return null;
             return (
-              <div key={p.id} className="min-w-0 shrink-0 grow-0 basis-[140px] sm:basis-[160px]">
+              <div
+                key={p.id}
+                className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
+              >
                 <LetsPlayCard
                   slug={p.game.slug}
                   name={p.game.name}
@@ -112,32 +116,7 @@ function TrendingRowTrack({ playlists }: TrendingRowTrackProps) {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={scrollPrev}
-        className={cn(
-          "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollPrev
-            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
-            : "pointer-events-none opacity-0",
-        )}
-        aria-label="Précédent"
-      >
-        <ChevronLeft size={22} strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        onClick={scrollNext}
-        className={cn(
-          "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollNext
-            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
-            : "pointer-events-none opacity-0",
-        )}
-        aria-label="Suivant"
-      >
-        <ChevronRight size={22} strokeWidth={2} />
-      </button>
+      <CarouselArrows {...arrows} />
     </div>
   );
 }

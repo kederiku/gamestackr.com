@@ -1,8 +1,8 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo } from "react";
-import { cn } from "@/lib/cn";
+import { CarouselArrows } from "@/components/CarouselArrows";
+
 import { useEmblaRow } from "@/lib/useEmblaRow";
 import { GameCard } from "./GameCard";
 import { SkeletonCard } from "./Skeleton";
@@ -55,7 +55,7 @@ export function Carousel({
   // que de throw au rendu (le slug est read-only DRF, donc présent en pratique).
   const slides = useMemo(() => games.filter(hasSlug), [games]);
 
-  const { emblaRef, canScrollPrev, canScrollNext, scrollPrev, scrollNext } = useEmblaRow({
+  const { emblaRef, ...arrows } = useEmblaRow({
     loop: isLooping,
     slideCount: slides.length,
     onLoadMore,
@@ -67,7 +67,7 @@ export function Carousel({
     return (
       <div className="flex gap-3 overflow-x-auto px-4 sm:px-6 lg:px-8">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <SkeletonCard key={i} className="w-[140px] shrink-0 sm:w-[160px]" />
+          <SkeletonCard key={i} className="w-[132px] shrink-0 sm:w-[164px] xl:w-[184px]" />
         ))}
       </div>
     );
@@ -86,7 +86,10 @@ export function Carousel({
         {/* Container Embla */}
         <div className="flex gap-3 sm:gap-4">
           {slides.map((game) => (
-            <div key={game.id} className="min-w-0 shrink-0 grow-0 basis-[140px] sm:basis-[160px]">
+            <div
+              key={game.id}
+              className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
+            >
               <GameCard
                 slug={game.slug}
                 name={game.name}
@@ -99,33 +102,7 @@ export function Carousel({
         </div>
       </div>
 
-      {/* Flèches au hover (desktop md+) */}
-      <button
-        type="button"
-        onClick={scrollPrev}
-        className={cn(
-          "absolute top-1/3 left-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollPrev
-            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
-            : "pointer-events-none opacity-0",
-        )}
-        aria-label="Précédent"
-      >
-        <ChevronLeft size={22} strokeWidth={2} />
-      </button>
-      <button
-        type="button"
-        onClick={scrollNext}
-        className={cn(
-          "absolute top-1/3 right-2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated/90 text-text shadow-lg transition-opacity md:flex",
-          canScrollNext
-            ? "opacity-0 focus-visible:opacity-100 group-hover/carousel:opacity-100"
-            : "pointer-events-none opacity-0",
-        )}
-        aria-label="Suivant"
-      >
-        <ChevronRight size={22} strokeWidth={2} />
-      </button>
+      <CarouselArrows {...arrows} />
     </div>
   );
 }

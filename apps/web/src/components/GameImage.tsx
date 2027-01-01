@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { type AspectRatio, buildVariantSrcset, DEFAULT_SIZES } from "@/lib/imageVariants";
 import { BlurhashBackground } from "./BlurhashBackground";
-import { PlaceholderImage } from "./PlaceholderImage";
+import { ASPECT_CLASSES, PlaceholderImage } from "./PlaceholderImage";
 
 type Asset = components["schemas"]["Asset"];
 type AssetType = components["schemas"]["AssetTypeEnum"];
@@ -29,13 +29,9 @@ interface GameImageProps {
    *  Pose `fetchpriority="high"` + `loading="eager"` au lieu de la valeur
    *  lazy par défaut → le navigateur priorise le téléchargement. */
   priority?: boolean;
+  /** Permet de varier les panoramas de substitution dans une sélection. */
+  sceneIndex?: number;
 }
-
-const ASPECT_CLASSES: Record<AspectRatio, string> = {
-  portrait: "aspect-[2/3]",
-  landscape: "aspect-[16/9]",
-  square: "aspect-square",
-};
 
 /** Dimensions intrinsèques par ratio, posées en attributs `width`/`height` sur
  *  le `<img>`. La taille rendue reste pilotée par le CSS (`size-full` dans un
@@ -49,7 +45,7 @@ const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> 
 };
 
 /**
- * Image de jeu responsive — `<picture>` AVIF/WebP + srcset + blurhash.
+ * Image de jeu responsive — `<picture key={asset.image}>` AVIF/WebP + srcset + blurhash.
  *
  * WHY : composant central pour toute image de jeu (cover portrait/landscape/
  *   square, icônes). Gère seul : sélection d'asset par type avec fallback,
@@ -57,8 +53,8 @@ const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> 
  *   AVIF/WebP avec fallback, lazy/eager selon `priority`.
  * STRUCTURE :
  *   - Sélection d'asset : `preferredType` puis chaque `fallbackTypes`
- *   - Si aucun asset : `PlaceholderImage` (gradient + nom/initiale)
- *   - Sinon : `<picture>` avec sources AVIF + WebP + `<img>` fallback
+ *   - Si aucun asset : `PlaceholderImage` (illustration ou initiale)
+ *   - Sinon : `<picture key={asset.image}>` avec sources AVIF + WebP + `<img>` fallback
  *   - `BlurhashBackground` en absolute fill pendant `!loaded`, fade-out au load
  * DEPS :
  *   - `buildVariantSrcset` + `DEFAULT_SIZES` (lib/imageVariants)
@@ -75,18 +71,15 @@ export function GameImage({
   sizes,
   className,
   priority = false,
+  sceneIndex,
 }: GameImageProps) {
-  // Cherche `preferredType` en premier, puis les `fallbackTypes` dans
-  // l'ordre. Retourne le 1er asset trouvé ou undefined → placeholder.
-  const asset = (() => {
-    const types = [preferredType, ...(fallbackTypes ?? [])];
-    for (const t of types) {
-      const found = assets?.find((a) => a.type === t);
-      if (found) return found;
-    }
-    return undefined;
-  })();
-  const [loaded, setLoaded] = useState(false);
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [loadedImage, setLoadedImage] = useState<string>();
+  const asset = [preferredType, ...(fallbackTypes ?? [])]
+    .map((type) =>
+      assets?.find((item) => item.type === type && item.image && !unavailable.includes(item.image)),
+    )
+    .find((item) => item !== undefined);
 
   if (!asset) {
     return (
@@ -96,10 +89,13 @@ export function GameImage({
         aspectRatio={aspectRatio}
         className={className}
         variant={placeholderVariant}
+        priority={priority}
+        sceneIndex={sceneIndex}
       />
     );
   }
 
+  const loaded = loadedImage === asset.image;
   const avifSrcset = buildVariantSrcset(asset, "avif");
   const webpSrcset = buildVariantSrcset(asset, "webp");
   const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
@@ -122,7 +118,7 @@ export function GameImage({
       {/* Ordre important : le navigateur prend la première <source> qu'il sait
           décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
           pour les très vieux navigateurs (Safari < 14, IE). */}
-      <picture>
+      <picture key={asset.image}>
         {avifSrcset && <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />}
         {webpSrcset && <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />}
         <img
@@ -133,7 +129,8 @@ export function GameImage({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
-          onLoad={() => setLoaded(true)}
+          onLoad={() => setLoadedImage(asset.image)}
+          onError={() => setUnavailable((previous) => [...previous, asset.image])}
           className={cn(
             "relative size-full object-cover transition-opacity duration-200",
             loaded ? "opacity-100" : "opacity-0",
