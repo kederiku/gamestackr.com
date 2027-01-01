@@ -82,7 +82,9 @@
 /* Reste visible même dans les composants qui neutralisent le contour au clic. */
 :focus-visible:not([tabindex="-1"]) {
   outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+}
+@layer base {
+  :focus-visible { outline-offset: 3px; }
 }
 
 @layer components {
@@ -111,6 +113,17 @@
       transition-duration: 60ms;
     }
   }
+  .nav-indicator { position: relative; }
+  .nav-indicator::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--color-accent);
+    scale: 0 1;
+    transition: scale var(--duration-normal) var(--ease-out);
+  }
+  .nav-indicator:is([aria-current="page"], [aria-selected="true"])::after { scale: 1 1; }
   .disclosure-icon { transition: rotate var(--duration-normal) var(--ease-out); }
   [aria-expanded="true"] .disclosure-icon, details[open] > summary .disclosure-icon { rotate: 180deg; }
   @media (prefers-reduced-motion: no-preference) {
@@ -174,11 +187,8 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-delay: 0s !important;
-    animation-delay: 0s !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

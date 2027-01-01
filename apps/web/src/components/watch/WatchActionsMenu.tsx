@@ -109,7 +109,7 @@ export function WatchActionsMenu({
           id={menuId}
           role="menu"
           aria-label={menuLabel}
-          className="absolute top-full right-0 mt-1 w-[min(15rem,80vw)] rounded-card border border-bg-divider bg-bg-elevated p-1 shadow-popover"
+          className="popover-in absolute top-full right-0 mt-1 w-[min(15rem,80vw)] rounded-card border border-bg-divider bg-bg-elevated p-1 shadow-popover"
         >
           {actions.map(({ label, Icon, onSelect }, index) => (
             <button

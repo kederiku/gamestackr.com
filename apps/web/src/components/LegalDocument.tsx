@@ -99,11 +99,7 @@ export function LegalDocument({ doc, className }: LegalDocumentProps) {
           >
             <List size={18} className="text-accent" aria-hidden />
             Sommaire
-            <ChevronDown
-              size={18}
-              className={cn("ml-auto", expanded && "rotate-180")}
-              aria-hidden
-            />
+            <ChevronDown size={18} className="disclosure-icon ml-auto" aria-hidden />
           </button>
           <ol
             id={tocId}

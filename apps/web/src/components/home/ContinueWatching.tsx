@@ -84,7 +84,10 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
 
   return (
     <div className="group/continue relative w-[min(320px,100%)] shrink-0">
-      <Link to={`/playlists/${playlistId}/videos/${youtubeId}`} className="block rounded-card">
+      <Link
+        to={`/playlists/${playlistId}/videos/${youtubeId}`}
+        className="group/play block rounded-card"
+      >
         <div className="relative aspect-video overflow-hidden rounded-card bg-bg-card">
           <VideoThumbnail src={videoThumbnail} />
           {/* Vignette bottom pour lisibilité du time-left + progress bar */}
@@ -103,7 +106,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
           {/* Play overlay center — hover only, blanc 95% opaque */}
           <span
             aria-hidden="true"
-            className="-translate-x-1/2 -translate-y-1/2 pointer-events-none absolute top-1/2 left-1/2 flex size-[52px] motion-safe:scale-[0.9] items-center justify-center rounded-full bg-accent text-on-accent opacity-0 transition-[scale,opacity] duration-(--duration-normal) motion-safe:group-hover/continue:scale-100 group-hover/continue:opacity-100 group-focus-visible/continue:opacity-100 motion-safe:group-focus-visible/continue:scale-100"
+            className="-translate-x-1/2 -translate-y-1/2 pointer-events-none absolute top-1/2 left-1/2 flex size-[52px] motion-safe:scale-[0.9] items-center justify-center rounded-full bg-accent text-on-accent opacity-0 transition-[scale,opacity] duration-(--duration-normal) motion-safe:group-hover/continue:scale-100 group-hover/continue:opacity-100 group-focus-visible/play:opacity-100 motion-safe:group-focus-visible/play:scale-100"
           >
             <Play size={22} strokeWidth={0} fill="currentColor" />
           </span>

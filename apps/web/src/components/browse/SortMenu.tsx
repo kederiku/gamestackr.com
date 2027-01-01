@@ -135,7 +135,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
             highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
           }
           onKeyDown={onListboxKeyDown}
-          className="absolute right-0 z-10 mt-2 min-w-52 overflow-hidden rounded-card border border-bg-divider bg-bg-elevated shadow-popover"
+          className="popover-in absolute right-0 z-10 mt-2 min-w-52 overflow-hidden rounded-card border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {OPTIONS.map((opt, i) => {
             const OptIcon = opt.icon;

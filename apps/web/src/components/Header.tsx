@@ -2,7 +2,6 @@ import { Bookmark, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { api } from "@/api/queries";
-import { cn } from "@/lib/cn";
 import { notify } from "@/lib/toast";
 import { useDismissable } from "@/lib/useDismissable";
 import { Avatar } from "./Avatar";
@@ -81,14 +80,7 @@ export function Header() {
               key={to}
               to={to}
               end={to === "/"}
-              className={({ isActive }) =>
-                cn(
-                  "relative flex items-center font-medium text-sm transition-colors hover:text-text",
-                  isActive
-                    ? "text-accent after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-accent"
-                    : "text-text-muted",
-                )
-              }
+              className="nav-indicator flex items-center font-medium text-sm text-text-muted transition-colors hover:text-text aria-[current=page]:text-accent"
             >
               {label}
             </NavLink>
@@ -113,7 +105,7 @@ export function Header() {
               {dropdownOpen && (
                 <div
                   id="account-menu"
-                  className="absolute top-full right-0 mt-3 w-56 rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover"
+                  className="popover-in absolute top-full right-0 mt-3 w-56 rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover"
                 >
                   <AccountLinks signedIn onClose={closeDropdown} onLogout={handleLogout} />
                 </div>
@@ -151,7 +143,7 @@ export function Header() {
             <nav
               id="mobile-menu"
               aria-label="Navigation mobile"
-              className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-bg-divider border-y bg-bg-elevated p-4 shadow-popover"
+              className="popover-in absolute inset-x-0 top-full overscroll-contain max-h-[calc(100dvh-4rem)] overflow-y-auto border-bg-divider border-y bg-bg-elevated p-4 shadow-popover"
             >
               {NAV_LINKS.map(({ to, label }) => (
                 <NavLink key={to} to={to} end={to === "/"} onClick={closeMenu} className={menuLink}>

@@ -140,7 +140,7 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
           id={listboxId}
           role="listbox"
           aria-label="Jeux du créateur"
-          className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover"
+          className="popover-in absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {suggestions.map((g, i) => {
             const isHighlighted = i === highlightedIdx;
@@ -168,7 +168,7 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
       ) : null}
 
       {focused && query.trim().length > 0 && suggestions.length === 0 ? (
-        <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated p-3 shadow-popover">
+        <div className="popover-in absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated p-3 shadow-popover">
           <p className="text-center text-sm text-text-muted">Aucun jeu correspondant.</p>
         </div>
       ) : null}

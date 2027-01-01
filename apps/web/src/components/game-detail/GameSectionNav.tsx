@@ -69,7 +69,7 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
             onClick={() => select(s.id)}
             onKeyDown={onKey}
             className={cn(
-              "relative flex h-full shrink-0 items-center px-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-4 sm:px-3.5",
+              "nav-indicator after:inset-x-2 flex h-full shrink-0 items-center px-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-4 sm:px-3.5",
               isActive(s.id) ? "text-accent" : "text-text-muted hover:text-text",
             )}
           >
@@ -83,9 +83,6 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
               >
                 ({s.count})
               </span>
-            ) : null}
-            {isActive(s.id) ? (
-              <span aria-hidden className="absolute inset-x-2 bottom-0 h-0.5 bg-accent" />
             ) : null}
           </button>
         ))}

@@ -42,16 +42,12 @@ export function TaxonomyLetterNav({ availableLetters }: TaxonomyLetterNavProps) 
           onClick={() => setOpen(!open)}
         >
           A–Z
-          <ChevronDown
-            aria-hidden
-            size={ICON_SIZE.md}
-            className={open ? "rotate-180" : undefined}
-          />
+          <ChevronDown aria-hidden size={ICON_SIZE.md} className="disclosure-icon" />
         </button>
         {open && (
           <div
             id={panelId}
-            className="absolute top-full right-0 mt-2 grid max-h-[50dvh] w-max grid-cols-5 overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover min-[360px]:grid-cols-6 sm:grid-cols-9"
+            className="popover-in absolute top-full right-0 mt-2 grid max-h-[50dvh] w-max grid-cols-5 overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover min-[360px]:grid-cols-6 sm:grid-cols-9"
           >
             {LETTERS.map((letter) => (
               <button
