@@ -1,14 +1,16 @@
 /**
  * Tests FranchiseHubPage — formatYearRange, yearsSpan, états isLoading/isError,
- * gamesError, jeux sans slug filtrés, gamesCount=0, initiale du badge.
+ * erreur des jeux, jeux sans slug filtrés, gamesCount=0, initiale du badge.
  *
  * Composant à props uniquement (pas de fetch) → rendu direct + MemoryRouter.
  */
 
+import type { Game } from "@gamestackr/api-client";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
+import { buildFakeGame } from "../../utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -26,43 +28,32 @@ const baseFranchise = {
 };
 
 /** Jeu minimal avec slug — doit apparaître dans la grille. */
-const gameWithSlug = {
-  id: 1,
+const gameWithSlug = buildFakeGame({
   name: "Breath of the Wild",
   slug: "breath-of-the-wild",
-  assets: [],
   first_release_year: 2017,
-  category: "MAIN_GAME" as const,
-  description: "",
-  genres: [],
-  franchises: [],
-  tags: [],
-  platforms: [],
-  companies: [],
-  releases: [],
-  age_ratings: [],
-  external_links: [],
-  children: [],
-  included_games: [],
-  part_of_collections: [],
-  playlists_count: 0,
-  total_playlists_duration_seconds: 0,
-  parent_game: null,
-  created_at: "2017-01-01T00:00:00Z",
-};
+});
 
 /** Jeu sans slug — doit être filtré de la grille. */
 const gameWithoutSlug = { ...gameWithSlug, id: 2, name: "Jeu sans slug", slug: undefined };
+
+function gamesPage(...results: Game[]) {
+  return {
+    data: { count: results.length, results },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  };
+}
 
 /** Rendu par défaut dans un MemoryRouter (composant contient des <Link>). */
 function renderHub(props: Partial<React.ComponentProps<typeof FranchiseHubPage>> = {}) {
   const defaults = {
     slug: "zelda",
     franchise: baseFranchise as never,
-    games: [gameWithSlug] as never,
+    gamesQuery: gamesPage(gameWithSlug),
     isLoading: false,
     isError: false,
-    gamesError: false,
   };
   return render(
     <MemoryRouter>
@@ -226,32 +217,32 @@ describe("FranchiseHubPage — yearsSpan", () => {
 // ---------------------------------------------------------------------------
 
 describe("FranchiseHubPage — section jeux", () => {
-  it("gamesError=true → EmptyState 'Erreur de chargement' (PAS 'Aucun jeu')", () => {
-    renderHub({ gamesError: true, games: [] as never });
+  it("échec des jeux → EmptyState 'Erreur de chargement' (PAS 'Aucun jeu')", () => {
+    renderHub({ gamesQuery: { ...gamesPage(), isError: true, data: undefined } });
     expect(screen.getByText("Erreur de chargement")).toBeInTheDocument();
     expect(screen.queryByText("Aucun jeu pour le moment")).not.toBeInTheDocument();
   });
 
   it("games vides (et pas d'erreur) → EmptyState 'Aucun jeu pour le moment'", () => {
-    renderHub({ games: [] as never });
+    renderHub({ gamesQuery: gamesPage() });
     expect(screen.getByText("Aucun jeu pour le moment")).toBeInTheDocument();
   });
 
   it("jeu avec slug → rendu dans la grille", () => {
-    renderHub({ games: [gameWithSlug] as never });
+    renderHub({ gamesQuery: gamesPage(gameWithSlug) });
     // Le nom peut apparaître plusieurs fois dans la card (image placeholder + <p>)
     expect(screen.getAllByText("Breath of the Wild").length).toBeGreaterThan(0);
   });
 
   it("jeu sans slug → filtré de la grille (hasSlug)", () => {
-    renderHub({ games: [gameWithoutSlug] as never });
+    renderHub({ gamesQuery: gamesPage(gameWithoutSlug) });
     expect(screen.queryByText("Jeu sans slug")).not.toBeInTheDocument();
     // La grille est vide → EmptyState attendu
     expect(screen.getByText("Aucun jeu pour le moment")).toBeInTheDocument();
   });
 
   it("mix jeux avec/sans slug → seul le jeu avec slug apparaît", () => {
-    renderHub({ games: [gameWithSlug, gameWithoutSlug] as never });
+    renderHub({ gamesQuery: gamesPage(gameWithSlug, gameWithoutSlug) });
     // Jeu avec slug visible (peut apparaître plusieurs fois dans la card)
     expect(screen.getAllByText("Breath of the Wild").length).toBeGreaterThan(0);
     expect(screen.queryByText("Jeu sans slug")).not.toBeInTheDocument();

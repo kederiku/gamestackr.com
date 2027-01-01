@@ -1,4 +1,3 @@
-import type { Game } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { PackageX } from "lucide-react";
 import type { ReactNode } from "react";
@@ -6,7 +5,7 @@ import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
-import { TaxonomyGames } from "@/components/taxonomy/TaxonomyGames";
+import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
 import { KIND_INDEX_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
 
 interface TaxonomyHubPageProps {
@@ -22,14 +21,10 @@ interface TaxonomyHubPageProps {
   gamesCount?: number;
   /** Subtitle alternatif si on veut surcharger le compteur (ex: "Studio basé à Tokyo"). */
   subtitle?: string;
-  /** Liste des jeux à afficher. */
-  games: Game[];
+  gamesQuery: TaxonomyGamesQuery;
   /** États du fetch parent (entité taxonomy). */
   isLoading: boolean;
   isError: boolean;
-  /** Erreur du fetch secondaire (jeux de la taxonomy) — affiche un état
-   *  d'erreur dans la section jeux au lieu d'un "aucun jeu" trompeur. */
-  gamesError?: boolean;
   /** Slot pour ajouter un bloc custom (ex: avatar studio, drapeau plateforme). */
   headerExtra?: ReactNode;
 }
@@ -40,10 +35,9 @@ export function TaxonomyHubPage({
   description,
   gamesCount,
   subtitle,
-  games,
+  gamesQuery,
   isLoading,
   isError,
-  gamesError = false,
   headerExtra,
 }: TaxonomyHubPageProps) {
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
@@ -91,8 +85,8 @@ export function TaxonomyHubPage({
       </CatalogHeading>
       <section aria-label="Jeux" className="page-shell">
         <TaxonomyGames
-          games={games}
-          isError={gamesError}
+          query={gamesQuery}
+          total={gamesCount}
           emptyDescription="Cette catégorie ne contient pas encore de jeu."
         />
       </section>

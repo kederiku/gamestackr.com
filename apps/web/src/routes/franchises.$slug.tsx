@@ -32,20 +32,15 @@ export function meta({ data, params }: Route.MetaArgs) {
 function FranchiseHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: franchise, isLoading: isFranchiseLoading, isError } = api.useFranchise(slug);
-  const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByFranchise(franchise?.id);
+  const gamesQuery = api.useGamesByFranchise(franchise?.id);
 
   return (
     <FranchiseHubPage
       slug={slug ?? ""}
       franchise={franchise}
-      games={gamesData?.results ?? []}
-      isLoading={isFranchiseLoading || isGamesLoading}
+      gamesQuery={gamesQuery}
+      isLoading={isFranchiseLoading}
       isError={isError}
-      gamesError={isGamesError}
     />
   );
 }

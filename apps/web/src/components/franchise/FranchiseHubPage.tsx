@@ -1,11 +1,10 @@
-import type { Game } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
 import { PackageX } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { TaxonomyGames } from "@/components/taxonomy/TaxonomyGames";
+import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
 import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
@@ -15,22 +14,17 @@ interface FranchiseHubPageProps {
   slug: string;
   /** Données franchise (chargées par la route). */
   franchise: FranchiseDetail | undefined;
-  /** Liste des jeux de la franchise. */
-  games: Game[];
+  gamesQuery: TaxonomyGamesQuery;
   /** États du fetch parent (franchise). */
   isLoading: boolean;
   isError: boolean;
-  /** Erreur du fetch secondaire (jeux de la franchise) — affiche un état
-   *  d'erreur dans la section jeux au lieu d'un "aucun jeu" trompeur. */
-  gamesError?: boolean;
 }
 
 export function FranchiseHubPage({
   franchise,
-  games,
+  gamesQuery,
   isLoading,
   isError,
-  gamesError = false,
 }: FranchiseHubPageProps) {
   const name = franchise?.name;
   const description = franchise?.description;
@@ -115,8 +109,8 @@ export function FranchiseHubPage({
           ) : null}
         </h2>
         <TaxonomyGames
-          games={games}
-          isError={gamesError}
+          query={gamesQuery}
+          total={gamesCount}
           emptyDescription="Pas encore de jeu rattaché à cette franchise."
         />
       </section>

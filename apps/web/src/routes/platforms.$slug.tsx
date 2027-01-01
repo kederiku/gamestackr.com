@@ -34,11 +34,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 function PlatformHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: platform, isLoading: isPlatformLoading, isError } = api.usePlatform(slug);
-  const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByPlatform(platform?.id);
+  const gamesQuery = api.useGamesByPlatform(platform?.id);
 
   // Subtitle riche : constructeur + année. Décrit la plateforme sans dépendre
   // d'une description manuelle (pas de champ `description` sur Platform).
@@ -56,10 +52,9 @@ function PlatformHubContent() {
       name={platform?.name}
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}
       gamesCount={platform?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isPlatformLoading || isGamesLoading}
+      gamesQuery={gamesQuery}
+      isLoading={isPlatformLoading}
       isError={isError}
-      gamesError={isGamesError}
     />
   );
 }

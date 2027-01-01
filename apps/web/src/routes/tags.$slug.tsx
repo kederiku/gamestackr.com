@@ -32,11 +32,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 function TagHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: tag, isLoading: isTagLoading, isError } = api.useTag(slug);
-  const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByTag(tag?.id);
+  const gamesQuery = api.useGamesByTag(tag?.id);
 
   return (
     <TaxonomyHubPage
@@ -45,10 +41,9 @@ function TagHubContent() {
       name={tag?.name}
       description={tag?.description}
       gamesCount={tag?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isTagLoading || isGamesLoading}
+      gamesQuery={gamesQuery}
+      isLoading={isTagLoading}
       isError={isError}
-      gamesError={isGamesError}
     />
   );
 }

@@ -36,11 +36,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 function GenreHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: genre, isLoading: isGenreLoading, isError } = api.useGenre(slug);
-  const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByGenre(genre?.id);
+  const gamesQuery = api.useGamesByGenre(genre?.id);
 
   return (
     <TaxonomyHubPage
@@ -49,10 +45,9 @@ function GenreHubContent() {
       name={genre?.name}
       description={genre?.description}
       gamesCount={genre?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isGenreLoading || isGamesLoading}
+      gamesQuery={gamesQuery}
+      isLoading={isGenreLoading}
       isError={isError}
-      gamesError={isGamesError}
     />
   );
 }

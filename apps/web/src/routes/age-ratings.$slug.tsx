@@ -34,11 +34,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 function AgeRatingHubContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: rating, isLoading: isRatingLoading, isError } = api.useAgeRating(slug);
-  const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByAgeRating(rating?.id);
+  const gamesQuery = api.useGamesByAgeRating(rating?.id);
 
   const subtitleParts: string[] = [];
   if (rating?.organization) subtitleParts.push(rating.organization.code);
@@ -54,10 +50,9 @@ function AgeRatingHubContent() {
       description={rating?.description}
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}
       gamesCount={rating?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isRatingLoading || isGamesLoading}
+      gamesQuery={gamesQuery}
+      isLoading={isRatingLoading}
       isError={isError}
-      gamesError={isGamesError}
     />
   );
 }
