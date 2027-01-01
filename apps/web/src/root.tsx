@@ -103,8 +103,14 @@ export default function Root() {
       <Toaster
         position="bottom-right"
         theme="dark"
+        closeButton
+        containerAriaLabel="Notifications"
+        mobileOffset={{ bottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
         toastOptions={{
+          closeButtonAriaLabel: "Fermer la notification",
           style: {
+            borderRadius: "var(--radius-button)",
+            fontFamily: "var(--font-sans)",
             background: "var(--color-bg-elevated)",
             border: "1px solid var(--color-bg-divider)",
             color: "var(--color-text)",

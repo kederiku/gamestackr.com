@@ -61,9 +61,21 @@ describe("notify.error / getErrorMessage", () => {
     expect(lastErrorMessage()).toBe("Erreur globale.");
   });
 
-  it("retombe sur err.message si body sans champ exploitable", () => {
+  it("évite le code brut ou le détail technique du serveur", () => {
     notify.error(new ApiError("Requête échouée: 500", 500, "<html>oops</html>"));
-    expect(lastErrorMessage()).toBe("Requête échouée: 500");
+    expect(lastErrorMessage()).toMatch(/indisponible/i);
+    notify.error(new ApiError("503", 503, { detail: "Traceback" }));
+    expect(lastErrorMessage()).toMatch(/indisponible/i);
+  });
+
+  it("explique une limitation temporaire", () => {
+    notify.error(new ApiError("429", 429, { detail: "Request was throttled" }));
+    expect(lastErrorMessage()).toMatch(/trop de demandes/i);
+  });
+
+  it("donne une piste en cas de panne réseau", () => {
+    notify.error(new TypeError("Failed to fetch"));
+    expect(lastErrorMessage()).toMatch(/connexion/i);
   });
 
   it("gère un Error natif", () => {

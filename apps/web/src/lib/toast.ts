@@ -54,6 +54,8 @@ function extractFieldError(body: Record<string, unknown>): string | undefined {
 function getErrorMessage(err: unknown): string {
   if (typeof err === "string") return err;
   if (err instanceof ApiError) {
+    if (err.status === 429) return "Trop de demandes. Patiente un instant avant de réessayer.";
+    if (err.status >= 500) return "Service temporairement indisponible. Réessaie dans un instant.";
     const body = err.body;
     if (body && typeof body === "object") {
       const detail = (body as { detail?: unknown }).detail;
@@ -63,7 +65,10 @@ function getErrorMessage(err: unknown): string {
       const fieldError = extractFieldError(body as Record<string, unknown>);
       if (fieldError) return fieldError;
     }
-    return err.message;
+    return "Action impossible. Vérifie ta saisie et réessaie.";
+  }
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
+    return "Impossible de joindre le serveur. Vérifie ta connexion et réessaie.";
   }
   if (err instanceof Error) return err.message;
   return "Une erreur est survenue";
