@@ -2,8 +2,7 @@
  * Tests useRecentSearches — add/remove/clear + cross-tab sync + TTL + corruption.
  */
 
-import { renderHook } from "@testing-library/react";
-import { act } from "react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useRecentSearches } from "@/lib/useRecentSearches";
 

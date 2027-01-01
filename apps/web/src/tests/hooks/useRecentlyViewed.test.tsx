@@ -2,8 +2,7 @@
  * Tests useRecentlyViewed — add/dedup/cap/cross-tab/TTL.
  */
 
-import { renderHook } from "@testing-library/react";
-import { act } from "react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 
