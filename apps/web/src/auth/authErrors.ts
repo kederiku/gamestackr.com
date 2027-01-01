@@ -44,3 +44,13 @@ export function emailCodeErrors(requestError: unknown, confirmError: unknown): C
     ),
   };
 }
+
+/** Les erreurs de validation DRF sont des listes indexées par le nom du champ. */
+export function fieldError(error: unknown, key: string): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 400) return;
+  const body = error.body;
+  if (!body || typeof body !== "object") return;
+  const value = (body as Record<string, unknown>)[key];
+  const message = Array.isArray(value) ? value[0] : value;
+  return typeof message === "string" && message.trim() ? message : undefined;
+}

@@ -1,13 +1,4 @@
-/**
- * Tests de la route /profile — déconnexion (succès + échec réseau).
- *
- * Couvre le bug : `logout.mutateAsync()` sans try/catch laissait une promesse
- * rejetée non gérée sur échec (réseau / 5xx), navigate() jamais appelé, aucun
- * feedback. Le fix enveloppe dans try/catch : toast d'erreur sur échec +
- * navigation home dans tous les cas.
- */
-
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -66,7 +57,8 @@ describe("ProfileRoute — déconnexion", () => {
     const logoutBtn = await screen.findByRole("button", { name: /se déconnecter/i });
     await user.click(logoutBtn);
 
-    expect(await screen.findByText("Accueil")).toBeInTheDocument();
-    expect(notify.error).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(notify.error).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Accueil")).toBeNull();
+    expect(logoutBtn).toBeEnabled();
   });
 });

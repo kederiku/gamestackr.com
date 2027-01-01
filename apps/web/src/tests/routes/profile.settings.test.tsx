@@ -129,9 +129,79 @@ describe("ProfileSettingsRoute — droits RGPD", () => {
     const emailInput = await screen.findByLabelText(/adresse e-mail/i);
     await user.clear(emailInput);
     await user.type(emailInput, "updated@example.com");
+    const confirmEmail = screen.getByLabelText(/mot de passe pour modifier/i);
+    await user.type(confirmEmail, "mdp-fictif");
     await user.click(screen.getByRole("button", { name: /enregistrer/i }));
 
     await waitFor(() => expect(patched).not.toBeNull(), { timeout: 3000 });
-    expect(patched).toMatchObject({ email: "updated@example.com" });
+    expect(patched).toMatchObject({ email: "updated@example.com", current_password: "mdp-fictif" });
+    await waitFor(() => expect(confirmEmail).not.toBeInTheDocument());
   });
+});
+
+it("garde les modifications et indique le champ refusé pendant la mise à jour", async () => {
+  const user = userEvent.setup();
+  server.use(
+    http.patch("*/v1/me/", () =>
+      HttpResponse.json({ current_password: ["Mot de passe requis."] }, { status: 400 }),
+    ),
+  );
+  renderSettings();
+  const email = await screen.findByLabelText(/adresse e-mail/i);
+  await user.clear(email);
+  await user.type(email, "essai@example.test");
+  const password = screen.getByLabelText(/mot de passe pour modifier/i);
+  await user.type(password, "essai");
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/mot de passe/i);
+  expect(password).toHaveAttribute("aria-invalid", "true");
+  expect(email).toHaveValue("essai@example.test");
+  await user.clear(email);
+  await user.type(email, "admin@example.com");
+  expect(password).not.toBeInTheDocument();
+});
+
+it("conserve le brouillon en cas de panne et de relecture du profil", async () => {
+  const user = userEvent.setup();
+  server.use(http.patch("*/v1/me/", () => new HttpResponse(null, { status: 503 })));
+  const { queryClient } = renderSettings();
+  const first = await screen.findByLabelText("Prénom");
+  await user.clear(first);
+  await user.type(first, "Essai");
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/enregistrer/i);
+  server.use(
+    http.get("*/v1/me/", () =>
+      HttpResponse.json({
+        id: 1,
+        username: "admin",
+        email: "admin@example.com",
+        two_factor_enabled: true,
+      }),
+    ),
+  );
+  await act(async () => {
+    await queryClient.invalidateQueries();
+  });
+  expect(screen.getByLabelText("Prénom")).toHaveValue("Essai");
+  expect(screen.queryByLabelText(/mot de passe pour modifier/i)).toBeNull();
+});
+
+it("place le refus de suppression dans la fenêtre et efface l’erreur à sa fermeture", async () => {
+  const user = userEvent.setup();
+  server.use(
+    http.delete("*/v1/me/", () =>
+      HttpResponse.json({ password: ["Mot de passe incorrect."] }, { status: 400 }),
+    ),
+  );
+  renderSettings();
+  const remove = await screen.findByRole("button", { name: "Supprimer mon compte" });
+  await user.click(remove);
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(dialog.getByLabelText("Mot de passe"), "essai");
+  await user.click(dialog.getByRole("button", { name: /supprimer définitivement/i }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(/mot de passe incorrect/i);
+  await user.click(dialog.getByRole("button", { name: "Annuler" }));
+  await user.click(remove);
+  expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
 });

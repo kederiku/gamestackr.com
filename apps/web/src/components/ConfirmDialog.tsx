@@ -95,6 +95,7 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onConfirm}
+          aria-busy={isPending || undefined}
           disabled={isPending || confirmDisabled}
           className={destructive ? "action-danger" : "action-primary"}
         >

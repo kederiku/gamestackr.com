@@ -1,13 +1,16 @@
-import { Download, Save, Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "@/api/queries";
+import { authRequestError, fieldError } from "@/auth/authErrors";
 import { ChangePasswordForm } from "@/auth/ChangePasswordForm";
 import { TwoFactorSection } from "@/auth/TwoFactorSection";
+import { AuthAlert } from "@/components/auth/AuthAlert";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { ProfileBackLink } from "@/components/profile/ProfileBackLink";
+import { ProfileForm } from "@/components/profile/ProfileForm";
 import { TextField } from "@/components/TextField";
 import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
@@ -43,33 +46,13 @@ export default function ProfileSettingsRoute() {
   const navigate = useNavigate();
   const { data: user, isLoading } = api.useMe();
 
-  const updateProfile = api.useUpdateProfile();
   const exportData = api.useExportData();
   const deleteAccount = api.useDeleteAccount();
 
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [password, setPassword] = useState("");
 
-  // Resync le formulaire dès que l'utilisateur est chargé (et après un update
-  // réussi qui réécrit le cache ["me"]).
-  useEffect(() => {
-    if (user) {
-      setForm({
-        first_name: user.first_name ?? "",
-        last_name: user.last_name ?? "",
-        email: user.email ?? "",
-      });
-    }
-  }, [user]);
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateProfile.mutate(form, {
-      onSuccess: () => notify.success("Profil mis à jour."),
-      onError: (err) => notify.error(err),
-    });
-  };
+  const passwordError = fieldError(deleteAccount.error, "password");
 
   const handleExport = () => {
     exportData.mutate(undefined, {
@@ -102,7 +85,6 @@ export default function ProfileSettingsRoute() {
           notify.success("Ton compte a été supprimé.");
           navigate("/", { replace: true });
         },
-        onError: (err) => notify.error(err), // garde la modale ouverte
       },
     );
   };
@@ -124,42 +106,7 @@ export default function ProfileSettingsRoute() {
             title="Mes informations"
             description="Mets à jour tes informations personnelles."
           >
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  id="first_name"
-                  autoComplete="given-name"
-                  label="Prénom"
-                  value={form.first_name}
-                  onChange={({ target: { value } }) =>
-                    setForm((f) => ({ ...f, first_name: value }))
-                  }
-                />
-                <TextField
-                  id="last_name"
-                  autoComplete="family-name"
-                  label="Nom"
-                  value={form.last_name}
-                  onChange={({ target: { value } }) => setForm((f) => ({ ...f, last_name: value }))}
-                />
-              </div>
-              <TextField
-                id="email"
-                autoComplete="email"
-                label="Adresse e-mail"
-                type="email"
-                value={form.email}
-                onChange={({ target: { value } }) => setForm((f) => ({ ...f, email: value }))}
-              />
-              <button type="submit" disabled={updateProfile.isPending} className="action-primary">
-                {updateProfile.isPending ? (
-                  <LoadingSpinner size="sm" />
-                ) : (
-                  <Save size={15} strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>Enregistrer</span>
-              </button>
-            </form>
+            {user && <ProfileForm key={user.id} user={user} />}
           </SettingsSection>
 
           {/* Sécurité du compte : mot de passe + 2FA. */}
@@ -186,6 +133,7 @@ export default function ProfileSettingsRoute() {
             <button
               type="button"
               onClick={handleExport}
+              aria-busy={exportData.isPending || undefined}
               disabled={exportData.isPending}
               className="action-secondary"
             >
@@ -232,7 +180,11 @@ export default function ProfileSettingsRoute() {
           confirmLabel="Supprimer définitivement"
           isPending={deleteAccount.isPending}
           confirmDisabled={password.length === 0}
-          onCancel={() => setConfirmOpen(false)}
+          onCancel={() => {
+            deleteAccount.reset();
+            setPassword("");
+            setConfirmOpen(false);
+          }}
           onConfirm={handleDelete}
         >
           <TextField
@@ -241,8 +193,21 @@ export default function ProfileSettingsRoute() {
             type="password"
             autoComplete="current-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            disabled={deleteAccount.isPending}
+            error={passwordError}
+            onChange={(e) => {
+              if (deleteAccount.isError) deleteAccount.reset();
+              setPassword(e.target.value);
+            }}
           />
+          {deleteAccount.isError && !passwordError && (
+            <AuthAlert>
+              {authRequestError(
+                deleteAccount.error,
+                "Impossible de confirmer la suppression. Vérifie ta connexion et réessaie.",
+              )}
+            </AuthAlert>
+          )}
         </ConfirmDialog>
       ) : null}
     </div>

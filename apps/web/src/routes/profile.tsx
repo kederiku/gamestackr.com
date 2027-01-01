@@ -31,12 +31,9 @@ export default function ProfileRoute() {
   const handleLogout = async () => {
     try {
       await logout.mutateAsync();
-    } catch (err) {
-      // Échec réseau / 5xx : on prévient l'utilisateur. On navigue quand même
-      // vers la home — le logout efface surtout des cookies serveur, et garder
-      // l'utilisateur bloqué sur le profil après un clic « Se déconnecter »
-      // serait pire UX. La session locale est de toute façon réputée terminée.
-      notify.error(err);
+    } catch {
+      notify.error("Impossible de te déconnecter. Réessaie.");
+      return;
     }
     // Mode anonyme : on revient à la home plutôt que de forcer /login.
     navigate("/", { replace: true });
@@ -91,10 +88,15 @@ export default function ProfileRoute() {
       <button
         type="button"
         onClick={handleLogout}
+        aria-busy={logout.isPending || undefined}
         disabled={logout.isPending}
         className="action-secondary mt-6 w-full sm:w-auto"
       >
-        <LogOut size={18} aria-hidden="true" />
+        {logout.isPending ? (
+          <LoadingSpinner size="sm" label="Déconnexion en cours" />
+        ) : (
+          <LogOut size={18} aria-hidden="true" />
+        )}
         Se déconnecter
       </button>
     </div>
