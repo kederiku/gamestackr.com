@@ -1,4 +1,4 @@
-import { MoreVertical, RotateCcw, Trash2 } from "lucide-react";
+import { LoaderCircle, MoreVertical, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useDismissable } from "@/lib/useDismissable";
@@ -17,6 +17,7 @@ interface WatchActionsMenuProps {
   /** Classes appliquées menu fermé (ex. `"opacity-0 group-hover/row:opacity-100"`). */
   triggerIdleClassName: string;
   placement?: "corner" | "center";
+  busy?: boolean;
   /** strokeWidth de l'icône kebab — varie selon le contraste du fond hôte. */
   iconStrokeWidth?: number;
   /** « Recommencer du début » — remet la progression à zéro. */
@@ -35,6 +36,7 @@ export function WatchActionsMenu({
   triggerClassName,
   triggerIdleClassName,
   placement = "corner",
+  busy = false,
   iconStrokeWidth = 2,
   onReset,
   onRemove,
@@ -64,6 +66,7 @@ export function WatchActionsMenu({
   ];
   const last = actions.length - 1;
   const open = (index: number) => {
+    if (busy) return;
     // Safari ne donne pas systématiquement le focus au bouton après un clic.
     triggerRef.current?.focus();
     setActive(index);
@@ -95,16 +98,22 @@ export function WatchActionsMenu({
         }}
         tabIndex={menuOpen ? -1 : 0}
         aria-label={triggerLabel}
+        aria-busy={busy}
+        aria-disabled={busy}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-controls={menuOpen ? menuId : undefined}
         className={cn(
           triggerClassName,
           menuOpen ? "opacity-100" : triggerIdleClassName,
-          "min-h-11 min-w-11 pointer-coarse:opacity-100 focus-visible:opacity-100",
+          "min-h-11 min-w-11 aria-busy:cursor-wait pointer-coarse:opacity-100 focus-visible:opacity-100",
         )}
       >
-        <MoreVertical size={18} strokeWidth={iconStrokeWidth} aria-hidden="true" />
+        {busy ? (
+          <LoaderCircle size={18} className="animate-spin" aria-hidden />
+        ) : (
+          <MoreVertical size={18} strokeWidth={iconStrokeWidth} aria-hidden />
+        )}
       </button>
       {menuOpen ? (
         <div

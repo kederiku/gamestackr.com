@@ -1,21 +1,20 @@
-import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
-import { PackageOpen, Trash } from "lucide-react";
+import { History, Trash } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { LoadMore, RetryNotice } from "@/components/LoadMore";
 import { HistoryListSkeleton } from "@/components/profile/HistoryListSkeleton";
 import { HistoryRow } from "@/components/profile/HistoryRow";
 import { ProfileBackLink } from "@/components/profile/ProfileBackLink";
+import { QueryError } from "@/components/QueryError";
 import { cn } from "@/lib/cn";
 import { pageMeta } from "@/lib/routeMeta";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
+import { notify } from "@/lib/toast";
 import { removePersistedList } from "@/lib/usePersistedList";
-
-type WatchSession = components["schemas"]["WatchSession"];
 
 type Tab = "in-progress" | "completed" | "all";
 
@@ -25,22 +24,21 @@ const TABS: { id: Tab; label: string; completed: boolean | undefined }[] = [
   { id: "all", label: "Toutes", completed: undefined },
 ];
 
-/**
- * Page `/profile/history` — historique complet des sessions de visionnage.
- *
- * WHY : la section « Continue à regarder » sur la home est volontairement
- *   capée à 10 playlists (dédoublonnée). Ici on offre la vue exhaustive
- *   paginée avec filtres par état. Sert aussi de point d'entrée pour les
- *   actions globales (purger l'historique — cf. item #15 prévu).
- * STRUCTURE :
- *   - Header : retour profil + titre + bouton « Effacer tout »
- *   - Tabs filter (En cours / Terminées / Toutes)
- *   - Liste paginée infinie (useWatchSessionsHistory + sentinel scroll)
- *   - Card par session : `HistoryRow` (components/profile/) — thumbnail +
- *     meta + actions kebab (reset / remove), mutations portées par la card
- * DEPS : `useWatchSessionsHistory` (TanStack infinite), `useInfiniteScroll`,
- *   `HistoryRow` / `HistoryListSkeleton` (components/profile/).
- */
+const EMPTY = {
+  "in-progress": {
+    title: "Aucune vidéo en cours",
+    description: "Quand tu interromps une vidéo, tu peux la reprendre ici.",
+  },
+  completed: {
+    title: "Aucune vidéo terminée",
+    description: "Les vidéos que tu regardes jusqu’au bout apparaissent ici.",
+  },
+  all: {
+    title: "Ton historique est vide",
+    description: "Lance un épisode depuis la fiche d’un jeu pour le retrouver ici.",
+  },
+};
+
 /** Page perso (derrière `_protected`) → noindex, follow. */
 export function meta() {
   return pageMeta({
@@ -71,21 +69,12 @@ export default function ProfileHistoryRoute() {
     btn?.focus();
   };
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError } =
-    api.useWatchSessionsHistory({ completed, enabled: true });
-
-  const sessions = useMemo<WatchSession[]>(
-    () => data?.pages.flatMap((p) => p.results) ?? [],
-    [data],
-  );
+  const history = api.useWatchSessionsHistory({ completed, enabled: true });
+  const { data, isLoading } = history;
+  const sessions = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
   const total = data?.pages[0]?.count ?? 0;
 
-  const loadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-  };
-  const sentinelRef = useInfiniteScroll(loadMore, {
-    enabled: hasNextPage && !isFetchingNextPage,
-  });
+  const failed = history.isError || history.isPaused;
 
   // État de la modale de confirmation « Effacer tout ». La mutation elle-même
   // est dans `useClearAllWatchSessions` (clear cache + `removeQueries`).
@@ -99,26 +88,29 @@ export default function ProfileHistoryRoute() {
       <header className="mb-4 flex items-center justify-between gap-2 sm:mb-6">
         <div>
           <h1 className="h-display-xl">Mon historique</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            {isLoading || isError
-              ? null
-              : total > 0
-                ? `${total} ${pluralize(total, "session")} de visionnage`
-                : "Aucune session de visionnage pour l'instant."}
-          </p>
+          {isLoading || total > 0 ? (
+            <p role="status" className="mt-1 text-meta">
+              {isLoading
+                ? "Chargement de ton historique…"
+                : `${total} ${pluralize(total, "session")} de visionnage`}
+            </p>
+          ) : null}
         </div>
-        {/* « Effacer tout » — disabled tant qu'on n'a rien à effacer pour
-         *  éviter un POST inutile (et l'apparition d'une modale absurde). */}
-        <button
-          type="button"
-          onClick={() => setClearOpen(true)}
-          disabled={total === 0 || clearMutation.isPending}
-          className="action-secondary shrink-0 bg-transparent text-status-error max-sm:size-11 max-sm:p-0"
-          title="Effacer tout"
-        >
-          <Trash size={14} strokeWidth={2} aria-hidden="true" />
-          <span className="max-sm:sr-only">Effacer tout</span>
-        </button>
+        {total > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              clearMutation.reset();
+              setClearOpen(true);
+            }}
+            disabled={clearMutation.isPending}
+            className="action-secondary shrink-0 bg-transparent text-status-error max-sm:size-11 max-sm:p-0"
+            title="Effacer tout"
+          >
+            <Trash size={14} strokeWidth={2} aria-hidden="true" />
+            <span className="max-sm:sr-only">Effacer tout</span>
+          </button>
+        )}
       </header>
 
       {clearOpen ? (
@@ -142,10 +134,20 @@ export default function ProfileHistoryRoute() {
                 // vrai clean slate après confirmation).
                 removePersistedList(STORAGE_KEYS.continueWatching);
                 setClearOpen(false);
+                tablistRef.current
+                  ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+                  ?.focus();
+                notify.success("Historique effacé.");
               },
             })
           }
-        />
+        >
+          {clearMutation.isError && (
+            <p role="alert" className="text-sm text-status-error">
+              Impossible d’effacer ton historique. Réessaie dans un instant.
+            </p>
+          )}
+        </ConfirmDialog>
       ) : null}
 
       {/* Tabs filter — pattern WAI-ARIA Tabs : roving tabIndex + ←/→ (focus
@@ -177,25 +179,24 @@ export default function ProfileHistoryRoute() {
         ))}
       </div>
 
-      <div role="tabpanel" id="history-sessions" aria-labelledby={`history-${tab}`}>
+      <div
+        role="tabpanel"
+        id="history-sessions"
+        aria-labelledby={`history-${tab}`}
+        aria-busy={isLoading}
+      >
         {isLoading ? (
           <HistoryListSkeleton />
-        ) : isError ? (
-          <EmptyState
-            icon={PackageOpen}
-            title="Chargement impossible"
-            description="On n'a pas pu récupérer ton historique. Réessaie dans un instant."
-          />
+        ) : failed && !sessions.length ? (
+          <QueryError title="Impossible de charger ton historique" onRetry={history.refetch} />
         ) : sessions.length === 0 ? (
           <EmptyState
-            icon={PackageOpen}
-            title="Rien à afficher"
-            description={
-              tab === "in-progress"
-                ? "Tu n'as pas de session en cours. Lance une vidéo pour commencer."
-                : tab === "completed"
-                  ? "Tu n'as terminé aucune vidéo pour l'instant."
-                  : "Aucune session de visionnage."
+            icon={History}
+            {...EMPTY[tab]}
+            action={
+              <Link to="/browse" className="action-primary">
+                Explorer le catalogue
+              </Link>
             }
           />
         ) : (
@@ -205,18 +206,18 @@ export default function ProfileHistoryRoute() {
                 <HistoryRow key={session.id} session={session} />
               ))}
             </ul>
-            {/* Sentinel + loader. `aria-live` annonce le chargement aux SR. */}
-            <div
-              ref={sentinelRef}
-              role="status"
-              aria-live="polite"
-              aria-label="Chargement de plus de sessions"
-              className="h-1"
-            />
-            {isFetchingNextPage ? (
-              <div className="mt-6 flex justify-center">
-                <LoadingSpinner size="sm" />
-              </div>
+            {failed && !history.isFetchNextPageError ? (
+              <RetryNotice
+                message="Impossible d’actualiser ton historique."
+                onRetry={history.refetch}
+              />
+            ) : history.hasNextPage ? (
+              <LoadMore
+                items="sessions"
+                loading={history.isFetching}
+                failed={history.isFetchNextPageError}
+                onLoadMore={() => history.fetchNextPage({ cancelRefetch: false })}
+              />
             ) : null}
           </>
         )}

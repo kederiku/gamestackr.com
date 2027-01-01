@@ -8,12 +8,15 @@ import type { components } from "@gamestackr/api-types";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HistoryRow } from "@/components/profile/HistoryRow";
+import { notify } from "@/lib/toast";
 import { server } from "../../msw/server";
 import { withQueryClientAndRouter } from "../../utils";
 
 type WatchSession = components["schemas"]["WatchSession"];
+
+vi.mock("@/lib/toast", () => ({ notify: { error: vi.fn(), success: vi.fn() } }));
 
 function buildSession(overrides: Partial<WatchSession> = {}): WatchSession {
   return {
@@ -90,6 +93,7 @@ describe("HistoryRow", () => {
     await user.click(screen.getByRole("button", { name: "Actions pour Episode 1 — La descente" }));
     await user.click(screen.getByRole("menuitem", { name: /recommencer du début/i }));
     await waitFor(() => expect(resetCalled).toBe(true));
+    await waitFor(() => expect(notify.success).toHaveBeenCalledWith("Progression remise à zéro."));
   });
 
   it("kebab > « Retirer de l'historique » DELETE la session", async () => {
@@ -105,5 +109,42 @@ describe("HistoryRow", () => {
     await user.click(screen.getByRole("button", { name: "Actions pour Episode 1 — La descente" }));
     await user.click(screen.getByRole("menuitem", { name: /retirer de l'historique/i }));
     await waitFor(() => expect(deleteCalled).toBe(true));
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith("Vidéo retirée de ton historique."),
+    );
+  });
+
+  it("annonce les erreurs de chaque action et rend la main sans perdre le focus", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.delete("*/v1/me/watch-sessions/7/", async () => {
+        await pending;
+        return HttpResponse.error();
+      }),
+      http.post("*/v1/me/watch-sessions/7/reset/", () => HttpResponse.error()),
+    );
+    renderRow(buildSession());
+    const trigger = screen.getByRole("button", { name: /actions pour/i });
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /retirer/i }));
+    expect(trigger).toHaveAttribute("aria-busy", "true");
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    finish();
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(expect.stringMatching(/retirer/i)),
+    );
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /recommencer/i }));
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(expect.stringMatching(/progression/i)),
+    );
+    expect(trigger).toHaveFocus();
+    expect(trigger).not.toHaveAttribute("aria-disabled", "true");
   });
 });

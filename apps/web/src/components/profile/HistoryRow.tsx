@@ -7,6 +7,7 @@ import { api } from "@/api/queries";
 import { CreatorChip } from "@/components/CreatorChip";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
+import { notify } from "@/lib/toast";
 
 type WatchSession = components["schemas"]["WatchSession"];
 
@@ -93,8 +94,19 @@ export function HistoryRow({ session }: HistoryRowProps) {
         triggerClassName="action-icon bg-transparent text-text-muted hover:text-text"
         placement="center"
         triggerIdleClassName="opacity-100"
-        onReset={() => reset.mutate(session.id)}
-        onRemove={() => remove.mutate(session.id)}
+        busy={reset.isPending || remove.isPending}
+        onReset={() => {
+          void reset.mutateAsync(session.id).then(
+            () => notify.success("Progression remise à zéro."),
+            () => notify.error("Impossible de remettre ta progression à zéro. Réessaie."),
+          );
+        }}
+        onRemove={() => {
+          void remove.mutateAsync(session.id).then(
+            () => notify.success("Vidéo retirée de ton historique."),
+            () => notify.error("Impossible de retirer cette vidéo de ton historique. Réessaie."),
+          );
+        }}
         removeLabel="Retirer de l'historique"
       />
     </li>
