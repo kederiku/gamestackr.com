@@ -43,28 +43,37 @@ const recentGames = [
   },
 ];
 
+const recentPage = http.get("*/v1/games/", () =>
+  HttpResponse.json({
+    count: recentGames.length,
+    next: null,
+    previous: null,
+    results: recentGames,
+  }),
+);
+
 describe("Home SSR — prefetchHome hydrate le hero (clé loader ↔ hook)", () => {
   it("le hero rend depuis le cache hydraté par le loader, refetch client cassé", async () => {
     // 1. Le loader prefetch via l'API (1ʳᵉ page + détail du 1ᵉʳ jeu).
     server.use(
-      http.get("*/v1/games/", () =>
-        HttpResponse.json({
-          count: recentGames.length,
-          next: null,
-          previous: null,
-          results: recentGames,
-        }),
-      ),
+      recentPage,
       http.get("*/v1/games/hollow-knight/", () =>
-        HttpResponse.json({ ...recentGames[0], companies: [], age_ratings: [], franchises: [] }),
+        HttpResponse.json({
+          ...recentGames[0],
+          description: "Description de la fiche du jeu",
+          companies: [],
+          age_ratings: [],
+          franchises: [],
+        }),
       ),
     );
     const { dehydratedState } = await prefetchHome();
 
-    // 2. On CASSE le refetch client de la liste : seule la donnée hydratée par
+    // 2. On bloque la liste et la fiche côté client. Seule la donnée hydratée par
     //    le loader peut alimenter le hero désormais.
     server.use(
       http.get("*/v1/games/", () => HttpResponse.json({ detail: "boom" }, { status: 500 })),
+      http.get("*/v1/games/hollow-knight/", () => new HttpResponse(null, { status: 500 })),
     );
 
     // 3. Rendu du hero avec l'état hydraté → il lit le cache (clé alignée).
@@ -79,8 +88,27 @@ describe("Home SSR — prefetchHome hydrate le hero (clé loader ↔ hook)", () 
     expect(
       await screen.findByRole("heading", { name: /hollow knight/i, level: 1 }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Description de la fiche du jeu")).toBeInTheDocument();
     // Maillage interne SSR : le CTA pointe vers la fiche du jeu hydraté.
     const links = screen.getAllByRole("link");
     expect(links.some((l) => l.getAttribute("href")?.includes("/games/hollow-knight"))).toBe(true);
+  });
+
+  it("conserve la liste hydratée quand la fiche est indisponible", async () => {
+    server.use(
+      recentPage,
+      http.get("*/v1/games/hollow-knight/", () => new HttpResponse(null, { status: 503 })),
+    );
+    const { dehydratedState } = await prefetchHome();
+    expect(dehydratedState.queries).toHaveLength(1);
+    server.use(http.get("*/v1/games/", () => new HttpResponse(null, { status: 500 })));
+    render(
+      withQueryClientAndRouter(
+        <HydrationBoundary state={dehydratedState}>
+          <HomeHero />
+        </HydrationBoundary>,
+      ),
+    );
+    expect(screen.getByRole("heading", { name: /hollow knight/i, level: 1 })).toBeInTheDocument();
   });
 });
