@@ -22,7 +22,7 @@ import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
 import { buildGameFAQ } from "@/lib/gameFaq";
-import { prefetchDetail } from "@/lib/routeData";
+import { catalogNotFound, prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@/lib/schemas";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
@@ -42,6 +42,9 @@ type GameDetail = components["schemas"]["GameDetail"];
  * (lisible des crawlers IA non-JS). Slug inconnu → réponse 404.
  */
 export async function loader({ params }: Route.LoaderArgs) {
+  // Ce chemin Django fournit les bornes du filtre d'années, jamais une fiche.
+  if (params.slug === "year-range") throw catalogNotFound("Jeu introuvable");
+
   const { data, dehydratedState } = await prefetchDetail<GameDetail>(
     queryKeys.games.detail,
     "games",

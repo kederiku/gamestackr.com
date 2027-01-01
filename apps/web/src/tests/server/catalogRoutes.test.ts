@@ -79,6 +79,7 @@ describe("Statuts HTTP du catalogue", () => {
   it.each([
     "/url-inconnue",
     "/games/disparu",
+    "/games/year-range",
     "/playlists/99/videos/abc123",
     "/playlists/1/videos/autre",
     "/playlists/1xyz/videos/abc123",
