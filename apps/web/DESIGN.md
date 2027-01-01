@@ -202,6 +202,21 @@ Utiliser `--ease-out` pour ralentir à l’arrivée. Pour Framer Motion, importe
 - Le panorama conserve le temps restant au survol, au focus clavier, en pause manuelle, hors écran et quand l’onglet est masqué. Un changement de jeu relance un cycle de 7 secondes.
 - Avec la réduction des animations, afficher directement l’état final et laisser le choix du jeu à la personne. Lire cette préférence avec `useReducedMotion` et utiliser `motion-safe:` en CSS. Conserver les changements de couleur, les textes d’état et le focus visible.
 
+## Chargements, écrans vides et retours
+
+| Situation | Composant | Comportement attendu |
+| --- | --- | --- |
+| Premier affichage | `Skeleton`, `GameResultsSkeleton`, `CatalogSkeleton` | Réserver la place des éléments selon le format choisi. Annoncer la zone une seule fois avec `role="status"` et `aria-busy`. Le reflet respecte la réduction des animations. |
+| Liste reçue sans résultat | `EmptyState` | Nommer le contenu absent. Selon le contexte, permettre d’effacer les filtres ou de découvrir le catalogue. Le pictogramme citron identifie l’état vide. |
+| Échec sans contenu exploitable | `QueryError` | Identifier la ressource indisponible. Le pictogramme rose et le message en alerte accompagnent la commande « Réessayer ». Réserver `fullHeight` aux pages sans autre titre. |
+| Résultat partiel ou actualisation en échec | `RetryNotice` | Garder les données visibles et la sélection intacte. Limiter la relance aux sources en échec. |
+| Chargement de la suite | `LoadMore` | Garder le bouton et son focus. Suspendre le chargement automatique après une erreur et permettre une nouvelle tentative manuelle. |
+| Erreur de page | `ServiceMessage` | Utiliser un lien vers une destination utile pour une ressource absente ou un accès refusé. Réserver le rafraîchissement aux erreurs récupérables par rechargement. |
+
+Pendant une soumission, `PrimaryButton` accepte un `loadingLabel` visible et conserve son nom accessible. Après un refus de saisie, relier l’erreur au champ concerné avec `TextField`, `PasswordField` ou `MessageField`. Utiliser `AuthAlert` pour une difficulté commune au formulaire. Conserver la saisie lors d’une panne et placer l’explication dans la fenêtre active.
+
+Les notifications brèves passent par `notify`. Une action importante comme l’envoi d’un message laisse également une confirmation sur la page. Pour le détail des parcours, voir la [revue des états de l’interface](../../docs/superpowers/reviews/web-states.md).
+
 ## Components
 
 - **Navigation.** `Header` reste en haut sur fond opaque. Dès 64 rem, les liens principaux occupent la hauteur de la barre (4 rem) et un trait citron de 3 px souligne la page active. En dessous, le menu regroupe les destinations. `Brand` laisse le choix du lien à son parent.
