@@ -61,7 +61,8 @@ packages/
 | `make api-seed` | seed du catalogue (175 jeux) |
 | `make mobile-start` | dev server Expo |
 | `make web-start` | dev server Vite (`http://localhost:5173`) |
-| `make web-build` | build SSR production (`apps/web/build/{server,client}/`) |
+| `make web-build-check` | compile et vérifie le rendu SSR local sans accès réseau |
+| `make web-build` | compile pour l’URL d’API indiquée par `VITE_API_URL` |
 | `make gen-types` | régénère `@gamestackr/api-types` depuis le backend |
 | `make web-test` / `make mobile-test` | Vitest et Jest |
 | `make web-typecheck` / `make mobile-typecheck` | vérification TypeScript des applications et packages consommés |
