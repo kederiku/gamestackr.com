@@ -63,7 +63,7 @@ Auth flow : `useLogin` → POST `/v1/auth/web/login/` → cookies `access_token`
 
 `make web-build` produit le serveur dans `apps/web/build/server/` et les ressources publiques dans `apps/web/build/client/`. Définir `VITE_API_URL` avant la compilation. Une valeur vide convient au proxy de développement, mais le serveur compilé exige une URL absolue.
 
-`make web-build-check` utilise `http://localhost:8000` pour la compilation et exécute [le contrôle SSR](scripts/check-ssr.mjs) avec des réponses simulées. Il vérifie le HTML, les statuts 404 et 503, le cache et la séparation des données serveur et client. Pour essayer ensuite le serveur en local avec Django, lancer `node apps/web/server.mjs` depuis la racine du dépôt.
+`make web-build-check` compile un bundle séparé dans `apps/web/dist/ssr-check/` avec `VITE_API_URL=http://localhost:8000`. Le [contrôle SSR](scripts/check-ssr.mjs) utilise uniquement ce bundle et des réponses simulées pour vérifier le HTML, les statuts 404 et 503, le cache et la séparation des données serveur et client. Il laisse intact le répertoire `apps/web/build/` utilisé par `server.mjs` et le déploiement avec `--skip-build`.
 
 Déploiement sur o2switch (app Node Passenger) :
 

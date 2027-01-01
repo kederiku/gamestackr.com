@@ -47,7 +47,7 @@ globalThis.fetch = async (input, init) => {
   return Response.json({}, { status: pathname === "/v1/games/panne/" ? 503 : 404 });
 };
 
-const build = await import("../build/server/index.js");
+const build = await import("../dist/ssr-check/server/index.js");
 const render = createRequestHandler(build, "production");
 async function page(path, status) {
   const response = await render(
@@ -93,7 +93,7 @@ assert.deepEqual(
 );
 assert(calls.every((call) => call.cookie === null && call.token === token));
 
-const assets = new URL("../build/client/assets/", import.meta.url);
+const assets = new URL("../dist/ssr-check/client/assets/", import.meta.url);
 for (const name of readdirSync(assets).filter((name) => name.endsWith(".js"))) {
   const source = readFileSync(new URL(name, assets), "utf8");
   assert(!/RENDER_BYPASS_TOKEN|X-Render-Token/i.test(source), name);

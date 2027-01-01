@@ -17,5 +17,6 @@ import type { Config } from "@react-router/dev/config";
  */
 export default {
   appDirectory: "src",
+  buildDirectory: process.env.GAMESTACKR_SSR_CHECK === "1" ? "dist/ssr-check" : "build",
   ssr: true,
 } satisfies Config;

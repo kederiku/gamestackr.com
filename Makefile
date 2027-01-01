@@ -163,8 +163,8 @@ web-start: ## Démarre Vite dev server (http://localhost:5173)
 web-build: ## Build SSR (apps/web/build/{server,client}/)
 	$(PNPM) --filter web build
 
-web-build-check: export VITE_API_URL := http://localhost:8000
-web-build-check: web-build ## Vérifie le bundle SSR avec une API simulée
+web-build-check: ## Compile et vérifie un bundle SSR isolé avec une API simulée
+	GAMESTACKR_SSR_CHECK=1 VITE_API_URL=http://localhost:8000 $(PNPM) --filter web build
 	node apps/web/scripts/check-ssr.mjs
 
 web-preview: ## Preview du build production
