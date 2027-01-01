@@ -37,10 +37,7 @@ export default function FavoritesRoute() {
   const reduceMotion = useReducedMotion();
 
   const games = useMemo(() => items.filter((it) => it.type === "game" && it.game), [items]);
-  const covers = useMemo(
-    () => coverIndices(games.map(({ game }) => ({ slug: game?.slug }))),
-    [games],
-  );
+  const covers = useMemo(() => coverIndices(games.map(({ game }) => game ?? {})), [games]);
   const videos = useMemo(() => items.filter((it) => it.type === "video" && it.video), [items]);
 
   return (

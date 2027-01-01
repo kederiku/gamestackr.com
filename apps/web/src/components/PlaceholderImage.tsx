@@ -10,6 +10,49 @@ export const ASPECT_CLASSES: Record<AspectRatio, string> = {
 
 const COVER_COUNT = 24;
 
+interface CoverGame {
+  slug?: string | null;
+  genres?: readonly { slug?: string | null }[];
+}
+
+// Par ordre de spécificité. Les numéros suivent les planches de docs/superpowers/art-web.md.
+const themes: [string[], number[]][] = [
+  [
+    ["horror", "survival-horror"],
+    [4, 5, 15, 18, 22],
+  ],
+  [["racing"], [14, 6, 17]],
+  [
+    ["space", "sci-fi", "fps", "shooter"],
+    [1, 3, 6, 17, 18],
+  ],
+  [
+    ["fighting", "hack-and-slash", "souls-like"],
+    [12, 10, 2, 5, 16],
+  ],
+  [
+    ["rpg", "jrpg", "mmo"],
+    [2, 5, 10, 11, 12, 16, 21],
+  ],
+  [
+    ["platformer", "puzzle"],
+    [8, 15, 19, 20, 21],
+  ],
+  [
+    ["survival", "stealth"],
+    [4, 7, 9, 15, 18, 23],
+  ],
+  [
+    ["adventure", "action-adventure", "open-world"],
+    [0, 7, 8, 9, 11, 13, 15, 16, 20, 23],
+  ],
+];
+
+function preferredCovers(genres: CoverGame["genres"]) {
+  if (!Array.isArray(genres) || !genres.length) return;
+  return themes.find(([kinds]) => genres.some((genre) => kinds.includes(genre?.slug)))?.[1];
+}
+
 /** Le slug définit le premier choix, y compris au rendu serveur. */
 function artIndex(slug: string) {
   let index = 0;
@@ -19,10 +62,22 @@ function artIndex(slug: string) {
 
 /** Résoudre les collisions dans l’ordre de lecture. Ajouter une page ne modifie
  * jamais les visuels des pages précédentes. Les images du catalogue restent prioritaires. */
-export function coverIndices(games: readonly { slug?: string | null }[]) {
+export function coverIndices(games: readonly CoverGame[]) {
   const recent: number[] = [];
-  return games.map(({ slug }) => {
-    let candidate = artIndex(slug ?? "") % COVER_COUNT;
+  return games.map(({ slug, genres }) => {
+    const seed = artIndex(slug ?? "");
+    const pool = preferredCovers(genres);
+    // Garder le même premier choix d'une liste à l'autre, sauf doublon visible.
+    let candidate = seed % COVER_COUNT;
+    if (pool) {
+      for (let offset = 0; offset < pool.length; offset++) {
+        const cover = pool[(seed + offset) % pool.length];
+        if (cover !== undefined && !recent.includes(cover)) {
+          candidate = cover;
+          break;
+        }
+      }
+    }
     while (recent.includes(candidate)) candidate = (candidate + 1) % COVER_COUNT;
     recent.push(candidate);
     // Garder les 12 plus récentes pour éviter les répétitions en bord de page.
