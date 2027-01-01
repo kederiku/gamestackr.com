@@ -10,6 +10,24 @@ import { type RefObject, useEffect, useRef } from "react";
 const FOCUSABLE_SELECTOR =
   ':is(a[href], button, input, textarea, select, [tabindex]):not(:disabled):not([type="hidden"]):not([tabindex="-1"])';
 
+// Un groupe radio coché compte pour une seule étape de tabulation.
+// Les descendants d’un volet fermé restent dans le DOM pendant sa sortie.
+function tabStops(container: HTMLElement) {
+  const elements = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => !element.closest("[hidden], [inert], details:not([open]) > :not(summary)"),
+  );
+  const selected = elements.filter(
+    (el): el is HTMLInputElement =>
+      el instanceof HTMLInputElement && el.type === "radio" && el.checked,
+  );
+  return elements.filter((el) => {
+    if (!(el instanceof HTMLInputElement) || el.type !== "radio" || !el.name) return true;
+    return (
+      el.checked || !selected.some((radio) => radio.form === el.form && radio.name === el.name)
+    );
+  });
+}
+
 interface FocusTrapOptions {
   /** Appelé sur la touche Escape (fermeture de la modale). */
   onEscape?: () => void;
@@ -57,14 +75,25 @@ export function useFocusTrap<T extends HTMLElement>(
     const previousActive = document.activeElement as HTMLElement | null;
     // Les refs sont déjà attachées. Un délai reprendrait le focus après un
     // premier Tab ou un clic rapide dans la modale.
-    const target =
-      initialFocusRef.current?.current ??
-      containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    target?.focus();
+    const node = containerRef.current;
+    const target = initialFocusRef.current?.current;
+    if (node) {
+      (target && !target.matches(":disabled") ? target : (tabStops(node)[0] ?? node)).focus();
+    }
     return () => {
       previousActive?.focus();
     };
   }, []);
+
+  // Pendant l’envoi, toutes les actions peuvent être désactivées en même temps.
+  // Le navigateur peut alors rendre le focus à la page avant la prochaine touche.
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || document.activeElement === node) return;
+    if (document.activeElement === document.body || document.activeElement?.matches(":disabled")) {
+      (tabStops(node)[0] ?? node).focus();
+    }
+  });
 
   // Piège clavier : Tab cyclique + Escape. Posé sur le conteneur via un
   // listener natif (capture les events bubblés depuis les enfants).
@@ -72,15 +101,21 @@ export function useFocusTrap<T extends HTMLElement>(
     const node = containerRef.current;
     if (!node) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onEscapeRef.current?.();
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape" && onEscapeRef.current) {
+        e.preventDefault();
+        onEscapeRef.current();
         return;
       }
       if (e.key !== "Tab") return;
-      const focusables = node.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      const focusables = tabStops(node);
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (!first || !last) return;
+      if (!first || !last) {
+        e.preventDefault();
+        node.focus();
+        return;
+      }
       // Une étape peut commencer sur un titre (tabIndex=-1), hors du cycle Tab.
       const active = document.activeElement;
       if (!active?.matches(FOCUSABLE_SELECTOR) || active === (e.shiftKey ? first : last)) {

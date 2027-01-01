@@ -32,6 +32,7 @@ export function DialogSurface({
   return createPortal(
     <div
       ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

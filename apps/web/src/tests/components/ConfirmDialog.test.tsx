@@ -27,7 +27,6 @@ function setup(overrides = {}) {
 describe("ConfirmDialog", () => {
   it("place le focus initial sur Annuler", async () => {
     setup();
-    // Focus posé via useFocusTrap (léger délai pour laisser monter le DOM).
     await waitFor(() => expect(screen.getByRole("button", { name: /annuler/i })).toHaveFocus());
   });
 
@@ -103,6 +102,26 @@ describe("ConfirmDialog", () => {
   it("désactive la confirmation quand confirmDisabled", () => {
     setup({ confirmDisabled: true });
     expect(screen.getByRole("button", { name: /supprimer/i })).toBeDisabled();
+  });
+
+  it("retient le focus pendant le traitement quand les deux actions deviennent indisponibles", async () => {
+    const user = userEvent.setup();
+    const props = {
+      title: "Test",
+      confirmLabel: "Confirmer",
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    render(<button type="button">Derrière</button>);
+    const { rerender } = render(<ConfirmDialog {...props} />);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Confirmer" })).toHaveFocus();
+    rerender(<ConfirmDialog {...props} isPending />);
+    await user.tab();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    rerender(<ConfirmDialog {...props} />);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
   });
 
   it("désactive les deux boutons pendant isPending", () => {

@@ -27,9 +27,6 @@ async function setup(kind: ReportTargetKind = "game") {
       <ReportDialog target={{ kind, id: 7, label: "Hollow Knight" }} onClose={onClose} />,
     ),
   );
-  // Attendre le focus initial du focus-trap (posé avec ~50 ms de délai) AVANT
-  // toute interaction : sinon il volerait le focus au milieu d'une saisie
-  // userEvent et tronquerait le texte tapé.
   await waitFor(() =>
     expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true),
   );
@@ -37,6 +34,18 @@ async function setup(kind: ReportTargetKind = "game") {
 }
 
 describe("ReportDialog", () => {
+  it("Maj+Tab depuis la catégorie cochée reste dans le dialogue", async () => {
+    const user = userEvent.setup();
+    render(<button type="button">Derrière</button>);
+    await setup();
+    const category = screen.getByRole("radio", { name: "Information manquante" });
+    await user.click(category);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    await user.tab();
+    expect(category).toHaveFocus();
+  });
+
   beforeEach(() => {
     // Anonyme par défaut (pas de pré-remplissage e-mail).
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status: 401 })));
