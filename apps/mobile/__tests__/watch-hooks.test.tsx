@@ -213,6 +213,21 @@ describe("useContinueWatching — connecté", () => {
     expect(mockUpsertMutate).toHaveBeenLastCalledWith({ video_id: 42, progress_seconds: 61 });
   });
 
+  it("conserve les fonctions d’écriture entre deux réponses du serveur", () => {
+    const { Wrapper } = wrapWithProviders();
+    const { result, rerender } = renderHook(() => useContinueWatching(), { wrapper: Wrapper });
+    const { add, updateProgress } = result.current;
+    mockUseWatchSessionsContinue.mockReturnValue({
+      data: [makeRemoteSession({ id: 8, youtube_id: "autre" })],
+      isLoading: false,
+    });
+    rerender({});
+    expect(result.current.add).toBe(add);
+    expect(result.current.updateProgress).toBe(updateProgress);
+    act(() => result.current.updateProgress(42, "hors-liste", 61.9));
+    expect(mockUpsertMutate).toHaveBeenCalledWith({ video_id: 42, progress_seconds: 61 });
+  });
+
   it("remove / reset ciblent le serverId de l'entrée ; clear → purge atomique", () => {
     const session = makeRemoteSession({ id: 77, youtube_id: "yt-a" });
     mockUseWatchSessionsContinue.mockReturnValue({ data: [session], isLoading: false });

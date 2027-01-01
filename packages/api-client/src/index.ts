@@ -113,6 +113,17 @@ export {
   useTabs,
 } from "./utils";
 export {
+  CONTINUE_WATCHING_MAX_ENTRIES,
+  CONTINUE_WATCHING_TTL_MS,
+  sanitizeLocalWatch,
+} from "./watch/localWatch";
+export {
+  type ContinueWatchingApi,
+  useContinueWatchingList,
+  useLocalWatchList,
+} from "./watch/useContinueWatching";
+export { usePlaylistProgress, type WatchedVideosState } from "./watch/usePlaylistProgress";
+export {
   COMPLETION_THRESHOLD,
   type ContinueWatchingEntry,
   dedupeByPlaylist,
