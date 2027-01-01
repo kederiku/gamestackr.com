@@ -4,16 +4,18 @@ import { Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { CarouselArrows } from "@/components/CarouselArrows";
 import { CreatorChip } from "@/components/CreatorChip";
+import { RetryNotice } from "@/components/LoadMore";
 import { Skeleton } from "@/components/Skeleton";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 import { useEmblaRow } from "@/lib/useEmblaRow";
-import { type ContinueWatchingEntry, useContinueWatching } from "@/watch/useContinueWatching";
+import { type ContinueWatchingEntry, useContinueWatchingRow } from "@/watch/useContinueWatching";
 import { VideoThumbnail } from "../VideoThumbnail";
 import { RowHeading } from "./RowHeading";
 
 /** La reprise utilise le suivi local hors connexion et les sessions du compte connecté. */
 export function ContinueWatching() {
-  const { items, isLoading, remove, reset } = useContinueWatching();
+  const { items, isLoading, failed, retry, onRemove, onReset, resetting } =
+    useContinueWatchingRow();
   const navigate = useNavigate();
   const { emblaRef, ...arrows } = useEmblaRow({
     slideCount: items.length,
@@ -23,11 +25,17 @@ export function ContinueWatching() {
   // visuel « section absente → section pleine » au login pour les users
   // connectés. Path local : `isLoading` toujours false (localStorage synchrone).
   if (isLoading && items.length === 0) return <ContinueWatchingSkeleton />;
-  if (items.length === 0) return null;
+  const notice = failed ? (
+    <div className="page-shell">
+      <RetryNotice message="Impossible de charger tes vidéos en cours." onRetry={retry} />
+    </div>
+  ) : null;
+  if (items.length === 0) return notice;
 
   return (
     <section className="mb-9" aria-label="Continue à regarder">
       <RowHeading title="Continue à regarder" count={items.length} />
+      {notice}
       {/* group/cwrow : namespace dédié pour le hover des flèches — évite la
        *  collision avec les `group-hover/continue` internes aux cards. */}
       <div className="group/cwrow relative">
@@ -40,11 +48,13 @@ export function ContinueWatching() {
               <ContinueCard
                 key={entry.youtubeId}
                 entry={entry}
-                onRemove={remove}
-                onResetAndPlay={(yt) => {
-                  reset(yt);
-                  navigate(`/playlists/${entry.playlistId}/videos/${yt}`);
-                }}
+                busy={resetting != null && resetting === entry.serverId}
+                onRemove={() => onRemove(entry)}
+                onResetAndPlay={() =>
+                  onReset(entry, () =>
+                    navigate(`/playlists/${entry.playlistId}/videos/${entry.youtubeId}`),
+                  )
+                }
               />
             ))}
           </div>
@@ -58,15 +68,16 @@ export function ContinueWatching() {
 
 interface ContinueCardProps {
   entry: ContinueWatchingEntry;
-  onRemove: (youtubeId: string) => void;
+  busy: boolean;
+  onRemove: () => void;
   /** Reset la progress puis navigue vers le lecteur — option « Recommencer
    *  du début » du menu kebab. La navigation est confiée au parent pour
    *  garder la card découplée de `useNavigate`. */
-  onResetAndPlay: (youtubeId: string) => void;
+  onResetAndPlay: () => void;
 }
 
 /** Card individuelle "Continue à regarder" — thumb 16/9 + body 12px gap. */
-function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
+function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardProps) {
   const {
     youtubeId,
     playlistId,
@@ -133,8 +144,9 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
         triggerClassName="grid size-11 place-items-center rounded-full bg-overlay-strong text-text transition-colors hover:bg-bg-chip focus-visible:opacity-100"
         triggerIdleClassName="opacity-100"
         iconStrokeWidth={2.5}
-        onReset={() => onResetAndPlay(youtubeId)}
-        onRemove={() => onRemove(youtubeId)}
+        busy={busy}
+        onReset={onResetAndPlay}
+        onRemove={onRemove}
         removeLabel="Retirer de la liste"
       />
     </div>
@@ -147,7 +159,12 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
  *  pas de fetch async → ce composant ne s'affiche jamais. */
 function ContinueWatchingSkeleton() {
   return (
-    <section aria-hidden="true" className="mb-9">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Chargement des vidéos en cours"
+      className="mb-9"
+    >
       <div className="mb-4 px-4 sm:px-6 lg:px-8">
         <Skeleton className="mb-1.5 h-3 w-44" />
         <Skeleton className="h-6 w-56" />
@@ -164,6 +181,6 @@ function ContinueWatchingSkeleton() {
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

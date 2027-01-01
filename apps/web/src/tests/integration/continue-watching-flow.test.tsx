@@ -11,11 +11,15 @@
  */
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
+import { notify } from "@/lib/toast";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
+
+vi.mock("@/lib/toast", () => ({ notify: { error: vi.fn() } }));
 
 /** Forme `WatchSession` aplatie utilisée par les handlers — matche le shape
  *  du serializer enrichi côté backend. */
@@ -43,6 +47,56 @@ function buildSession(overrides: Record<string, unknown> = {}) {
 }
 
 describe("ContinueWatching — flow connecté", () => {
+  it("annonce le chargement de la reprise et peut la relancer en cas de panne", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.get("*/v1/me/watch-sessions/continue/", async () => {
+        await pending;
+        return HttpResponse.error();
+      }),
+    );
+    renderRoute([{ path: "/", Component: ContinueWatching }]);
+    expect(
+      await screen.findByRole("status", { name: /chargement des vidéos en cours/i }),
+    ).toBeVisible();
+    finish();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/vidéos en cours/i);
+    server.use(
+      http.get("*/v1/me/watch-sessions/continue/", () => HttpResponse.json([buildSession()])),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Hollow Knight")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("annule une suppression refusée et empêche la navigation tant que le reset échoue", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/v1/me/watch-sessions/continue/", () => HttpResponse.json([buildSession()])),
+      http.delete("*/v1/me/watch-sessions/1/", () => HttpResponse.error()),
+      http.post("*/v1/me/watch-sessions/1/reset/", () => HttpResponse.error()),
+    );
+    const { router } = renderRoute([
+      { path: "/", Component: ContinueWatching },
+      { path: "/playlists/:id/videos/:youtubeId", element: <div>Lecteur</div> },
+    ]);
+    await user.click(await screen.findByRole("button", { name: /plus d.actions/i }));
+    await user.click(screen.getByRole("menuitem", { name: /retirer/i }));
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(expect.stringMatching(/retirer/i)),
+    );
+    await user.click(await screen.findByRole("button", { name: /plus d.actions/i }));
+    await user.click(screen.getByRole("menuitem", { name: /recommencer/i }));
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith(expect.stringMatching(/progression/i)),
+    );
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByText("20% · Reprendre")).toBeVisible();
+  });
+
   it("affiche les cards depuis /v1/me/watch-sessions/continue/", async () => {
     server.use(
       http.get("*/v1/me/watch-sessions/continue/", () =>
