@@ -4,10 +4,11 @@ import { pluralize } from "@gamestackr/utils";
 import { ChevronDown, LayoutGrid, Rows3 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { cn } from "@/lib/cn";
 import { useDisplayPrefsStore } from "@/prefs/store";
 import { CoverLightbox, type LightboxCover } from "../CoverLightbox";
-import { ReleaseCard, type ReleaseDensity } from "./ReleaseCard";
+import { ReleaseCard } from "./ReleaseCard";
 
 type GameDetail = components["schemas"]["GameDetail"];
 type GameReleaseNested = components["schemas"]["GameReleaseNested"];
@@ -37,7 +38,7 @@ const PLATFORMS_OPEN_BY_DEFAULT = 3;
  * DEPS :
  *   - `useGroupedReleasesByPlatform` (api-client), `useCountries`
  *   - `useDisplayPrefsStore` : densité préférée (persistée)
- *   - Sous-composants : `ReleaseCard`, `CoverLightbox`, `DensityToggle`
+ *   - Sous-composants : `ReleaseCard`, `CoverLightbox`, `SegmentedControl`
  */
 export function SectionVersions({ game }: SectionVersionsProps) {
   const releases = game.releases ?? [];
@@ -100,14 +101,15 @@ export function SectionVersions({ game }: SectionVersionsProps) {
        *  la valeur du switch ne se justifie pas, on garde "détaillé"). */}
       {releases.length >= 5 ? (
         <div className="mb-3 flex items-center justify-end gap-1">
-          <DensityToggle current={density} value="comfortable" onChange={setDensity}>
-            <LayoutGrid size={14} strokeWidth={2} aria-hidden="true" />
-            Détaillé
-          </DensityToggle>
-          <DensityToggle current={density} value="compact" onChange={setDensity}>
-            <Rows3 size={14} strokeWidth={2} aria-hidden="true" />
-            Compact
-          </DensityToggle>
+          <SegmentedControl
+            label="Densité des versions"
+            value={density}
+            onChange={setDensity}
+            options={[
+              { value: "comfortable", label: "Détaillé", icon: LayoutGrid },
+              { value: "compact", label: "Compact", icon: Rows3 },
+            ]}
+          />
         </div>
       ) : null}
 
@@ -137,10 +139,7 @@ export function SectionVersions({ game }: SectionVersionsProps) {
                   size={16}
                   strokeWidth={2}
                   aria-hidden="true"
-                  className={cn(
-                    "ml-auto shrink-0 text-text-dim motion-safe:transition-transform",
-                    isOpen ? "rotate-180" : "",
-                  )}
+                  className="disclosure-icon ml-auto shrink-0 text-text-dim"
                 />
               </button>
 
@@ -170,32 +169,6 @@ export function SectionVersions({ game }: SectionVersionsProps) {
         onClose={() => setLightboxOpen(false)}
       />
     </div>
-  );
-}
-
-interface DensityToggleProps {
-  current: ReleaseDensity;
-  value: ReleaseDensity;
-  onChange: (v: ReleaseDensity) => void;
-  children: React.ReactNode;
-}
-
-function DensityToggle({ current, value, onChange, children }: DensityToggleProps) {
-  const active = current === value;
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(value)}
-      aria-pressed={active}
-      className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 rounded-button px-3 py-1 font-medium text-sm transition-colors",
-        active
-          ? "bg-bg-chip text-accent"
-          : "text-text-dim hover:bg-bg-elevated/60 hover:text-text-muted",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

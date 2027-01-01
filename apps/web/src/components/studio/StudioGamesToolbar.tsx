@@ -1,6 +1,7 @@
 import { ArrowDownAZ, Hourglass, Search, Sparkles, X } from "lucide-react";
 import { useId } from "react";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { cn } from "@/lib/cn";
 
 /** Options de tri exposées au toolbar — mappent sur les `?ordering=` du
@@ -49,7 +50,7 @@ interface StudioGamesToolbarProps {
  *     recherche + `ViewModeToggle`
  *   - Ligne 2 : chips décennies (scrollable horizontal mobile, wrap desktop)
  *   - Helper export `sortToOrdering()` : map UI → string `?ordering=` backend
- *   - Sous-composants internes : `SortButton`, `DecadeChip`
+ *   - Sous-composants internes : `SegmentedControl`, `DecadeChip`
  * DEPS : `ViewModeToggle` (depuis browse/), `cn`.
  */
 export function StudioGamesToolbar({
@@ -69,17 +70,16 @@ export function StudioGamesToolbar({
     <div className="flex flex-col gap-3" role="toolbar" aria-label="Outils de la liste des jeux">
       {/* Ligne 1 : sort + recherche + view-mode toggle */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex self-start rounded-button bg-bg-elevated">
-          <SortButton current={sort} value="recent" onChange={onSortChange} icon={Sparkles}>
-            Récents
-          </SortButton>
-          <SortButton current={sort} value="oldest" onChange={onSortChange} icon={Hourglass}>
-            Anciens
-          </SortButton>
-          <SortButton current={sort} value="alpha" onChange={onSortChange} icon={ArrowDownAZ}>
-            A → Z
-          </SortButton>
-        </div>
+        <SegmentedControl
+          label="Trier les jeux"
+          value={sort}
+          onChange={onSortChange}
+          options={[
+            { value: "recent", label: "Récents", icon: Sparkles },
+            { value: "oldest", label: "Anciens", icon: Hourglass },
+            { value: "alpha", label: "A → Z", icon: ArrowDownAZ },
+          ]}
+        />
 
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
@@ -140,32 +140,6 @@ export function StudioGamesToolbar({
   );
 }
 
-interface SortButtonProps {
-  current: StudioGamesSort;
-  value: StudioGamesSort;
-  onChange: (v: StudioGamesSort) => void;
-  icon: typeof Sparkles;
-  children: React.ReactNode;
-}
-
-function SortButton({ current, value, onChange, icon: Icon, children }: SortButtonProps) {
-  const active = current === value;
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(value)}
-      aria-pressed={active}
-      className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 rounded-button px-3 font-medium text-sm transition-colors",
-        active ? "bg-bg-chip-active text-accent" : "text-text-muted hover:text-text",
-      )}
-    >
-      <Icon className="hidden min-[360px]:block" size={16} strokeWidth={2} aria-hidden="true" />
-      {children}
-    </button>
-  );
-}
-
 interface DecadeChipProps {
   active: boolean;
   onClick: () => void;
@@ -179,7 +153,7 @@ function DecadeChip({ active, onClick, children }: DecadeChipProps) {
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button px-3 font-medium text-sm transition-colors",
+        "pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-button px-3 font-medium text-sm",
         active
           ? "bg-accent text-on-accent"
           : "bg-bg-chip text-text-muted hover:bg-bg-chip-active hover:text-text",
