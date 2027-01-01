@@ -49,6 +49,8 @@ export function createAccountHooks({ fetcher, auth }: ApiHooksDeps) {
   function useDeleteAccount() {
     const qc = useQueryClient();
     return useMutation({
+      // Ne jamais rejouer une suppression de compte à la reconnexion.
+      networkMode: "always",
       mutationFn: (input: DeleteAccountInput) => auth.deleteAccount(input),
       onSuccess: async () => {
         // Même teardown que useLogout : annuler les queryKeys.me() en vol avant de
