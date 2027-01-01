@@ -72,6 +72,34 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     expect(document.getElementById("playlist-accordion-42")).not.toBeVisible();
   });
 
+  it.each([
+    "game",
+    "creator",
+  ] as const)("variant %s, permet de passer du lien à la liste au clavier et de revenir avec Échap", async (variant) => {
+    const user = userEvent.setup();
+    render(
+      withQueryClientAndRouter(
+        <PlaylistAccordion playlist={fakePlaylist as never} variant={variant} />,
+      ),
+    );
+    const toggle = screen.getByRole("button", { name: /développer la playlist/i });
+    await user.tab();
+    expect(document.activeElement).toHaveAttribute(
+      "href",
+      variant === "game" ? "/games/hollow-knight" : "/creators/squeezie",
+    );
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard(" ");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Premier épisode" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("playlist-accordion-42")).toHaveAttribute("inert");
+    expect(screen.queryByRole("button", { name: "Premier épisode" })).toBeNull();
+  });
+
   it("clic toggle bascule aria-expanded='true' et rend le content", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));

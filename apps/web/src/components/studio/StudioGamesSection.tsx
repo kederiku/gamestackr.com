@@ -42,7 +42,7 @@ function loadDecadeState(key: string): Record<number, boolean> {
  *   et la liste de `StudioGamesDecadeBlock`. Une fiche studio peut avoir
  *   2 instances de cette section : une pour les jeux développés, une pour
  *   les jeux édités. Logique d'ouverture intelligente : décennie la plus
- *   récente ouverte par défaut, search/filter forcent toutes à s'ouvrir.
+ *   récente ouverte par défaut, résultats filtrés ouverts à chaque recherche.
  * STRUCTURE :
  *   - Header h2 "Développés par X" / "Édités par X" + count
  *   - `StudioGamesToolbar` (sort + recherche debouncée + view-mode + chips)
@@ -94,14 +94,13 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [availableDecades.length, openMap, availableDecades[0]?.decade]);
 
-  // Si search ou decadeFilter actif, force toutes les décennies à s'ouvrir
-  // (sinon l'utilisateur ne verrait pas les matches/résultats).
-  const computedOpenMap = useMemo(() => {
-    if (search.trim() || decadeFilter !== null) {
-      return Object.fromEntries(availableDecades.map((d) => [d.decade, true]));
-    }
-    return openMap;
-  }, [search, decadeFilter, availableDecades, openMap]);
+  // Les résultats filtrés s’ouvrent par défaut. Les replier ne modifie pas
+  // la préférence mémorisée pour la liste complète.
+  const filtered = search.trim() !== "" || decadeFilter !== null;
+  const [filteredOpen, setFilteredOpen] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    if (search.trim() || decadeFilter !== null) setFilteredOpen({});
+  }, [search, decadeFilter]);
 
   // Si decadeFilter actif, on n'affiche que cette décennie. Sinon, toutes.
   const decadesToShow = useMemo(() => {
@@ -112,7 +111,8 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
   }, [availableDecades, decadeFilter]);
 
   const toggleDecade = (decade: number) => {
-    setOpenMap((prev) => ({ ...prev, [decade]: !prev[decade] }));
+    const update = filtered ? setFilteredOpen : setOpenMap;
+    update((prev) => ({ ...prev, [decade]: !(prev[decade] ?? filtered) }));
   };
 
   // Empty state quand le studio n'a aucun jeu pour ce rôle.
@@ -150,7 +150,7 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
             count={d.count}
             ordering={sortToOrdering(sort)}
             search={search}
-            isOpen={Boolean(computedOpenMap[d.decade])}
+            isOpen={filtered ? (filteredOpen[d.decade] ?? true) : Boolean(openMap[d.decade])}
             onToggle={() => toggleDecade(d.decade)}
             viewMode={viewMode}
           />

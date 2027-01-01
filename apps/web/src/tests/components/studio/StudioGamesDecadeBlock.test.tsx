@@ -38,6 +38,8 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
     renderRoute([{ path: "/", element: <Harness /> }]);
     const toggle = screen.getByRole("button", { name: /années 2010/i });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(panel).toHaveAttribute("inert");
   });
 
   it("click toggle → aria-expanded='true' + fetch déclenché", async () => {

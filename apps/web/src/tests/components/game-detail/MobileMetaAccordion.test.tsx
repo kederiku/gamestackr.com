@@ -19,6 +19,28 @@ describe("MobileMetaAccordion — toggle + persistance", () => {
     localStorage.clear();
   });
 
+  it("relie le bouton au panneau fermé et lui rend le focus sur Échap", async () => {
+    const user = userEvent.setup();
+    render(
+      <MobileMetaAccordion>
+        <a href="/studios/team-cherry">Team Cherry</a>
+      </MobileMetaAccordion>,
+    );
+    const toggle = screen.getByRole("button", { name: /détails du jeu/i });
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(panel).toHaveAttribute("inert");
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(panel).not.toHaveAttribute("inert");
+    await user.tab();
+    expect(screen.getByRole("link")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveAttribute("inert");
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("teaser visible quand fermé, caché quand ouvert", async () => {
     const user = userEvent.setup();
     render(

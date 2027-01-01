@@ -1,12 +1,12 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong, pluralize } from "@gamestackr/utils";
-import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
 import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
+import { DisclosureButton, DisclosurePanel, useDisclosure } from "./Disclosure";
 import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";
 
@@ -69,7 +69,9 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
   const metaText = `${videoCount} ${pluralize(videoCount, "vidéo")} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
 
-  const panelId = `playlist-accordion-${playlist.id}`;
+  const disclosure = useDisclosure(`playlist-accordion-${playlist.id}`, open, () =>
+    setOpen((v) => !v),
+  );
   return (
     <section
       className={cn(
@@ -105,17 +107,15 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
               headerTitle
             )}
           </h3>
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls={panelId}
+          <DisclosureButton
+            {...disclosure}
             aria-label={
               open
                 ? `Réduire la playlist ${playlist.name}`
                 : `Développer la playlist ${playlist.name} (${videoCount} ${pluralize(videoCount, "vidéo")})`
             }
-            className="group/playlist block w-full pr-9 text-left after:absolute after:inset-0 after:rounded-card"
+            className="block rounded-button pr-9 after:absolute after:inset-0 after:rounded-card"
+            iconClassName="absolute top-1/2 right-2 size-11 -translate-y-1/2 rounded-button group-focus-visible/disclosure:bg-bg-chip group-hover/disclosure:bg-bg-chip group-active/disclosure:bg-bg-chip-active sm:right-4"
           >
             {playlist.name !== headerTitle && (
               <span className="line-clamp-2 wrap-anywhere text-sm text-text-muted">
@@ -125,31 +125,17 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
             <span className="mt-1 block text-xs text-text-dim tabular-nums sm:text-sm">
               {metaText}
             </span>
-            <span
-              className={cn(
-                "absolute top-1/2 right-2 grid size-11 -translate-y-1/2 place-items-center rounded-button transition-colors group-focus-visible/playlist:bg-bg-chip group-hover/playlist:bg-bg-chip sm:right-4",
-                open ? "text-accent" : "text-text-muted",
-              )}
-            >
-              <ChevronDown
-                size={20}
-                aria-hidden
-                className={cn("motion-safe:transition-transform", open && "rotate-180")}
-              />
-            </span>
-          </button>
+          </DisclosureButton>
         </div>
       </div>
-      <div hidden={!open} id={panelId} className="p-2 pt-0 sm:p-3 sm:pt-0">
-        {open && (
-          <VideoStackedList
-            videos={playlist.videos}
-            onSelect={handleSelectVideo}
-            watchedIds={watchedIds}
-            progressByYoutubeId={progressByYoutubeId}
-          />
-        )}
-      </div>
+      <DisclosurePanel {...disclosure} className="p-2 pt-0 sm:p-3 sm:pt-0">
+        <VideoStackedList
+          videos={playlist.videos}
+          onSelect={handleSelectVideo}
+          watchedIds={watchedIds}
+          progressByYoutubeId={progressByYoutubeId}
+        />
+      </DisclosurePanel>
     </section>
   );
 }

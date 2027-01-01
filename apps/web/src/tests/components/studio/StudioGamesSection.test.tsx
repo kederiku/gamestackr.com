@@ -9,7 +9,7 @@
  *  4. Persistance localStorage : toggle d'une décennie → la clé studioGamesDecadesKey
  *     contient le nouvel état
  *  5. loadDecadeState ne crashe pas sur JSON corrompu (branche try/catch → {})
- *  6. Recherche active → toutes les décennies forcées ouvertes (computedOpenMap)
+ *  6. Recherche active → toutes les décennies ouvertes, repliables sans persistance
  *  7. decadeFilter actif → seule cette décennie est rendue
  *
  * Stratégie : le vrai StudioGamesDecadeBlock est rendu. On l'identifie via les
@@ -274,11 +274,11 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Cas 6 — recherche active → toutes les décennies forcées ouvertes
+// Cas 6 — recherche active → toutes les décennies ouvertes par défaut
 // ---------------------------------------------------------------------------
 
-describe("StudioGamesSection — search force l'ouverture", () => {
-  it("quand une recherche est saisie, toutes les décennies sont ouvertes", async () => {
+describe("StudioGamesSection — recherche", () => {
+  it("ouvre les décennies et permet de les replier sans écraser les préférences", async () => {
     const user = userEvent.setup();
     mockDecades();
 
@@ -317,8 +317,15 @@ describe("StudioGamesSection — search force l'ouverture", () => {
       { timeout: 2000 },
     );
 
-    expect(screen.getByRole("button", { name: /années 2020/i }).getAttribute("aria-expanded")).toBe(
-      "true",
+    const latest = screen.getByRole("button", { name: /années 2020/i });
+    expect(latest).toHaveAttribute("aria-expanded", "true");
+    await user.click(latest);
+    expect(latest).toHaveAttribute("aria-expanded", "false");
+    await user.clear(searchInput);
+    await waitFor(() => expect(latest).toHaveAttribute("aria-expanded", "true"));
+    expect(screen.getByRole("button", { name: /années 2010/i })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
   });
 });
@@ -350,24 +357,16 @@ describe("StudioGamesSection — decadeFilter", () => {
       expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
     });
 
-    // Les chips de décennie s'affichent quand >= 2 décennies.
-    // Le chip "2010" est dans le toolbar (rôle button, nom contient "2010")
-    // mais ne commence pas par "Années" (c'est un chip compact).
-    const chipButtons = screen
-      .getAllByRole("button")
-      .filter((b) => b.textContent?.trim() === "2010");
-
-    const firstChip = chipButtons[0];
-    if (firstChip) {
-      await user.click(firstChip);
-
-      // Après filtre : seule la décennie 2010 doit être affichée
-      await waitFor(() => {
-        expect(screen.queryByRole("button", { name: /années 2020/i })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
-      });
-    }
-    // Si le chip n'est pas rendu (implémentation différente), le test est noté
-    // comme non-applicable mais ne fail pas.
+    const filter = screen.getByRole("button", { name: /^2010/ });
+    await user.click(filter);
+    expect(screen.queryByRole("button", { name: /années 2020/i })).not.toBeInTheDocument();
+    const decade = screen.getByRole("button", { name: /années 2010/i });
+    expect(decade).toHaveAttribute("aria-expanded", "true");
+    await user.click(decade);
+    expect(decade).toHaveAttribute("aria-expanded", "false");
+    await user.click(screen.getByRole("button", { name: "Toutes" }));
+    expect(decade).toHaveAttribute("aria-expanded", "false");
+    await user.click(filter);
+    expect(decade).toHaveAttribute("aria-expanded", "true");
   });
 });
