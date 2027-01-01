@@ -1,11 +1,3 @@
-/**
- * Tests du fallback global RouteError.
- *
- * On exerce le path "throw au render" qui correspond au cas réel chez nous
- * (lazy chunk error, bug dans un component). Les Response throw 404/401
- * viennent typiquement de loaders React Router — pas utilisés dans l'app.
- */
-
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -17,6 +9,24 @@ function CrashComponent(): never {
 }
 
 describe("RouteError", () => {
+  it.each([
+    [404, /explorer le catalogue/i, "/browse"],
+    [401, /se connecter/i, "/login"],
+  ] as const)("propose un lien utile pour le statut %i", async (status, name, href) => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    function Denied(): never {
+      throw { status, statusText: "", internal: false, data: {} };
+    }
+    try {
+      renderRoute([{ path: "/", Component: Denied, errorElement: <RouteError /> }]);
+      expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+      expect(screen.queryByRole("button", { name: /rafraîchir/i })).toBeNull();
+      expect(screen.getByRole("alert")).toBeVisible();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("affiche le titre générique quand un composant throw une Error JS", async () => {
     // jsdom + react-router loggent l'error capturée — silence le bruit
     // pour garder la sortie test propre.
@@ -28,7 +38,7 @@ describe("RouteError", () => {
       await screen.findByRole("heading", { level: 1, name: /quelque chose s'est mal passé/i }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: /rafraîchir/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /retour à l'accueil/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /retour à l'accueil/i })).toBeInTheDocument();
     spy.mockRestore();
   });
 

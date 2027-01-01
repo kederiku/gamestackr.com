@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router";
+import { isRouteErrorResponse, Link, useRouteError } from "react-router";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { ServiceMessage } from "@/components/ServiceMessage";
 
@@ -48,16 +48,26 @@ export function routeErrorContent(error: unknown) {
  */
 export function RouteError() {
   const error = useRouteError();
-  const navigate = useNavigate();
+  const status = isRouteErrorResponse(error) ? error.status : undefined;
 
   const { title, description } = routeErrorContent(error);
 
   return (
     <ServiceMessage title={title} description={description}>
-      <PrimaryButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
-      <button type="button" onClick={() => navigate("/")} className="action-secondary">
+      {status === 404 ? (
+        <Link className="action-primary" to="/browse">
+          Explorer le catalogue
+        </Link>
+      ) : status === 401 ? (
+        <Link className="action-primary" to="/login">
+          Se connecter
+        </Link>
+      ) : (
+        <PrimaryButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
+      )}
+      <Link to="/" className="action-secondary">
         Retour à l'accueil
-      </button>
+      </Link>
     </ServiceMessage>
   );
 }

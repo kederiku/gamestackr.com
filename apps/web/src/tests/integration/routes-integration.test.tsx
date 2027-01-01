@@ -59,7 +59,7 @@ describe("Route not-found", () => {
       initialEntries: ["/anything"],
     });
     expect(screen.getByText("Page introuvable")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /accueil/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /accueil/i })).toHaveAttribute("href", "/");
   });
 });
 

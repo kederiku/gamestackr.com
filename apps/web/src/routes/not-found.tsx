@@ -1,5 +1,4 @@
-import { data, useNavigate } from "react-router";
-import { PrimaryButton } from "@/components/PrimaryButton";
+import { data, Link } from "react-router";
 import { ServiceMessage } from "@/components/ServiceMessage";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
@@ -17,13 +16,14 @@ export function meta() {
 }
 
 export default function NotFoundRoute() {
-  const navigate = useNavigate();
   return (
     <ServiceMessage
       title="Page introuvable"
       description="Cette page n'existe pas ou a été déplacée."
     >
-      <PrimaryButton label="Retour à l'accueil" onClick={() => navigate("/")} />
+      <Link className="action-primary" to="/">
+        Retour à l'accueil
+      </Link>
     </ServiceMessage>
   );
 }
