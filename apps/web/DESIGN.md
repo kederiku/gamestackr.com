@@ -24,6 +24,8 @@ colors:
   success: "#40d6af"
   success-bg: rgb(64 214 175 / 13%)
   danger: "#e44257"
+  danger-solid: "#b4243c"
+  danger-hover: "#9c1931"
   warning: "#ffba52"
   status-error: "#ff929c"
   status-success: "#6aebc8"
@@ -88,6 +90,14 @@ components:
     padding: 0 1.25rem
   button-primary-hover:
     backgroundColor: "{colors.accent-hover}"
+  button-danger:
+    backgroundColor: "{colors.danger-solid}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.button}"
+    typography: "{typography.action}"
+    padding: 0 1.25rem
+  button-danger-hover:
+    backgroundColor: "{colors.danger-hover}"
   button-secondary:
     backgroundColor: "{colors.bg-chip}"
     textColor: "{colors.text}"
@@ -176,12 +186,32 @@ Un filet de 1 px suffit à séparer les surfaces opaques. L’ombre courte de `s
 
 Les commandes, champs et filtres partagent le rayon `button`. Découper les jaquettes au rayon `card` et les panoramas au rayon `modal`. Garder le contour de focus à l’extérieur du cadre de l’image. Le cercle identifie notamment les avatars et la pause du carrousel.
 
+## Motion
+
+Le trait citron du panorama donne le temps restant avant le jeu suivant. Le reste de l’interface réagit au geste qui vient d’être fait. Garder les commandes à leur place pendant les transitions.
+
+| Durée | Jeton CSS | Exemples |
+| --- | --- | --- |
+| 140 ms | `--duration-fast` | Couleur au survol, ouverture d’un menu, disparition d’un résultat |
+| 200 ms | `--duration-normal` | Fond du sélecteur, chevron et panneau dépliant, entrée d’un dialogue |
+| 320 ms | `--duration-slow` | Fondu des illustrations de l’accueil, retour ponctuel sur un code invalide |
+
+Utiliser `--ease-out` pour ralentir à l’arrivée. Pour Framer Motion, importer `motionDuration` et `easeOut` depuis [motion.ts](src/lib/motion.ts). [Le test des jetons](src/tests/lib/designTokens.test.ts) vérifie leur accord avec [le thème](src/styles/globals.css). La progression chronométrée reste linéaire.
+
+- Les actions réagissent à la pression en 60 ms, puis reprennent leur taille. Appliquer `pressable` aux commandes personnalisées. Les styles `action-*` incluent déjà ce comportement.
+- Le panorama conserve le temps restant au survol, au focus clavier, en pause manuelle, hors écran et quand l’onglet est masqué. Un changement de jeu relance un cycle de 7 secondes.
+- Avec la réduction des animations, afficher directement l’état final et laisser le choix du jeu à la personne. Lire cette préférence avec `useReducedMotion` et utiliser `motion-safe:` en CSS. Conserver les changements de couleur, les textes d’état et le focus visible.
+
 ## Components
 
 - **Navigation.** `Header` reste en haut sur fond opaque. Dès 64 rem, les liens principaux occupent la hauteur de la barre (4 rem) et un trait citron de 3 px souligne la page active. En dessous, le menu regroupe les destinations. `Brand` laisse le choix du lien à son parent.
 - **Panorama.** `HomeHero` présente jusqu’à cinq jeux. Dès 48 rem, aligner le texte à gauche sur 61 % de la largeur, puis 56 % dès 64 rem. Sur mobile, placer les commandes sous le texte. Les flèches du clavier changent la sélection. Le survol, le focus et la pause manuelle suspendent la rotation de 7 secondes. La réduction des animations désactive la rotation.
 - **Jaquette.** `GamePoster` affiche le nom sur deux lignes au plus sous une image au format 2/3. Le survol ajoute un contour citron et agrandit l’image de 4 % si les animations sont autorisées. Le triangle apparaît quand le lien mène à la lecture. `GameImage` essaie les visuels disponibles avant de passer à `PlaceholderImage`.
-- **Actions.** Les trois styles de base ont une hauteur minimale de 2,75 rem. Au survol, le citron s’éclaircit et les commandes secondaires passent à `bg-chip-active`. Le bouton désactivé passe à 50 % d’opacité. `PrimaryButton` occupe toute la largeur, mesure au moins 3 rem de haut et conserve son nom accessible pendant le chargement.
+- **Actions.** Les boutons mesurent au moins 2,75 rem de haut. Au survol, le citron s’éclaircit et les commandes secondaires passent à `bg-chip-active`. Réserver `action-danger` à la confirmation d’une suppression. Le bouton désactivé passe à 50 % d’opacité. `PrimaryButton` occupe toute la largeur, mesure au moins 3 rem de haut et conserve son nom accessible pendant le chargement.
+- **Sélection.** Pour un choix exclusif entre deux ou trois présentations, utiliser `SegmentedControl`. Le fond suit l’option active. Les flèches, Début et Fin déplacent le focus et la sélection. Pour changer de section, utiliser `nav-indicator` avec `aria-current` ou `aria-selected`.
+- **Panneaux.** Associer `useDisclosure`, `DisclosureButton` et `DisclosurePanel` pour les playlists, les décennies et les détails. Échap depuis le contenu rend le focus à la commande. Dès le début du repli, le panneau est inerte.
+- **Dialogues.** Monter `DialogSurface` à l’ouverture. Choisir `variant="sheet"` pour les filtres mobiles. Dans une confirmation destructive, placer le focus sur Annuler. Pour une surface avec sa propre animation de sortie, partager `useFocusTrap` et `useScrollLock`.
+- **Favoris.** Le marque-page confirme le geste sur place. En cas d’échec, rétablir l’état précédent et prévenir la personne même si elle a changé de jeu. Après un retrait au clavier, viser l’élément voisin ou l’action de l’état vide.
 - **Filtres.** `Chip` devient un lien avec `to` et un bouton à état pressé sans destination. La sélection reprend les couleurs de l’action principale. Garder la taille compacte pour les métadonnées.
 - **Saisie.** `TextField` associe un libellé visible au champ. La bordure s’éclaircit au survol et devient citron au focus. Une erreur ajoute une bordure rose et un message relié au champ. Un champ désactivé conserve 60 % d’opacité.
 - **Accès au compte.** `PasswordField` ajoute une commande de visibilité de 44 px à `TextField`. Donner à chaque commande un nom propre au champ. Laisser vides les mots de passe et les codes tant que la personne n’a rien saisi. `AuthHeading` indique l’étape en cours dans les parcours à deux étapes.
