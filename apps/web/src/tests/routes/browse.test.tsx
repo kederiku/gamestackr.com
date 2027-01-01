@@ -117,6 +117,21 @@ describe("BrowseRoute — empty state branches", () => {
     expect(screen.getByRole("button", { name: /effacer tous les filtres/i })).toBeInTheDocument();
   });
 
+  it("conserve le focus sur le filtre suivant puis sur le titre du catalogue", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?genre=1&tag=2"],
+    });
+    const first = await screen.findByRole("button", { name: /Retirer le filtre Genre/ });
+    first.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Retirer le filtre Tag/ })).toHaveFocus(),
+    );
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Catalogue" })).toHaveFocus());
+  });
+
   it("toggle viewMode grid → liste switche le render des cards", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {

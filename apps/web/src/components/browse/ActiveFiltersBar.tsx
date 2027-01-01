@@ -7,6 +7,7 @@ type FiltersHook = ReturnType<typeof useBrowseFilters>;
 
 interface ActiveFiltersBarProps {
   filters: FiltersHook;
+  onEmpty?: () => void;
 }
 
 interface ActivePill {
@@ -32,7 +33,7 @@ interface ActivePill {
  *   - Queries résolutoires de noms : `useGenres`, `useTags`, `usePlatforms`,
  *     `useFranchises`, `useCompanies` (cache long, partagé avec la sidebar)
  */
-export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
+export function ActiveFiltersBar({ filters, onEmpty }: ActiveFiltersBarProps) {
   const { applied } = filters;
 
   const { data: genres } = api.useGenres();
@@ -115,8 +116,19 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
           key={p.key}
           type="button"
           aria-label={`Retirer le filtre ${p.category} ${p.label}`}
-          onClick={p.onRemove}
-          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-button bg-accent-muted px-3 text-sm hover:bg-bg-chip-active"
+          data-filter=""
+          onClick={(event) => {
+            if (event.detail === 0) {
+              const { nextElementSibling, previousElementSibling } = event.currentTarget;
+              const neighbor = nextElementSibling?.hasAttribute("data-filter")
+                ? nextElementSibling
+                : previousElementSibling;
+              if (neighbor instanceof HTMLButtonElement) neighbor.focus();
+              else onEmpty?.();
+            }
+            p.onRemove();
+          }}
+          className="pressable inline-flex min-h-11 max-w-full items-center gap-2 rounded-button bg-accent-muted px-3 text-sm hover:bg-bg-chip-active"
         >
           <span className="font-medium text-accent text-xs">{p.category}</span>
           <span className="truncate font-medium text-text">{p.label}</span>
@@ -125,7 +137,10 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
       ))}
       <button
         type="button"
-        onClick={filters.clearAll}
+        onClick={(event) => {
+          if (event.detail === 0) onEmpty?.();
+          filters.clearAll();
+        }}
         className="min-h-11 px-2 font-medium text-sm text-text-muted underline-offset-2 transition-colors hover:text-text hover:underline"
       >
         Tout effacer

@@ -58,7 +58,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
 
   // Clic en dehors + Escape (filet quand le focus n'est pas dans le listbox —
   // Escape DANS le listbox est déjà géré par onListboxKeyDown, idempotent).
-  useDismissable(containerRef, open, () => setOpen(false));
+  useDismissable(containerRef, open, () => setOpen(false), { closeOnFocusOutside: true });
 
   const select = (value: Ordering) => {
     triggerRef.current?.focus();
@@ -71,7 +71,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
   // clavier reste sur le conteneur listbox (les options sont tabIndex=-1) et
   // l'option active est exposée via aria-activedescendant.
   const onListboxKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" || (e.key === "Tab" && e.shiftKey)) {
       triggerRef.current?.focus();
       e.preventDefault();
       setOpen(false);
@@ -119,7 +119,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
       >
         <Icon size={18} aria-hidden="true" />
         <span className="hidden min-[420px]:inline">{current.label}</span>
-        <ChevronDown size={16} aria-hidden="true" />
+        <ChevronDown className="disclosure-icon" size={16} aria-hidden="true" />
       </button>
       {open ? (
         // Pattern WAI-ARIA Listbox : le conteneur reçoit le focus clavier et

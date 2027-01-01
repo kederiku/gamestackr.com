@@ -14,6 +14,31 @@ describe("SortMenu — dropdown interaction (P1)", () => {
     expect(screen.getByRole("button", { name: /A → Z/i })).toBeInTheDocument();
   });
 
+  it("ferme la liste quand Tab place le focus sur la commande suivante", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SortMenu ordering="name" onChange={vi.fn()} />
+        <button type="button">Suite</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /A → Z/i }));
+    expect(screen.getByRole("listbox")).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Suite" })).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("ferme la liste et rend le focus au bouton de tri avec Maj+Tab", async () => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /A → Z/i });
+    await user.click(trigger);
+    await user.tab({ shift: true });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
   it("click trigger ouvre le menu listbox", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));

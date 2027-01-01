@@ -2,7 +2,7 @@ import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -36,6 +36,7 @@ export function meta() {
 
 export default function BrowseRoute() {
   const filters = useBrowseFilters();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Mode d'affichage (grille vs liste). Préférence UI persistée via le store
@@ -137,7 +138,9 @@ export default function BrowseRoute() {
     <div className="page-shell pb-24 md:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-bg-divider border-b bg-bg py-4 md:sticky md:top-16 md:z-20 md:py-5">
         <div className="flex min-w-0 flex-col gap-x-4 gap-y-1 min-[370px]:flex-row min-[370px]:items-center">
-          <h1 className="h-display-xl">Catalogue</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="h-display-xl">
+            Catalogue
+          </h1>
           <p className="text-meta" aria-live="polite">
             {visibleCount != null && formatGameCount(visibleCount, hasNextPage)}
           </p>
@@ -167,7 +170,9 @@ export default function BrowseRoute() {
           <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
-          {filters.hasActiveFilters ? <ActiveFiltersBar filters={filters} /> : null}
+          {filters.hasActiveFilters ? (
+            <ActiveFiltersBar filters={filters} onEmpty={() => titleRef.current?.focus()} />
+          ) : null}
           {showContinueWatching ? <ContinueWatching /> : null}
           {renderResults()}
         </div>

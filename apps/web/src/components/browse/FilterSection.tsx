@@ -17,10 +17,7 @@ export function FilterSection({
   children,
 }: FilterSectionProps) {
   return (
-    <details
-      open={defaultOpen}
-      className="group border-bg-divider border-b last:border-b-0 [&[open]>summary>svg]:rotate-180"
-    >
+    <details open={defaultOpen} className="group border-bg-divider border-b last:border-b-0">
       {/* Le piège de focus du panneau mobile repère les éléments avec tabindex. */}
       <summary
         tabIndex={0}
@@ -37,11 +34,11 @@ export function FilterSection({
         <ChevronDown
           size={16}
           strokeWidth={2}
-          className="text-text-muted transition-transform"
+          className="disclosure-icon text-text-muted group-open:text-accent"
           aria-hidden="true"
         />
       </summary>
-      <div className="pt-1 pb-3">{children}</div>
+      <div className="popover-in pt-1 pb-3">{children}</div>
     </details>
   );
 }
