@@ -31,7 +31,7 @@ jobs:
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
 
-      - name: Biome check
+      - name: Biome and workspace boundaries
         run: pnpm check
 
       - name: Setup uv
