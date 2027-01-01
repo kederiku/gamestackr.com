@@ -174,6 +174,26 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
     expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
   });
 
+  it("Ctrl+K ne superpose pas la recherche à un dialogue déjà ouvert", () => {
+    renderRoute([
+      {
+        path: "/",
+        element: (
+          <>
+            <GlobalSearch />
+            <div role="dialog" aria-modal="true" aria-label="Confirmation">
+              <button type="button">Annuler</button>
+            </div>
+          </>
+        ),
+      },
+    ]);
+    const button = screen.getByRole("button", { name: "Annuler" });
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: "k", ctrlKey: true })).toBe(true);
+    expect(button).toHaveFocus();
+  });
+
   it("⌘K (Meta) ouvre aussi le modal", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
@@ -188,8 +208,6 @@ describe("GlobalSearch — focus management (P1)", () => {
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
     await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
 
-    // Focus management : l'input search est focusé au mount (cf. useEffect
-    // setTimeout 50ms dans GlobalSearchModal).
     await waitFor(() => {
       const input = screen.getByRole("searchbox", { name: /recherche globale/i });
       expect(document.activeElement).toBe(input);
@@ -208,8 +226,6 @@ describe("GlobalSearch — focus management (P1)", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    // Le previousActiveRef du modal capture le trigger à l'ouverture et
-    // le restaure au démontage (cleanup du useEffect).
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
@@ -252,9 +268,7 @@ describe("GlobalSearch — focus management (P1)", () => {
 
 describe("GlobalSearch — navigation clavier dans les résultats", () => {
   /**
-   * Les tests de navigation clavier vérifient le handler window keydown
-   * (GlobalSearchModal, lignes 199-234) : ArrowDown/Up déplacent
-   * highlightedIdx, Enter navigue ou lance la recherche globale.
+   * Depuis le champ, les flèches déplacent la sélection et Entrée ouvre le résultat.
    * aria-activedescendant + aria-selected sont les signaux accessibles.
    */
 
@@ -267,7 +281,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     expect(input.getAttribute("aria-activedescendant")).toBeNull();
 
     // Première flèche bas : highlight sur le 1er item (index 0).
-    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
       const firstOption = screen.getAllByRole("option")[0];
@@ -285,7 +299,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
 
     // Descend bien au-delà du nombre d'items.
     for (let i = 0; i <= lastIdx + 5; i++) {
-      fireEvent.keyDown(window, { key: "ArrowDown" });
+      await user.keyboard("{ArrowDown}");
     }
 
     await waitFor(() => {
@@ -301,7 +315,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
 
     const input = screen.getByRole("searchbox", { name: /recherche globale/i });
     // Pas de descente préalable : on est à -1.
-    fireEvent.keyDown(window, { key: "ArrowUp" });
+    await user.keyboard("{ArrowUp}");
 
     // Un tick après, aria-activedescendant doit rester absent (idx reste à -1).
     await new Promise((r) => setTimeout(r, 50));
@@ -315,14 +329,14 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const input = screen.getByRole("searchbox", { name: /recherche globale/i });
 
     // Descend de deux crans.
-    fireEvent.keyDown(window, { key: "ArrowDown" });
-    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-1$/);
     });
 
     // Remonte d'un cran.
-    fireEvent.keyDown(window, { key: "ArrowUp" });
+    await user.keyboard("{ArrowUp}");
     await waitFor(() => {
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
     });
@@ -336,14 +350,14 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     ]);
 
     // Descend sur le 1er item (Hollow Knight — kind=game).
-    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       const input = screen.getByRole("searchbox", { name: /recherche globale/i });
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
     });
 
     // Enter → navigateTo() → close() + navigate(). Le modal doit se fermer.
-    fireEvent.keyDown(window, { key: "Enter" });
+    await user.keyboard("{Enter}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
     });
@@ -374,7 +388,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     });
 
     // idx=-1 (pas de ArrowDown) → Enter soumet la recherche globale.
-    fireEvent.keyDown(window, { key: "Enter" });
+    await user.keyboard("{Enter}");
 
     // Le modal se ferme.
     await waitFor(() => {
@@ -406,7 +420,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
       timeout: 3000,
     });
 
-    fireEvent.keyDown(window, { key: "Enter" });
+    await user.keyboard("{Enter}");
 
     // La query doit être persistée dans le localStorage (useRecentSearches).
     await waitFor(() => {
@@ -451,7 +465,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const input = screen.getByRole("searchbox", { name: /recherche globale/i });
 
     // Highlight un item.
-    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await user.keyboard("{ArrowDown}");
     await waitFor(() => {
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
     });

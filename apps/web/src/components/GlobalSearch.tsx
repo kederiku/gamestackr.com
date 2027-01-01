@@ -54,9 +54,10 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const isShortcut = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
-      if (!isShortcut) return;
+      if (!isShortcut || e.defaultPrevented || document.querySelector('[aria-modal="true"]'))
+        return;
       const target = e.target as HTMLElement | null;
-      const tag = target?.tagName.toLowerCase();
+      const tag = target?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
         return;
       }
@@ -102,6 +103,7 @@ function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
       onMouseEnter={onIntent}
       aria-label="Ouvrir la recherche"
       aria-keyshortcuts="Control+k Meta+k"
+      aria-haspopup="dialog"
       className="@container group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
     >
       <Search
