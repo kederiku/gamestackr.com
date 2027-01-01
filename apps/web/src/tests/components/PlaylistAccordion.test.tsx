@@ -65,6 +65,13 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     expect(screen.queryByText("Premier épisode")).not.toBeInTheDocument();
   });
 
+  it("sépare le lien de la fiche du bouton de dépliage", () => {
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
+    const toggle = screen.getByRole("button", { name: /développer la playlist/i });
+    expect(toggle.querySelector("a")).toBeNull();
+    expect(document.getElementById("playlist-accordion-42")).not.toBeVisible();
+  });
+
   it("clic toggle bascule aria-expanded='true' et rend le content", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));

@@ -3,7 +3,7 @@
  * subtitle optionnel, formatDuration visible, clamp progressRatio hors bornes.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { VideoRow } from "@/components/VideoRow";
 
@@ -48,11 +48,11 @@ describe("VideoRow — icônes Play/CheckCircle/Chevron", () => {
   it("état normal → pas d'icône Play ni CheckCircle (chevron rendu)", () => {
     const { container } = render(<VideoRow video={baseVideo as never} />);
     // Le composant rend 3 SVG Lucide (chevron + éventuels dans la thumb).
-    // On vérifie qu'aucun SVG n'a la classe text-accent-to (Play) ni
-    // text-emerald-400 (CheckCircle).
+    // On vérifie qu'aucun SVG n'a la classe text-accent (Play) ni
+    // text-success (CheckCircle).
     const svgs = container.querySelectorAll("svg");
-    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent-to"));
-    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-emerald-400"));
+    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent"));
+    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-success"));
     expect(hasPlay).toBe(false);
     expect(hasCheck).toBe(false);
   });
@@ -60,15 +60,15 @@ describe("VideoRow — icônes Play/CheckCircle/Chevron", () => {
   it("isWatched → CheckCircle vert rendu", () => {
     const { container } = render(<VideoRow video={baseVideo as never} isWatched />);
     const svgs = container.querySelectorAll("svg");
-    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-emerald-400"));
+    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-success"));
     expect(hasCheck).toBe(true);
   });
 
   it("highlighted → icône Play accent rendue, pas de CheckCircle", () => {
     const { container } = render(<VideoRow video={baseVideo as never} highlighted />);
     const svgs = container.querySelectorAll("svg");
-    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent-to"));
-    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-emerald-400"));
+    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent"));
+    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-success"));
     expect(hasPlay).toBe(true);
     expect(hasCheck).toBe(false);
   });
@@ -76,8 +76,8 @@ describe("VideoRow — icônes Play/CheckCircle/Chevron", () => {
   it("highlighted ET isWatched → Play rendu (highlighted prioritaire sur isWatched)", () => {
     const { container } = render(<VideoRow video={baseVideo as never} highlighted isWatched />);
     const svgs = container.querySelectorAll("svg");
-    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent-to"));
-    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-emerald-400"));
+    const hasPlay = Array.from(svgs).some((s) => s.classList.contains("text-accent"));
+    const hasCheck = Array.from(svgs).some((s) => s.classList.contains("text-success"));
     expect(hasPlay).toBe(true);
     expect(hasCheck).toBe(false);
   });
@@ -137,6 +137,13 @@ describe("VideoRow — barre de progression", () => {
 });
 
 describe("VideoRow — thumbnail et fallback", () => {
+  it("conserve l’action et sa miniature de secours si la photo ne charge pas", () => {
+    const { container } = render(<VideoRow video={baseVideo as never} highlighted />);
+    fireEvent.error(screen.getByAltText(""));
+    expect(container.querySelector(".art-vista")).toBeInTheDocument();
+    expect(screen.getByRole("button")).toHaveAttribute("aria-current", "true");
+  });
+
   it("thumbnail_url présente → utilisée comme src", () => {
     const videoWithThumb = { ...baseVideo, thumbnail_url: "https://example.com/thumb.jpg" };
     const { container } = render(<VideoRow video={videoWithThumb as never} />);

@@ -1,8 +1,7 @@
 import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong, pluralize } from "@gamestackr/utils";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Youtube } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cn } from "@/lib/cn";
@@ -21,27 +20,10 @@ interface PlaylistAccordionProps {
   variant?: "creator" | "game";
 }
 
-/**
- * Carte playlist repliable — header avec visuel + meta, vidéos au déploiement.
- *
- * WHY : composant partagé entre fiche jeu (variant "creator" → avatar/nom
- *   créateur) et fiche créateur (variant "game" → cover/nom du jeu). Header
- *   toujours visible, vidéos chargées dans le DOM dès le mount mais
- *   collapse via height auto + AnimatePresence (anim douce open/close).
- * STRUCTURE :
- *   - Wrapper section avec liseré gradient gauche quand open
- *   - Header : visuel cliquable (lien vers jeu/créateur) + titre + meta button
- *   - Bouton toggle (aria-expanded) avec chevron rotatif
- *   - Content : `VideoStackedList`, anim height/opacity (skip si reduced-motion)
- * DEPS :
- *   - Props : `playlist` (Playlist API), `variant` ("creator" | "game")
- *   - `formatDurationLong` (lib/duration)
- *   - Sous-composants : `CreatorAvatar`, `GameImage`, `VideoStackedList`
- */
+/** Le lien de la fiche et le bouton de dépliage ont chacun leur cible et leur focus. */
 export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAccordionProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const reduceMotion = useReducedMotion();
 
   const totalSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
   const videoCount = playlist.videos.length;
@@ -61,26 +43,17 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   const headerTitle = isGameVariant ? playlist.game.name : playlist.creator.name;
 
   const visual = isGameVariant ? (
-    <div
-      style={{ width: 44, height: 44 }}
-      className={cn(
-        "shrink-0 overflow-hidden rounded-lg transition-all duration-200",
-        open
-          ? "ring-2 ring-accent-to/40 ring-offset-2 ring-offset-bg-elevated"
-          : "ring-1 ring-bg-divider/40",
-      )}
-    >
-      <GameImage
-        slug={requireSlug(playlist.game)}
-        name={playlist.game.name}
-        assets={playlist.game.assets}
-        preferredType="ICON"
-        placeholderVariant="initial"
-        aspectRatio="square"
-      />
-    </div>
+    <GameImage
+      slug={requireSlug(playlist.game)}
+      name={playlist.game.name}
+      assets={playlist.game.assets}
+      preferredType="LIBRARY"
+      fallbackTypes={["ICON", "HERO", "BANNER"]}
+      sizes="56px"
+      className="w-12 sm:w-14"
+    />
   ) : (
-    <CreatorAvatar name={playlist.creator.name} avatarUrl={playlist.creator.avatar_url} size={44} />
+    <CreatorAvatar name={playlist.creator.name} avatarUrl={playlist.creator.avatar_url} size={48} />
   );
 
   const visualLink = isGameVariant
@@ -96,71 +69,35 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
   const metaText = `${videoCount} ${pluralize(videoCount, "vidéo")} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
 
+  const panelId = `playlist-accordion-${playlist.id}`;
   return (
     <section
       className={cn(
-        // group/accordion : permet aux enfants (chevron, ring icône) de
-        // réagir au hover du conteneur sans cascade vers d'autres groups.
-        "group/accordion relative overflow-hidden rounded-card border transition-[border-color,background-color,transform] duration-200",
-        open
-          ? "border-accent-to/25 bg-bg-card shadow-card"
-          : "border-white/[0.05] bg-bg-card/70 hover:-translate-y-px hover:border-white/10 hover:bg-bg-card",
+        "rounded-card border bg-bg-elevated transition-colors",
+        open ? "border-accent-ring" : "border-bg-divider hover:bg-bg-card",
       )}
     >
-      {/* Liseré gradient à gauche quand l'accordéon est ouvert — signal
-       *  d'état actif discret façon Letterboxd / Linear. */}
-      <AnimatePresence>
-        {open ? (
-          <motion.span
-            key="active-bar"
-            initial={{ opacity: 0, scaleY: 0.4 }}
-            animate={{ opacity: 1, scaleY: 1 }}
-            exit={{ opacity: 0, scaleY: 0.4 }}
-            transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            className="absolute top-0 bottom-0 left-0 w-[3px] origin-center bg-gradient-to-b from-accent-from to-accent-to"
-            aria-hidden="true"
-          />
-        ) : null}
-      </AnimatePresence>
-
-      {/* Header en bouton complet : le toggle s'étend sur toute la zone (le
-       *  visuel + le titre restent cliquables via leur propre Link grâce à
-       *  stopPropagation — Link prend la priorité sur le bouton parent en
-       *  capture). Plus généreux verticalement (py-4 vs py-3.5) pour matcher
-       *  la respiration du design. */}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls={`playlist-accordion-${playlist.id}`}
-        aria-label={
-          open
-            ? `Réduire la playlist ${playlist.name}`
-            : `Développer la playlist ${playlist.name} (${videoCount} ${pluralize(videoCount, "vidéo")})`
-        }
-        className="flex w-full cursor-pointer items-center gap-3.5 px-4 py-4 text-left sm:px-5"
-      >
+      <div className="relative flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
         {visualLink ? (
           <Link
             to={visualLink}
-            onClick={(e) => e.stopPropagation()}
-            className="shrink-0 transition-opacity hover:opacity-80"
+            aria-label={headerTitle}
+            tabIndex={-1}
+            className="relative z-10 shrink-0 rounded-lg"
           >
             {visual}
           </Link>
         ) : (
-          visual
+          <div className="shrink-0" aria-hidden="true">
+            {visual}
+          </div>
         )}
         <div className="min-w-0 flex-1">
-          {/* Titre cliquable séparément (Link) — stopPropagation évite que
-           *  le clic toggle l'accordéon. Le bouton parent capture le reste
-           *  de la ligne. */}
-          <h3 className="truncate font-display font-semibold text-[15px] text-text -tracking-[0.01em]">
+          <h3 className="pr-10 font-semibold text-base">
             {visualLink ? (
               <Link
                 to={visualLink}
-                onClick={(e) => e.stopPropagation()}
-                className="underline decoration-transparent underline-offset-4 transition-colors hover:decoration-text-dim/60"
+                className="relative z-10 inline-block max-w-full wrap-anywhere hover:text-accent hover:underline"
               >
                 {headerTitle}
               </Link>
@@ -168,67 +105,51 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
               headerTitle
             )}
           </h3>
-          <p className="mt-1 truncate font-mono text-[11.5px] text-text-dim tabular-nums tracking-[0.02em]">
-            {metaText}
-          </p>
-        </div>
-
-        {/* Icon YouTube discret variant "creator" — signal "playlist YouTube
-         *  de creator", aligné avec le design. Masqué sur variant "game"
-         *  (sur la fiche creator, on est déjà dans le contexte créateur,
-         *  le badge serait redondant). */}
-        {!isGameVariant ? (
-          <Youtube
-            size={20}
-            strokeWidth={2}
-            aria-hidden="true"
-            className={cn(
-              "shrink-0 transition-colors",
-              open ? "text-text-muted" : "text-text-dim group-hover/accordion:text-text-muted",
-            )}
-          />
-        ) : null}
-
-        <motion.span
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.22, ease: "easeOut" }}
-          className={cn(
-            "shrink-0 transition-colors",
-            open ? "text-accent-to" : "text-text-muted group-hover/accordion:text-text",
-          )}
-        >
-          <ChevronDown size={18} strokeWidth={2.25} aria-hidden="true" />
-        </motion.span>
-      </button>
-
-      {/* Anim douce ouvre/ferme : height: auto + fade. AnimatePresence
-       *  monte/démonte le contenu après transition. Respecte
-       *  prefers-reduced-motion. */}
-      <AnimatePresence initial={false}>
-        {open ? (
-          <motion.div
-            key="content"
-            id={`playlist-accordion-${playlist.id}`}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.22,
-              ease: [0.32, 0.72, 0, 1], // ease-out-expo light
-            }}
-            className="overflow-hidden"
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={
+              open
+                ? `Réduire la playlist ${playlist.name}`
+                : `Développer la playlist ${playlist.name} (${videoCount} ${pluralize(videoCount, "vidéo")})`
+            }
+            className="group/playlist block w-full pr-9 text-left after:absolute after:inset-0 after:rounded-card"
           >
-            <div className="border-white/[0.04] border-t bg-bg/40 p-3 sm:p-4">
-              <VideoStackedList
-                videos={playlist.videos}
-                onSelect={handleSelectVideo}
-                watchedIds={watchedIds}
-                progressByYoutubeId={progressByYoutubeId}
+            {playlist.name !== headerTitle && (
+              <span className="line-clamp-2 wrap-anywhere text-sm text-text-muted">
+                {playlist.name}
+              </span>
+            )}
+            <span className="mt-1 block text-xs text-text-dim tabular-nums sm:text-sm">
+              {metaText}
+            </span>
+            <span
+              className={cn(
+                "absolute top-1/2 right-2 grid size-11 -translate-y-1/2 place-items-center rounded-button transition-colors group-focus-visible/playlist:bg-bg-chip group-hover/playlist:bg-bg-chip sm:right-4",
+                open ? "text-accent" : "text-text-muted",
+              )}
+            >
+              <ChevronDown
+                size={20}
+                aria-hidden
+                className={cn("motion-safe:transition-transform", open && "rotate-180")}
               />
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            </span>
+          </button>
+        </div>
+      </div>
+      <div hidden={!open} id={panelId} className="p-2 pt-0 sm:p-3 sm:pt-0">
+        {open && (
+          <VideoStackedList
+            videos={playlist.videos}
+            onSelect={handleSelectVideo}
+            watchedIds={watchedIds}
+            progressByYoutubeId={progressByYoutubeId}
+          />
+        )}
+      </div>
     </section>
   );
 }

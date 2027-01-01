@@ -69,7 +69,7 @@ export function VideoEmbed({
   const src = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1&origin=${origin}`;
 
   return (
-    <div className={cn("aspect-video w-full overflow-hidden rounded-xl bg-black", className)}>
+    <div className={cn("aspect-video w-full overflow-hidden rounded-card bg-black", className)}>
       <iframe
         id={iframeId}
         src={src}

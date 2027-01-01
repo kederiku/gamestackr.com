@@ -98,6 +98,23 @@ describe("VideoPlayerRoute — branches", () => {
     );
   });
 
+  it("utilise la même navigation pour les commandes précédent et suivant, sans dépasser la file", async () => {
+    mockPlaylist();
+    renderAt("vid-one");
+    const previous = await screen.findByRole("button", { name: "Épisode précédent" });
+    expect(previous).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Épisode suivant" }));
+    expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-two", { replace: true });
+  });
+
+  it("permet de revenir à l’épisode précédent depuis le dernier", async () => {
+    mockPlaylist();
+    renderAt("vid-two");
+    expect(await screen.findByRole("button", { name: "Épisode suivant" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Épisode précédent" }));
+    expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-one", { replace: true });
+  });
+
   it("affiche LoadingSpinner pendant le load", () => {
     server.use(
       http.get("*/v1/playlists/:id/", async () => {

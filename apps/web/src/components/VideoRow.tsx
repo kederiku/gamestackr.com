@@ -3,6 +3,7 @@ import { formatDuration } from "@gamestackr/utils";
 import { CheckCircle2, ChevronRight, Play } from "lucide-react";
 import { memo } from "react";
 import { cn } from "@/lib/cn";
+import { VideoThumbnail } from "./VideoThumbnail";
 
 type Video = components["schemas"]["Video"];
 
@@ -20,30 +21,7 @@ interface VideoRowProps {
   progressRatio?: number;
 }
 
-/**
- * Ligne vidéo dans une liste — thumbnail + titre + sous-titre + durée.
- *
- * WHY : item de liste réutilisable. Utilisé dans deux contextes :
- *   1. `VideoStackedList` dans le player sidebar (`/playlists/:id/videos/:y`)
- *      — affiche la playlist complète avec la vidéo courante highlightée
- *   2. Content déplié de `PlaylistAccordion` (fiche jeu et fiche créateur)
- *      — affiche toutes les vidéos d'une playlist sous l'accordion header
- *   Le contrat est identique : on clique → l'app navigue vers le player de
- *   cette vidéo (ou switch in-place sur la route player).
- * STRUCTURE :
- *   - `<button>` (vraie cible cliquable, pas un div onClick — accessible)
- *   - Thumbnail YouTube 120px aspect-video (fallback `i.ytimg.com/vi/.../hqdefault.jpg`
- *     si `thumbnail_url` absent — l'URL existe toujours côté Google CDN)
- *   - Bloc texte : titre semibold + subtitle muted (optionnel) + durée formatée
- *   - Si `highlighted` : border-l-2 accent-to + bg-accent-muted/15 + icône Play
- *     filled au lieu de chevron (signal visuel "vous êtes là")
- * USAGE : `<VideoRow video={v} highlighted={v.youtube_id === currentId} onClick={...} />`.
- * PERF : wrappée dans `memo()` — utile dans `VideoStackedList` du player
- *   où le user clique sur une vidéo → toute la liste re-render (l'état
- *   `currentVideoId` change). Avec memo, seules les 2 rows concernées
- *   (l'ancienne highlight → false, la nouvelle → true) re-render.
- * DEPS : `formatDuration` (lib/duration), `cn`, icônes Lucide, `memo` React.
- */
+/** Épisode sélectionnable dans la file du lecteur et les playlists des deux fiches. */
 function VideoRowImpl({
   video,
   highlighted = false,
@@ -67,84 +45,71 @@ function VideoRowImpl({
             ? `Lecture en cours : ${video.title}`
             : video.title
       }
+      aria-current={highlighted ? "true" : undefined}
       className={cn(
-        "group/video flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-white/[0.03]",
-        // État highlight : liseré accent gradient à gauche (3px, plus marqué
-        // que les 2px précédents) + bg-accent-muted subtle. Cohérent avec
-        // le pattern actif de PlaylistAccordion.
-        highlighted && "bg-accent-muted/15",
-        // Vidéo déjà vue : opacity dim sur toute la ligne (texte + thumb).
-        // Pattern Netflix : signale « consommé » sans cacher l'item (l'user
-        // doit pouvoir revisionner). On garde l'opacity full au hover.
-        isWatched && !highlighted && "opacity-60 hover:opacity-100",
+        "group/video flex w-full items-center gap-2 p-2 text-left transition-colors focus-visible:-outline-offset-4 sm:gap-3 sm:p-3",
+        highlighted ? "bg-accent-muted" : "hover:bg-bg-chip",
       )}
     >
-      {/* Thumbnail : ring subtle au repos, ring accent quand highlighted —
-       *  matche le pattern visuel "actif" des autres composants. */}
-      <div
+      <span
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-md transition-shadow",
-          highlighted
-            ? "ring-2 ring-accent-to/50"
-            : "ring-1 ring-white/[0.06] group-hover/video:ring-white/15",
+          "relative aspect-video w-[34%] max-w-32 shrink-0 overflow-hidden rounded-md bg-bg",
+          highlighted && "ring-2 ring-accent",
         )}
-        style={{ width: 120 }}
       >
-        <img src={thumbUrl} alt="" loading="lazy" className="aspect-video w-full object-cover" />
-        {/* Duration badge bottom-right sur la thumbnail — pattern YouTube
-         *  / Netflix. Plus discoverable que la durée en text-dim sous le
-         *  titre, et libère une ligne pour les métas. */}
-        <span className="absolute right-1 bottom-1 rounded-[4px] bg-black/75 px-1 py-px font-medium font-mono text-[10px] text-white tabular-nums backdrop-blur-md">
+        <VideoThumbnail src={thumbUrl} />
+        <span className="absolute right-1 bottom-1 rounded bg-overlay-strong px-1 py-px font-medium text-text text-[11px] tabular-nums">
           {formatDuration(video.duration_seconds)}
         </span>
-        {/* Indicateur "en cours" : barre de progression proportionnelle en
-         *  bas de la thumbnail (pattern YouTube). Track gris semi-transparent
-         *  pleine largeur + fill gradient accent jusqu'à `progressRatio`. */}
-        {showProgressBar ? (
-          <div
+        {showProgressBar && (
+          <span
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-white/15"
+            className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-bg-chip"
           >
-            <div
-              className="h-full bg-gradient-to-r from-accent-from to-accent-to"
+            <span
+              className="block h-full bg-accent"
               style={{ width: `${Math.round(clampedRatio * 100)}%` }}
             />
-          </div>
-        ) : null}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
           className={cn(
-            "truncate font-display font-semibold text-[13px] -tracking-[0.005em] transition-colors",
-            highlighted ? "text-accent-to" : "text-text",
+            "line-clamp-3 wrap-anywhere font-semibold text-sm",
+            highlighted ? "text-accent" : isWatched ? "text-text-muted" : "text-text",
           )}
         >
           {video.title}
-        </p>
-        {video.subtitle ? (
-          <p className="mt-1 truncate font-mono text-[11px] text-text-dim tracking-[0.02em]">
-            {video.subtitle}
-          </p>
-        ) : null}
-      </div>
+        </span>
+        {video.subtitle && (
+          <span className="mt-1 block truncate text-text-dim text-xs">{video.subtitle}</span>
+        )}
+      </span>
       {/* Icône statut côté droit, ordre de priorité :
        *  1. highlighted (vidéo courante) → Play filled accent
        *  2. isWatched (vue) → CheckCircle vert
        *  3. fallback → chevron neutre */}
       {highlighted ? (
-        <Play size={14} className="shrink-0 text-accent-to" fill="currentColor" strokeWidth={0} />
+        <Play
+          aria-hidden
+          size={16}
+          className="shrink-0 text-accent"
+          fill="currentColor"
+          strokeWidth={0}
+        />
       ) : isWatched ? (
         <CheckCircle2
           size={16}
           aria-hidden="true"
-          className="shrink-0 text-emerald-400"
+          className="shrink-0 text-success"
           strokeWidth={2}
         />
       ) : (
         <ChevronRight
           size={14}
           aria-hidden="true"
-          className="shrink-0 text-text-faint transition-colors group-hover/video:text-text-muted"
+          className="shrink-0 text-text-dim transition-colors group-hover/video:text-text-muted"
           strokeWidth={2}
         />
       )}

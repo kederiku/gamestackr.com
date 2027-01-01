@@ -40,10 +40,7 @@ export function VideoStackedList({
   progressByYoutubeId,
 }: VideoStackedListProps) {
   return (
-    // Cohérence DS : bg-card + border subtle white/[0.05] + dividers
-    // white/[0.04] (vs bg-divider plus contrasté avant). Aligné sur
-    // les autres "panels" (PlaylistAccordion, GameMetaSidebar).
-    <ul className="divide-y divide-white/[0.04] overflow-hidden rounded-card border border-white/[0.05] bg-bg-card/70">
+    <ul className="divide-y divide-bg-divider overflow-hidden rounded-card border border-bg-divider bg-bg-elevated">
       {videos.map((video) => {
         const progressSeconds = progressByYoutubeId?.get(video.youtube_id) ?? 0;
         const progressRatio =
