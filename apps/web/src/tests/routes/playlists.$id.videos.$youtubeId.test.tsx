@@ -9,7 +9,7 @@
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import VideoPlayerRoute, {
   meta as videoPlayerMeta,
 } from "@/routes/playlists.$id.videos.$youtubeId";
@@ -42,6 +42,9 @@ vi.mock("@/components/VideoEmbed", () => ({
     <div data-testid="video-embed" data-beacon={beaconUrl ?? ""} data-start={startSeconds ?? 0}>
       <button type="button" onClick={() => onProgress?.(20)}>
         trigger-progress
+      </button>
+      <button type="button" onClick={() => onProgress?.(42)}>
+        advance-progress
       </button>
       <button type="button" onClick={() => onEnded?.()}>
         trigger-ended
@@ -86,11 +89,20 @@ function renderAt(youtubeId: string) {
 }
 
 describe("VideoPlayerRoute — branches", () => {
+  beforeEach(() => {
+    const emptyPage = { count: 0, next: null, previous: null, results: [] };
+    server.use(
+      http.get("*/v1/me/watch-sessions/continue/", () => HttpResponse.json([])),
+      http.get("*/v1/me/watch-sessions/", () => HttpResponse.json(emptyPage)),
+      http.get("*/v1/me/favorites/", () => HttpResponse.json(emptyPage)),
+    );
+  });
+
   it("affiche LoadingSpinner pendant le load", () => {
     server.use(
       http.get("*/v1/playlists/:id/", async () => {
         await new Promise((r) => setTimeout(r, 100));
-        return HttpResponse.json({ count: 0 });
+        return HttpResponse.json(PLAYLIST);
       }),
     );
     renderAt("abc123");
@@ -143,7 +155,9 @@ describe("VideoPlayerRoute — branches", () => {
     mockPlaylist();
     renderAt("vid-one");
     const embed = await screen.findByTestId("video-embed");
-    expect(embed.getAttribute("data-beacon")).toContain("/v1/me/watch-sessions/");
+    await waitFor(() =>
+      expect(embed.getAttribute("data-beacon")).toContain("/v1/me/watch-sessions/"),
+    );
   });
 
   it("pas de beacon pour un visiteur anonyme (401)", async () => {
@@ -160,7 +174,8 @@ describe("VideoPlayerRoute — branches", () => {
     server.use(http.get("*/v1/me/", () => HttpResponse.json({}, { status: 401 })));
     renderAt("vid-one");
     const trigger = await screen.findByRole("button", { name: "trigger-progress" });
-    // 1er click : add initial (hasTrackedRef false) → crée l'entrée continue-watching.
+    const embed = screen.getByTestId("video-embed");
+    expect(embed).toHaveAttribute("data-start", "0");
     fireEvent.click(trigger);
     await waitFor(() => {
       const raw = localStorage.getItem("gamestackr.continue-watching");
@@ -176,7 +191,7 @@ describe("VideoPlayerRoute — branches", () => {
       expect(entries[0]?.progressSeconds).toBe(20);
     });
     // 2e click : updateProgress → met à jour l'entrée existante sans doublon.
-    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "advance-progress" }));
     await waitFor(() => {
       const raw = localStorage.getItem("gamestackr.continue-watching");
       if (raw === null) throw new Error("clé continue-watching absente");
@@ -184,9 +199,11 @@ describe("VideoPlayerRoute — branches", () => {
       // Toujours 1 seule entrée (pas de doublon) avec la progression à jour.
       expect(entries).toHaveLength(1);
       expect(entries[0]?.youtubeId).toBe("vid-one");
-      expect(entries[0]?.progressSeconds).toBe(20);
+      expect(entries[0]?.progressSeconds).toBe(42);
     });
-    // La vidéo reste rendue (aucune exception dans le callback).
+    // La position locale se propage sans remonter le lecteur en cours.
+    expect(screen.getByTestId("video-embed")).toBe(embed);
+    expect(embed).toHaveAttribute("data-start", "42");
     expect(screen.getByRole("heading", { name: "Épisode 1" })).toBeInTheDocument();
   });
 
@@ -240,6 +257,8 @@ describe("VideoPlayerRoute — branches", () => {
     );
     renderAt("vid-one");
     const embed = await screen.findByTestId("video-embed");
+    // Attendre la réponse distante pour distinguer la reprise du zéro initial.
+    await screen.findByRole("button", { name: "Vu : Épisode 1" });
     // startSeconds forcé à 0 pour une vidéo terminée (re-visionnage), pas 580.
     await waitFor(() => expect(embed.getAttribute("data-start")).toBe("0"));
   });
