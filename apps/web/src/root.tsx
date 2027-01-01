@@ -92,6 +92,9 @@ export default function Root() {
           // (déterministes — l'ancien `retry: 1` re-tentait même les 404),
           // 2 tentatives max sur erreurs réseau / 5xx. Alignée avec le mobile.
           queries: { retry: retryPolicy, staleTime: STALE_TIMES.user, refetchOnWindowFocus: false },
+          // Une action explicite doit échouer immédiatement hors ligne. La relancer
+          // à la reconnexion pourrait envoyer un formulaire déjà abandonné.
+          mutations: { networkMode: "always", retry: false },
         },
       }),
   );

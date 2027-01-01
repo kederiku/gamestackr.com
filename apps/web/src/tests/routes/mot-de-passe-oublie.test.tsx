@@ -2,6 +2,7 @@
  * Tests de la réinitialisation de mot de passe par code (/mot-de-passe-oublie).
  */
 
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
@@ -25,6 +26,29 @@ function renderPage(initialEntries: string[] = ["/mot-de-passe-oublie"]) {
 }
 
 describe("MotDePasseOublieRoute", () => {
+  it("rend la main hors ligne sans relancer la demande à la reconnexion", async () => {
+    const user = userEvent.setup();
+    const online = onlineManager.isOnline();
+    const send = vi.fn(() => HttpResponse.error());
+    server.use(http.post("*/v1/auth/password/reset/request/", send));
+    try {
+      onlineManager.setOnline(false);
+      renderRoute(
+        [{ Component: Root, children: [{ path: "/", Component: MotDePasseOublieRoute }] }],
+        { initialEntries: ["/?email=toi%40exemple.fr"] },
+      );
+      const submit = screen.getByRole("button", { name: /envoyer un code/i });
+      await user.click(submit);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/impossible d'envoyer/i);
+      expect(submit).toBeEnabled();
+      expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("toi@exemple.fr");
+      onlineManager.setOnline(true);
+      expect(send).toHaveBeenCalledOnce();
+    } finally {
+      onlineManager.setOnline(online);
+    }
+  });
+
   it("affiche l'échec d'envoi du code sur la page hors du layout principal", async () => {
     const user = userEvent.setup();
     mockApiError("post", "/v1/auth/password/reset/request/", 503);
