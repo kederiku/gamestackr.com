@@ -176,14 +176,15 @@ def test_list_queryset_no_duplicate_with_multiple_playlists(creator):
 
 
 @pytest.mark.django_db
-def test_taxonomy_counts_match_public_games(
+def test_taxonomy_counts_and_franchise_years_match_public_games(
     api_client, creator, genre_action, franchise_witcher, tag_indie, platform_pc, age_rating_pegi_18
 ):
-    main = Game.objects.create(name="Main")
-    listed = _dlc(name="DLC with playlist")
+    main = Game.objects.create(name="Main", first_release_year=2015)
+    listed = _dlc(name="DLC with playlist", first_release_year=2017)
     Playlist.objects.create(name="Walk", creator=creator, game=listed)
-    unpublished = Game.objects.create(name="Draft", published_at=None)
-    for game in (main, listed, unpublished, _dlc(name="Orphan")):
+    unpublished = Game.objects.create(name="Draft", published_at=None, first_release_year=2025)
+    orphan = _dlc(name="Orphan", first_release_year=2010)
+    for game in (main, listed, unpublished, orphan):
         game.genres.add(genre_action)
         game.franchises.add(franchise_witcher)
         game.tags.add(tag_indie)
@@ -201,8 +202,29 @@ def test_taxonomy_counts_match_public_games(
     ):
         games = api_client.get("/v1/games/", {param: taxonomy.pk}).json()["results"]
         assert {game["id"] for game in games} == {main.pk, listed.pk}
-        detail = api_client.get(f"/v1/{path}/{taxonomy.slug}/").json()
-        assert detail["games_count"] == 2, path
+        items = [api_client.get(f"/v1/{path}/{taxonomy.slug}/").json()]
         if path in ("genres", "franchises", "tags"):
             index = api_client.get(f"/v1/{path}/").json()["results"]
-            assert next(item for item in index if item["id"] == taxonomy.pk)["games_count"] == 2
+            items.append(next(item for item in index if item["id"] == taxonomy.pk))
+        for item in items:
+            assert item["games_count"] == 2, path
+            if path == "franchises":
+                assert item["first_release_year"] == 2015
+                assert item["last_release_year"] == 2017
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/v1/genres/", "/v1/genres/test-action/"])
+def test_taxonomy_etag_changes_when_dlc_becomes_listable(api_client, creator, genre_action, path):
+    dlc = _dlc()
+    dlc.genres.add(genre_action)
+    before = api_client.get(path)
+
+    Playlist.objects.create(name="Walk", creator=creator, game=dlc)
+
+    after = api_client.get(path, HTTP_IF_NONE_MATCH=before["ETag"])
+    assert after.status_code == 200
+    body = after.json()
+    genre = body["results"][0] if "results" in body else body
+    assert genre["games_count"] == 1
+    assert api_client.get(path, HTTP_IF_NONE_MATCH=after["ETag"]).status_code == 304

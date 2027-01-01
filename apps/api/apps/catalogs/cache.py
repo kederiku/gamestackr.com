@@ -216,6 +216,8 @@ class ETagMixin:
     cache_max_age: ClassVar[int] = 0
     cache_swr: ClassVar[int | None] = None
     etag_include_query: ClassVar[bool] = False
+    etag_list_catalog_version: ClassVar[bool] = False
+    etag_detail_fields: ClassVar[tuple[str, ...]] = ()
 
     def _cache_control_header(self) -> str:
         parts = [f"public, max-age={self.cache_max_age}"]
@@ -264,7 +266,12 @@ class ETagMixin:
         queryset = self.filter_queryset(self.get_queryset())
         last_updated = self._list_last_updated(queryset)
         query_part = request.META.get("QUERY_STRING", "") if self.etag_include_query else ""
-        etag = _etag_from_parts(self.__class__.__name__, _CACHE_VERSION, last_updated, query_part)
+        # Les compteurs peuvent changer sans toucher au updated_at de la taxonomie.
+        # Réutiliser la version invalidée par les signaux évite de relire toute la liste.
+        parts = (self.__class__.__name__, _CACHE_VERSION, last_updated, query_part)
+        if self.etag_list_catalog_version:
+            parts += (get_cache_version(ETAG_LIST_VERSION_KEY),)
+        etag = _etag_from_parts(*parts)
         last_modified_epoch = int(last_updated.timestamp()) if last_updated else None
 
         not_modified = get_conditional_response(
@@ -306,7 +313,11 @@ class ETagMixin:
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
         last_updated = self._instance_last_updated(instance) or instance.updated_at
-        etag = _etag_from_parts(self.__class__.__name__, _CACHE_VERSION, instance.pk, last_updated)
+        # Sur une fiche, les agrégats sont déjà chargés par get_object().
+        aggregates = (getattr(instance, field) for field in self.etag_detail_fields)
+        etag = _etag_from_parts(
+            self.__class__.__name__, _CACHE_VERSION, instance.pk, last_updated, *aggregates
+        )
         last_modified_epoch = int(last_updated.timestamp())
 
         not_modified = get_conditional_response(
