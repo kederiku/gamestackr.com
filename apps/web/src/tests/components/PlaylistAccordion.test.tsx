@@ -51,6 +51,24 @@ const fakePlaylist = {
 };
 
 describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
+  it("explique l’absence d’épisode sans bouton qui ouvrirait une liste vide", () => {
+    const empty = { ...fakePlaylist, videos: [] };
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={empty as never} />));
+    expect(screen.getByText("Hollow Knight #1")).toBeVisible();
+    expect(screen.getByText("Aucune vidéo pour le moment")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/0 vidéo/)).toBeNull();
+  });
+
+  it("ne donne pas de durée quand celle-ci manque", () => {
+    const unknown = {
+      ...fakePlaylist,
+      videos: [{ ...fakePlaylist.videos[0], duration_seconds: 0 }],
+    };
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={unknown as never} />));
+    expect(screen.getByText("1 vidéo")).toBeVisible();
+  });
+
   it("aria-expanded='false' et content non rendu au mount (fermé par défaut)", () => {
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
 

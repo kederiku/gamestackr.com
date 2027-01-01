@@ -154,15 +154,14 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     expect(screen.getByText(/· 1 playlist\b/i)).toBeInTheDocument();
   });
 
-  it("empty state + activeGame → 'Essaie un autre jeu' + 2 boutons retirer", () => {
+  it("indique une recherche vide avec une seule action pour retirer le filtre", () => {
     render(
       withQueryClientAndRouter(
         <CreatorPlaylistsSection {...baseProps} gameFilter={1} totalCount={0} />,
       ),
     );
     expect(screen.getByText(/essaie un autre jeu/i)).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: /retirer le filtre/i });
-    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("button", { name: /retirer le filtre/i })).toBeVisible();
   });
 
   it("empty state sans activeGame → message standard", () => {

@@ -29,7 +29,9 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
   const videoCount = playlist.videos.length;
   // Indicateurs « vu » / « en cours » par vidéo. Source automatique : API
   // pour user connecté, localStorage côté visiteur anonyme.
-  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(playlist.id);
+  const { completed: watchedIds, progressByYoutubeId } = useWatchedVideos(
+    videoCount > 0 ? playlist.id : undefined,
+  );
   const watchedCount = playlist.videos.reduce(
     (n, v) => n + (watchedIds.has(v.youtube_id) ? 1 : 0),
     0,
@@ -64,10 +66,24 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       ? `/creators/${playlist.creator.slug}`
       : null;
 
-  // Affiche un suffixe "· X/Y vues" si l'user a déjà vu au moins une vidéo
-  // de la playlist (pas de bruit visuel sinon).
-  const watchedSuffix = watchedCount > 0 ? ` · ${watchedCount}/${videoCount} vues` : "";
-  const metaText = `${videoCount} ${pluralize(videoCount, "vidéo")} · ${formatDurationLong(totalSeconds)}${watchedSuffix}`;
+  const videoLabel = `${videoCount} ${pluralize(videoCount, "vidéo")}`;
+  const metaText = [
+    videoLabel,
+    totalSeconds > 0 && formatDurationLong(totalSeconds),
+    watchedCount > 0 && `${watchedCount}/${videoCount} ${pluralize(watchedCount, "vue")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const details = (
+    <>
+      {playlist.name !== headerTitle && (
+        <span className="line-clamp-2 wrap-anywhere text-sm text-text-muted">{playlist.name}</span>
+      )}
+      <span className="mt-1 block text-xs text-text-dim tabular-nums sm:text-sm">
+        {videoCount > 0 ? metaText : "Aucune vidéo pour le moment"}
+      </span>
+    </>
+  );
 
   const disclosure = useDisclosure(`playlist-accordion-${playlist.id}`, open, () =>
     setOpen((v) => !v),
@@ -76,7 +92,8 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
     <section
       className={cn(
         "rounded-card border bg-bg-elevated transition-colors",
-        open ? "border-accent-ring" : "border-bg-divider hover:bg-bg-card",
+        "border-bg-divider",
+        videoCount > 0 && (open ? "border-accent-ring" : "hover:bg-bg-card"),
       )}
     >
       <div className="relative flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
@@ -95,7 +112,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="pr-10 font-semibold text-base">
+          <h3 className={cn("wrap-anywhere font-semibold text-base", videoCount > 0 && "pr-10")}>
             {visualLink ? (
               <Link
                 to={visualLink}
@@ -107,35 +124,34 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
               headerTitle
             )}
           </h3>
-          <DisclosureButton
-            {...disclosure}
-            aria-label={
-              open
-                ? `Réduire la playlist ${playlist.name}`
-                : `Développer la playlist ${playlist.name} (${videoCount} ${pluralize(videoCount, "vidéo")})`
-            }
-            className="block rounded-button pr-9 after:absolute after:inset-0 after:rounded-card"
-            iconClassName="absolute top-1/2 right-2 size-11 -translate-y-1/2 rounded-button group-focus-visible/disclosure:bg-bg-chip group-hover/disclosure:bg-bg-chip group-active/disclosure:bg-bg-chip-active sm:right-4"
-          >
-            {playlist.name !== headerTitle && (
-              <span className="line-clamp-2 wrap-anywhere text-sm text-text-muted">
-                {playlist.name}
-              </span>
-            )}
-            <span className="mt-1 block text-xs text-text-dim tabular-nums sm:text-sm">
-              {metaText}
-            </span>
-          </DisclosureButton>
+          {videoCount > 0 ? (
+            <DisclosureButton
+              {...disclosure}
+              aria-label={
+                open
+                  ? `Réduire la playlist ${playlist.name}`
+                  : `Développer la playlist ${playlist.name} (${videoLabel})`
+              }
+              className="block rounded-button pr-9 after:absolute after:inset-0 after:rounded-card"
+              iconClassName="absolute top-1/2 right-2 size-11 -translate-y-1/2 rounded-button group-focus-visible/disclosure:bg-bg-chip group-hover/disclosure:bg-bg-chip group-active/disclosure:bg-bg-chip-active sm:right-4"
+            >
+              {details}
+            </DisclosureButton>
+          ) : (
+            details
+          )}
         </div>
       </div>
-      <DisclosurePanel {...disclosure} className="p-2 pt-0 sm:p-3 sm:pt-0">
-        <VideoStackedList
-          videos={playlist.videos}
-          onSelect={handleSelectVideo}
-          watchedIds={watchedIds}
-          progressByYoutubeId={progressByYoutubeId}
-        />
-      </DisclosurePanel>
+      {videoCount > 0 && (
+        <DisclosurePanel {...disclosure} className="p-2 pt-0 sm:p-3 sm:pt-0">
+          <VideoStackedList
+            videos={playlist.videos}
+            onSelect={handleSelectVideo}
+            watchedIds={watchedIds}
+            progressByYoutubeId={progressByYoutubeId}
+          />
+        </DisclosurePanel>
+      )}
     </section>
   );
 }

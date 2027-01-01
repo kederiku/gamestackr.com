@@ -112,8 +112,14 @@ function CreatorContent() {
   const [sort, setSort] = useState<SortKey>("recent");
   const [gameFilter, setGameFilter] = useState<number | null>(null);
 
+  // Le compteur peut être inconnu. Seul un zéro explicite dispense du chargement.
+  const hasPlaylists = creator?.playlists_count !== 0;
   const {
     data: playlistsData,
+    isPlaceholderData,
+    isPaused: isPlaylistsPaused,
+    isRefetchError: isPlaylistsRefetchError,
+    isFetching: isFetchingPlaylists,
     isError: isPlaylistsError,
     isFetchNextPageError,
     refetch: refetchPlaylists,
@@ -121,7 +127,7 @@ function CreatorContent() {
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = api.usePlaylistsByCreatorInfinite(creator?.id, {
+  } = api.usePlaylistsByCreatorInfinite(hasPlaylists ? creator?.id : undefined, {
     ordering: sortToOrdering(sort),
     gameId: gameFilter,
   });
@@ -129,7 +135,12 @@ function CreatorContent() {
   // Index complet des jeux couverts par le créateur — endpoint dédié
   // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
   // les playlists correspondantes ne sont pas encore chargées.
-  const { data: creatorGames } = api.useCreatorGames(creator?.slug);
+  const {
+    data: creatorGames,
+    isError: gamesError,
+    isPaused: gamesPaused,
+    refetch: refetchGames,
+  } = api.useCreatorGames(hasPlaylists ? creator?.slug : undefined);
   const uniqueGames = useMemo(
     () =>
       (creatorGames ?? []).map((g) => ({
@@ -150,10 +161,9 @@ function CreatorContent() {
   // le banner reflète déjà).
   const totalCount = playlistsData?.pages[0]?.count ?? playlists.length;
 
-  // Pour distinguer "créateur sans aucune playlist" (empty global) de
-  // "playlists existantes mais filtre exclut tout", on s'appuie sur la
-  // stat backend `playlists_count` (cf. CreatorSerializer annoté).
-  const hasAnyPlaylist = (creator?.playlists_count ?? 0) > 0;
+  const empty =
+    !hasPlaylists ||
+    (gameFilter === null && playlistsData && !isPlaceholderData && totalCount === 0);
 
   if (isLoading) {
     return <CreatorSkeleton />;
@@ -199,26 +209,17 @@ function CreatorContent() {
       <CreatorStatBanner creator={creator} />
       {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
       <div className="mt-6 sm:mt-8">
-        {isPlaylistsError && !playlistsData ? (
-          <EmptyState
-            icon={PackageX}
-            title="Erreur de chargement"
-            description="Impossible de récupérer les playlists du créateur."
-            action={
-              <button
-                type="button"
-                className="action-secondary"
-                onClick={() => void refetchPlaylists()}
-              >
-                Réessayer
-              </button>
-            }
+        {isPlaylistsRefetchError && !isFetchingPlaylists && (
+          <RetryNotice
+            message="Impossible d’actualiser les playlists."
+            onRetry={refetchPlaylists}
           />
-        ) : !hasAnyPlaylist ? (
+        )}
+        {empty ? (
           <EmptyState
             icon={PackageX}
             title="Aucune playlist"
-            description="Ce créateur n'a pas encore de playlist enregistrée."
+            description="Aucune playlist de ce créateur n’est encore référencée."
             action={
               <Link to="/browse" className="action-secondary">
                 Explorer le catalogue
@@ -227,7 +228,13 @@ function CreatorContent() {
           />
         ) : (
           <CreatorPlaylistsSection
-            isLoading={isPlaylistsLoading}
+            isLoading={isPlaylistsLoading || isPlaceholderData}
+            onRetry={
+              (isPlaylistsError || isPlaylistsPaused) && !playlistsData
+                ? refetchPlaylists
+                : undefined
+            }
+            onRetryGames={(gamesError || gamesPaused) && !creatorGames ? refetchGames : undefined}
             playlists={playlists}
             uniqueGames={uniqueGames}
             totalCount={totalCount}
@@ -235,7 +242,7 @@ function CreatorContent() {
             onSortChange={setSort}
             gameFilter={gameFilter}
             onGameFilterChange={setGameFilter}
-            hasNextPage={Boolean(hasNextPage)}
+            hasNextPage={!isPlaceholderData && Boolean(hasNextPage)}
             isFetchingNextPage={isFetchingNextPage}
             isFetchNextPageError={isFetchNextPageError}
             onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}

@@ -1,5 +1,5 @@
 import type { components } from "@gamestackr/api-types";
-import { formatDurationLong } from "@gamestackr/utils";
+import { formatDurationLong, pluralize } from "@gamestackr/utils";
 import { StatBanner } from "@/components/taxonomy/HeroStat";
 
 type Creator = components["schemas"]["Creator"];
@@ -17,13 +17,19 @@ export function CreatorStatBanner({ creator }: CreatorStatBannerProps) {
   const uniqueGamesCount = creator.unique_games_count ?? 0;
 
   const stats = [
-    { label: "Playlists", value: playlistsCount > 0 ? String(playlistsCount) : null },
-    { label: "Vidéos", value: videosCount > 0 ? String(videosCount) : null },
+    {
+      label: pluralize(playlistsCount, "Playlist"),
+      value: playlistsCount > 0 ? String(playlistsCount) : null,
+    },
+    { label: pluralize(videosCount, "Vidéo"), value: videosCount > 0 ? String(videosCount) : null },
     {
       label: "Durée",
       value: totalDurationSeconds > 0 ? formatDurationLong(totalDurationSeconds) : null,
     },
-    { label: "Jeux", value: uniqueGamesCount > 0 ? String(uniqueGamesCount) : null },
+    {
+      label: pluralize(uniqueGamesCount, "Jeu", "Jeux"),
+      value: uniqueGamesCount > 0 ? String(uniqueGamesCount) : null,
+    },
   ].filter((s): s is { label: string; value: string } => s.value !== null);
 
   return <StatBanner stats={stats} />;
