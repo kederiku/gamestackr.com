@@ -18,7 +18,7 @@ import { ApiError } from "@/api/client";
  *   - `notify.success("Connecté")` (mutation OK)
  *   - `notify.error(err)` dans un `onError: (err) => notify.error(err)`
  *   - `notify.error("Identifiants incorrects")` (message déjà connu)
- * DEPS : `sonner` (déjà configuré dans `_layout.tsx`), `ApiError` pour
+ * DEPS : `sonner` (déjà configuré dans `root.tsx`), `ApiError` pour
  *   extraire `detail` du body backend (DRF retourne `{ detail: "msg" }`).
  */
 

@@ -1,5 +1,4 @@
-import { Outlet, ScrollRestoration, useLocation } from "react-router";
-import { Toaster } from "sonner";
+import { Outlet, useLocation } from "react-router";
 import { BackToTop } from "@/components/BackToTop";
 import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
@@ -20,17 +19,15 @@ export const headers = publicCacheHeaders;
 /**
  * Layout racine de l'app — chrome global appliqué à toutes les routes (sauf /login).
  *
- * WHY : héberge le Header + Footer + Toaster + BackToTop sticky et la
- *   restauration de scroll React Router. Permet aussi le fade-in CSS pur
+ * WHY : héberge le Header + Footer + BackToTop sticky et la
+ *   navigation globale. Permet aussi le fade-in CSS pur
  *   sur chaque navigation (pas Framer Motion — Framer casse le glassmorphism
  *   des sticky bars internes via stacking/backdrop-root).
  * STRUCTURE :
- *   - ScrollRestoration (scroll-to-top forward, restore back/forward)
  *   - Header (sticky top)
  *   - <main> avec <Outlet> wrappé dans un div keyé par pathname (fade-in)
  *   - Footer
  *   - BackToTop (sticky fab)
- *   - Toaster sonner (bottom-right, theme dark)
  * DEPS : aucune query — pur shell. Les routes consomment leurs propres data.
  */
 export default function AppLayout() {
@@ -41,16 +38,6 @@ export default function AppLayout() {
   useMigrateLocalFavoritesOnLogin();
   return (
     <div className="flex min-h-screen flex-col bg-bg">
-      {/* Scroll-to-top sur nav forward + restauration sur back/forward.
-       *  Sans ça, naviguer depuis la home scrollée vers /games/:slug
-       *  laisse l'utilisateur au milieu de la page détail.
-       *
-       *  IMPORTANT : tout `setSearchParams` / `navigate` / `<Link>` qui
-       *  modifie l'URL SANS être une vraie nav vers une nouvelle page
-       *  doit passer `preventScrollReset: true` (filtres browse, tabs
-       *  in-page, scroll-spy `?tab=`, etc.) — sinon ScrollRestoration
-       *  remet le scroll à zéro à chaque keystroke / clic filtre. */}
-      <ScrollRestoration />
       <Header />
       <main className="flex-1">
         {/* Fade-in léger sur chaque page (clé = pathname → remount à la
@@ -68,17 +55,6 @@ export default function AppLayout() {
       {/* Écoute le signal d'expiration de session émis par apiFetch (toast +
        *  invalidation useMe). Rend null — purement comportemental. */}
       <SessionExpiredWatcher />
-      <Toaster
-        position="bottom-right"
-        theme="dark"
-        toastOptions={{
-          style: {
-            background: "var(--color-bg-elevated)",
-            border: "1px solid var(--color-bg-divider)",
-            color: "var(--color-text)",
-          },
-        }}
-      />
     </div>
   );
 }
@@ -93,9 +69,7 @@ export default function AppLayout() {
  * En framework mode, une route rend son Component OU son ErrorBoundary (jamais
  * les deux) : `AppLayout` (qui porte Header/Footer) n'est donc PAS monté quand
  * cette boundary rend → on re-pose explicitement le chrome autour de
- * `RouteError`. Volontairement minimal et défensif (pas de hooks de migration ni
- * de Toaster) pour éviter tout second throw pendant le rendu d'erreur (cf. la
- * recommandation React Router : « be very defensive in your ErrorBoundary »).
+ * `RouteError`. On évite les hooks de migration pendant le rendu d'erreur.
  */
 export function ErrorBoundary() {
   return (

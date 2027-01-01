@@ -5,10 +5,14 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import Root from "@/root";
 import MotDePasseOublieRoute from "@/routes/mot-de-passe-oublie";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { mockApiError, renderRoute } from "../utils";
+
+// JSDOM ne sait pas analyser les directives CSS de Tailwind importées par Root.
+vi.mock("@/styles/globals.css", () => ({}));
 
 function renderPage(initialEntries: string[] = ["/mot-de-passe-oublie"]) {
   return renderRoute([{ path: "/mot-de-passe-oublie", Component: MotDePasseOublieRoute }], {
@@ -17,6 +21,23 @@ function renderPage(initialEntries: string[] = ["/mot-de-passe-oublie"]) {
 }
 
 describe("MotDePasseOublieRoute", () => {
+  it("affiche l'échec d'envoi du code sur la page hors du layout principal", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/password/reset/request/", 503);
+    renderRoute(
+      [
+        {
+          Component: Root,
+          children: [{ path: "/mot-de-passe-oublie", Component: MotDePasseOublieRoute }],
+        },
+      ],
+      { initialEntries: ["/mot-de-passe-oublie?email=toi%40exemple.fr"] },
+    );
+
+    await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
+    expect(await screen.findByText(/impossible d'envoyer le code/i)).toBeInTheDocument();
+  });
+
   it("affiche d'abord l'étape de demande (e-mail)", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: /mot de passe oublié/i })).toBeInTheDocument();
