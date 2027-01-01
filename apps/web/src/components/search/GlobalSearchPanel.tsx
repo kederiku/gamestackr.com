@@ -334,8 +334,14 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <GlobalSearchEmptyState
               recentSearches={recentSearches}
               recentlyViewed={recentlyViewed}
-              onPickQuery={(q) => setQuery(q)}
-              onRemoveRecent={removeRecent}
+              onPickQuery={(q) => {
+                setQuery(q);
+                inputRef.current?.focus();
+              }}
+              onRemoveRecent={(q) => {
+                removeRecent(q);
+                inputRef.current?.focus();
+              }}
               onNavigateGame={(slug) => navigateTo("game", slug)}
             />
           ) : showError ? (

@@ -496,11 +496,12 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     // Attend l'empty state avec les recherches récentes.
     await screen.findByText("witcher");
 
-    // Click sur la recherche récente → onPickQuery → setQuery → input rempli.
-    await user.click(screen.getByText("witcher"));
+    screen.getByRole("button", { name: /^witcher$/i }).focus();
+    await user.keyboard("{Enter}");
 
     const input = screen.getByRole("searchbox", { name: /recherche globale/i });
-    expect((input as HTMLInputElement).value).toBe("witcher");
+    expect(input).toHaveValue("witcher");
+    expect(input).toHaveFocus();
   });
 
   it("empty state initial : croix retire la recherche récente du localStorage", async () => {
@@ -531,6 +532,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     });
     // La recherche n'est plus visible dans l'UI.
     expect(screen.queryByText("witcher")).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 });
 

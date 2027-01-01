@@ -80,3 +80,18 @@ describe("ProfileHistoryRoute — tablist a11y (M7)", () => {
     await waitFor(() => expect(screen.getByRole("tab", { name: /en cours/i })).toHaveFocus());
   });
 });
+
+it("explique que le bouton Effacer tout concerne aussi les sessions des autres onglets", async () => {
+  server.use(
+    http.get("*/v1/me/watch-sessions/", () =>
+      HttpResponse.json({ count: 1, next: null, previous: null, results: [] }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderHistory();
+  await screen.findByText("1 session de visionnage");
+  await user.click(screen.getByRole("button", { name: "Effacer tout" }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleDescription(/toutes les sessions.*en cours et terminées/i);
+  expect(dialog).not.toHaveTextContent("1 session");
+});

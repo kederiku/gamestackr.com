@@ -124,9 +124,8 @@ export default function ProfileHistoryRoute() {
           title="Effacer tout l'historique ?"
           description={
             <>
-              {total} {pluralize(total, "session")} de visionnage{" "}
-              {pluralize(total, "sera", "seront")} définitivement {pluralize(total, "supprimée")}.
-              Cette action est <strong className="text-text">irréversible</strong>.
+              Toutes les sessions de visionnage, en cours et terminées, seront supprimées. Cette
+              action est <strong className="text-text">irréversible</strong>.
             </>
           }
           confirmLabel="Effacer tout"

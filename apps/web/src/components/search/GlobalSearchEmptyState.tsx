@@ -47,7 +47,7 @@ export function GlobalSearchEmptyState({
               <button
                 type="button"
                 onClick={() => onPickQuery(s.query)}
-                className="flex flex-1 items-center gap-3 text-left"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
               >
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-bg-chip/80 ring-1 ring-bg-divider/40">
                   <Clock size={12} className="text-text-dim" strokeWidth={2} aria-hidden="true" />

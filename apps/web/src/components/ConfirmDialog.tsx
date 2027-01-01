@@ -76,7 +76,7 @@ export function ConfirmDialog({
       />
       <div
         className={cn(
-          "relative w-full max-w-md rounded-card border bg-bg-elevated p-6 shadow-2xl",
+          "relative max-h-full w-full max-w-md overflow-y-auto rounded-modal border bg-bg-elevated p-5 shadow-popover sm:p-6",
           destructive ? "border-danger/30" : "border-bg-divider",
         )}
       >
