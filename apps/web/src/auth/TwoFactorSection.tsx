@@ -119,7 +119,9 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
     });
   };
 
-  if (!enabled) {
+  // La confirmation recharge le profil avant d'afficher les codes à usage unique.
+  // Garder le dialogue monté jusqu'à sa fermeture, même si la 2FA est déjà active.
+  if (!enabled || setupOpen) {
     return (
       <div className="mt-4">
         <p className="text-sm text-text-muted">

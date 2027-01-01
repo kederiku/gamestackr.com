@@ -1,5 +1,5 @@
 /**
- * Tests des droits RGPD côté UI — export, rectification, suppression de compte.
+ * Paramètres du compte — sécurité et droits RGPD.
  */
 
 import { screen, waitFor, within } from "@testing-library/react";
@@ -19,6 +19,35 @@ function renderSettings() {
     { initialEntries: ["/profile/settings"] },
   );
 }
+
+describe("ProfileSettingsRoute — sécurité", () => {
+  it("garde les codes de secours visibles après la mise à jour du profil", async () => {
+    const user = userEvent.setup();
+    let enabled = false;
+    server.use(
+      http.get("*/v1/me/", () =>
+        HttpResponse.json({ id: 1, username: "admin", two_factor_enabled: enabled }),
+      ),
+      http.post("*/v1/auth/2fa/confirm/", () => {
+        enabled = true;
+        return HttpResponse.json({ recovery_codes: ["aaaa-1111", "bbbb-2222"] });
+      }),
+    );
+    renderSettings();
+
+    await user.click(await screen.findByRole("button", { name: "Activer la 2FA" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(await dialog.findByRole("button", { name: /j'ai scanné/i }));
+    await user.type(dialog.getByPlaceholderText("123456"), "123456");
+    await user.type(dialog.getByLabelText(/mot de passe/i), "mot-de-passe-test");
+    await user.click(dialog.getByRole("button", { name: "Activer la 2FA" }));
+
+    expect(await screen.findByText("aaaa-1111")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /codes sauvegardés/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByText(/double authentification est active/i)).toBeInTheDocument();
+  });
+});
 
 describe("ProfileSettingsRoute — droits RGPD", () => {
   it("supprime le compte après confirmation par mot de passe puis redirige", async () => {
