@@ -43,7 +43,11 @@ describe("ProfileSettingsRoute — sécurité", () => {
     await user.click(dialog.getByRole("button", { name: "Activer la 2FA" }));
 
     expect(await screen.findByText("aaaa-1111")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /codes sauvegardés/i }));
+    expect(dialog.getByRole("heading", { name: /codes de secours/i })).toHaveFocus();
+    await user.tab({ shift: true });
+    const close = dialog.getByRole("button", { name: /codes sauvegardés/i });
+    expect(close).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByText(/double authentification est active/i)).toBeInTheDocument();
   });
