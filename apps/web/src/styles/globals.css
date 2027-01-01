@@ -1,340 +1,149 @@
 @import "tailwindcss";
 
-/* Site 100% dark mode — `<html data-theme="dark">` est fixé dans index.html.
-   On garde `@custom-variant dark` actif pour que les utility classes `dark:`
-   éparpillées dans le code existant continuent à fonctionner (elles matchent
-   toujours puisque data-theme="dark" est permanent). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Tokens de couleur — palette dark uniquement. */
 @theme {
-  --color-bg: #0a0a0a;
-  --color-bg-elevated: #141416;
-  --color-bg-card: #1a1a1d;
-  --color-bg-chip: #232326;
-  --color-bg-chip-active: #313135;
-  --color-bg-divider: #26262a;
-  /* `bg-glass` est utilisé par le header sticky + cards glass — surface
-     opaque dark avec alpha 0.72, doit être lue à travers `backdrop-blur`. */
-  --color-bg-glass: rgba(14, 14, 16, 0.72);
-  /* Overlay sombre : pour foncer une image (back button sur hero, fond
-     lightbox). Toujours en sombre absolu, indépendant des tokens bg. */
-  --color-overlay: rgba(0, 0, 0, 0.5);
-  --color-overlay-strong: rgba(0, 0, 0, 0.85);
-  --color-overlay-vignette: rgba(10, 10, 10, 0.6);
+  --color-bg: #0c0f14;
+  --color-bg-elevated: #14181f;
+  --color-bg-card: #191e26;
+  --color-bg-chip: #222832;
+  --color-bg-chip-active: #303844;
+  --color-bg-divider: #303742;
+  --color-bg-glass: rgb(12 15 20 / 94%);
+  --color-overlay: rgb(4 7 11 / 60%);
+  --color-overlay-strong: rgb(4 7 11 / 90%);
+  --color-overlay-vignette: rgb(12 15 20 / 70%);
 
-  --color-accent: #7c3aed;
-  --color-accent-hover: #8b4ff5;
-  --color-accent-from: #3b82f6;
-  --color-accent-to: #a855f7;
-  --color-accent-muted: rgba(124, 58, 237, 0.16);
-  /* `accent-ring` : alpha 40% — utilisé en outline focus, ring autour des
-     cards hover, glow autour des CTAs. Plus marqué que `accent-muted`. */
-  --color-accent-ring: rgba(124, 58, 237, 0.4);
+  --color-text: #f5f6f1;
+  --color-text-muted: #bdc5d0;
+  --color-text-dim: #a4afbf;
+  --color-text-faint: #707c8c;
 
-  /* Status — succès (badge "vu", chips success) + erreur + avertissement. */
-  --color-success: #10b981;
-  --color-success-bg: rgba(16, 185, 129, 0.14);
-  --color-danger: #ef4444;
-  /* `warning` : ambre pour les indicateurs non critiques (force de mot de
-     passe "moyen", badges "en attente"). Distinct de `danger` (erreur
-     bloquante) et du violet brand. Ratio #f59e0b / #0a0a0a ≈ 9:1 (AAA).
-     Usage : PasswordStrengthMeter level='medium', badges statut en attente. */
-  --color-warning: #f59e0b;
+  --color-accent: #d3fa54;
+  --color-accent-hover: #e2ff89;
+  --color-on-accent: #151c09;
+  --color-accent-muted: rgb(211 250 84 / 11%);
+  --color-accent-ring: rgb(211 250 84 / 52%);
+  --color-accent-from: var(--color-accent);
+  --color-accent-to: var(--color-accent);
 
-  /* Status inline — rouge/vert/ambre doux pour les messages de statut sur
-     fond dark (bg-bg-card / bg-bg-elevated). DISTINCTS des tokens success /
-     danger qui couvrent les surfaces et borders. Usage : text-status-error,
-     text-status-success, text-status-warning UNIQUEMENT pour du texte inline
-     (erreurs de formulaire, indicateurs d'état). Contraste ≥ 4.5:1 sur bg-bg-card (#1a1a1d). */
-  --color-status-error: #f87171; /* ratio ~5.8:1 sur bg-bg-card */
-  --color-status-success: #4ade80; /* ratio ~8.6:1 sur bg-bg-card */
-  --color-status-warning: #fde68a; /* ratio ~11.2:1 sur bg-bg-card */
+  --color-success: #40d6af;
+  --color-success-bg: rgb(64 214 175 / 13%);
+  --color-danger: #e44257;
+  --color-warning: #ffba52;
+  --color-status-error: #ff929c;
+  --color-status-success: #6aebc8;
+  --color-status-warning: #ffd58a;
+  --color-studio-mark-from: #314857;
+  --color-studio-mark-via: #234048;
+  --color-studio-mark-to: #1a303d;
 
-  /* Studio mark — gradient chaud orange→rouge du placeholder de logo studio
-     (StudioHero quand `logo_url` est absent). Tokenisé pour éviter les hex
-     inline ; consommé via `from-studio-mark-from via-studio-mark-via
-     to-studio-mark-to`. */
-  --color-studio-mark-from: #f59e0b;
-  --color-studio-mark-via: #f97316;
-  --color-studio-mark-to: #ef4444;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
-  --color-text: #f5f5f7;
-  --color-text-muted: #a3a3a8;
-  /* `text-dim` pour les labels secondaires (eyebrow, counts entre
-     parenthèses, sub-label CTA). Ratio ~5:1 sur fond #0a0a0a → AA OK
-     tout en restant un cran sous `text-muted` (#a3a3a8, ratio ~8:1). */
-  --color-text-dim: #707074;
-  /* `text-faint` : encore un cran sous `text-dim`, pour les séparateurs
-     "·" entre items de méta, les hints très discrets. Sous le seuil AA
-     pour de la lecture courante, OK pour de la déco (pas de texte
-     significatif rendu uniquement en faint). */
-  --color-text-faint: #4d4d52;
-
-  /* Polices — Geist + Geist Mono auto-hébergées via @fontsource-variable
-     (importées dans main.tsx). Les packages variable enregistrent les familles
-     "Geist Variable" / "Geist Mono Variable". `font-display` aliasé sur Geist
-     (même police, juste un nom sémantique pour les gros titres). */
-  --font-sans:
-    "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
-    sans-serif;
-  --font-display: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono:
-    "Geist Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
-  /* Easings — `ease-out` pour la majorité des transitions UI, `ease-spring`
-     pour les apparitions (play overlay, scale-in) qui doivent "rebondir"
-     légèrement. Centralisés ici pour éviter les magic numbers dispersés. */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  /* Shadows opaques (alpha 0.5/0.4) pour rester visibles sur fond dark.
-     Tailwind v4 expose `shadow-card` / `shadow-popover` automatiquement. */
-  --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
-  --shadow-popover: 0 10px 25px -3px rgb(0 0 0 / 0.6), 0 6px 10px -4px rgb(0 0 0 / 0.4);
-  --shadow-hero: 0 24px 48px -12px rgba(0, 0, 0, 0.8);
-  /* `shadow-glow` : halo accent autour des cards en hover (game card,
-     creator card). Donne la signature "premium" du design. */
-  --shadow-glow: 0 0 32px rgba(124, 58, 237, 0.25);
-
-  /* Radius tokens nommés sémantiquement. Tailwind v4 expose
-     automatiquement les utility classes `rounded-{name}` à partir des
-     variables `--radius-{name}` du @theme block. Aligne web ↔ mobile et
-     facilite les ajustements globaux du design system. */
-  --radius-button: 0.5rem; /* 8px — boutons, badges */
-  --radius-card: 0.75rem; /* 12px — cards, surfaces élevées */
-  --radius-modal: 1rem; /* 16px — modals, sheets, accordions */
-  --radius-pill: 9999px; /* chips, avatars, indicateurs ronds */
+  --radius-button: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-modal: 1.25rem;
+  --radius-pill: 9999px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1.14, 0.36, 1);
+  --shadow-card: 0 6px 16px -6px rgb(0 0 0 / 48%);
+  --shadow-popover: 0 16px 48px -12px rgb(0 0 0 / 72%);
+  --shadow-hero: 0 20px 56px -16px rgb(0 0 0 / 66%);
+  --shadow-glow: var(--shadow-card);
 }
 
-html,
-body,
-#root {
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  min-height: 100%;
-  margin: 0;
-  font-family: var(--font-sans);
-  /* OpenType features Geist — ss01 (alt. a), ss03 (alt. g), cv11 (tabular
-     figures). Active la version "design system" de la fonte recommandée
-     par Vercel. Si la fonte ne se charge pas, le fallback ignore ces
-     features (no-op). */
-  font-feature-settings: "ss01", "ss03", "cv11";
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    scroll-padding-top: 8rem;
+    scrollbar-color: var(--color-bg-chip-active) var(--color-bg);
+    scrollbar-width: thin;
+    accent-color: var(--color-accent);
+    caret-color: var(--color-accent);
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--color-accent); color: var(--color-on-accent); }
+  a { text-underline-offset: 0.2em; }
+  button:enabled, [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; overflow-wrap: anywhere; }
+  input::placeholder, textarea::placeholder { color: var(--color-text-dim); }
 }
 
-/* Smooth-scroll quand on saute à une ancre (clic sur la nav scroll-spy de la
-   fiche jeu notamment). `scroll-padding-top` réserve la hauteur du header (56px)
-   + sticky nav (env. 48px) + un peu d'air, pour que le titre de section ciblé
-   ne soit pas caché par les barres sticky. */
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 120px;
+/* Reste visible même dans les composants qui neutralisent le contour au clic. */
+:focus-visible:not([tabindex="-1"]) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+@layer components {
+  .page-shell { @apply mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-8; }
+  .action-primary, .action-secondary, .action-icon {
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-button px-5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .action-primary { @apply bg-accent text-on-accent enabled:hover:bg-accent-hover; }
+  a.action-primary:hover { background-color: var(--color-accent-hover); }
+  .action-secondary, .action-icon { @apply bg-bg-chip text-text hover:bg-bg-chip-active; }
+  .action-icon { @apply size-11 p-0; }
+  .field-label { @apply mb-2 block text-sm font-medium text-text; }
+  .field-control {
+    @apply w-full min-w-0 rounded-button border border-text-faint bg-bg px-3.5 py-3 text-base text-text transition-colors hover:border-text-dim focus:border-accent disabled:opacity-60;
+  }
+  .field-control[aria-invalid="true"] { border-color: var(--color-status-error); }
+  .art-vista { background: var(--color-bg-card) url('/art/vista.jpg') 70% center / cover no-repeat; }
+  .h-display, .h-display-xl, .h-display-lg {
+    font-family: var(--font-display);
+    line-height: 1.02;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-transform: uppercase;
+  }
+  .h-display-xl { font-size: clamp(2.5rem, 5vw, 4.25rem); }
+  .h-display-lg { font-size: clamp(1.75rem, 2.5vw, 2.375rem); }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-wide text-text-dim;
+  }
+  .text-meta { @apply text-sm text-text-muted tabular-nums; }
+  .card-interactive {
+    @apply rounded-card border border-bg-divider bg-bg-card transition-colors duration-200 hover:border-text-faint hover:bg-bg-chip;
+  }
+  .card-vignette { background: linear-gradient(to top, var(--color-overlay), transparent 46%); }
+  .text-shadow-hero { text-shadow: 0 3px 14px rgb(0 0 0 / 55%); }
+  .text-shadow-card { text-shadow: 0 2px 6px rgb(0 0 0 / 66%); }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-::-webkit-scrollbar-track {
-  background: var(--color-bg);
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--color-bg-chip);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-bg-chip-active);
-}
-
-/* Cache la scrollbar des carrousels horizontaux pour un look propre */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
-}
-
-/* Keyframes pour le shimmer du Skeleton : un trait clair balaye le bloc de
-   gauche à droite en boucle. Plus visuel qu'un simple `animate-pulse`. */
 @keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
-
-/* Keyframes pour la barre de progression dans le dot actif du HomeHero
-   (carousel auto-rotate). Scale-x de 0 à 1 pour remplir le rectangle. */
 @keyframes hero-progress {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-
-/* Pulse-dot — petit cercle qui respire à côté de l'eyebrow du hero pour
-   signaler que le contenu est "vivant" (auto-rotate). Indépendant de
-   `reduced-motion` côté CSS — la balise html data-motion="reduced" mise
-   par framer-motion ne couvre pas les keyframes CSS, donc on respecte le
-   `prefers-reduced-motion` ci-dessous. */
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.3); }
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  65% { transform: translateX(-4px); }
+  85% { transform: translateX(4px); }
 }
 
-/* Fade-in léger des pages à la navigation. CSS pur (pas framer-motion)
-   pour éviter que `will-change`/stacking context isolent les sticky bars
-   internes du `backdrop-filter` global → sinon glassmorphism cassé sur
-   GameSectionNav et autres bars sticky vivant dans le wrapper de page. */
-@keyframes page-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.page-fade-in {
-  animation: page-fade-in 0.15s ease-out;
-}
-
-/* Respect du `prefers-reduced-motion` : neutralise les animations
-   ambiantes (pulse-dot, hero-progress, shimmer) pour les utilisateurs
-   sensibles aux mouvements. Les framer-motion components gèrent déjà
-   leur propre `useReducedMotion`, ici on couvre uniquement le CSS pur. */
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    /* Couvre aussi les transitions CSS (lift + ring sur les GameCard,
-       toutes les transitions à durée non nulle). Sans cette ligne, les
-       `transition-transform` et `transition-[box-shadow]` restent
-       animées même quand l'utilisateur a coché "Réduire les mouvements". */
     transition-duration: 0.01ms !important;
-  }
-}
-
-/* Accessibilité : focus rings cohérents sur les éléments interactifs.
-   Le navigateur applique :focus-visible uniquement quand la nav est au clavier
-   (pas au clic souris), donc transparent pour l'usage normal. */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--color-accent-to);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-/* Text shadows réutilisés sur des titres/labels superposés à des images
-   (hero detail jeu, placeholder). Centralisés ici pour éviter les inline
-   styles dupliqués. */
-.text-shadow-hero {
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.6);
-}
-
-.text-shadow-card {
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-}
-
-/* Keyframe pour le shake d'erreur sur les champs OTP auth.
-   Utilisé par AuthOtpInput quand un code invalide est soumis.
-   Amplitude délibérément courte (±6px) — signal clair sans
-   être agressif. Durée 0.35 s, 4 oscillations. */
-@keyframes auth-shake {
-  0%, 100% { transform: translateX(0); }
-  15%       { transform: translateX(-6px); }
-  40%       { transform: translateX(6px); }
-  65%       { transform: translateX(-4px); }
-  85%       { transform: translateX(4px); }
-}
-
-/* Utilities typographiques du design system — `eyebrow` (label mono
-   uppercase au-dessus d'une section), `h-display` (titres Geist tight),
-   `text-meta` (méta mono courte). Réutilisés sur 7 pages, donc factorisés
-   ici plutôt que dupliqués à chaque appel. */
-@layer components {
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-text-dim);
-  }
-
-  .h-display {
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1;
-  }
-
-  /* Échelle typographique display — variantes nommées au lieu de
-     `text-[clamp(...)]` arbitraires dupliqués sur plusieurs pages
-     (FranchisesIndexPage, StudiosIndexPage, TaxonomyHubPage). Chaque
-     variante embarque taille + leading + tracking + font + weight pour
-     ne pas avoir à les répéter sur chaque h1/h2/stat.
-
-     - `xl` : titres de pages d'index (Studios, Franchises, TaxonomyHub),
-       clamp 2rem → 3.5rem
-     - `lg` : stat numbers ("128 jeux"), clamp 1.75rem → 2.25rem
-  */
-  .h-display-xl {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: clamp(2rem, 5vw, 3.5rem);
-    letter-spacing: -0.03em;
-    line-height: 1;
-  }
-
-  .h-display-lg {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-    letter-spacing: -0.02em;
-    line-height: 1;
-  }
-
-  .text-meta {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--color-text-muted);
-    letter-spacing: 0.02em;
-  }
-
-  /* Vignette permanente en bas d'un poster 2:3 — assombrit le quart bas
-     pour rendre lisible la méta superposée (année). Centralisé pour les
-     3 variantes de cards (GameCard, GameCardGrid, StudioGameCardGrid) qui
-     dupliquaient le même `style={{ background: linear-gradient... }}`
-     inline auparavant. */
-  .card-vignette {
-    background: linear-gradient(
-      to top,
-      rgba(0, 0, 0, 0.6) 0%,
-      rgba(0, 0, 0, 0) 45%
-    );
-  }
-
-  /* Surface card interactive — pattern partagé par 5 cards d'index (Studios
-     Top + List, Franchises Top + List, StudioFamily). Couvre la base visuelle
-     (border, bg, rounded-card), la transition multi-prop, l'état hover
-     (border + bg) et le focus-visible (ring accent). Le `hover:-translate-y-*`
-     reste inline sur l'élément car la magnitude varie (px pour List card
-     dense, 0.5 pour Top card visuel). Évite ~70 chars de classes Tailwind
-     dupliquées par card. */
-  .card-interactive {
-    @apply rounded-card border border-white/[0.05] bg-bg-card/70 transition-[border-color,background-color,transform] duration-200 hover:border-white/10 hover:bg-bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60;
-  }
-
-  /* Carte glass des pages auth (login, register, verifier-email,
-     mot-de-passe-oublie). Semi-transparente + backdrop-blur pour l'effet
-     verre premium — les halos d'AuthBackdrop passent SOUS la carte, c'est
-     eux que le blur floute (sans eux l'effet serait invisible). Le fond
-     `bg-bg-elevated/55` + le blur fort maintiennent le contraste texte/fond
-     au-dessus de 4.5:1 (WCAG AA) : les halos sont à ~15 % d'opacité sur fond
-     quasi noir, le fond effectif reste très sombre. Le liseré `border-white/15`
-     marque l'arête du verre. */
-  .auth-glass-card {
-    @apply rounded-modal border border-white/15 bg-bg-elevated/55 px-6 py-8 shadow-popover backdrop-blur-xl backdrop-saturate-150 sm:px-8;
+    scroll-behavior: auto !important;
   }
 }

@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/geist-mono": "^5.2.8",
+    "@fontsource/barlow-condensed": "^6.0.3",
     "@gamestackr/api-client": "workspace:*",
     "@gamestackr/api-types": "workspace:*",
     "@gamestackr/constants": "workspace:*",

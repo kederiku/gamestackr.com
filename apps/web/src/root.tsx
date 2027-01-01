@@ -1,6 +1,8 @@
 // Polices auto-hébergées (RGPD : aucune requête vers Google Fonts) + styles
 // globaux. Importés dans le module racine du framework → émis via <Links/>
 // dans le document (remplace les imports de l'ancien main.tsx).
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/globals.css";
@@ -42,7 +44,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="theme-color" content="#0a0a0a" />
+        <meta name="theme-color" content="#0c0f14" />
 
         {/* Resource hints : connexion API (prod, cross-origin credentialé) +
             DNS du CDN de vignettes YouTube. Sans effet en dev (proxy same-origin). */}
@@ -55,7 +57,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             → visibles des crawlers non-JS. */}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
-        <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
+        <link rel="mask-icon" href="/favicon.svg" color="#d3fa54" />
 
         <meta property="og:site_name" content="Gamestackr" />
         <meta property="og:locale" content="fr_FR" />
