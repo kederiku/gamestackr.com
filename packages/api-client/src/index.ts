@@ -22,7 +22,13 @@ export {
   isValidFavoriteEntry,
   LOCAL_FAVORITES_MAX_ENTRIES,
   remoteToFavoriteEntry,
+  sanitizeLocalFavorites,
 } from "./favorites/favoritesLocal";
+export {
+  type FavoritesApi,
+  useLocalFavoriteList,
+  useRemoteFavoriteList,
+} from "./favorites/useFavorites";
 export { createApiHooks, type GameYearRange } from "./hooks";
 export {
   type FormTokenQueryLike,

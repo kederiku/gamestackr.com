@@ -65,3 +65,8 @@ export function remoteToFavoriteEntry(f: Favorite): FavoriteEntry {
     video: f.video ?? null,
   };
 }
+
+/** Un identifiant de ligne serveur n'est jamais fiable dans le stockage anonyme. */
+export function sanitizeLocalFavorites(entries: unknown[]): FavoriteEntry[] {
+  return entries.filter(isValidFavoriteEntry).map((entry) => ({ ...entry, serverId: null }));
+}

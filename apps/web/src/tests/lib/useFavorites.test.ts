@@ -94,6 +94,20 @@ describe("useLocalFavorites", () => {
     expect(result.current.items).toHaveLength(0);
   });
 
+  it("ignore les entrées corrompues et détache les identifiants serveur du stockage local", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([null, { ...gameEntry, serverId: 42 }, { type: "video" }]),
+    );
+    const { result } = renderHook(() => useLocalFavorites());
+    expect(result.current.items).toEqual([gameEntry]);
+    const { toggle, remove, clear } = result.current;
+    act(() => toggle(videoEntry));
+    expect(result.current.toggle).toBe(toggle);
+    expect(result.current.remove).toBe(remove);
+    expect(result.current.clear).toBe(clear);
+  });
+
   it("hydrate depuis un localStorage existant", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([gameEntry]));
     const { result } = renderHook(() => useLocalFavorites());
