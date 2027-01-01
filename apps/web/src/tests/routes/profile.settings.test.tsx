@@ -2,10 +2,12 @@
  * Paramètres du compte — sécurité et droits RGPD.
  */
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { useRecentSearches } from "@/lib/useRecentSearches";
 import ProfileSettingsRoute from "@/routes/profile.settings";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
@@ -54,8 +56,11 @@ describe("ProfileSettingsRoute — sécurité", () => {
 });
 
 describe("ProfileSettingsRoute — droits RGPD", () => {
-  it("supprime le compte après confirmation par mot de passe puis redirige", async () => {
+  it("supprime le compte après confirmation et purge la recherche globale ouverte", async () => {
     const user = userEvent.setup();
+    const { result } = renderHook(useRecentSearches);
+    act(() => result.current.add("Zelda"));
+    expect(result.current.items).toHaveLength(1);
     let deleteCalled = false;
     server.use(
       http.delete("*/v1/me/", () => {
@@ -85,6 +90,10 @@ describe("ProfileSettingsRoute — droits RGPD", () => {
     // garantis par le hook/react-router mais flaky à asserter en jsdom —
     // cf. note bug rr7+AbortSignal dans auth-flows.test.tsx).
     await waitFor(() => expect(deleteCalled).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.recentSearches)).toBeNull());
+    expect(result.current.items).toEqual([]);
+    act(() => result.current.add("Mario"));
+    expect(result.current.items.map((item) => item.query)).toEqual(["Mario"]);
   });
 
   describe("export", () => {

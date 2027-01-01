@@ -8,10 +8,15 @@ export function createPersistedList<T>(key: string, sanitize: (parsed: unknown[]
   const empty: T[] = [];
   const listeners = new Set<() => void>();
   let snapshot: T[] | undefined;
+  let pending: { raw: string | null; items: T[] } | undefined;
 
   function getSnapshot() {
-    snapshot ??= readPersistedList(key, sanitize);
-    return snapshot;
+    if (snapshot) return snapshot;
+    // Avant l'abonnement, même un rendu abandonné peut laisser un cache.
+    // Garder la référence tant que le contenu du stockage n'a pas changé.
+    const raw = readStorage(key);
+    if (pending?.raw !== raw) pending = { raw, items: parsePersistedList(raw, sanitize) };
+    return pending.items;
   }
 
   function publish(next: T[]) {
@@ -21,11 +26,17 @@ export function createPersistedList<T>(key: string, sanitize: (parsed: unknown[]
 
   function onStorage(event: StorageEvent) {
     // Une clé nulle indique un clear() du stockage.
-    if (event.key === key || event.key === null) publish(readPersistedList(key, sanitize));
+    if (event.key === key || event.key === null) {
+      publish(parsePersistedList(readStorage(key), sanitize));
+    }
   }
 
   function subscribe(listener: () => void) {
-    if (!listeners.size) window.addEventListener("storage", onStorage);
+    if (!listeners.size) {
+      window.addEventListener("storage", onStorage);
+      snapshot = getSnapshot();
+      pending = undefined;
+    }
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
@@ -40,12 +51,12 @@ export function createPersistedList<T>(key: string, sanitize: (parsed: unknown[]
   function update(updater: (items: T[]) => T[]) {
     // Le lecteur peut envoyer sa dernière position après la désinscription.
     // Sans abonné, une écriture ne doit pas laisser un cache sans écouteur.
-    const current = snapshot ?? readPersistedList(key, sanitize);
+    const current = getSnapshot();
     const next = updater(current);
     if (next === current) return;
     writePersistedList(key, next);
     if (listeners.size) publish(next);
-    else snapshot = undefined;
+    else pending = undefined;
   }
 
   return function usePersistedList() {
@@ -65,13 +76,19 @@ export function removePersistedList(key: string) {
   }
 }
 
-/** Lecture défensive : garde SSR + parse + validation. Tolère un payload
- *  partiellement corrompu (localStorage est user-mutable). */
-function readPersistedList<T>(storageKey: string, sanitize: (parsed: unknown[]) => T[]): T[] {
-  if (typeof window === "undefined") return [];
+function readStorage(storageKey: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
+    return window.localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+/** Tolère un payload partiellement corrompu (localStorage est user-mutable). */
+function parsePersistedList<T>(raw: string | null, sanitize: (parsed: unknown[]) => T[]): T[] {
+  if (!raw) return [];
+  try {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return sanitize(parsed);

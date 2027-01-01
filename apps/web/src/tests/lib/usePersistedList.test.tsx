@@ -5,8 +5,8 @@
  * (useRecentSearches, useRecentlyViewed, useFavorites, useContinueWatching).
  */
 
-import { renderHook } from "@testing-library/react";
-import { act } from "react";
+import { act, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPersistedList, removePersistedList } from "@/lib/usePersistedList";
 import { mockLocalStorageFailure } from "../utils";
@@ -45,6 +45,17 @@ describe("lib/usePersistedList", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }, { bad: true }, { id: 2 }]));
     const { result } = renderHook(useTestList);
     expect(result.current[0]).toEqual([{ id: 1 }, { id: 2 }]);
+  });
+
+  it("conserve la référence du premier rendu si le stockage est inchangé", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    let firstItems: Item[] | undefined;
+    const { result } = renderHook(() => {
+      const [items] = useTestList();
+      firstItems ??= items;
+      return items;
+    });
+    expect(result.current).toBe(firstItems);
   });
 
   it("setItemsAndPersist met à jour le state ET le localStorage", () => {
@@ -89,6 +100,19 @@ describe("lib/usePersistedList", () => {
     act(() => removePersistedList(STORAGE_KEY));
     expect(result.current[0]).toEqual([]);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("prend en compte une purge entre le rendu et le premier abonnement", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    const { result } = renderHook(() => {
+      const list = useTestList();
+      useLayoutEffect(() => removePersistedList(STORAGE_KEY), []);
+      return list;
+    });
+
+    expect(result.current[0]).toEqual([]);
+    act(() => result.current[1]((current) => [{ id: 2 }, ...current]));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")).toEqual([{ id: 2 }]);
   });
 
   it("storage event sur la clé (cross-tab) déclenche un re-read", () => {
