@@ -63,6 +63,7 @@ const videoEntry: FavoriteEntry = {
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(notify.error).mockClear();
   // Visiteur anonyme par défaut → useFavorites bascule sur le path localStorage.
   server.use(http.get("*/v1/me/", () => HttpResponse.json({}, { status: 401 })));
 });
@@ -289,6 +290,37 @@ describe("FavoriteButton — connecté (API)", () => {
     await userEvent.keyboard("{Enter}");
     await screen.findByRole("button", { name: "Sauvegardé", busy: false });
     expect(attempts).toBe(2);
+  });
+
+  it("signale le refus même si le panorama a démonté le bouton avant la réponse", async () => {
+    let finish!: () => void;
+    const response = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.post("*/v1/me/favorites/toggle/", async () => {
+        await response;
+        return HttpResponse.json({}, { status: 503 });
+      }),
+    );
+    const client = new QueryClient();
+    const { rerender } = render(<FavoriteButton key={5} entry={gameEntry} variant="icon" />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const first = await screen.findByRole("button", { name: "Sauvegarder", busy: false });
+    await userEvent.click(first);
+    expect(client.isMutating()).toBe(1);
+    rerender(<FavoriteButton key={6} entry={{ ...gameEntry, targetId: 6 }} variant="icon" />);
+    expect(first).not.toBeInTheDocument();
+    finish();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(notify.error).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Sauvegarder", busy: false })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("ne reporte pas la sauvegarde en cours sur la cible suivante du lecteur", async () => {

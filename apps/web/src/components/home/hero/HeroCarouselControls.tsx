@@ -1,7 +1,7 @@
 import type { components } from "@gamestackr/api-types";
 import { type MotionValue, motion } from "framer-motion";
 import { Pause, Play } from "lucide-react";
-import { useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 
 interface HeroCarouselControlsProps {
@@ -24,6 +24,20 @@ export function HeroCarouselControls({
   panelId,
 }: HeroCarouselControlsProps) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Le retrait du bouton ne déclenche pas toujours blur. Relever le focus
+  // avant le retrait, puis retrouver l’onglet actif une fois ses refs à jour.
+  const restoreFocus = useRef(false);
+  const pauseRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      restoreFocus.current = button.ownerDocument.activeElement === button;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!progress && restoreFocus.current) tabs.current[index]?.focus({ preventScroll: true });
+    restoreFocus.current = false;
+  }, [index, progress]);
+
   if (slides.length <= 1) return null;
 
   return (
@@ -89,6 +103,7 @@ export function HeroCarouselControls({
       <div className="size-11 shrink-0">
         {progress && (
           <button
+            ref={pauseRef}
             type="button"
             onClick={onToggleManualPause}
             aria-label={manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"}

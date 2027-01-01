@@ -37,7 +37,7 @@ function useFavoriteSource() {
 /** Le marque-page du lecteur et du panorama peut changer de cible en plein envoi. */
 export function useFavoriteToggle(entry: FavoriteEntry) {
   const { user, local, remote, isLoading } = useFavoriteSource();
-  const { mutate, isError, isSuccess } = api.useToggleFavorite();
+  const { mutateAsync, isError, isSuccess } = api.useToggleFavorite();
   const { type, targetId } = entry;
   const key = `${user?.id}:${favoriteKey(type, targetId)}`;
   const [pending, setPending] = useState<{ key: string; active: boolean }>();
@@ -59,12 +59,11 @@ export function useFavoriteToggle(entry: FavoriteEntry) {
     if (busy) return;
     if (!user) return local.toggle(entry);
     setPending({ key, active: !active });
-    mutate(
-      { type, id: targetId },
-      {
-        onError: () => notify.error("Impossible de modifier ta file. Réessaie."),
-      },
-    );
+    // Le panorama peut démonter le bouton avant la réponse. Le rappel passé
+    // à mutate ne serait alors plus appelé, contrairement au rejet de la promesse.
+    void mutateAsync({ type, id: targetId }).catch(() => {
+      notify.error("Impossible de modifier ta file. Réessaie.");
+    });
   }
 
   return { active, busy, toggle };

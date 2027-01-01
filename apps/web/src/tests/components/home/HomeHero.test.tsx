@@ -222,15 +222,40 @@ it("ignore les gestes interrompus et ceux commencés sur un lien", async () => {
   expect(screen.getByRole("heading", { name: "Hollow Knight" })).toBeVisible();
 });
 
-it("garde la sélection manuelle quand le mouvement est réduit en cours de lecture", async () => {
+function mockMotionPreference() {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", () => media);
+  return (reduced: boolean) => {
+    act(() => {
+      media.matches = reduced;
+      media.dispatchEvent(new Event("change"));
+    });
+  };
+}
+
+it("transfère le focus de Pause à l’onglet actif si le mouvement est réduit", async () => {
+  const setReduced = mockMotionPreference();
+  const user = userEvent.setup();
+  const panel = await renderCarousel();
+  act(() => screen.getByRole("tab", { name: /Hollow Knight/i }).focus());
+  await user.keyboard("{ArrowRight}");
+  const selected = screen.getByRole("tab", { name: /Celeste/i });
+  await user.tab();
+  expect(screen.getByRole("button", { name: /mettre en pause/i })).toHaveFocus();
+
+  setReduced(true);
+  expect.soft(selected).toHaveFocus();
+  await user.tab();
+  setReduced(false);
+  expect(panel).toHaveAttribute("aria-live", "off");
+});
+
+it("garde la sélection manuelle quand le mouvement est réduit en cours de lecture", async () => {
+  const setReduced = mockMotionPreference();
   const panel = await renderCarousel();
   expect(panel).toHaveAttribute("aria-live", "off");
-  act(() => {
-    media.matches = true;
-    media.dispatchEvent(new Event("change"));
-  });
+  setReduced(true);
+  expect(document.body).toHaveFocus();
   expect(panel).toHaveAttribute("aria-live", "polite");
   expect(screen.queryByRole("button", { name: /pause le carousel/i })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: /Celeste/i }));
