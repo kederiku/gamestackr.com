@@ -14,6 +14,8 @@ from ..models import (
     RegionGroup,
     ReleaseAsset,
 )
+from ..queries.game_cards import GAME_LIST_PREFETCH as GAME_LIST_PREFETCH
+from ..queries.game_cards import game_list_prefetch as game_list_prefetch
 from ._common import _absolute, _ImageAssetVariantsMixin
 from .company import GameCompanyNestedSerializer
 from .taxonomy import (
@@ -290,36 +292,6 @@ class GameListSerializer(serializers.ModelSerializer):
                 "image": _absolute(request, rating.image.url) if rating.image else None,
             }
         return None
-
-
-# Relations à prefetch pour rendre un Game via GameListSerializer SANS N+1.
-# Co-localisé avec le serializer = source de vérité unique : tout queryset rendu
-# par GameListSerializer (browse, favoris, playlists, trending, jeux d'un creator
-# ou d'un studio) doit prefetch exactement ces relations. Mapping champ → relation :
-#   - genres / assets                        → nested serializers (chips + image)
-#   - releases__platform                     → get_platforms (abréviations dédupliquées)
-#   - age_ratings__age_rating__organization  → get_primary_age_rating ({label, image})
-# Ajouter un champ à relation au GameListSerializer ⇒ l'ajouter ICI (et nulle part
-# ailleurs). Cf. game_list_prefetch() pour les consommateurs via une FK `game`.
-GAME_LIST_PREFETCH: tuple[str, ...] = (
-    "genres",
-    "assets",
-    "releases__platform",
-    "age_ratings__age_rating__organization",
-)
-
-
-def game_list_prefetch(prefix: str = "") -> tuple[str, ...]:
-    """Relations GAME_LIST_PREFETCH, optionnellement préfixées.
-
-    `prefix` sert quand le Game est atteint via une FK (Playlist.game,
-    Favorite.game, WatchSession…) : `game_list_prefetch("game")` →
-    `("game__genres", "game__assets", …)`. Sans préfixe, renvoie
-    `GAME_LIST_PREFETCH` tel quel.
-    """
-    if not prefix:
-        return GAME_LIST_PREFETCH
-    return tuple(f"{prefix}__{rel}" for rel in GAME_LIST_PREFETCH)
 
 
 class GameExternalLinkSerializer(serializers.ModelSerializer):

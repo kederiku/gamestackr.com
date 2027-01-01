@@ -12,7 +12,7 @@ from typing import ClassVar
 
 import structlog
 from catalogs.models import Game
-from catalogs.serializers import GAME_LIST_PREFETCH, game_list_prefetch
+from catalogs.queries.game_cards import GAME_LIST_PREFETCH, game_list_prefetch
 from django.conf import settings
 from django.db import transaction
 from django.db.models import (

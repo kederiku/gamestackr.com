@@ -30,7 +30,7 @@ from django.db.models.functions import Floor
 from streaming.models import Playlist
 
 from .models import Company, CompanyEvent, CompanyNameHistory, Game, GameCompany
-from .serializers import GAME_LIST_PREFETCH
+from .queries.game_cards import GAME_LIST_PREFETCH
 
 
 class GameService:

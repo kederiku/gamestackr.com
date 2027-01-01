@@ -1,5 +1,5 @@
 from catalogs.models import Game
-from catalogs.serializers import game_list_prefetch
+from catalogs.queries.game_cards import game_list_prefetch
 from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
