@@ -1,5 +1,6 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
+import { formatDurationLong } from "@gamestackr/utils";
 import { ArrowRight, ArrowUpRight, Clock3 } from "lucide-react";
 import { Link } from "react-router";
 import { FavoriteButton } from "@/components/FavoriteButton";
@@ -14,9 +15,8 @@ interface HeroContentProps {
   description?: string | null;
   /** Studio principal résolu côté orchestrateur. */
   developer?: string;
-  /** Heures cumulées de Let's Play (null si aucune playlist). */
-  totalHours: number | null;
-  totalMinutes?: number;
+  /** Durée cumulée de Let's Play (null si aucune playlist). */
+  totalDurationSeconds: number | null;
   /** Label age rating ("PEGI 18") — optionnel. */
   ageRatingLabel?: string;
   /** Franchise principale (CTA secondaire) — optionnelle. */
@@ -27,8 +27,7 @@ export function HeroContent({
   current,
   description,
   developer,
-  totalHours,
-  totalMinutes,
+  totalDurationSeconds,
   ageRatingLabel,
   primaryFranchise,
 }: HeroContentProps) {
@@ -50,8 +49,7 @@ export function HeroContent({
       <HeroMetaLine
         year={current.first_release_year ?? undefined}
         developer={developer}
-        totalHours={totalHours}
-        totalMinutes={totalMinutes}
+        totalDurationSeconds={totalDurationSeconds}
         ageRatingLabel={ageRatingLabel}
       />
       {description ? (
@@ -59,14 +57,14 @@ export function HeroContent({
           {description}
         </p>
       ) : null}
-      <div className="mt-5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
+      <div className="@container mt-5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
         {hasSlug(current) && (
           <Link
             to={`/games/${current.slug}`}
-            className="action-primary min-h-11 px-3 min-[410px]:px-5 sm:min-h-12 sm:px-6 sm:text-base"
+            className="action-primary min-h-11 px-3 @max-[260px]:px-2 min-[410px]:px-5 sm:min-h-12 sm:px-6 sm:text-base"
           >
             Voir la fiche
-            <ArrowRight size={18} aria-hidden />
+            <ArrowRight size={18} aria-hidden className="@max-[288px]:hidden" />
           </Link>
         )}
         <FavoriteButton entry={gameFavorite} variant="icon" className="size-11 sm:size-12" />
@@ -77,7 +75,7 @@ export function HeroContent({
               ? `Découvrir la franchise ${primaryFranchise.name}`
               : "Explorer le catalogue"
           }
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-button px-1 font-semibold text-sm text-text hover:text-accent sm:px-2"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-button px-1 font-semibold text-sm text-text @max-[260px]:text-xs hover:text-accent sm:px-2"
           title={
             primaryFranchise
               ? `Découvrir la franchise ${primaryFranchise.name}`
@@ -100,28 +98,23 @@ export function HeroContent({
 function HeroMetaLine({
   year,
   developer,
-  totalHours,
-  totalMinutes,
+  totalDurationSeconds,
   ageRatingLabel,
 }: {
   year?: number;
   developer?: string;
-  totalHours: number | null;
-  totalMinutes?: number;
+  totalDurationSeconds: number | null;
   ageRatingLabel?: string;
 }) {
-  if (!year && !developer && !totalHours && !totalMinutes && !ageRatingLabel) return null;
+  if (!year && !developer && !totalDurationSeconds && !ageRatingLabel) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 font-medium text-xs sm:gap-x-3 text-text sm:text-sm">
       {year ? <span>{year}</span> : null}
       {developer && <span>{developer}</span>}
-      {totalHours || totalMinutes ? (
+      {totalDurationSeconds ? (
         <span className="inline-flex items-center gap-1.5">
           <Clock3 size={15} aria-hidden />
-          {totalHours
-            ? `${totalHours}h${totalMinutes ? ` ${totalMinutes}min` : ""}`
-            : `${totalMinutes} min`}{" "}
-          de Let's Play
+          {formatDurationLong(totalDurationSeconds)} de Let's Play
         </span>
       ) : null}
       {ageRatingLabel && (

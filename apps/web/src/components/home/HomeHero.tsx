@@ -43,13 +43,6 @@ export function HomeHero() {
     currentDetail?.companies?.find((c) => c.role === "DEVELOPER")?.company.name ??
     currentDetail?.companies?.[0]?.company.name;
 
-  // Même précision à la minute que sur la fiche du jeu.
-  const totalDurationSeconds = currentDetail?.total_playlists_duration_seconds ?? null;
-  const totalHours =
-    totalDurationSeconds && totalDurationSeconds >= 3600
-      ? Math.floor(totalDurationSeconds / 3600)
-      : null;
-
   // Age rating : 1er rating exposé, ex "PEGI 18" (organization.code + code).
   const firstRating = currentDetail?.age_ratings?.[0]?.age_rating;
   const ageRatingLabel = firstRating
@@ -105,14 +98,7 @@ export function HomeHero() {
             current={current}
             description={currentDetail?.description}
             developer={developer}
-            totalHours={totalHours}
-            totalMinutes={
-              totalDurationSeconds && totalDurationSeconds > 0
-                ? totalHours
-                  ? Math.floor((totalDurationSeconds % 3600) / 60)
-                  : Math.max(1, Math.floor(totalDurationSeconds / 60))
-                : undefined
-            }
+            totalDurationSeconds={currentDetail?.total_playlists_duration_seconds ?? null}
             ageRatingLabel={ageRatingLabel}
             primaryFranchise={primaryFranchise}
           />

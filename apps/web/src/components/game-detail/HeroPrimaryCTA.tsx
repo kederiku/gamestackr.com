@@ -58,14 +58,22 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
   const SecondaryIcon = secondary?.icon;
 
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-2 sm:gap-3">
+    <div className="@container mt-5 flex flex-wrap items-center gap-2 sm:gap-3">
       <button
         type="button"
         onClick={() => triggerAction(primary.action)}
-        className="action-primary max-w-full px-3 sm:min-h-12 sm:px-5"
+        aria-label={primary.label}
+        className="action-primary max-w-full px-3 @max-[260px]:px-2 sm:min-h-12 sm:px-5"
       >
         <PrimaryIcon size={18} aria-hidden className="max-[430px]:hidden" />
-        <span>{primary.label}</span>
+        {primary.shortLabel ? (
+          <>
+            <span className="@min-[300px]:hidden">{primary.shortLabel}</span>
+            <span className="hidden @min-[300px]:inline">{primary.label}</span>
+          </>
+        ) : (
+          <span>{primary.label}</span>
+        )}
       </button>
       <FavoriteButton entry={favoriteEntry} variant="icon" className="sm:size-12" />
       {secondary && SecondaryIcon ? (
@@ -73,7 +81,7 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
           type="button"
           onClick={() => triggerAction(secondary.action)}
           aria-label={secondary.label}
-          className="action-secondary max-w-full px-2.5 sm:min-h-12 sm:px-5"
+          className="action-secondary max-w-full px-2.5 @max-[260px]:px-2 sm:min-h-12 sm:px-5"
         >
           <SecondaryIcon size={18} aria-hidden className="max-[480px]:hidden" />
           <span className="sm:hidden">Franchise</span>
@@ -90,6 +98,7 @@ type CtaAction =
 
 interface CtaConfig {
   label: string;
+  shortLabel?: string;
   icon: typeof Film;
   action: CtaAction;
 }
@@ -106,6 +115,7 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   if (game.category === "COLLECTION" && includedCount > 0) {
     return {
       label: `Explorer les ${includedCount} jeux`,
+      shortLabel: `${includedCount} jeux`,
       icon: LayoutGrid,
       action: { type: "scroll-to-section", sectionId: "games" },
     };
@@ -117,6 +127,7 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   if (playlistsCount > 0) {
     return {
       label: "Voir les Let's Play",
+      shortLabel: "Let's Play",
       icon: Film,
       action: { type: "scroll-to-section", sectionId: "playlists" },
     };
