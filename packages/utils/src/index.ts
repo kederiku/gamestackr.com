@@ -33,6 +33,7 @@ export {
   STATUS_TEXT_CLASS,
 } from "./gameLabels";
 export { getGreeting } from "./greeting";
+export { generateHomeRows, type HomeRow, type HomeSources, MIN_GAMES_PER_ROW } from "./homeRows";
 // Indicateur de force du mot de passe (auth)
 export {
   PASSWORD_STRENGTH_LABELS,

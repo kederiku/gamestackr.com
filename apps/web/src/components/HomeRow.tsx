@@ -1,10 +1,10 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
+import { type HomeRow as HomeRowType, MIN_GAMES_PER_ROW } from "@gamestackr/utils";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
-import type { HomeRow as HomeRowType } from "@/home/store";
 import { cn } from "@/lib/cn";
 import { Carousel } from "./Carousel";
 import { CreatorRow } from "./home/CreatorRow";
@@ -30,7 +30,7 @@ interface HomeRowProps {
  * DEPS :
  *   - `useHomeRowQuery` (TanStack Query infinite)
  *   - `Carousel` (sous-composant)
- *   - Store : type `HomeRow` (home/store)
+ *   - Type `HomeRow` partagé dans @gamestackr/utils
  */
 export function HomeRow({ row, featured = false }: HomeRowProps) {
   if (row.kind === "creator") {
@@ -108,13 +108,6 @@ function FilteredRow(props: FilteredRowProps) {
   // null si la row est vide (et collapse l'espace).
   return <FilteredRowContent {...props} />;
 }
-
-/** Seuil minimum de jeux pour qu'une row apparaisse sur la home. Sous ce
- *  seuil le carousel paraît squelettique (2-3 covers + beaucoup de vide
- *  visuel) — pas digne d'une "row éditoriale". Notez que la 1ère page
- *  serveur fait 20 jeux : si `hasNextPage` est true, on a au moins
- *  20 jeux dispo et la row passe. */
-const MIN_GAMES_PER_ROW = 10;
 
 function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) {
   const { games, isLoading, onLoadMore, hasNextPage, isFetchingNextPage } =
