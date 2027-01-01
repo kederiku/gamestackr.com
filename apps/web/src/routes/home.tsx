@@ -1,5 +1,6 @@
+import { queryKeys } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
-import { HydrationBoundary } from "@tanstack/react-query";
+import { HydrationBoundary, useQueryClient } from "@tanstack/react-query";
 import { PackageOpen } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
@@ -46,10 +47,18 @@ export default function HomeRoute({ loaderData }: Route.ComponentProps) {
 }
 
 function HomeContent() {
-  // 3 sources pour diversifier les rows : tags + genres + franchises.
+  const client = useQueryClient();
+  const retryGames = () => {
+    void client.refetchQueries({
+      queryKey: queryKeys.games.all(),
+      type: "active",
+      predicate: (query) => query.state.status === "error",
+    });
+  };
+  // Tags, genres, franchises et créateurs diversifient les sélections.
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
-  // longtemps (catalog stale time), donc 3 requêtes parallèles light.
+  // longtemps (catalog stale time), donc 4 requêtes parallèles.
   const sources = [
     api.useTags(),
     api.useGenres(),
@@ -76,22 +85,24 @@ function HomeContent() {
   // DOM node, évite la fenêtre de timing du sentinel rendu conditionnellement.
   const sentinelRef = useInfiniteScroll(loadMore);
 
+  const selectionFailed = failed.length > 0 && !rowOrder?.length;
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
   return (
     <div className="mx-auto max-w-[1680px] pb-8">
       <div className="page-shell mb-7 pt-4 sm:mb-9 sm:pt-6">
-        <HomeHero />
+        <HomeHero onRetry={selectionFailed ? undefined : retryGames} />
       </div>
       <ContinueWatching />
       <TrendingRow />
       <RecentGames />
       <div>
-        {failed.length && !rowOrder?.length ? (
+        {selectionFailed ? (
           <QueryError
             title="Erreur de chargement"
             description="Impossible de charger les sélections de jeux pour le moment."
             onRetry={() => {
+              retryGames();
               for (const source of failed) void source.refetch();
             }}
           />

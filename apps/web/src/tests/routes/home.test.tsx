@@ -63,3 +63,16 @@ it("donne un accès aux derniers jeux hors extensions dès l’accueil", async (
     "/games/horizon",
   );
 });
+
+it("permet de relancer les jeux même si les catégories ont répondu", async () => {
+  const user = userEvent.setup();
+  let down = true;
+  server.use(
+    http.get("*/v1/games/", () => (down ? new HttpResponse(null, { status: 503 }) : undefined)),
+  );
+  renderRoute([{ path: "/", Component: HomeRoute }]);
+  expect(await screen.findByText(/impossible de charger les jeux/i)).toBeVisible();
+  down = false;
+  await user.click(screen.getByRole("button", { name: "Réessayer" }));
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Hollow Knight/i);
+});

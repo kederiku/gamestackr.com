@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useId, useRef } from "react";
 import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
+import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
 import { gameScenes } from "@/lib/gameScene";
 import { easeOut, motionDuration } from "@/lib/motion";
@@ -11,7 +12,7 @@ import { HeroContent } from "./hero/HeroContent";
 import { useHeroCarousel } from "./hero/useHeroCarousel";
 
 /** Le texte participe à la hauteur du panorama, même avec un titre long ou un zoom. */
-export function HomeHero() {
+export function HomeHero({ onRetry }: { onRetry?: () => void }) {
   const panelId = useId();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const query = api.useGamesInfinite({ ordering: "-created_at" });
@@ -38,6 +39,9 @@ export function HomeHero() {
   const primaryFranchise = currentDetail?.franchises?.[0];
 
   if (query.isLoading) return <HomeHeroSkeleton />;
+  if (!query.data && (query.isError || query.isPaused) && onRetry) {
+    return <QueryError title="Impossible de charger les jeux" onRetry={onRetry} />;
+  }
   if (slides.length === 0) return null;
 
   const current = slides[index];
