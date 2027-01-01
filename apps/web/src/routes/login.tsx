@@ -1,10 +1,11 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { useAuthStepMotion } from "@/auth/useAuthStepMotion";
 import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { PasswordField, TextField } from "@/components/TextField";
@@ -73,7 +74,7 @@ export default function LoginRoute() {
   const loginErrorId = useId();
   const completeTwoFactor = api.useCompleteTwoFactorLogin();
   const acceptTerms = api.useAcceptTerms();
-  const reduceMotion = useReducedMotion();
+  const stepMotion = useAuthStepMotion();
 
   if (user) {
     return <Navigate to={next} replace />;
@@ -108,20 +109,6 @@ export default function LoginRoute() {
     );
   };
 
-  // Variants Framer Motion pour la transition credentials ↔ 2FA.
-  // Slide léger (20px) + fade. Le sens dépend de la direction.
-  const slideVariants = {
-    enter: (direction: number) => ({
-      opacity: 0,
-      x: reduceMotion ? 0 : direction * 20,
-    }),
-    center: { opacity: 1, x: 0 },
-    exit: (direction: number) => ({
-      opacity: 0,
-      x: reduceMotion ? 0 : direction * -20,
-    }),
-  };
-
   const isIn2fa = Boolean(pendingToken);
   const direction = isIn2fa ? 1 : -1;
 
@@ -129,15 +116,7 @@ export default function LoginRoute() {
     <AuthFrame>
       <AnimatePresence initial={false} mode="wait" custom={direction}>
         {isIn2fa ? (
-          <motion.div
-            key="2fa"
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <motion.div key="2fa" custom={direction} {...stepMotion}>
             <TwoFactorStep
               username={username}
               isPending={completeTwoFactor.isPending}
@@ -162,15 +141,7 @@ export default function LoginRoute() {
             />
           </motion.div>
         ) : (
-          <motion.div
-            key="credentials"
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <motion.div key="credentials" custom={direction} {...stepMotion}>
             <form onSubmit={handleSubmit}>
               <AuthHeading
                 title="Connexion"

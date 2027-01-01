@@ -1,6 +1,8 @@
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { type InputHTMLAttributes, useId } from "react";
 import { cn } from "@/lib/cn";
+import { motionDuration } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 const CODE_LENGTH = 6;
 
@@ -50,9 +52,9 @@ export function AuthOtpInput({
         hasError && !reduceMotion
           ? {
               x: [0, -6, 6, -4, 4, 0],
-              transition: { duration: 0.35, ease: "easeInOut" },
+              transition: { duration: motionDuration.slow, ease: "easeInOut" },
             }
-          : { x: 0 }
+          : { x: 0, transition: { duration: 0 } }
       }
     >
       <input

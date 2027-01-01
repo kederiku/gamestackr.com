@@ -1,9 +1,10 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
+import { useAuthStepMotion } from "@/auth/useAuthStepMotion";
 import { AuthCodeActions, AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { PasswordField, TextField } from "@/components/TextField";
@@ -44,7 +45,7 @@ export default function MotDePasseOublieRoute() {
   const fieldErrorId = useId();
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  const reduceMotion = useReducedMotion();
+  const stepMotion = useAuthStepMotion();
 
   const requestReset = api.useRequestPasswordReset();
   const confirmReset = api.useConfirmPasswordReset();
@@ -114,13 +115,6 @@ export default function MotDePasseOublieRoute() {
     );
   };
 
-  // Variants Framer Motion pour la transition request → confirm.
-  const slideVariants = {
-    enter: { opacity: 0, x: reduceMotion ? 0 : 20 },
-    center: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: reduceMotion ? 0 : -20 },
-  };
-
   const isConfirm = step === "confirm";
   const canConfirm =
     Boolean(email.trim()) && code.length === 6 && newPassword.length > 0 && !confirmReset.isPending;
@@ -132,14 +126,7 @@ export default function MotDePasseOublieRoute() {
     <AuthFrame>
       <AnimatePresence initial={false} mode="wait">
         {isConfirm ? (
-          <motion.div
-            key="confirm"
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <motion.div key="confirm" {...stepMotion}>
             <form onSubmit={handleConfirm}>
               <AuthHeading
                 title="Nouveau mot de passe"
@@ -211,14 +198,7 @@ export default function MotDePasseOublieRoute() {
             </form>
           </motion.div>
         ) : (
-          <motion.div
-            key="request"
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <motion.div key="request" {...stepMotion}>
             <form onSubmit={handleRequest}>
               <AuthHeading
                 title="Mot de passe oublié"

@@ -1,7 +1,9 @@
 import { pluralize } from "@gamestackr/utils";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { easeOut, motionDuration } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 interface MobileBottomBarProps {
   /** Compteur de résultats actuel à afficher dans la bar. */
@@ -37,15 +39,14 @@ export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomB
     <AnimatePresence>
       {visible ? (
         <motion.div
-          initial={reduceMotion ? false : { y: 80 }}
-          animate={{ y: 0 }}
-          exit={{ y: 80 }}
-          transition={{
-            type: reduceMotion ? "tween" : "spring",
-            duration: reduceMotion ? 0 : undefined,
-            damping: 25,
-            stiffness: 280,
-          }}
+          initial={reduceMotion ? false : { y: "100%" }}
+          animate={{ y: "0%" }}
+          exit={
+            reduceMotion
+              ? undefined
+              : { y: "100%", transition: { duration: motionDuration.fast, ease: easeOut } }
+          }
+          transition={{ duration: reduceMotion ? 0 : motionDuration.normal, ease: easeOut }}
           className="fixed inset-x-0 bottom-0 z-30 border-bg-divider border-t bg-bg py-3 pr-20 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-4 md:hidden"
         >
           <div className="flex items-center justify-between gap-3">

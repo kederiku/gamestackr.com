@@ -1,9 +1,11 @@
 import { COVER_TYPE_LABELS } from "@gamestackr/constants";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { easeOut, motionDuration } from "@/lib/motion";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { useScrollLock } from "@/lib/useScrollLock";
 
 export interface LightboxCover {
@@ -99,10 +101,14 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
   return (
     <motion.div
       ref={containerRef}
-      initial={{ opacity: 0 }}
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.2 }}
+      exit={
+        reduceMotion
+          ? undefined
+          : { opacity: 0, transition: { duration: motionDuration.fast, ease: easeOut } }
+      }
+      transition={{ duration: reduceMotion ? 0 : motionDuration.normal, ease: easeOut }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay-strong"
       onClick={onClose}
       role="dialog"
@@ -178,7 +184,7 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
             alt={cover.alt ?? COVER_TYPE_LABELS[cover.type] ?? "Jaquette"}
             initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: zoomed ? 1.6 : 1 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : motionDuration.normal, ease: easeOut }}
             className="max-h-[90dvh] max-w-[90vw] object-contain"
             draggable={false}
           />
