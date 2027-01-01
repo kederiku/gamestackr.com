@@ -1,7 +1,15 @@
 import { type Video, videoFavoriteEntry } from "@gamestackr/api-client";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
-import { ChevronLeft, ListVideo, PackageX, SkipBack, SkipForward, Youtube } from "lucide-react";
+import {
+  ChevronLeft,
+  PackageX,
+  SkipBack,
+  SkipForward,
+  ToggleLeft,
+  ToggleRight,
+  Youtube,
+} from "lucide-react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
@@ -13,6 +21,7 @@ import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
 import { useEpisodePlayback } from "./useEpisodePlayback";
 
 interface VideoPlayerScreenProps {
@@ -20,6 +29,8 @@ interface VideoPlayerScreenProps {
   youtubeId: string | undefined;
   onSelect: (video: Video) => void;
 }
+
+const actionSpacing = "px-3 max-sm:grow max-sm:shrink max-sm:gap-1 max-sm:px-1.5";
 
 export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlayerScreenProps) {
   const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
@@ -51,6 +62,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
   // videoIndex est le numéro d'épisode affiché (commence à 1).
   const previous = playlist.videos[videoIndex - 2];
   const next = playlist.videos[videoIndex];
+  const AutoplayIcon = autoplayNext ? ToggleRight : ToggleLeft;
 
   // URL YouTube de la vidéo — ouverture externe via le bouton "Voir sur
   // YouTube" pour les users qui préfèrent l'app YT native (mobile / app TV).
@@ -58,13 +70,33 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
 
   return (
     <div className="page-shell wrap-anywhere pb-10">
-      <Link
-        to={`/games/${playlist.game.slug ?? ""}`}
-        className="my-1 inline-flex min-h-11 items-center gap-1 font-medium text-sm text-text-muted hover:text-accent"
-      >
-        <ChevronLeft size={17} aria-hidden />
-        <span>Retour à la fiche</span>
-      </Link>
+      <nav aria-label="Lecture" className="my-2 flex items-center gap-2">
+        <Link
+          to={`/games/${playlist.game.slug ?? ""}`}
+          className="mr-auto inline-flex min-h-11 items-center gap-1 font-medium text-sm text-text-muted hover:text-accent"
+        >
+          <ChevronLeft size={ICON_SIZE.lg} aria-hidden />
+          <span>Retour à la fiche</span>
+        </Link>
+        <button
+          type="button"
+          className="action-icon"
+          disabled={!previous}
+          onClick={() => previous && onSelect(previous)}
+          aria-label="Épisode précédent"
+        >
+          <SkipBack size={ICON_SIZE.lg} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="action-icon"
+          disabled={!next}
+          onClick={() => next && onSelect(next)}
+          aria-label="Épisode suivant"
+        >
+          <SkipForward size={ICON_SIZE.lg} aria-hidden />
+        </button>
+      </nav>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,30%)]">
         <div className="min-w-0">
           <VideoEmbed
@@ -104,45 +136,56 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
               </p>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleAutoplay}
-                aria-pressed={autoplayNext}
-                aria-label={
-                  autoplayNext
-                    ? "Lecture auto activée — désactiver l'enchaînement des épisodes"
-                    : "Lecture auto désactivée — activer l'enchaînement des épisodes"
-                }
-                className={cn(
-                  "action-secondary border px-4",
-                  autoplayNext
-                    ? "border-accent-ring bg-accent-muted text-accent"
-                    : "border-bg-divider",
-                )}
-              >
-                <ListVideo size={18} aria-hidden />
-                <span>Lecture auto {autoplayNext ? "activée" : "désactivée"}</span>
-              </button>
-              <FavoriteButton entry={videoFavorite} variant="pill" />
-              <ShareButton
-                url={canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`)}
-                title={`${currentVideo.title} — ${playlist.game.name}`}
-                text={`${playlist.creator.name} · ${playlist.game.name}`}
-              />
-              <a
-                href={youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="action-secondary px-4"
-              >
-                <Youtube size={15} strokeWidth={2} aria-hidden="true" />
-                <span>Sur YouTube</span>
-              </a>
-              <ReportTrigger
-                className="min-h-11 px-2"
-                target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }}
-              />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <div className="flex w-full gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  onClick={toggleAutoplay}
+                  aria-pressed={autoplayNext}
+                  aria-label={
+                    autoplayNext
+                      ? "Lecture auto activée — désactiver l'enchaînement des épisodes"
+                      : "Lecture auto désactivée — activer l'enchaînement des épisodes"
+                  }
+                  className={cn(
+                    "action-secondary border",
+                    actionSpacing,
+                    autoplayNext
+                      ? "border-accent-ring bg-accent-muted text-accent"
+                      : "border-bg-divider",
+                  )}
+                >
+                  <AutoplayIcon size={ICON_SIZE["2xl"]} aria-hidden />
+                  <span>
+                    Lecture auto
+                    <span className="hidden sm:inline">
+                      {autoplayNext ? " activée" : " désactivée"}
+                    </span>
+                  </span>
+                </button>
+                <FavoriteButton entry={videoFavorite} variant="pill" className={actionSpacing} />
+              </div>
+              <div className="flex w-full gap-2 sm:w-auto">
+                <ShareButton
+                  className={actionSpacing}
+                  url={canonicalUrl(`/playlists/${playlist.id}/videos/${currentVideo.youtube_id}`)}
+                  title={`${currentVideo.title} — ${playlist.game.name}`}
+                  text={`${playlist.creator.name} · ${playlist.game.name}`}
+                />
+                <a
+                  href={youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn("action-secondary", actionSpacing)}
+                >
+                  <Youtube size={ICON_SIZE.md} aria-hidden />
+                  <span>Sur YouTube</span>
+                </a>
+                <ReportTrigger
+                  className="justify-center rounded-button px-2 max-sm:size-11 max-sm:shrink-0 max-sm:bg-bg-chip max-sm:[&>span]:sr-only max-sm:[&>svg]:size-4"
+                  target={{ kind: "video", id: currentVideo.id, label: currentVideo.title }}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -168,32 +211,10 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
             </div>
           </Link>
           <div className="flex items-center justify-between gap-2 border-t border-bg-divider pt-3">
-            <div>
-              <h2 className="font-semibold">Épisodes</h2>
-              <p className="text-sm text-text-dim tabular-nums">
-                {playlist.videos.length} ép. · {formatDurationLong(totalDurationSeconds)}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="action-icon"
-                disabled={!previous}
-                onClick={() => previous && onSelect(previous)}
-                aria-label="Épisode précédent"
-              >
-                <SkipBack size={18} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="action-icon"
-                disabled={!next}
-                onClick={() => next && onSelect(next)}
-                aria-label="Épisode suivant"
-              >
-                <SkipForward size={18} aria-hidden />
-              </button>
-            </div>
+            <h2 className="font-semibold">Épisodes</h2>
+            <p className="text-sm text-text-dim tabular-nums">
+              {playlist.videos.length} ép. · {formatDurationLong(totalDurationSeconds)}
+            </p>
           </div>
           <div className="min-h-0 overflow-y-auto">
             <VideoStackedList

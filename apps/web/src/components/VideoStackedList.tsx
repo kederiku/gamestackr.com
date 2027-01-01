@@ -41,7 +41,7 @@ export function VideoStackedList({
 }: VideoStackedListProps) {
   return (
     <ul className="divide-y divide-bg-divider overflow-hidden rounded-card border border-bg-divider bg-bg-elevated">
-      {videos.map((video) => {
+      {videos.map((video, index) => {
         const progressSeconds = progressByYoutubeId?.get(video.youtube_id) ?? 0;
         const progressRatio =
           video.duration_seconds > 0 ? progressSeconds / video.duration_seconds : 0;
@@ -49,6 +49,7 @@ export function VideoStackedList({
           <li key={video.id}>
             <VideoRow
               video={video}
+              episodeNumber={index + 1}
               highlighted={video.youtube_id === currentVideoId}
               onClick={() => onSelect(video)}
               isWatched={watchedIds?.has(video.youtube_id) ?? false}

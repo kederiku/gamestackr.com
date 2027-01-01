@@ -2,20 +2,18 @@
  * Tests VideoStackedList — onSelect au click + highlight de la vidéo courante.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { withQueryClientAndRouter } from "../utils";
 
-describe("VideoStackedList — onSelect", () => {
+describe("VideoStackedList", () => {
   const videos = [
     {
       id: 1,
       youtube_id: "v1",
       title: "Episode 1",
-      subtitle: null,
-      thumbnail_url: null,
       duration_seconds: 600,
     },
     {
@@ -23,17 +21,31 @@ describe("VideoStackedList — onSelect", () => {
       youtube_id: "v2",
       title: "Episode 2",
       subtitle: "Suite",
-      thumbnail_url: null,
       duration_seconds: 800,
     },
   ];
 
+  it("numérote les épisodes dans l’ordre de lecture si YouTube renvoie sa vignette grise ou une erreur", () => {
+    render(<VideoStackedList videos={videos.toReversed()} onSelect={vi.fn()} />);
+    const first = screen.getByRole("button", { name: "Episode 2" });
+    const second = screen.getByRole("button", { name: "Episode 1" });
+    const placeholder = within(first).getByAltText("");
+    Object.defineProperties(placeholder, {
+      naturalWidth: { value: 120 },
+      naturalHeight: { value: 90 },
+    });
+    fireEvent.load(placeholder);
+    fireEvent.error(within(second).getByAltText(""));
+
+    expect(first).toHaveTextContent("EP 01");
+    expect(second).toHaveTextContent("EP 02");
+    expect(screen.queryByAltText("")).not.toBeInTheDocument();
+  });
+
   it("click sur un row déclenche onSelect avec le video", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(
-      withQueryClientAndRouter(<VideoStackedList videos={videos as never} onSelect={onSelect} />),
-    );
+    render(withQueryClientAndRouter(<VideoStackedList videos={videos} onSelect={onSelect} />));
     await user.click(screen.getByText("Episode 1"));
     expect(onSelect).toHaveBeenCalledWith(videos[0]);
   });
@@ -41,12 +53,13 @@ describe("VideoStackedList — onSelect", () => {
   it("highlight la vidéo courante quand currentVideoId match", () => {
     render(
       withQueryClientAndRouter(
-        <VideoStackedList videos={videos as never} currentVideoId="v2" onSelect={vi.fn()} />,
+        <VideoStackedList videos={videos} currentVideoId="v2" onSelect={vi.fn()} />,
       ),
     );
-    // Le bouton highlighted a une class différente — on vérifie au minimum
-    // que les 2 rows sont rendus.
-    expect(screen.getByText("Episode 1")).toBeInTheDocument();
-    expect(screen.getByText("Episode 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Episode 1" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Lecture en cours : Episode 2" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
   });
 });

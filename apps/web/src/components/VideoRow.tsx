@@ -9,6 +9,7 @@ type Video = components["schemas"]["Video"];
 
 interface VideoRowProps {
   video: Video;
+  episodeNumber?: number;
   highlighted?: boolean;
   onClick?: () => void;
   /** Vidéo entièrement vue (`progress_seconds >= duration * 0.95`). Affiche
@@ -24,6 +25,7 @@ interface VideoRowProps {
 /** Épisode sélectionnable dans la file du lecteur et les playlists des deux fiches. */
 function VideoRowImpl({
   video,
+  episodeNumber,
   highlighted = false,
   onClick,
   isWatched = false,
@@ -57,8 +59,8 @@ function VideoRowImpl({
           highlighted && "ring-2 ring-accent",
         )}
       >
-        <VideoThumbnail src={thumbUrl} />
-        <span className="absolute right-1 bottom-1 rounded bg-overlay-strong px-1 py-px font-medium text-text text-[11px] tabular-nums">
+        <VideoThumbnail src={thumbUrl} episodeNumber={episodeNumber} />
+        <span className="absolute right-1 bottom-1 rounded bg-overlay-strong px-1 py-px font-medium text-text text-xs tabular-nums">
           {formatDuration(video.duration_seconds)}
         </span>
         {showProgressBar && (

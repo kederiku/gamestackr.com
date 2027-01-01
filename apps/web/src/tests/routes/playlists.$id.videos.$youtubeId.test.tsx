@@ -7,7 +7,7 @@
  * title/ogType/JSON-LD VideoObject avec playlist mock, et fallback "Vidéo introuvable".
  */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import VideoPlayerRoute, {
@@ -101,9 +101,13 @@ describe("VideoPlayerRoute — branches", () => {
   it("utilise la même navigation pour les commandes précédent et suivant, sans dépasser la file", async () => {
     mockPlaylist();
     renderAt("vid-one");
-    const previous = await screen.findByRole("button", { name: "Épisode précédent" });
-    expect(previous).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Épisode suivant" }));
+    const navigation = within(await screen.findByRole("navigation", { name: "Lecture" }));
+    expect(navigation.getByRole("link", { name: "Retour à la fiche" })).toHaveAttribute(
+      "href",
+      "/games/hades",
+    );
+    expect(navigation.getByRole("button", { name: "Épisode précédent" })).toBeDisabled();
+    fireEvent.click(navigation.getByRole("button", { name: "Épisode suivant" }));
     expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-two", { replace: true });
   });
 
