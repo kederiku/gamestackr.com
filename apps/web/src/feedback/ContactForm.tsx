@@ -3,12 +3,10 @@ import { MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { TextField } from "@/components/TextField";
 import { HoneypotField } from "@/feedback/HoneypotField";
 import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { ICON_SIZE } from "@/lib/icons";
-
-const INPUT_CLASS =
-  "h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to";
 
 /** Format e-mail minimal côté client (le serveur reste l'autorité). */
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
@@ -87,12 +85,12 @@ export function ContactForm() {
         ref={successRef}
         role="status"
         tabIndex={-1}
-        className="rounded-card border border-bg-divider bg-bg-elevated p-8 text-center outline-none"
+        className="rounded-card border border-bg-divider self-start bg-bg-elevated px-6 py-10 text-center outline-none"
       >
-        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-accent-to/15 text-accent-to">
+        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
           <MailCheck size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
         </div>
-        <h2 className="font-display font-semibold text-lg text-text">Merci pour ton message !</h2>
+        <h2 className="h-display-lg">Merci pour ton message !</h2>
         <p className="mt-2 text-sm text-text-muted">
           On l'a bien reçu et on te répondra dès que possible à l'adresse indiquée.
         </p>
@@ -104,10 +102,10 @@ export function ContactForm() {
 
   return (
     // `relative` : ancre le conteneur hors-viewport du honeypot.
-    <form onSubmit={handleSubmit} noValidate className="relative">
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Nom</span>
-        <input
+    <form onSubmit={handleSubmit} noValidate className="relative min-w-0 space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          label="Nom"
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -115,37 +113,29 @@ export function ContactForm() {
           maxLength={100}
           autoComplete="name"
           placeholder="Ton nom"
-          className={INPUT_CLASS}
         />
-      </label>
 
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">E-mail</span>
-        <input
+        <TextField
+          label="E-mail"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
           placeholder="toi@exemple.fr"
-          className={INPUT_CLASS}
         />
-      </label>
-
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Sujet (optionnel)</span>
-        <input
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          maxLength={200}
-          placeholder="De quoi veux-tu parler ?"
-          className={INPUT_CLASS}
-        />
-      </label>
+      </div>
+      <TextField
+        label="Sujet (optionnel)"
+        type="text"
+        value={subject}
+        onChange={(e) => setSubject(e.target.value)}
+        maxLength={200}
+        placeholder="De quoi veux-tu parler ?"
+      />
 
       <label className="block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Message</span>
+        <span className="field-label">Message</span>
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -153,19 +143,19 @@ export function ContactForm() {
           maxLength={5000}
           rows={6}
           placeholder="Ton message…"
-          className="w-full resize-y rounded-xl bg-bg-elevated px-4 py-3 text-base text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
+          className="field-control min-h-36 resize-y"
         />
       </label>
 
       <HoneypotField value={website} onChange={setWebsite} />
 
       {displayedError ? (
-        <p id={errorId} role="alert" className="mt-3 text-red-400 text-sm">
+        <p id={errorId} role="alert" className="text-sm text-status-error">
           {displayedError}
         </p>
       ) : null}
 
-      <div className="mt-6">
+      <div className="sm:w-40">
         <PrimaryButton
           type="submit"
           label="Envoyer"

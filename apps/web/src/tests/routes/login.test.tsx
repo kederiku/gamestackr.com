@@ -110,8 +110,26 @@ describe("LoginRoute — second facteur (2FA)", () => {
     await user.type(screen.getByPlaceholderText("123456"), "000000");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     await waitFor(() => expect(screen.getByText(/code invalide/i)).toBeInTheDocument());
+    expect(screen.getByLabelText("Code de vérification")).toHaveAccessibleDescription(
+      "Code invalide. Réessaie.",
+    );
     // Échec → aucune session.
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
+  });
+
+  it("replace le focus sur le code choisi et associe l’erreur au code de secours", async () => {
+    const { user } = await submitCredentials();
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: /utiliser un code de secours/i }));
+    const recovery = screen.getByLabelText("Code de secours");
+    expect(recovery).toHaveFocus();
+    await user.keyboard("invalide{Enter}");
+    await screen.findByRole("alert");
+    expect(recovery).toHaveAccessibleDescription("Code invalide. Réessaie.");
+    expect(recovery).toHaveAttribute("aria-invalid", "true");
+    await user.click(screen.getByRole("button", { name: /utiliser un code de l'application/i }));
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("permet de se connecter avec un code de secours", async () => {

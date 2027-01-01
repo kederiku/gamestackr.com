@@ -24,7 +24,9 @@ describe("RouteError", () => {
     renderRoute([{ path: "/", Component: CrashComponent, errorElement: <RouteError /> }], {
       initialEntries: ["/"],
     });
-    expect(await screen.findByText(/quelque chose s'est mal passé/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /quelque chose s'est mal passé/i }),
+    ).toBeVisible();
     expect(screen.getByRole("button", { name: /rafraîchir/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /retour à l'accueil/i })).toBeInTheDocument();
     spy.mockRestore();

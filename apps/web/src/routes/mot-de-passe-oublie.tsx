@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
@@ -21,7 +21,6 @@ const RESEND_COOLDOWN_SECONDS = 30;
  *   saisit son e-mail, on déclenche l'envoi d'un code, message NEUTRE
  *   anti-énumération) puis `confirm` (e-mail pré-rempli + code + nouveau mot de
  *   passe avec indicateur de robustesse). Le succès redirige vers la connexion.
-
  */
 /** Auth/transactionnel → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -42,6 +41,7 @@ export default function MotDePasseOublieRoute() {
   const [email, setEmail] = useState(() => searchParams.get("email") ?? "");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const fieldErrorId = useId();
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const reduceMotion = useReducedMotion();
@@ -164,6 +164,7 @@ export default function MotDePasseOublieRoute() {
                 <AuthCodeField
                   value={code}
                   hasError={Boolean(fieldError)}
+                  aria-describedby={fieldError ? fieldErrorId : undefined}
                   onChange={(v) => {
                     setCode(v);
                     if (fieldError) setFieldError(null);
@@ -177,13 +178,17 @@ export default function MotDePasseOublieRoute() {
                 type="password"
                 placeholder="••••••••"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                aria-describedby={fieldError ? fieldErrorId : undefined}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (fieldError) setFieldError(null);
+                }}
                 autoComplete="new-password"
               />
               <PasswordStrengthMeter password={newPassword} />
 
               {fieldError ? (
-                <p role="alert" className="mt-3 text-sm text-status-error">
+                <p id={fieldErrorId} role="alert" className="mt-3 text-sm text-status-error">
                   {fieldError}
                 </p>
               ) : null}

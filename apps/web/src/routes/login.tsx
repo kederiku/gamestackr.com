@@ -1,7 +1,7 @@
 import { LEGAL_PATHS } from "@gamestackr/constants";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
@@ -70,6 +70,7 @@ export default function LoginRoute() {
   // JAMAIS persisté (durée de vie = ce composant monté).
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const login = api.useLogin();
+  const loginErrorId = useId();
   const completeTwoFactor = api.useCompleteTwoFactorLogin();
   const acceptTerms = api.useAcceptTerms();
   const reduceMotion = useReducedMotion();
@@ -178,6 +179,8 @@ export default function LoginRoute() {
                   label="Nom d'utilisateur"
                   type="text"
                   value={username}
+                  aria-invalid={login.isError}
+                  aria-describedby={login.isError ? loginErrorId : undefined}
                   onChange={(e) => {
                     setUsername(e.target.value);
                     // Masque le message d'erreur dès que l'utilisateur recommence
@@ -195,6 +198,8 @@ export default function LoginRoute() {
                 type="password"
                 placeholder="••••••••"
                 value={password}
+                aria-invalid={login.isError}
+                aria-describedby={login.isError ? loginErrorId : undefined}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (login.isError) login.reset();
@@ -212,7 +217,7 @@ export default function LoginRoute() {
               </p>
 
               {login.isError ? (
-                <p role="alert" className="mt-3 text-sm text-status-error">
+                <p id={loginErrorId} role="alert" className="mt-3 text-sm text-status-error">
                   Échec de la connexion. Vérifiez vos identifiants.
                 </p>
               ) : null}
@@ -288,6 +293,7 @@ function TwoFactorStep({
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const codeErrorId = useId();
 
   const canSubmit = useRecovery ? recoveryCode.trim().length > 0 : code.length === 6;
 
@@ -326,6 +332,9 @@ function TwoFactorStep({
           type="text"
           autoComplete="one-time-code"
           value={recoveryCode}
+          autoFocus
+          aria-invalid={isError}
+          aria-describedby={isError ? codeErrorId : undefined}
           onChange={(e) => {
             setRecoveryCode(e.target.value);
             onChange();
@@ -337,6 +346,8 @@ function TwoFactorStep({
         <AuthCodeField
           value={code}
           hasError={isError}
+          autoFocus
+          aria-describedby={isError ? codeErrorId : undefined}
           onChange={(v) => {
             setCode(v);
             onChange();
@@ -345,7 +356,7 @@ function TwoFactorStep({
       )}
 
       {isError ? (
-        <p role="alert" className="mt-3 text-sm text-status-error">
+        <p id={codeErrorId} role="alert" className="mt-3 text-sm text-status-error">
           Code invalide. Réessaie.
         </p>
       ) : null}
@@ -366,7 +377,7 @@ function TwoFactorStep({
             setUseRecovery((v) => !v);
             onChange();
           }}
-          className="font-medium text-accent underline-offset-4 hover:underline"
+          className="min-h-11 font-medium text-accent underline-offset-4 hover:underline"
         >
           {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
         </button>

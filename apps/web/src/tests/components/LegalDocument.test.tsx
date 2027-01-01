@@ -4,7 +4,7 @@
  * échappe le HTML brut (pas de rehype-raw / dangerouslySetInnerHTML).
  */
 
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { LegalDocument } from "@/components/LegalDocument";
@@ -25,7 +25,36 @@ const docWithHtml = {
   ],
 };
 
-describe("LegalDocument — sécurité du rendu Markdown", () => {
+describe("LegalDocument", () => {
+  it("relie le sommaire aux sections et distingue les liens internes des liens externes", () => {
+    const doc = {
+      ...docWithHtml,
+      sections: [
+        {
+          id: "conditions",
+          heading: "Conditions",
+          body: "[Contact](/contact) [Source](https://example.org)",
+        },
+      ],
+    };
+    render(
+      <MemoryRouter>
+        <LegalDocument doc={doc} />
+      </MemoryRouter>,
+    );
+    const nav = within(screen.getByRole("navigation", { name: "Sommaire" }));
+    expect(nav.getByRole("link", { name: /Conditions/ })).toHaveAttribute("href", "#conditions");
+    const section = screen
+      .getByRole("heading", { name: "Conditions", level: 2 })
+      .closest("section");
+    expect(section).toHaveAttribute("id", "conditions");
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
+    expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
+  });
+
   it("échappe le HTML brut (aucun <script>/<img> injecté)", () => {
     const { container } = render(
       <MemoryRouter>

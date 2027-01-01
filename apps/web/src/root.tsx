@@ -126,5 +126,9 @@ export function HydrateFallback() {
 
 /** ErrorBoundary racine — réutilise l'écran d'erreur existant (useRouteError). */
 export function ErrorBoundary() {
-  return <RouteError />;
+  return (
+    <main>
+      <RouteError />
+    </main>
+  );
 }

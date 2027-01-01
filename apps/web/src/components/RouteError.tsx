@@ -1,7 +1,6 @@
-import { AlertTriangle } from "lucide-react";
 import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router";
-import { EmptyState } from "@/components/EmptyState";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { ServiceMessage } from "@/components/ServiceMessage";
 
 /** Le titre du document et le message visible décrivent la même erreur. */
 export function routeErrorContent(error: unknown) {
@@ -46,14 +45,6 @@ export function routeErrorContent(error: unknown) {
  *   de Header/Footer, pas de bouton retour. Cet écran intercepte les erreurs
  *   de chargement (chunk error) ET les throws synchrones du render (route
  *   component qui crash), et expose un titre/desc selon la nature de l'erreur.
- * STRUCTURE :
- *   - `useRouteError()` : récupère l'erreur (Response | Error | unknown)
- *   - `isRouteErrorResponse` distingue les Response (404/500 d'un `loader`)
- *     des erreurs JS classiques. Influence le message/titre affiché.
- *   - `EmptyState` icône AlertTriangle + titre/desc localisés
- *   - 2 actions : Rafraîchir la page + Retour à l'accueil
- * DEPS : react-router (useRouteError, useNavigate, isRouteErrorResponse),
- *   `EmptyState` + `PrimaryButton`.
  */
 export function RouteError() {
   const error = useRouteError();
@@ -62,18 +53,11 @@ export function RouteError() {
   const { title, description } = routeErrorContent(error);
 
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center px-4">
-      <EmptyState icon={AlertTriangle} title={title} description={description} />
-      <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
-        <PrimaryButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
-        <button
-          type="button"
-          onClick={() => navigate("/")}
-          className="h-10 w-full rounded-xl px-4 font-medium text-sm text-text-muted transition-colors hover:bg-bg-elevated hover:text-text"
-        >
-          Retour à l'accueil
-        </button>
-      </div>
-    </div>
+    <ServiceMessage title={title} description={description}>
+      <PrimaryButton label="Rafraîchir la page" onClick={() => window.location.reload()} />
+      <button type="button" onClick={() => navigate("/")} className="action-secondary">
+        Retour à l'accueil
+      </button>
+    </ServiceMessage>
   );
 }

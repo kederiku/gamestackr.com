@@ -22,15 +22,15 @@ export function meta() {
  */
 export default function ContactRoute() {
   return (
-    <main className="mx-auto max-w-xl px-4 py-10 sm:px-6 sm:py-14">
-      <h1 className="font-display font-semibold text-3xl text-text -tracking-[0.02em]">Contact</h1>
-      <p className="mt-3 text-sm text-text-muted leading-relaxed">
-        Une question, une suggestion, une erreur dans le catalogue ou un problème avec le site ?
-        Envoie-nous un message — on te répond dès que possible.
-      </p>
-      <div className="mt-8">
-        <ContactForm />
-      </div>
-    </main>
+    <div className="page-shell grid max-w-6xl gap-8 py-8 sm:py-14 lg:grid-cols-[2fr_3fr] lg:gap-16">
+      <header>
+        <h1 className="h-display-xl">Contact</h1>
+        <p className="mt-4 max-w-lg text-pretty text-text-muted leading-relaxed">
+          Une question, une suggestion, une erreur dans le catalogue ou un problème avec le site ?
+          Envoie-nous un message — on te répond dès que possible.
+        </p>
+      </header>
+      <ContactForm />
+    </div>
   );
 }

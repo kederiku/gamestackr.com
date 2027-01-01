@@ -30,7 +30,6 @@ function safeNext(raw: string | null): string {
  * trop courant…). L'e-mail reste un message FIXE générique : le backend répond
  * une 200 identique que l'adresse existe ou non (anti-énumération), et le front
  * n'écho jamais de message d'e-mail (défense en profondeur).
-
  */
 /** Auth/transactionnel → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;

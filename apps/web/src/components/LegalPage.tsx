@@ -1,10 +1,9 @@
 import type { LegalDocKey } from "@gamestackr/api-client";
-import { PackageOpen } from "lucide-react";
 import { api } from "@/api/queries";
-import { EmptyState } from "@/components/EmptyState";
-import { PrimaryButton } from "@/components/PrimaryButton";
 import { LegalDocument } from "@/components/LegalDocument";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { ServiceMessage } from "@/components/ServiceMessage";
 
 interface LegalPageProps {
   docKey: LegalDocKey;
@@ -26,7 +25,11 @@ export function LegalPage({ docKey }: LegalPageProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div
+        role="status"
+        aria-label="Chargement du document"
+        className="flex min-h-[60vh] items-center justify-center"
+      >
         <LoadingSpinner size="md" />
       </div>
     );
@@ -34,17 +37,12 @@ export function LegalPage({ docKey }: LegalPageProps) {
 
   if (isError || !data) {
     return (
-      <EmptyState
-        fullHeight
-        icon={PackageOpen}
+      <ServiceMessage
         title="Document indisponible"
         description="Impossible de charger cette page pour le moment. Réessaie dans un instant."
-        action={
-          <div className="w-48">
-            <PrimaryButton label="Réessayer" onClick={() => void refetch()} />
-          </div>
-        }
-      />
+      >
+        <PrimaryButton label="Réessayer" onClick={() => void refetch()} />
+      </ServiceMessage>
     );
   }
 

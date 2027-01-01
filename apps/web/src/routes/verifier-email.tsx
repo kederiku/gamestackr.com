@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
@@ -20,7 +20,6 @@ const RESEND_COOLDOWN_SECONDS = 30;
  *   L'utilisateur saisit son e-mail (pré-rempli depuis le query param) + le
  *   code reçu. Le succès redirige vers la connexion. Un éventuel `?token=`
  *   legacy est ignoré.
-
  */
 /** Landing transactionnelle → jamais de cache partagé. */
 export const headers = privateNoCacheHeaders;
@@ -38,6 +37,7 @@ export default function VerifierEmailRoute() {
   const [cooldown, setCooldown] = useState(0);
 
   const verify = api.useVerifyEmail();
+  const codeErrorId = useId();
   const requestCode = api.useRequestEmailCode();
 
   // Décrémente le cooldown chaque seconde tant qu'il est actif.
@@ -108,6 +108,7 @@ export default function VerifierEmailRoute() {
         <AuthCodeField
           value={code}
           hasError={verify.isError}
+          aria-describedby={verify.isError ? codeErrorId : undefined}
           onChange={(v) => {
             setCode(v);
             if (verify.isError) verify.reset();
@@ -115,7 +116,7 @@ export default function VerifierEmailRoute() {
         />
 
         {verify.isError ? (
-          <p role="alert" className="mt-3 text-sm text-status-error">
+          <p id={codeErrorId} role="alert" className="mt-3 text-sm text-status-error">
             Code invalide ou expiré. Vérifie ta saisie.
           </p>
         ) : null}
