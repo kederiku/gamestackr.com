@@ -67,10 +67,11 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
   };
   const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: requestClose });
 
-  // A11y : au passage à la phase 'codes', le bouton "Activer" est démonté
-  // et le focus serait perdu — on le pose sur le heading des codes.
+  // Chaque changement d'étape démonte le bouton qui avait le focus.
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const recoveryHeadingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    if (phase === "qr") cancelRef.current?.focus();
     if (phase === "codes") recoveryHeadingRef.current?.focus();
   }, [phase]);
 
@@ -187,7 +188,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                 <span className="mb-1.5 block font-medium text-sm text-text-muted">
                   Code de vérification
                 </span>
-                <AuthOtpInput id="totp-confirm-code" value={code} onChange={setCode} />
+                <AuthOtpInput id="totp-confirm-code" value={code} onChange={setCode} autoFocus />
               </label>
 
               <label htmlFor="totp-confirm-password" className="block">
@@ -290,25 +291,28 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                     </button>
                   </div>
                 </div>
-
-                <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={close}
-                    className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhase("confirm")}
-                    className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-                  >
-                    J'ai scanné, continuer
-                  </button>
-                </div>
               </>
             )}
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                ref={cancelRef}
+                type="button"
+                onClick={close}
+                className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
+              >
+                Annuler
+              </button>
+              {setup.data ? (
+                <button
+                  type="button"
+                  onClick={() => setPhase("confirm")}
+                  className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
+                >
+                  J'ai scanné, continuer
+                </button>
+              ) : null}
+            </div>
           </>
         )}
       </div>

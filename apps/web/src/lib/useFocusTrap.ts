@@ -55,19 +55,13 @@ export function useFocusTrap<T extends HTMLElement>(
   useEffect(() => {
     if (typeof document === "undefined") return;
     const previousActive = document.activeElement as HTMLElement | null;
-    // Léger délai : laisse le DOM de la modale (AnimatePresence, portal) se
-    // monter avant de poser le focus initial.
-    const t = setTimeout(() => {
-      const explicit = initialFocusRef.current?.current;
-      if (explicit) {
-        explicit.focus();
-        return;
-      }
-      const first = containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      first?.focus();
-    }, 50);
+    // Les refs sont déjà attachées. Un délai reprendrait le focus après un
+    // premier Tab ou un clic rapide dans la modale.
+    const target =
+      initialFocusRef.current?.current ??
+      containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    target?.focus();
     return () => {
-      clearTimeout(t);
       previousActive?.focus();
     };
   }, []);
