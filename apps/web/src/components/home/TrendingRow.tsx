@@ -1,11 +1,9 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { Flame } from "lucide-react";
-import { useState } from "react";
 import { api } from "@/api/queries";
 import { CarouselArrows } from "@/components/CarouselArrows";
+import { LazyHomeRow } from "@/components/home/LazyHomeRow";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
-
 import { useEmblaRow } from "@/lib/useEmblaRow";
+import { RowHeading } from "./RowHeading";
 
 /** Seuil minimum de playlists pour rendre la row. Sous ce seuil le carrousel
  *  paraît squelettique — on collapse pour préserver le rythme éditorial.
@@ -28,23 +26,11 @@ const MIN_TRENDING = 3;
  * DEPS : `useTrendingPlaylists`, `LetsPlayCard`, `useEmblaRow`.
  */
 export function TrendingRow() {
-  const reduceMotion = useReducedMotion();
-  const [mounted, setMounted] = useState(false);
-
-  if (!mounted) {
-    return (
-      <motion.section
-        className="mb-7 min-h-[280px]"
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-50px 0px" }}
-        onViewportEnter={() => setMounted(true)}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-      />
-    );
-  }
-
-  return <TrendingRowContent />;
+  return (
+    <LazyHomeRow>
+      <TrendingRowContent />
+    </LazyHomeRow>
+  );
 }
 
 /** Contenu de la row, exporté pour les tests (skip le lazy mount). */
@@ -58,16 +44,8 @@ export function TrendingRowContent() {
   if (!isLoading && playlists.length < MIN_TRENDING) return null;
 
   return (
-    <section className="mb-11">
-      <header className="mb-4 px-4 sm:px-6 lg:px-8">
-        <span className="mb-1.5 inline-flex items-center gap-1.5 font-semibold font-mono text-[10px] text-accent-to uppercase tracking-[0.14em]">
-          <Flame size={12} strokeWidth={2.5} aria-hidden="true" />
-          Tendances
-        </span>
-        <h2 className="font-display font-semibold text-[22px] text-text -tracking-[0.02em]">
-          Les Let&apos;s Play les plus regardés cette semaine
-        </h2>
-      </header>
+    <section className="mb-9">
+      <RowHeading title="Les Let's Play les plus regardés cette semaine" />
 
       <TrendingRowTrack playlists={playlists} />
     </section>

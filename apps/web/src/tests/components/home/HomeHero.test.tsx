@@ -154,3 +154,22 @@ describe("HomeHero — rendu et carousel", () => {
     });
   });
 });
+
+it("permet de choisir le jeu à la une avec les flèches du clavier", async () => {
+  server.use(
+    http.get("*/v1/games/", () =>
+      HttpResponse.json({ count: 3, next: null, previous: null, results: gamesWithHero }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderRoute([{ path: "/", element: <HomeHero /> }]);
+  const first = await screen.findByRole("tab", { name: /Hollow Knight/i });
+  first.focus();
+  await user.keyboard("{ArrowLeft}");
+  const last = screen.getByRole("tab", { name: /Stardew Valley/i });
+  expect(last).toHaveFocus();
+  expect(last).toHaveAttribute("aria-selected", "true");
+  expect(first).toHaveAttribute("tabindex", "-1");
+  await user.keyboard("{Home}");
+  expect(first).toHaveFocus();
+});

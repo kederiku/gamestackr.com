@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { HomeRow } from "@/components/HomeRow";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { HomeHero } from "@/components/home/HomeHero";
+import { RecentGames } from "@/components/home/RecentGames";
 import { TrendingRow } from "@/components/home/TrendingRow";
 import { SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
@@ -17,28 +18,6 @@ import { buildOrganizationSiteSchema, buildWebSiteSchema } from "@/lib/schemas";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 import type { Route } from "./+types/home";
 
-/**
- * Page d'accueil — landing du site.
- *
- * WHY : première impression "Netflix-like" centrée sur la découverte. Hero
- *   featured + suite de rows éditoriales (par tag / genre / franchise),
- *   chargées progressivement au scroll infini. Pas de greeting personnalisé
- *   (l'app reste consultable sans login).
- * STRUCTURE :
- *   - Head SEO (WebSite + Organization JSON-LD → entités knowledge graph)
- *     émis côté serveur via le `meta` export ci-dessous
- *   - HomeHero (cover featured rotatif)
- *   - Rangs de jeux par taxonomie, séparateurs visuels tous les 3 rows
- *   - Sentinel infinite scroll (aria-live polite) qui appelle `loadMore`
- *   - Squelette pendant la génération initiale
- *   - EmptyState si la queue est vide (catalogue sans tag/genre utilisable)
- * DEPS :
- *   - Queries TanStack : `useTags`, `useGenres`, `useFranchises` (cache long)
- *   - Store Zustand `useHomeStore` (queue de rows + visibleCount + generate/loadMore)
- *   - `useInfiniteScroll(loadMore)` (sentinel ref)
- *   - `meta` export (title/description + WebSite/Organization JSON-LD, posés au SSR)
- */
-/** Head au build : meta + WebSite/Organization JSON-LD (entités knowledge graph). */
 export function meta() {
   return pageMeta({
     title: "Accueil",
@@ -102,29 +81,14 @@ function HomeContent() {
   const visibleRows = rowOrder?.slice(0, visibleCount) ?? [];
 
   return (
-    <div className="pb-8">
-      {/* WebSite + Organization JSON-LD émis AU BUILD via le `meta` export. */}
-      {/* Hero featured fullscreen : full-bleed (sort de tout container)
-       *  et glisse sous le header sticky (margin-top -64px côté HomeHero).
-       *  Pas de padding wrapper ici — le hero internalise son propre
-       *  container interne `max-w-[1680px]` pour le bloc texte. */}
-      <HomeHero />
-
-      {/* Continue à regarder — mock pour l'instant (cf. composant). Placé
-       *  juste après le hero pour matcher le pattern Netflix : "qu'as-tu
-       *  laissé en plan ?" est la question prioritaire au retour de l'user. */}
-      <div className="mx-auto mt-12 max-w-[1680px]">
-        <ContinueWatching />
+    <div className="mx-auto max-w-[1680px] pb-8">
+      <div className="page-shell mb-7 pt-4 sm:mb-9 sm:pt-6">
+        <HomeHero />
       </div>
-
-      {/* Tendances — playlists les plus regardées cette semaine (social proof).
-       *  Se collapse toute seule si pas de watch-history récente. Placée après
-       *  « Continue à regarder » et avant les rows éditoriales taxonomiques. */}
-      <div className="mx-auto mt-12 max-w-[1680px]">
-        <TrendingRow />
-      </div>
-
-      <div className="mx-auto max-w-[1680px]">
+      <ContinueWatching />
+      <TrendingRow />
+      <RecentGames />
+      <div>
         {hasSourceError ? (
           // Une des sources de taxonomies a échoué (réseau / 5xx). Sans ce
           // garde-fou, sa `data` resterait undefined et la queue ne se
@@ -138,7 +102,7 @@ function HomeContent() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110"
+                className="action-primary"
               >
                 Réessayer
               </button>
@@ -155,10 +119,7 @@ function HomeContent() {
             title="Catalogue en cours de chargement"
             description="Aucune catégorie à afficher pour l'instant. Reviens dans un instant ou explore le catalogue complet."
             action={
-              <Link
-                to="/browse"
-                className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110"
-              >
+              <Link to="/browse" className="action-primary">
                 Explorer le catalogue
               </Link>
             }
@@ -166,23 +127,7 @@ function HomeContent() {
         ) : (
           <>
             {visibleRows.map((row, idx) => (
-              <div key={row.key}>
-                <HomeRow row={row} featured={idx === 0} />
-                {/* Séparateur visuel tous les 3 rows : casse le "mur de
-                 *  carousels" en marquant des respirations éditoriales.
-                 *  Gradient transparent → accent-to/20 → transparent
-                 *  + dot accent centré (signature visuelle discrète). */}
-                {(idx + 1) % 3 === 0 && idx < visibleRows.length - 1 ? (
-                  <div
-                    aria-hidden="true"
-                    className="my-10 flex items-center justify-center gap-2 px-4 sm:px-6 lg:px-8"
-                  >
-                    <div className="h-px flex-1 bg-gradient-to-r from-transparent to-accent-to/20" />
-                    <div className="size-1.5 rounded-full bg-gradient-to-br from-accent-from to-accent-to" />
-                    <div className="h-px flex-1 bg-gradient-to-l from-transparent to-accent-to/20" />
-                  </div>
-                ) : null}
-              </div>
+              <HomeRow key={row.key} row={row} featured={idx === 0} />
             ))}
             {/* role="status" + aria-live : annonce aux screen readers quand
                 le sentinel est visible et déclenche le chargement de plus de

@@ -126,10 +126,6 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
 }
-@keyframes hero-progress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
 @keyframes auth-shake {
   0%, 100% { transform: translateX(0); }
   15% { transform: translateX(-6px); }
@@ -145,5 +141,25 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Sur petit écran, réserver le haut à l'illustration et laisser le texte pousser les commandes. */
+@layer components {
+  .spotlight { @apply relative isolate overflow-hidden rounded-modal bg-bg-elevated; }
+  .spotlight-panel { @apply flex min-h-[26rem] flex-col justify-end pt-[clamp(9rem,47vw,16rem)] md:min-h-[clamp(27rem,38vw,36rem)] md:justify-center md:pt-0; }
+  .spotlight-body { @apply relative min-w-0 px-4 py-2 sm:px-7 md:w-[61%] md:py-20 md:pl-9 lg:w-[56%] lg:pl-12; }
+  .spotlight-art { @apply absolute inset-x-0 top-0 h-[clamp(14rem,70vw,23rem)] md:inset-0 md:h-full; }
+  .spotlight-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, var(--color-bg-elevated), rgb(20 24 31 / 75%) 27%, transparent 58%);
+  }
+  @media (min-width: 48rem) {
+    .spotlight-art::after {
+      background: linear-gradient(90deg, rgb(6 10 16 / 93%) 0%, rgb(6 10 16 / 75%) 32%, rgb(6 10 16 / 46%) 50%, transparent 72%),
+        linear-gradient(0deg, rgb(6 10 16 / 42%), transparent 48%);
+    }
   }
 }

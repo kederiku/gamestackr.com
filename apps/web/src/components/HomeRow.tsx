@@ -1,13 +1,10 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
 import { type HomeRow as HomeRowType, MIN_GAMES_PER_ROW } from "@gamestackr/utils";
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
 import { api } from "@/api/queries";
-import { cn } from "@/lib/cn";
+import { LazyHomeRow } from "@/components/home/LazyHomeRow";
 import { Carousel } from "./Carousel";
 import { CreatorRow } from "./home/CreatorRow";
+import { RowHeading } from "./home/RowHeading";
 
 interface HomeRowProps {
   row: HomeRowType;
@@ -83,30 +80,11 @@ interface FilteredRowProps {
  *  bandes vides de 280px sur la home pour chaque tag/genre/franchise
  *  sans contenu seedé. */
 function FilteredRow(props: FilteredRowProps) {
-  const reduceMotion = useReducedMotion();
-  // `mounted` reste true une fois passé : l'utilisateur peut scroller au-
-  // dessus et la row reste rendue, pas de re-fetch.
-  const [mounted, setMounted] = useState(props.featured ?? false);
-
-  // La 1ère row (`featured`) est montée immédiatement — c'est le LCP de la
-  // home, pas la peine d'attendre un viewport enter sur quelque chose qui
-  // est déjà dans le viewport. Pour les autres : lazy mount comme avant.
-  if (!mounted) {
-    return (
-      <motion.section
-        className="mb-7 min-h-[280px]"
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-50px 0px" }}
-        onViewportEnter={() => setMounted(true)}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-      />
-    );
-  }
-
-  // Une fois mounted : on délègue à FilteredRowContent qui peut renvoyer
-  // null si la row est vide (et collapse l'espace).
-  return <FilteredRowContent {...props} />;
+  return (
+    <LazyHomeRow eager={props.featured}>
+      <FilteredRowContent {...props} />
+    </LazyHomeRow>
+  );
 }
 
 function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) {
@@ -121,41 +99,8 @@ function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) 
   if (!isLoading && games.length < MIN_GAMES_PER_ROW && !hasNextPage) return null;
 
   return (
-    <section className={featured ? "mb-14" : "mb-11"}>
-      <header className="mb-4 px-4 sm:px-6 lg:px-8">
-        {featured ? (
-          <span className="mb-1.5 inline-block font-semibold font-mono text-[10px] text-accent-to uppercase tracking-[0.14em]">
-            À la une
-          </span>
-        ) : null}
-        <div className="flex items-baseline gap-3.5">
-          {/* Titre cliquable : Link wrappe titre + arrow. Hover :
-           *  - texte reste neutre (cohérent avec design "row-title")
-           *  - arrow translate-x + color accent-to (signale clickable). */}
-          <Link to={to} className="group/rowtitle inline-flex items-baseline gap-2">
-            <h2
-              className={cn(
-                "font-display font-semibold text-text -tracking-[0.02em]",
-                featured ? "text-[26px] sm:text-[30px]" : "text-[22px]",
-              )}
-            >
-              {title}
-            </h2>
-            {/* Arrow ↗ animé : translate-x 2px + color accent-to au hover. */}
-            <ArrowUpRight
-              size={featured ? 22 : 18}
-              strokeWidth={2.25}
-              aria-hidden="true"
-              className="text-text-dim transition-[transform,color] duration-200 group-hover/rowtitle:translate-x-0.5 group-hover/rowtitle:text-accent-to"
-            />
-          </Link>
-          {games.length > 0 ? (
-            <span className="font-medium font-mono text-[12px] text-text-dim tabular-nums">
-              {games.length}
-            </span>
-          ) : null}
-        </div>
-      </header>
+    <section className="mb-9">
+      <RowHeading title={title} to={to} featured={featured} />
       <Carousel
         games={games}
         isLoading={isLoading}

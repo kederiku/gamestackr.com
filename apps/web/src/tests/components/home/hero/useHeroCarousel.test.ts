@@ -262,3 +262,19 @@ describe("useHeroCarousel — préchargement", () => {
     expect(preloads.length).toBe(0);
   });
 });
+
+it("sortir le pointeur ne relance pas le carrousel quand un lien conserve le focus", () => {
+  const { result } = renderHook(() => useHeroCarousel(games5, false));
+  act(() => result.current.setHoverPaused(true));
+  act(() => result.current.setFocusPaused(true));
+  act(() => result.current.setHoverPaused(false));
+  act(() => {
+    vi.advanceTimersByTime(SLIDE_INTERVAL_MS);
+  });
+  expect(result.current.index).toBe(0);
+  act(() => result.current.setFocusPaused(false));
+  act(() => {
+    vi.advanceTimersByTime(SLIDE_INTERVAL_MS);
+  });
+  expect(result.current.index).toBe(1);
+});

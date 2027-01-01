@@ -52,10 +52,10 @@ export function FavoriteButton({ entry, variant = "pill", className }: FavoriteB
         aria-label={label}
         title={label}
         className={cn(
-          "flex size-11 items-center justify-center rounded-button border backdrop-blur-md transition-colors",
+          "action-icon border",
           shown
-            ? "border-accent-to/40 bg-accent-to/15 text-text hover:bg-accent-to/25"
-            : "border-white/10 bg-white/[0.08] text-text hover:bg-white/15",
+            ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
+            : "border-white/30 bg-bg/70 text-text hover:bg-bg-chip",
           className,
         )}
       >
@@ -71,10 +71,8 @@ export function FavoriteButton({ entry, variant = "pill", className }: FavoriteB
       aria-pressed={shown}
       aria-label={label}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-pill border px-3.5 font-medium text-[13px] transition-[border-color,background-color,color]",
-        shown
-          ? "border-accent-to/40 bg-accent-to/10 text-text hover:border-accent-to/60"
-          : "border-white/[0.06] bg-white/[0.03] text-text-muted hover:border-white/10 hover:bg-white/[0.06] hover:text-text",
+        "action-secondary border px-4",
+        shown ? "border-accent bg-accent-muted text-accent hover:bg-bg-chip" : "border-bg-divider",
         className,
       )}
     >

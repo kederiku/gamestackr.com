@@ -3,9 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type GameList = components["schemas"]["Game"];
 
-/** Délai entre 2 slides en mode auto. 7s = aligné sur la durée de
- *  l'animation `hero-progress` (cf. globals.css). Assez long pour lire
- *  le titre + meta + description, assez court pour ne pas s'endormir. */
+/** La rotation est suspendue pendant toute interaction avec la sélection. */
 export const SLIDE_INTERVAL_MS = 7000;
 /** Nombre max de jeux affichés dans le carousel hero. Au-delà, l'attention
  *  se dilue et les utilisateurs ratent les dernières slides. */
@@ -19,6 +17,7 @@ export interface HeroCarousel {
   isPaused: boolean;
   manuallyPaused: boolean;
   setHoverPaused: (paused: boolean) => void;
+  setFocusPaused: (paused: boolean) => void;
   toggleManualPause: () => void;
 }
 
@@ -32,13 +31,10 @@ export interface HeroCarousel {
  */
 export function useHeroCarousel(all: GameList[], reduceMotion: boolean): HeroCarousel {
   const [index, setIndex] = useState(0);
-  // 2 states distincts pour le pause : `hoverPaused` est temporaire (hover/
-  // focus implicite), `manuallyPaused` est explicite (clic bouton pause).
-  // Le user qui clique pause veut garder sa pause même après son mouvement
-  // de souris — d'où la séparation.
   const [hoverPaused, setHoverPaused] = useState(false);
   const [manuallyPaused, setManuallyPaused] = useState(false);
-  const isPaused = hoverPaused || manuallyPaused;
+  const [focusPaused, setFocusPaused] = useState(false);
+  const isPaused = hoverPaused || focusPaused || manuallyPaused;
 
   const slides = useMemo(() => all.slice(0, MAX_HERO_SLIDES), [all]);
 
@@ -101,6 +97,7 @@ export function useHeroCarousel(all: GameList[], reduceMotion: boolean): HeroCar
     isPaused,
     manuallyPaused,
     setHoverPaused,
+    setFocusPaused,
     toggleManualPause: () => setManuallyPaused((p) => !p),
   };
 }

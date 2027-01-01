@@ -1,22 +1,7 @@
-/**
- * Tests HeroContent — bloc texte du hero home.
- *
- * Cas couverts :
- * (1) buildEyebrow : Nouveauté (first_release_year >= année - 1), Franchise,
- *     Du studio, fallback Tendance
- * (2) CTA primaire masqué si le jeu n'a pas de slug
- * (3) CTA secondaire : franchise → /franchises/<slug>, sans → /browse
- * (4) HeroMetaLine : parts conditionnelles jointes par ·, totalHours null ou 0
- *     → pas de « Xh de Let's Play », toutes vides → pas de ligne
- * (5) description null → pas de <p>
- *
- * Rendu dans MemoryRouter + QueryClientProvider (requis par FavoriteButton).
- */
-
 import type { components } from "@gamestackr/api-types";
 import { render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { HeroContent } from "@/components/home/hero/HeroContent";
 import { server } from "../../../msw/server";
 import { withQueryClientAndRouter } from "../../../utils";
@@ -57,65 +42,23 @@ beforeEach(() => {
   server.use(http.get("*/v1/me/", () => HttpResponse.json({}, { status: 401 })));
 });
 
-// ---------------------------------------------------------------------------
-// buildEyebrow
-// ---------------------------------------------------------------------------
-
-describe("HeroContent — buildEyebrow", () => {
-  it("retourne 'À l'affiche · Nouveauté' pour un jeu récent (year >= currentYear-1)", () => {
-    // Fige la date à 2026 pour rendre le test déterministe.
-    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
-    const game = makeGame({ first_release_year: 2025 });
-    render(withQueryClientAndRouter(<HeroContent current={game} totalHours={null} />));
-    expect(screen.getByText(/À l'affiche · Nouveauté/)).toBeInTheDocument();
-    vi.useRealTimers();
-  });
-
-  it("retourne 'À l'affiche · Nouveauté' pour un jeu de l'année courante", () => {
-    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
-    const game = makeGame({ first_release_year: 2026 });
-    render(withQueryClientAndRouter(<HeroContent current={game} totalHours={null} />));
-    expect(screen.getByText(/À l'affiche · Nouveauté/)).toBeInTheDocument();
-    vi.useRealTimers();
-  });
-
-  it("retourne 'Franchise · <nom>' si year ancien et franchise fournie", () => {
-    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
-    const game = makeGame({ first_release_year: 2015 });
-    const franchise = makeFranchise({ name: "Zelda" });
-    render(
-      withQueryClientAndRouter(
-        <HeroContent current={game} totalHours={null} primaryFranchise={franchise} />,
-      ),
-    );
-    expect(screen.getByText(/Franchise · Zelda/)).toBeInTheDocument();
-    vi.useRealTimers();
-  });
-
-  it("retourne 'Du studio · <nom>' si pas de franchise mais developer fourni", () => {
-    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
-    const game = makeGame({ first_release_year: 2015 });
-    render(
-      withQueryClientAndRouter(
-        <HeroContent current={game} totalHours={null} developer="Nintendo" />,
-      ),
-    );
-    expect(screen.getByText(/Du studio · Nintendo/)).toBeInTheDocument();
-    vi.useRealTimers();
-  });
-
-  it("retourne 'À l'affiche · Tendance' en fallback (pas de franchise ni developer)", () => {
-    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
+describe("HeroContent — identification du jeu", () => {
+  it("annonce le titre sans attribuer un classement au jeu", () => {
     const game = makeGame({ first_release_year: 2000 });
     render(withQueryClientAndRouter(<HeroContent current={game} totalHours={null} />));
-    expect(screen.getByText(/À l'affiche · Tendance/)).toBeInTheDocument();
-    vi.useRealTimers();
+    expect(screen.getByRole("heading", { level: 1, name: game.name })).toBeVisible();
+    expect(screen.queryByText(/Tendance/)).not.toBeInTheDocument();
+  });
+
+  it("affiche les minutes des séries de moins d'une heure", () => {
+    render(
+      withQueryClientAndRouter(
+        <HeroContent current={makeGame()} totalHours={null} totalMinutes={18} />,
+      ),
+    );
+    expect(screen.getByText("18 min de Let's Play")).toBeVisible();
   });
 });
-
-// ---------------------------------------------------------------------------
-// CTA primaire
-// ---------------------------------------------------------------------------
 
 describe("HeroContent — CTA primaire", () => {
   it("affiche le lien 'Voir la fiche' quand le jeu a un slug", () => {
@@ -147,7 +90,7 @@ describe("HeroContent — CTA secondaire", () => {
         <HeroContent current={game} totalHours={null} primaryFranchise={franchise} />,
       ),
     );
-    const link = screen.getByRole("link", { name: /Découvrir la franchise/i });
+    const link = screen.getByRole("link", { name: "Découvrir la franchise Dark Souls" });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute("href", "/franchises/dark-souls");
   });
@@ -214,15 +157,12 @@ describe("HeroContent — HeroMetaLine", () => {
 
   it("affiche le developer si fourni", () => {
     const game = makeGame();
-    // Note : l'eyebrow affiche aussi le studio — ici on cherche dans la meta line.
     render(
       withQueryClientAndRouter(
         <HeroContent current={game} totalHours={null} developer="FromSoftware" />,
       ),
     );
-    // "FromSoftware" apparaît au moins une fois dans la meta line.
-    const occurrences = screen.getAllByText("FromSoftware");
-    expect(occurrences.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("FromSoftware")).toBeVisible();
   });
 
   it("retourne null (pas de meta line) si toutes les parts sont vides", () => {

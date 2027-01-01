@@ -42,3 +42,20 @@ describe("HomeRoute — branches", () => {
     expect(screen.getByRole("button", { name: /réessayer/i })).toBeInTheDocument();
   });
 });
+
+it("donne un accès aux derniers jeux hors extensions dès l’accueil", async () => {
+  server.use(
+    http.get("*/v1/games/", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const matches =
+        params.get("category") === "MAIN_GAME" && params.get("ordering") === "-created_at";
+      const results = matches ? [{ id: 8, slug: "horizon", name: "Horizon", assets: [] }] : [];
+      return HttpResponse.json({ results, count: results.length, next: null, previous: null });
+    }),
+  );
+  renderRoute([{ path: "/", Component: HomeRoute }]);
+  expect(await screen.findByRole("link", { name: "Horizon" })).toHaveAttribute(
+    "href",
+    "/games/horizon",
+  );
+});

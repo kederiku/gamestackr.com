@@ -1,13 +1,12 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { CarouselArrows } from "@/components/CarouselArrows";
+import { LazyHomeRow } from "@/components/home/LazyHomeRow";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { cn } from "@/lib/cn";
 import { CREATOR_GRADIENTS } from "@/lib/colors";
 import { useEmblaRow } from "@/lib/useEmblaRow";
+import { RowHeading } from "./RowHeading";
 
 interface CreatorRowProps {
   /** Slug du creator — sert à fetch les playlists et linker la card vers
@@ -50,23 +49,11 @@ const MIN_PLAYLISTS_PER_ROW = 10;
  *   - `CREATOR_GRADIENTS` (avatar fallback), Embla (track horizontal)
  */
 export function CreatorRow({ slug, title, playlistsCount }: CreatorRowProps) {
-  const reduceMotion = useReducedMotion();
-  const [mounted, setMounted] = useState(false);
-
-  if (!mounted) {
-    return (
-      <motion.section
-        className="mb-7 min-h-[280px]"
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-50px 0px" }}
-        onViewportEnter={() => setMounted(true)}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-      />
-    );
-  }
-
-  return <CreatorRowContent slug={slug} title={title} playlistsCount={playlistsCount} />;
+  return (
+    <LazyHomeRow>
+      <CreatorRowContent slug={slug} title={title} playlistsCount={playlistsCount} />
+    </LazyHomeRow>
+  );
 }
 
 /** Contenu du rang creator, exporté pour les tests (skip le lazy mount). */
@@ -89,33 +76,13 @@ export function CreatorRowContent({ slug, title, playlistsCount }: CreatorRowPro
   const displayCount = playlistsCount ?? playlists.length;
 
   return (
-    <section className="mb-11">
-      <header className="mb-4 px-4 sm:px-6 lg:px-8">
-        <span className="mb-1.5 inline-block font-semibold font-mono text-[10px] text-accent-to uppercase tracking-[0.14em]">
-          Creator
-        </span>
-        <div className="flex items-baseline gap-3.5">
-          <Link
-            to={`/creators/${slug}`}
-            className="group/rowtitle inline-flex items-baseline gap-2"
-          >
-            <h2 className="font-display font-semibold text-[22px] text-text -tracking-[0.02em]">
-              {title}
-            </h2>
-            <ArrowUpRight
-              size={18}
-              strokeWidth={2.25}
-              aria-hidden="true"
-              className="text-text-dim transition-[transform,color] duration-200 group-hover/rowtitle:translate-x-0.5 group-hover/rowtitle:text-accent-to"
-            />
-          </Link>
-          {displayCount > 0 ? (
-            <span className="font-medium font-mono text-[12px] text-text-dim tabular-nums">
-              {displayCount}
-            </span>
-          ) : null}
-        </div>
-      </header>
+    <section className="mb-9">
+      <RowHeading
+        title={title}
+        to={`/creators/${slug}`}
+        count={displayCount}
+        linkLabel="Voir le créateur"
+      />
 
       <CreatorRowTrack
         slug={slug}
@@ -165,7 +132,7 @@ function CreatorRowTrack({
        *  jeu pour un rendu cohérent. */}
       <Link
         to={`/creators/${slug}`}
-        className="group/creator flex w-[140px] shrink-0 flex-col items-center justify-center gap-3 rounded-card border border-white/[0.05] bg-white/[0.025] p-4 text-center transition-[border-color,transform,background-color] duration-200 hover:-translate-y-1 hover:border-white/15 hover:bg-white/[0.04] sm:w-[160px]"
+        className="card-interactive group/creator flex w-[108px] shrink-0 flex-col items-center justify-center gap-3 p-3 text-center sm:w-[160px]"
         aria-label={`Voir la fiche du creator ${title}`}
       >
         <span
@@ -180,7 +147,7 @@ function CreatorRowTrack({
         >
           {initials}
         </span>
-        <div className="min-w-0">
+        <div className="w-full min-w-0">
           <p className="truncate font-medium text-[13px] text-text">{title}</p>
           <p className="mt-0.5 font-mono text-[10px] text-text-dim uppercase tracking-[0.06em]">
             {displayCount} let&apos;s plays
