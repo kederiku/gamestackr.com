@@ -86,7 +86,7 @@ interface GlobalSearchTriggerProps {
   onIntent: () => void;
 }
 
-/** Bouton "pill" qui remplace l'input du header. Ressemble à un champ
+/** Bouton de recherche qui remplace l'input du header. Ressemble à un champ
  *  search inactif (search icon + placeholder + kbd hint à droite). Click
  *  ouvre la modal. Hide kbd hint sur mobile (manque de place). */
 function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
@@ -97,17 +97,17 @@ function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
       onFocus={onIntent}
       onMouseEnter={onIntent}
       aria-label="Ouvrir la recherche (raccourci Ctrl+K)"
-      className="group/trigger flex h-10 w-full items-center gap-2.5 rounded-pill border border-bg-divider/40 bg-bg-elevated/60 px-3 text-left text-sm text-text-dim transition-all hover:border-bg-divider hover:bg-bg-elevated hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40"
+      className="group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:h-10 sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
     >
       <Search
-        size={16}
+        size={20}
         strokeWidth={2}
-        aria-hidden="true"
-        className="text-text-muted transition-colors group-hover/trigger:text-accent-to"
+        aria-hidden
+        className="shrink-0 group-hover/trigger:text-accent"
       />
-      <span className="flex-1 truncate">Rechercher un jeu, studio…</span>
-      <kbd className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted shadow-sm sm:inline-flex">
-        <span className="text-xs">⌘</span>K
+      <span className="hidden flex-1 truncate sm:block">Rechercher un jeu, studio…</span>
+      <kbd className="hidden shrink-0 items-center gap-1 rounded bg-bg-chip px-1.5 py-0.5 font-mono text-text-muted text-xs sm:inline-flex">
+        ⌘ K
       </kbd>
     </button>
   );

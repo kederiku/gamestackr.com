@@ -30,19 +30,19 @@ interface ChipLinkProps extends BaseChipProps {
 export type ChipProps = ChipButtonProps | ChipLinkProps;
 
 const SIZE_CLASSES: Record<ChipSize, string> = {
-  md: "px-3 py-1.5 text-sm gap-1.5",
+  md: "min-h-9 px-3 py-1.5 text-sm gap-1.5",
   sm: "px-2 py-0.5 text-xs gap-1",
 };
 
 const CHIP_BASE =
-  "inline-flex items-center whitespace-nowrap rounded-pill font-medium transition-colors";
+  "inline-flex items-center whitespace-nowrap rounded-button font-medium transition-colors";
 
 function chipClass(active: boolean | undefined, size: ChipSize, extra?: string): string {
   return cn(
     CHIP_BASE,
     SIZE_CLASSES[size],
     active
-      ? "bg-gradient-to-r from-accent-from to-accent-to text-white"
+      ? "bg-accent text-on-accent hover:bg-accent-hover"
       : "bg-bg-chip text-text hover:bg-bg-chip-active",
     extra,
   );

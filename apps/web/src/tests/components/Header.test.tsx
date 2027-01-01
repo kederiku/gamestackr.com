@@ -126,3 +126,15 @@ describe("Header — interactions user", () => {
     expect(burger.getAttribute("aria-expanded")).toBe("true");
   });
 });
+
+it("rend le focus au bouton de menu après Échap sur un lien mobile", async () => {
+  const user = userEvent.setup();
+  render(withQueryClientAndRouter(<Header />));
+  const menu = screen.getByRole("button", { name: "Menu" });
+  await user.click(menu);
+  await user.tab();
+  expect(menu).not.toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+  expect(menu).toHaveFocus();
+});

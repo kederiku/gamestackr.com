@@ -19,25 +19,17 @@ export function CookieBanner() {
   return (
     <section
       aria-label="Information sur les cookies"
-      className="fixed inset-x-0 bottom-0 z-40 border-bg-divider border-t bg-bg-elevated/95 backdrop-blur-sm"
+      className="fixed inset-x-0 bottom-0 z-40 border-bg-divider border-t bg-bg-elevated"
     >
-      <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-text-muted">
-          On n'utilise que des cookies strictement nécessaires au fonctionnement du site (pas de
-          pub, pas de suivi).{" "}
-          <Link
-            to={LEGAL_PATHS.cookies}
-            className="text-accent-to underline-offset-2 hover:underline"
-          >
+      <div className="mx-auto flex max-w-3xl items-center justify-center gap-4 px-4 py-2.5 sm:gap-6">
+        <p className="text-text-muted text-xs sm:text-sm">
+          Seulement des cookies nécessaires au site, sans publicité ni suivi.{" "}
+          <Link to={LEGAL_PATHS.cookies} className="text-accent hover:underline">
             En savoir plus
           </Link>
           .
         </p>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="h-9 shrink-0 rounded-pill bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-        >
+        <button type="button" onClick={dismiss} className="action-secondary min-h-10 px-4">
           Compris
         </button>
       </div>

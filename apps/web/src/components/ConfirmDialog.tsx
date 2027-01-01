@@ -72,12 +72,12 @@ export function ConfirmDialog({
       <div
         aria-hidden="true"
         onClick={onCancel}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-overlay-strong"
       />
       <div
         className={cn(
           "relative w-full max-w-md rounded-card border bg-bg-elevated p-6 shadow-2xl",
-          destructive ? "border-red-500/30" : "border-bg-divider",
+          destructive ? "border-danger/30" : "border-bg-divider",
         )}
       >
         <div className="mb-4 flex items-start gap-3">
@@ -85,14 +85,14 @@ export function ConfirmDialog({
             <div
               className={cn(
                 "grid size-10 shrink-0 place-items-center rounded-full",
-                destructive ? "bg-red-500/15 text-red-300" : "bg-bg-chip text-text-muted",
+                destructive ? "bg-danger/15 text-status-error" : "bg-bg-chip text-text-muted",
               )}
             >
               <Icon size={20} strokeWidth={2} aria-hidden="true" />
             </div>
           ) : null}
           <div className="min-w-0">
-            <h2 id={titleId} className="font-display font-semibold text-[18px] text-text">
+            <h2 id={titleId} className="font-semibold text-text text-xl">
               {title}
             </h2>
             {description ? (
@@ -111,7 +111,7 @@ export function ConfirmDialog({
             ref={cancelRef}
             onClick={onCancel}
             disabled={isPending}
-            className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
+            className="action-secondary"
           >
             {cancelLabel}
           </button>
@@ -120,10 +120,8 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={isPending || confirmDisabled}
             className={cn(
-              "inline-flex h-10 items-center justify-center gap-1.5 rounded-button px-4 font-medium text-sm transition-colors disabled:opacity-50",
-              destructive
-                ? "bg-red-500 text-white hover:bg-red-600"
-                : "bg-accent-to text-white hover:opacity-90",
+              "inline-flex h-11 items-center justify-center gap-1.5 rounded-button px-4 font-medium text-sm transition-colors disabled:opacity-50",
+              destructive ? "bg-red-700 text-white hover:bg-red-800" : "action-primary",
             )}
           >
             {isPending ? <LoadingSpinner size="sm" /> : null}

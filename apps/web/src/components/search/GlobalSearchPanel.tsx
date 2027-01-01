@@ -261,7 +261,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         // pour assombrir vraiment le contenu derrière et focaliser
         // l'utilisateur sur la modal. `cursor-pointer` signale que
         // cliquer ferme.
-        className="fixed inset-0 z-[60] cursor-pointer bg-black/70 backdrop-blur-md backdrop-saturate-50"
+        className="fixed inset-0 z-[60] cursor-pointer bg-overlay-strong"
         aria-hidden="true"
       />
       <motion.div
@@ -274,7 +274,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
         exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.98 }}
         transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] flex w-[min(640px,calc(100vw-2rem))] max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] ring-1 ring-accent-to/10"
+        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] flex w-[min(640px,calc(100vw-2rem))] max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-popover"
       >
         {/* Input header */}
         <div className="flex h-14 items-center gap-3 border-bg-divider/60 border-b px-4">
@@ -317,7 +317,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             // du ring violet qui manque". Suppression complète : l'input est
             // entouré de la border-b grise du header de modal qui suffit.
             style={{ outline: "none", outlineOffset: 0 }}
-            className="h-full flex-1 bg-transparent text-base text-text placeholder:text-text-dim"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-text placeholder:text-text-dim"
           />
           {query.length > 0 ? (
             <button

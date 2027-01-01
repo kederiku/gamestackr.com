@@ -43,12 +43,19 @@ export function BackToTop() {
   return (
     <button
       type="button"
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      onClick={() =>
+        window.scrollTo({
+          top: 0,
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        })
+      }
       aria-label="Retour en haut"
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
       className={cn(
-        "fixed right-5 bottom-5 z-40 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to text-white shadow-lg shadow-black/40 transition-[opacity,translate] duration-200 ease-out hover:opacity-90 motion-reduce:transition-none",
+        "fixed right-5 bottom-5 z-40 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent shadow-card transition-[opacity,translate] duration-200 ease-out hover:opacity-90 motion-reduce:transition-none",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
       )}
     >

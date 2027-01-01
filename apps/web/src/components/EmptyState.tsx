@@ -27,10 +27,10 @@ interface EmptyStateProps {
  *   forme attendue et n'invente pas un nouvel empty state ad-hoc.
  * STRUCTURE :
  *   - Wrapper flex column centré (px-8 py-16)
- *   - Cercle bg-bg-elevated 80px avec icône Lucide centrée (stroke 1.5)
+ *   - Cercle bg-accent-muted 80px avec icône Lucide centrée (stroke 1.5)
  *   - h3 titre semibold center
  *   - Description optionnelle (text-text-muted, max-w-sm, center)
- *   - Action optionnelle (slot CTA — typiquement un GradientButton ou Link)
+ *   - Action optionnelle (slot CTA — typiquement un PrimaryButton ou Link)
  *   - `fullHeight` ajoute `min-h-[60vh]` pour les routes loading/erreur qui
  *     veulent occuper l'écran sans wrapper externe
  * USAGE : `<EmptyState icon={SearchX} title="Aucun jeu" description="..." action={<Button .../>} />`.
@@ -50,10 +50,10 @@ export function EmptyState({
         fullHeight && "min-h-[60vh]",
       )}
     >
-      <div className="mb-4 flex size-20 items-center justify-center rounded-full bg-bg-elevated">
-        <Icon size={ICON_SIZE.hero} className="text-text-muted" strokeWidth={1.5} />
+      <div className="mb-4 flex size-20 items-center justify-center rounded-full bg-accent-muted">
+        <Icon size={ICON_SIZE.hero} className="text-accent" strokeWidth={1.5} />
       </div>
-      <h3 className="text-center font-semibold text-lg text-text">{title}</h3>
+      <h3 className="h-display-lg text-center text-text">{title}</h3>
       {description ? (
         <p className="mt-2 max-w-sm text-center text-sm text-text-muted">{description}</p>
       ) : null}
