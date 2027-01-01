@@ -24,7 +24,7 @@ interface SectionPlaylistsProps {
  * STRUCTURE :
  *   - `api.usePlaylistsByGame(gameId)` (TanStack Query)
  *   - Si `data.results.length === 0` (et pas en loading) → `EmptyState`
- *     avec icône Film + message "Aucun creator n'a partagé de Let's Play
+ *     avec icône Film + message "Aucun créateur n'a partagé de Let's Play
  *     sur ce jeu pour l'instant"
  *   - Sinon → `<PlaylistsSection gameId={gameId} />` qui refait son propre
  *     `usePlaylistsByGame` (mais TanStack dedupe automatiquement)
@@ -43,7 +43,7 @@ export function SectionPlaylists({ gameId }: SectionPlaylistsProps) {
       <EmptyState
         icon={Film}
         title="Pas encore de Let's Play"
-        description="Aucun creator n'a partagé de Let's Play sur ce jeu pour l'instant."
+        description="Aucun créateur n'a partagé de Let's Play sur ce jeu pour l'instant."
       />
     );
   }

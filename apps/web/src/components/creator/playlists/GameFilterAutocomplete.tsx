@@ -58,24 +58,23 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
     setHighlightedIdx(-1);
   }
 
-  // Clic en dehors + Escape (Escape dans l'input est déjà géré par handleKey
-  // qui blur en plus — le hook couvre le cas focus ailleurs, idempotent).
-  useDismissable(containerRef, focused, () => setFocused(false));
+  useDismissable(containerRef, focused, () => setFocused(false), { closeOnFocusOutside: true });
 
   const selectGame = (id: number) => {
     onChange(id);
     setQuery("");
-    setFocused(false);
-    inputRef.current?.blur();
+    inputRef.current?.focus();
   };
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       e.preventDefault();
       setFocused(false);
-      inputRef.current?.blur();
+      setHighlightedIdx(-1);
       return;
     }
+    if (!showDropdown && (e.key === "ArrowDown" || e.key === "ArrowUp")) setFocused(true);
+    if (!showDropdown && e.key === "Enter") return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setHighlightedIdx((i) => Math.min(i + 1, suggestions.length - 1));
@@ -97,19 +96,17 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
   };
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-72">
-      <div
-        className={cn(
-          "flex h-9 items-center rounded-pill bg-bg-chip px-3 transition-colors",
-          focused && "ring-2 ring-accent-to/30",
-        )}
-      >
+    <div ref={containerRef} className="relative w-full md:w-80">
+      <div className="relative flex min-h-12 items-center rounded-button border border-text-faint bg-bg-elevated px-3">
         <Search size={14} strokeWidth={2} aria-hidden="true" className="text-text-muted" />
         <input
           ref={inputRef}
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setFocused(true);
+            setQuery(e.target.value);
+          }}
           onFocus={() => setFocused(true)}
           onKeyDown={handleKey}
           placeholder={value !== null ? "Changer de jeu..." : "Filtrer par jeu..."}
@@ -121,7 +118,7 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
               ? `${listboxId}-option-${highlightedIdx}`
               : undefined
           }
-          className="ml-2 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-dim"
+          className="ml-2 h-10 min-w-0 flex-1 bg-transparent text-base text-text placeholder:text-text-dim [&::-webkit-search-cancel-button]:hidden"
         />
         {query.length > 0 ? (
           <button
@@ -130,10 +127,10 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
               setQuery("");
               inputRef.current?.focus();
             }}
-            className="ml-1 p-1 text-text-muted hover:text-text"
+            className="-mr-3 grid size-11 shrink-0 place-items-center text-text-muted hover:text-text"
             aria-label="Effacer la recherche"
           >
-            <X size={12} strokeWidth={2.5} />
+            <X size={16} strokeWidth={2.5} />
           </button>
         ) : null}
       </div>
@@ -143,7 +140,7 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
           id={listboxId}
           role="listbox"
           aria-label="Jeux du créateur"
-          className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 shadow-popover backdrop-blur-xl"
+          className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {suggestions.map((g, i) => {
             const isHighlighted = i === highlightedIdx;
@@ -154,13 +151,12 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
                 role="option"
                 aria-selected={isHighlighted}
                 id={`${listboxId}-option-${i}`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  selectGame(g.id);
-                }}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => selectGame(g.id)}
                 onMouseEnter={() => setHighlightedIdx(i)}
                 className={cn(
-                  "flex w-full items-center px-3 py-2 text-left transition-colors",
+                  "flex min-h-11 w-full items-center px-3 py-2 text-left transition-colors",
                   isHighlighted && "bg-bg-chip",
                 )}
               >
@@ -172,7 +168,7 @@ export function GameFilterAutocomplete({ games, value, onChange }: GameFilterAut
       ) : null}
 
       {focused && query.trim().length > 0 && suggestions.length === 0 ? (
-        <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 p-3 shadow-popover backdrop-blur-xl">
+        <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated p-3 shadow-popover">
           <p className="text-center text-sm text-text-muted">Aucun jeu correspondant.</p>
         </div>
       ) : null}

@@ -1,13 +1,13 @@
 import { countryFlagEmoji } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { RELEASE_STATUS_COLORS, RELEASE_STATUS_LABELS } from "@gamestackr/utils";
+import { ImageOff } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { LightboxCover } from "../CoverLightbox";
 
 type GameRelease = components["schemas"]["GameReleaseNested"];
 type Country = components["schemas"]["Country"];
-
-const PLACEHOLDER_BG = "bg-gradient-to-br from-bg-elevated to-bg";
 
 export type ReleaseDensity = "comfortable" | "compact";
 
@@ -53,12 +53,14 @@ export function ReleaseCard({
   onOpenLightbox,
   density = "comfortable",
 }: ReleaseCardProps) {
-  const front = release.covers?.find((c) => c.type === "COVER_FRONT");
-  const others = release.covers?.filter((c) => c.type !== "COVER_FRONT") ?? [];
-  const allCovers: LightboxCover[] = [
-    ...(front ? [{ url: front.image as string, type: front.type ?? "", alt: front.alt_text }] : []),
-    ...others.map((c) => ({ url: c.image as string, type: c.type ?? "", alt: c.alt_text })),
-  ];
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const allCovers: LightboxCover[] = (release.covers ?? []).flatMap((cover) =>
+    cover.image && !unavailable.includes(cover.image)
+      ? [{ url: cover.image, type: cover.type ?? "", alt: cover.alt_text }]
+      : [],
+  );
+  allCovers.sort((a, b) => Number(b.type === "COVER_FRONT") - Number(a.type === "COVER_FRONT"));
+  const preview = allCovers[0];
 
   // L'édition n'est affichée que si non-standard (vide = édition standard).
   const editionLabel = release.edition?.trim() || null;
@@ -66,8 +68,13 @@ export function ReleaseCard({
   const isCompact = density === "compact";
 
   return (
-    <div className="rounded-card bg-bg-elevated/60 ring-1 ring-bg-divider/40 backdrop-blur-md">
-      <div className={cn("flex gap-3", isCompact ? "items-center p-2" : "items-start gap-4 p-4")}>
+    <div className="rounded-card border border-bg-divider bg-bg-elevated">
+      <div
+        className={cn(
+          "flex gap-3",
+          isCompact ? "items-center p-2" : "items-start p-3 sm:gap-4 sm:p-4",
+        )}
+      >
         {/* Cover thumb : seul élément cliquable, ouvre le lightbox sur toutes
          * les covers de cette release (back/slipcase/disc accessibles via
          * navigation lightbox). */}
@@ -76,28 +83,33 @@ export function ReleaseCard({
           onClick={() => allCovers.length > 0 && onOpenLightbox(allCovers, 0)}
           disabled={allCovers.length === 0}
           className={cn(
-            "shrink-0 overflow-hidden rounded-md shadow-card transition-transform hover:scale-105 disabled:hover:scale-100",
-            isCompact ? "h-16 w-12" : "h-36 w-24",
-            PLACEHOLDER_BG,
+            "grid shrink-0 place-items-center overflow-hidden rounded-md bg-bg-chip text-text-dim enabled:hover:ring-2 enabled:hover:ring-accent",
+            isCompact ? "h-16 w-12" : "h-24 w-16 sm:h-36 sm:w-24",
           )}
           aria-label={
-            front?.image ? `Voir la jaquette de ${gameName} en grand` : "Aucune jaquette disponible"
+            preview ? `Voir la jaquette de ${gameName} en grand` : "Aucune jaquette disponible"
           }
         >
-          {front?.image ? (
+          {preview ? (
             <img
-              src={front.image}
-              alt={front.alt_text ?? `Jaquette ${gameName}`}
+              src={preview.url}
+              onError={() => setUnavailable((previous) => [...previous, preview.url])}
+              alt={preview.alt ?? `Jaquette ${gameName}`}
               className="h-full w-full object-cover"
               loading="lazy"
             />
-          ) : null}
+          ) : (
+            <ImageOff size={20} aria-hidden />
+          )}
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className={cn("flex items-center gap-2", isCompact && "flex-wrap")}>
+          <div className="flex flex-wrap items-center gap-2">
             <span
-              className={cn("truncate font-medium text-text", isCompact ? "text-sm" : "text-base")}
+              className={cn(
+                "wrap-anywhere font-medium text-text",
+                isCompact ? "text-sm" : "text-base",
+              )}
             >
               {editionLabel ?? "Édition standard"}
             </span>
@@ -132,7 +144,7 @@ export function ReleaseCard({
 
           {!isCompact && release.barcode ? (
             <div className="mt-2 font-mono text-text-dim text-xs tracking-wide">
-              <span className="text-text-dim/70">EAN</span>{" "}
+              <span className="text-text-dim">EAN</span>{" "}
               <span className="text-text-dim">{release.barcode}</span>
             </div>
           ) : null}

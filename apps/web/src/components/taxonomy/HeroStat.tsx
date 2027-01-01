@@ -1,5 +1,5 @@
 interface HeroStatProps {
-  value: number;
+  value: number | string;
   label: string;
 }
 

@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
 import { X } from "lucide-react";
 import { useMemo } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import { GameFilterAutocomplete } from "./playlists/GameFilterAutocomplete";
 import { PlaylistInfiniteList } from "./playlists/PlaylistInfiniteList";
 import { PlaylistSortToolbar, type SortKey } from "./playlists/PlaylistSortToolbar";
@@ -14,6 +15,7 @@ export type { SortKey };
 interface CreatorPlaylistsSectionProps {
   /** Playlists déjà triées/filtrées côté serveur. */
   playlists: readonly Playlist[];
+  isLoading?: boolean;
   /** Liste complète des jeux couverts par le créateur (servie par
    *  /v1/creators/<slug>/games/, indépendamment de la pagination). Index de
    *  l'autocomplete de filtrage. */
@@ -38,6 +40,7 @@ interface CreatorPlaylistsSectionProps {
  */
 export function CreatorPlaylistsSection({
   playlists,
+  isLoading = false,
   uniqueGames,
   totalCount,
   sort,
@@ -56,16 +59,18 @@ export function CreatorPlaylistsSection({
   return (
     <section>
       <header className="mb-4">
-        <h2 className="font-semibold text-text text-2xl tracking-tight">
+        <h2 className="h-display-lg">
           Playlists{" "}
-          <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
-            ({totalCount})
-          </span>
+          {!isLoading && (
+            <span className="ml-1 font-sans font-medium text-text-dim text-base tabular-nums tracking-normal">
+              ({totalCount})
+            </span>
+          )}
         </h2>
       </header>
 
       {/* Toolbar : sort + search autocomplete (empilés mobile, alignés desktop). */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
         {uniqueGames.length > 1 ? (
           <GameFilterAutocomplete
@@ -78,8 +83,8 @@ export function CreatorPlaylistsSection({
 
       {/* Banner "Filtré actif". */}
       {activeGame ? (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-button border border-accent-to/30 bg-accent-to/5 px-3 py-2">
-          <p className="min-w-0 text-sm text-text">
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-button border border-accent-ring bg-accent-muted px-3 py-2">
+          <p className="min-w-0 wrap-anywhere text-sm text-text">
             <span className="text-text-dim">Filtré :</span>{" "}
             <span className="font-medium">{activeGame.name}</span>{" "}
             <span className="text-text-dim tabular-nums">
@@ -89,7 +94,7 @@ export function CreatorPlaylistsSection({
           <button
             type="button"
             onClick={() => onGameFilterChange(null)}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-pill px-2 font-medium text-text-muted text-xs transition-colors hover:bg-bg-chip-active hover:text-text"
+            className="action-secondary px-2"
             aria-label="Retirer le filtre"
           >
             <X size={12} strokeWidth={2.5} aria-hidden="true" />
@@ -98,14 +103,21 @@ export function CreatorPlaylistsSection({
         </div>
       ) : null}
 
-      <PlaylistInfiniteList
-        playlists={playlists}
-        activeGameName={activeGame?.name ?? null}
-        onClearFilter={() => onGameFilterChange(null)}
-        hasNextPage={hasNextPage}
-        isFetchingNextPage={isFetchingNextPage}
-        onLoadMore={onLoadMore}
-      />
+      {isLoading ? (
+        <div role="status" aria-label="Chargement des playlists" className="space-y-3">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : (
+        <PlaylistInfiniteList
+          playlists={playlists}
+          activeGameName={activeGame?.name ?? null}
+          onClearFilter={() => onGameFilterChange(null)}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={onLoadMore}
+        />
+      )}
     </section>
   );
 }

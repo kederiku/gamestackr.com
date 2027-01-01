@@ -1,26 +1,12 @@
 import type { components } from "@gamestackr/api-types";
 import { gameCategoryLabel, groupAlternativeNames, KIND_LABELS } from "@gamestackr/utils";
-import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Chip } from "../Chip";
+import { GameImage } from "../GameImage";
+import { RatingIcon } from "./MetaBadges";
 
 type GameDetail = components["schemas"]["GameDetail"];
-type Asset = components["schemas"]["Asset"];
-
-/** Pick LIBRARY (cover portrait) en priorité, fallback sur HERO si pas de
- *  LIBRARY, puis premier asset disponible. Évite de tomber sur un asset
- *  random au format paysage dans une thumb portrait. */
-function pickLibraryAsset(assets: readonly Asset[] | undefined): Asset | null {
-  if (!assets || assets.length === 0) return null;
-  return (
-    assets.find((a) => a.type === "LIBRARY") ??
-    assets.find((a) => a.type === "HERO") ??
-    assets[0] ??
-    null
-  );
-}
-
 interface SectionDetailsProps {
   game: GameDetail;
 }
@@ -69,10 +55,15 @@ export function SectionDetails({ game }: SectionDetailsProps) {
     <div className="space-y-7">
       {allTags.length > 0 ? (
         <section>
-          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">Tags</h3>
+          <h3 className="mb-3 font-semibold text-base">Tags</h3>
           <div className="flex flex-wrap gap-2">
             {visibleTags.map((t) => (
-              <Chip key={t.id} label={t.label} to={`/tags/${t.slug}`} />
+              <Chip
+                className="max-w-full whitespace-normal"
+                key={t.id}
+                label={t.label}
+                to={`/tags/${t.slug}`}
+              />
             ))}
             {hiddenTagsCount > 0 ? (
               <Chip
@@ -96,25 +87,14 @@ export function SectionDetails({ game }: SectionDetailsProps) {
        * détail éditorial avec les descriptors (violence, langage, etc.). */}
       {ageRatings.length > 0 && hasDescriptors ? (
         <section>
-          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
-            Classification détaillée
-          </h3>
+          <h3 className="mb-3 font-semibold text-base">Classification détaillée</h3>
           <div className="space-y-2">
             {ageRatings.map((r) => (
               <div
                 key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
-                className="flex items-start gap-3 rounded-xl bg-bg-elevated/60 p-3 ring-1 ring-bg-divider/40 backdrop-blur-md"
+                className="flex items-start gap-3 rounded-card bg-bg-elevated p-3"
               >
-                {r.age_rating.image ? (
-                  // alt="" intentionnel : le label `PEGI 18` texte est rendu
-                  // juste à droite (`<span>{r.age_rating.label}</span>`). Un
-                  // alt avec le label doublonnerait la lecture screen reader.
-                  <img src={r.age_rating.image} alt="" className="size-10 shrink-0 rounded" />
-                ) : (
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded bg-bg">
-                    <ShieldAlert size={20} className="text-text-dim" />
-                  </div>
-                )}
+                <RatingIcon image={r.age_rating.image} className="size-10" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-2">
                     <span className="font-semibold text-sm text-text">{r.age_rating.label}</span>
@@ -136,13 +116,11 @@ export function SectionDetails({ game }: SectionDetailsProps) {
 
       {showAltNamesSection ? (
         <section>
-          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
-            Aussi connu sous
-          </h3>
+          <h3 className="mb-3 font-semibold text-base">Aussi connu sous</h3>
 
           {groupedAltNames.localizations.length > 0 ? (
             <div className="mb-4">
-              <h4 className="mb-1.5 text-text-dim text-xs">Dans d'autres langues</h4>
+              <h4 className="mb-1.5 text-text-muted text-sm">Dans d'autres langues</h4>
               <ul className="space-y-1.5">
                 {groupedAltNames.localizations.map((alt) => (
                   <li
@@ -165,7 +143,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
 
           {groupedAltNames.historical.length > 0 ? (
             <div className="mb-4">
-              <h4 className="mb-1.5 text-text-dim text-xs">Anciennement</h4>
+              <h4 className="mb-1.5 text-text-muted text-sm">Anciennement</h4>
               <ul className="space-y-1.5">
                 {groupedAltNames.historical.map((alt) => (
                   <li
@@ -184,7 +162,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
 
           {groupedAltNames.others.length > 0 ? (
             <div>
-              <h4 className="mb-1.5 text-text-dim text-xs">Autres variantes</h4>
+              <h4 className="mb-1.5 text-text-muted text-sm">Autres variantes</h4>
               <ul className="space-y-1.5">
                 {groupedAltNames.others.map((alt) => (
                   <li
@@ -205,9 +183,7 @@ export function SectionDetails({ game }: SectionDetailsProps) {
 
       {game.children && game.children.length > 0 ? (
         <section>
-          <h3 className="mb-3 font-medium text-text-dim text-xs uppercase tracking-wider">
-            DLC & extensions
-          </h3>
+          <h3 className="mb-3 font-semibold text-base">DLC & extensions</h3>
           {/* Liste éditoriale : cover thumb 48×64 + nom + catégorie traduite.
            *  Grille 2 cols sur tablet/desktop pour densifier sans rendre les
            *  items trop étroits (les noms de DLC sont souvent longs). */}
@@ -215,34 +191,24 @@ export function SectionDetails({ game }: SectionDetailsProps) {
             {game.children.map((c) => {
               const categoryLabel =
                 c.category && c.category !== "MAIN_GAME" ? gameCategoryLabel(c.category) : null;
-              const libraryAsset = pickLibraryAsset(c.assets);
               return (
                 <li key={c.id}>
                   <Link
                     to={`/games/${c.slug}`}
-                    className="group flex items-center gap-3 rounded-lg bg-bg-elevated/60 p-2 ring-1 ring-bg-divider/40 backdrop-blur-md transition-colors hover:bg-bg-elevated"
+                    className="card-interactive flex items-center gap-3 p-2"
                   >
-                    {/* Cover thumb 48×64 — <img> direct (vs GameImage) parce
-                     *  qu'on impose un ratio 3:4 spécifique à cette card. Le
-                     *  ratio LIBRARY natif (2:3) de GameImage déborderait
-                     *  verticalement du wrapper h-16 w-12. object-cover crop
-                     *  proprement. */}
-                    <div className="h-16 w-12 shrink-0 overflow-hidden rounded-md bg-bg-elevated">
-                      {libraryAsset?.image ? (
-                        <img
-                          src={libraryAsset.image}
-                          alt={libraryAsset.alt_text || c.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-text-dim text-[10px] font-semibold uppercase">
-                          {c.name.slice(0, 2)}
-                        </div>
-                      )}
+                    <div aria-hidden className="w-12 shrink-0">
+                      <GameImage
+                        slug={c.slug ?? String(c.id)}
+                        name={c.name}
+                        assets={c.assets}
+                        fallbackTypes={["HERO", "KEY_ART", "BANNER", "ICON"]}
+                        sizes="48px"
+                        className="w-full"
+                      />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-sm text-text">{c.name}</p>
+                      <p className="line-clamp-3 font-medium text-sm text-text">{c.name}</p>
                       {categoryLabel ? (
                         <p className="mt-0.5 text-text-dim text-xs">{categoryLabel}</p>
                       ) : null}

@@ -30,18 +30,18 @@ export function MobileMetaAccordion({ children, teaser }: MobileMetaAccordionPro
   const setOpen = useDisplayPrefsStore((s) => s.setGameDetailMetaExpanded);
 
   return (
-    <div className="border-bg-divider/40 border-t border-b">
+    <div className="border-bg-divider border-y">
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-bg-elevated/50"
+        className="flex w-full items-center justify-between gap-3 px-1 py-3 text-left transition-colors hover:bg-bg-elevated/50"
         aria-expanded={open}
         aria-controls="game-meta-accordion-panel"
       >
         <span className="flex min-w-0 flex-col">
           <span className="font-medium text-sm text-text">Détails du jeu</span>
           {teaser && !open ? (
-            <span className="mt-0.5 truncate text-text-dim text-xs">{teaser}</span>
+            <span className="mt-0.5 truncate text-text-dim text-sm">{teaser}</span>
           ) : null}
         </span>
         <ChevronDown
@@ -65,7 +65,7 @@ export function MobileMetaAccordion({ children, teaser }: MobileMetaAccordionPro
             transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
-            <div className="px-4 pb-4">{children}</div>
+            <div className="pb-4">{children}</div>
           </motion.div>
         ) : null}
       </AnimatePresence>

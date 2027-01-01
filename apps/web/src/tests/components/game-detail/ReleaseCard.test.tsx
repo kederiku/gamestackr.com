@@ -3,7 +3,7 @@
  * ReleaseCard était à 5.88% branches / 33% functions.
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ReleaseCard } from "@/components/game-detail/ReleaseCard";
@@ -191,6 +191,27 @@ describe("ReleaseCard — variantes (P1)", () => {
     // Front en 1er + back ajouté en suite (depuis allCovers).
     const args = onOpenLightbox.mock.calls[0]?.[0];
     expect(args.length).toBe(2);
+  });
+
+  it("propose le verso si le recto échoue, puis désactive la loupe sans jaquette valide", () => {
+    const release = buildRelease({
+      covers: [
+        { type: "COVER_FRONT", image: "/front.jpg", alt_text: "Recto" },
+        { type: "COVER_BACK", image: "/back.jpg", alt_text: "Verso" },
+      ],
+    });
+    render(
+      <ReleaseCard
+        release={release}
+        gameName="X"
+        countriesByCode={new Map()}
+        onOpenLightbox={vi.fn()}
+      />,
+    );
+    fireEvent.error(screen.getByAltText("Recto"));
+    expect(screen.getByRole("button", { name: /voir la jaquette/i })).toBeEnabled();
+    fireEvent.error(screen.getByAltText("Verso"));
+    expect(screen.getByRole("button", { name: /aucune jaquette/i })).toBeDisabled();
   });
 
   it("cover thumb disabled si pas de covers", () => {

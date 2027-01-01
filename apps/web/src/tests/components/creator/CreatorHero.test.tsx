@@ -1,5 +1,5 @@
 /**
- * Tests CreatorHero — eyebrow + h1 + CTA YouTube conditionnel.
+ * Tests CreatorHero — h1 + CTA YouTube conditionnel.
  *
  * Note : les stats (playlists/vidéos/durée/jeux) sont désormais dans le
  * composant frère `CreatorStatBanner` et testées séparément.
@@ -11,7 +11,7 @@ import { CreatorHero } from "@/components/creator/CreatorHero";
 import { withQueryClientAndRouter } from "../../utils";
 
 describe("CreatorHero — identité + CTA", () => {
-  it("affiche l'eyebrow + nom + CTA YouTube quand channel_url présent", () => {
+  it("affiche le nom sans préfixe et le CTA YouTube quand channel_url présent", () => {
     const creator = {
       id: 1,
       name: "Squeezie",
@@ -24,7 +24,7 @@ describe("CreatorHero — identité + CTA", () => {
       unique_games_count: 8,
     };
     render(withQueryClientAndRouter(<CreatorHero creator={creator as never} />));
-    expect(screen.getByText(/^Creator$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^Creator$/i)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Squeezie", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /chaîne youtube/i })).toHaveAttribute(
       "href",

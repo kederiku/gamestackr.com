@@ -1,5 +1,4 @@
 import type { components } from "@gamestackr/api-types";
-import { motion } from "framer-motion";
 import { Loader2, SearchX, X } from "lucide-react";
 import { useCallback } from "react";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
@@ -41,7 +40,7 @@ export function PlaylistInfiniteList({
 
   if (playlists.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-bg-divider/30 bg-bg-elevated/40 px-6 py-10 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-card border border-bg-divider bg-bg-elevated px-6 py-10 text-center">
         <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/80 text-text-dim">
           <SearchX size={22} strokeWidth={1.75} aria-hidden="true" />
         </div>
@@ -54,11 +53,7 @@ export function PlaylistInfiniteList({
           </p>
         </div>
         {activeGameName ? (
-          <button
-            type="button"
-            onClick={onClearFilter}
-            className="mt-1 inline-flex h-9 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-          >
+          <button type="button" onClick={onClearFilter} className="action-secondary mt-1">
             <X size={14} strokeWidth={2} aria-hidden="true" />
             Retirer le filtre
           </button>
@@ -75,7 +70,7 @@ export function PlaylistInfiniteList({
         ))}
       </div>
 
-      {/* Sentinel : 3 dots qui pulsent quand on attend la prochaine page. */}
+      {/* La pagination reste accessible au clavier sans attendre l’observateur. */}
       {hasNextPage ? (
         <div
           ref={sentinelRef}
@@ -88,36 +83,12 @@ export function PlaylistInfiniteList({
               Chargement…
             </span>
           ) : (
-            <PulsingDots />
+            <button type="button" className="action-secondary" onClick={handleLoadMore}>
+              Charger plus de playlists
+            </button>
           )}
         </div>
       ) : null}
     </>
-  );
-}
-
-/** 3 dots qui pulsent en cascade — signal de chargement à venir. */
-function PulsingDots() {
-  return (
-    <span
-      role="status"
-      className="inline-flex items-center gap-1.5"
-      aria-label="Plus de playlists à charger"
-    >
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          animate={{ opacity: [0.25, 0.9, 0.25] }}
-          transition={{
-            duration: 1.4,
-            repeat: Number.POSITIVE_INFINITY,
-            delay: i * 0.18,
-            ease: "easeInOut",
-          }}
-          className="size-1.5 rounded-full bg-text-dim"
-          aria-hidden="true"
-        />
-      ))}
-    </span>
   );
 }

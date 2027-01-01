@@ -13,6 +13,6 @@ describe("SectionPlaylists", () => {
     await waitFor(() => {
       expect(screen.getByText("Pas encore de Let's Play")).toBeInTheDocument();
     });
-    expect(screen.getByText(/Aucun creator n'a partagé de Let's Play/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aucun créateur n'a partagé de Let's Play/i)).toBeInTheDocument();
   });
 });

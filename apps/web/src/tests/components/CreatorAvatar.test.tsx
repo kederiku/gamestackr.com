@@ -18,11 +18,11 @@ describe("CreatorAvatar — variant photo", () => {
   });
 
   it("remplace une photo cassée et réessaie si son URL change", () => {
-    const {rerender} = render(<CreatorAvatar name="Anna" avatarUrl="/absent.jpg" />);
-    fireEvent.error(screen.getByRole("img", {name: "Anna"}));
+    const { rerender } = render(<CreatorAvatar name="Anna" avatarUrl="/absent.jpg" />);
+    fireEvent.error(screen.getByRole("img", { name: "Anna" }));
     expect(screen.getByText("A")).toBeInTheDocument();
     rerender(<CreatorAvatar name="Anna" avatarUrl="/avatar.jpg" />);
-    expect(screen.getByRole("img", {name: "Anna"})).toHaveAttribute("src", "/avatar.jpg");
+    expect(screen.getByRole("img", { name: "Anna" })).toHaveAttribute("src", "/avatar.jpg");
   });
 
   it("fallback initiale sans avatarUrl", () => {

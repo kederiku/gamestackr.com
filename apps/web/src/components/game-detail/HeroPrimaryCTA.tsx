@@ -10,31 +10,7 @@ interface HeroPrimaryCTAProps {
   game: GameDetail;
 }
 
-/**
- * Rangée d'actions du hero — CTA primaire dynamique + ghost secondaire +
- * bouton favori (même bouton icon-only que le hero de la home).
- *
- * WHY : adapte le CTA au type de fiche pour pousser la valeur principale :
- *   COLLECTION → "Explorer les N jeux", sinon Let's Play présent → "Voir
- *   les Let's Play", sinon franchise → "Découvrir la franchise", sinon
- *   versions. Ghost secondaire "Découvrir la franchise" si franchise existe
- *   ET primaire ne pointe pas déjà dessus. Le bouton favori est TOUJOURS
- *   rendu, même sans CTA primaire (fiche sans playlists/franchise/versions) —
- *   sauvegarder un jeu ne dépend pas de son contenu.
- * STRUCTURE :
- *   - `pickPrimaryCta()` : règles de priorité
- *   - `pickSecondaryCta()` : franchise si non-duplicate
- *   - `toFavoriteEntry()` : snapshot FavoriteEntry depuis le GameDetail
- *     (GameDetail n'expose pas `platforms`/`primary_age_rating` du serializer
- *     liste — platforms dérivées des releases, age rating à null : la card
- *     favoris ne rend ni l'un ni l'autre)
- *   - Actions : "scroll-to-section" (URL sync `?tab=` + smooth scroll) ou
- *     "navigate" (out-page vers franchise hub)
- *   - subLabel discret sous le CTA pour contextualiser ("par des creators
- *     YouTube" sous "Voir les Let's Play")
- * DEPS : `useNavigate`, `useSearchParams`, `FavoriteButton` (useFavorites —
- *   localStorage anonyme / API connecté), types `GameDetail`.
- */
+/** L’action prioritaire dépend du contenu de la fiche. Le favori reste toujours accessible. */
 export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
   const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
@@ -65,12 +41,13 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
         // ScrollRestoration ne doit pas remettre à 0 en parallèle.
         { replace: false, preventScrollReset: true },
       );
+      // Le défilement natif suit la préférence de mouvement définie dans globals.css.
       // setTimeout 0 pour laisser React commit l'update searchParams avant le
       // scroll (évite des interférences entre re-render et scrollIntoView).
       setTimeout(() => {
         document
           .getElementById(`section-${sectionId}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          ?.scrollIntoView({ behavior: "auto", block: "start" });
       }, 0);
     } else {
       navigate(action.to);
@@ -81,33 +58,26 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
   const SecondaryIcon = secondary?.icon;
 
   return (
-    <div className="mt-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="mt-5 flex flex-wrap items-center gap-2 sm:gap-3">
+      <button
+        type="button"
+        onClick={() => triggerAction(primary.action)}
+        className="action-primary max-w-full px-3 sm:min-h-12 sm:px-5"
+      >
+        <PrimaryIcon size={18} aria-hidden />
+        <span>{primary.label}</span>
+      </button>
+      <FavoriteButton entry={favoriteEntry} variant="icon" className="sm:size-12" />
+      {secondary && SecondaryIcon ? (
         <button
           type="button"
-          onClick={() => triggerAction(primary.action)}
-          className="inline-flex h-12 items-center gap-2 rounded-button bg-gradient-to-r from-accent-from to-accent-to px-6 font-medium text-white shadow-md transition-all hover:brightness-110 active:scale-[0.98]"
+          onClick={() => triggerAction(secondary.action)}
+          className="action-secondary max-w-full px-3 sm:min-h-12 sm:px-5"
         >
-          <PrimaryIcon size={18} strokeWidth={2.25} aria-hidden="true" />
-          <span>{primary.label}</span>
+          <SecondaryIcon size={18} aria-hidden />
+          <span>{secondary.label}</span>
         </button>
-        {secondary && SecondaryIcon ? (
-          <button
-            type="button"
-            onClick={() => triggerAction(secondary.action)}
-            className="inline-flex h-12 items-center gap-2 rounded-button border border-bg-divider bg-transparent px-5 font-medium text-text transition-colors hover:border-text-dim hover:bg-bg-elevated/60 active:scale-[0.98]"
-          >
-            <SecondaryIcon size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{secondary.label}</span>
-          </button>
-        ) : null}
-        {/* Bouton favori icon-only — même bouton que le hero de la home
-         *  (anonyme via localStorage, migré au login). size-12 : aligné sur la
-         *  hauteur h-12 des CTA de cette rangée (le variant icon fait size-11
-         *  par défaut). */}
-        <FavoriteButton entry={favoriteEntry} variant="icon" className="size-12" />
-      </div>
-      {primary.subLabel ? <p className="mt-1.5 text-text-dim text-xs">{primary.subLabel}</p> : null}
+      ) : null}
     </div>
   );
 }
@@ -118,7 +88,6 @@ type CtaAction =
 
 interface CtaConfig {
   label: string;
-  subLabel?: string;
   icon: typeof Film;
   action: CtaAction;
 }
@@ -146,7 +115,6 @@ function pickPrimaryCta(game: GameDetail): CtaConfig | null {
   if (playlistsCount > 0) {
     return {
       label: "Voir les Let's Play",
-      subLabel: "par des creators YouTube",
       icon: Film,
       action: { type: "scroll-to-section", sectionId: "playlists" },
     };

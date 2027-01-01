@@ -123,12 +123,12 @@ export function SectionVersions({ game }: SectionVersionsProps) {
                 type="button"
                 onClick={() => togglePlatform(group.platform.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-2 rounded-button px-1 py-1.5 text-left transition-colors hover:bg-bg-elevated/40"
+                className="flex min-h-11 w-full items-center gap-2 rounded-button px-1 py-1.5 text-left transition-colors hover:bg-bg-elevated"
               >
-                <span className="rounded bg-bg-elevated px-1.5 py-0.5 font-medium text-text text-xs">
+                <span className="rounded bg-bg-chip px-1.5 py-0.5 font-medium text-text text-sm">
                   {group.platform.abbreviation || group.platform.name}
                 </span>
-                <span className="text-text-muted text-xs">{group.platform.name}</span>
+                <span className="text-text-muted text-sm">{group.platform.name}</span>
                 <span className="text-text-dim text-xs tabular-nums">
                   · {editionsLabel}
                   {yearRange ? ` · ${yearRange}` : ""}
@@ -138,7 +138,7 @@ export function SectionVersions({ game }: SectionVersionsProps) {
                   strokeWidth={2}
                   aria-hidden="true"
                   className={cn(
-                    "ml-auto text-text-dim transition-transform duration-200",
+                    "ml-auto shrink-0 text-text-dim motion-safe:transition-transform",
                     isOpen ? "rotate-180" : "",
                   )}
                 />
@@ -188,9 +188,9 @@ function DensityToggle({ current, value, onChange, children }: DensityToggleProp
       onClick={() => onChange(value)}
       aria-pressed={active}
       className={cn(
-        "inline-flex items-center gap-1 rounded-button px-2.5 py-1 font-medium text-xs transition-colors",
+        "inline-flex min-h-11 items-center gap-1.5 rounded-button px-3 py-1 font-medium text-sm transition-colors",
         active
-          ? "bg-bg-chip text-text"
+          ? "bg-bg-chip text-accent"
           : "text-text-dim hover:bg-bg-elevated/60 hover:text-text-muted",
       )}
     >

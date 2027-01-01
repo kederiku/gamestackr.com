@@ -15,12 +15,9 @@ interface GameMetaSidebarProps {
   game: GameDetail;
 }
 
-// Tokens typo de la sidebar — centralisés ici pour cohérence avec les
-// autres eyebrows du DS (`.eyebrow` global utilise les mêmes valeurs).
-const LABEL = "font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]";
-const _VALUE = "text-[14px] text-text font-medium";
-const VALUE_MUTED = "text-[14px] text-text-muted";
-// Padding plus généreux (py-4) + divider plus subtil (white/[0.04]).
+const LABEL = "text-sm font-medium text-text-muted";
+const VALUE_MUTED = "text-sm text-text-muted";
+const CHIP = "max-w-full min-h-9 whitespace-normal wrap-anywhere text-sm";
 const ROW = "py-4 first:pt-0 last:pb-0";
 
 const DATE_FMT_LONG = new Intl.DateTimeFormat("fr-FR", {
@@ -120,23 +117,15 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
   if (!hasAnything) return null;
 
   return (
-    // Wrapper card "panneau facts" : border subtle + bg légèrement
-    // élevé + radius/padding généreux → effet panel pro vs `<dl>` plat.
-    // Divider entre rows passe en `white/[0.04]` (vs bg-divider/30) :
-    // plus subtle, ne segmente pas trop visuellement.
-    <dl className="divide-y divide-white/[0.04] rounded-card border border-white/[0.05] bg-white/[0.02] p-5 sm:p-6">
+    <dl className="divide-y divide-bg-divider wrap-anywhere rounded-card border border-bg-divider bg-bg-elevated p-4 sm:p-5">
       {game.first_release_year != null ? (
         <div className={ROW}>
           <dt className={LABEL}>Première sortie</dt>
           {/* Année en display big (28px) — pattern "fact panel" Letterboxd
            *  où la donnée principale est mise en avant typographiquement. */}
-          <dd className="mt-1.5 font-display font-semibold text-[28px] text-text leading-none -tracking-[0.02em] tabular-nums">
-            {game.first_release_year}
-          </dd>
+          <dd className="h-display-lg mt-1.5 tabular-nums">{game.first_release_year}</dd>
           {fullDateLabel ? (
-            <dd className="mt-1.5 font-mono text-[11.5px] text-text-dim tabular-nums">
-              {fullDateLabel}
-            </dd>
+            <dd className="mt-1.5 text-sm text-text-dim tabular-nums">{fullDateLabel}</dd>
           ) : null}
         </div>
       ) : null}
@@ -150,7 +139,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/studios/${c.company.slug}`}
-                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
+                  className="text-text underline decoration-text-faint hover:text-accent"
                 >
                   {c.company.name}
                 </Link>
@@ -169,7 +158,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/studios/${c.company.slug}`}
-                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
+                  className="text-text underline decoration-text-faint hover:text-accent"
                 >
                   {c.company.name}
                 </Link>
@@ -183,7 +172,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
         <div className={ROW}>
           <dt className={LABEL}>
             Plateformes{" "}
-            <span className="font-normal text-text-dim/70 tabular-nums normal-case tracking-normal">
+            <span className="font-normal text-text-dim tabular-nums normal-case tracking-normal">
               ({platforms.length})
             </span>
           </dt>
@@ -192,6 +181,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
               <Chip
                 key={p.id}
                 size="sm"
+                className={CHIP}
                 label={p.abbreviation || p.name}
                 to={`/platforms/${p.slug}`}
               />
@@ -205,7 +195,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
           <dt className={LABEL}>Genres</dt>
           <dd className="mt-2 flex flex-wrap gap-1.5">
             {genres.map((g) => (
-              <Chip key={g.id} size="sm" label={g.name} to={`/genres/${g.slug}`} />
+              <Chip key={g.id} size="sm" className={CHIP} label={g.name} to={`/genres/${g.slug}`} />
             ))}
           </dd>
         </div>
@@ -223,7 +213,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 to={`/franchises/${f.slug}`}
                 // La 1ère franchise est déjà breadcrumbée → semibold pour
                 // signaler l'ancrage canonique (Letterboxd-style).
-                className={i === 0 ? "font-semibold" : undefined}
+                className={cn(CHIP, i === 0 && "font-semibold")}
               />
             ))}
           </dd>
@@ -247,7 +237,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
               <span
                 key={`${a.kind}-${a.language}-${a.name}`}
                 title={a.comment || undefined}
-                className="inline-flex items-center rounded-pill border border-white/[0.06] bg-white/[0.03] px-2 py-0.5 font-medium font-mono text-[11px] text-text"
+                className="inline-flex items-center rounded-button bg-bg-chip px-2 py-1 font-medium text-sm text-text"
               >
                 {a.name}
               </span>
@@ -265,7 +255,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                 {i > 0 ? <span className="text-text-dim"> · </span> : null}
                 <Link
                   to={`/games/${c.slug}`}
-                  className="text-text underline decoration-transparent underline-offset-4 transition-[text-decoration-color] hover:decoration-accent-to/60"
+                  className="text-text underline decoration-text-faint hover:text-accent"
                 >
                   {c.name}
                 </Link>
@@ -292,7 +282,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                   target="_blank"
                   // noopener / noreferrer : protection tabnabbing + privacy.
                   rel="noopener noreferrer"
-                  className="group/extlink inline-flex h-8 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3 font-medium text-[12px] text-text-muted transition-[border-color,background-color,color] hover:border-white/[0.12] hover:bg-white/[0.06] hover:text-text"
+                  className="group/extlink action-secondary max-w-full px-3"
                 >
                   <Icon
                     size={13}
@@ -305,7 +295,7 @@ export function GameMetaSidebar({ game }: GameMetaSidebarProps) {
                     size={11}
                     strokeWidth={2}
                     aria-hidden="true"
-                    className="text-text-dim/60 transition-colors group-hover/extlink:text-text-dim"
+                    className="text-text-dim transition-colors group-hover/extlink:text-text-dim"
                   />
                 </a>
               );
