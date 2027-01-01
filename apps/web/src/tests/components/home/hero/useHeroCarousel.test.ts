@@ -55,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("useHeroCarousel — auto-rotation", () => {
@@ -127,6 +128,56 @@ describe("useHeroCarousel — pause hover", () => {
 });
 
 describe("useHeroCarousel — pause manuelle", () => {
+  it("fige la progression et reprend les secondes restantes après des pauses imbriquées", () => {
+    const { result } = renderHook(() => useHeroCarousel(games5, false));
+    act(() => vi.advanceTimersByTime(2800));
+    act(() => result.current.setHoverPaused(true));
+    expect(result.current.progress.get()).toBeCloseTo(0.4);
+    act(() => result.current.toggleManualPause());
+    act(() => result.current.setHoverPaused(false));
+    act(() => vi.advanceTimersByTime(SLIDE_INTERVAL_MS * 2));
+    expect(result.current.progress.get()).toBeCloseTo(0.4);
+    act(() => result.current.toggleManualPause());
+    act(() => vi.advanceTimersByTime(4199));
+    expect(result.current.index).toBe(0);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.index).toBe(1);
+    expect(result.current.progress.get()).toBe(0);
+  });
+
+  it("garde le temps écoulé si l'onglet est masqué puis rendu visible", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { result } = renderHook(() => useHeroCarousel(games5, false));
+    act(() => vi.advanceTimersByTime(3000));
+    hidden.mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(result.current.isPaused).toBe(true);
+    act(() => vi.advanceTimersByTime(5 * SLIDE_INTERVAL_MS));
+    hidden.mockReturnValue(false);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    act(() => vi.advanceTimersByTime(3999));
+    expect(result.current.index).toBe(0);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.index).toBe(1);
+  });
+
+  it("donne un cycle entier au jeu sélectionné en cours de pause", () => {
+    const { result } = renderHook(() => useHeroCarousel(games5, false));
+    act(() => vi.advanceTimersByTime(6000));
+    act(() => result.current.setFocusPaused(true));
+    act(() => result.current.setIndex(3));
+    expect(result.current.progress.get()).toBe(0);
+    act(() => result.current.setFocusPaused(false));
+    act(() => vi.advanceTimersByTime(SLIDE_INTERVAL_MS - 1));
+    expect(result.current.index).toBe(3);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.index).toBe(4);
+  });
+
   it("toggleManualPause persiste la pause indépendamment du hover", () => {
     const { result } = renderHook(() => useHeroCarousel(games5, false));
 

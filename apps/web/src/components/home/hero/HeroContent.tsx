@@ -4,6 +4,7 @@ import { formatDurationLong } from "@gamestackr/utils";
 import { ArrowRight, ArrowUpRight, Clock3 } from "lucide-react";
 import { Link } from "react-router";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { Skeleton } from "@/components/Skeleton";
 import type { FavoriteEntry } from "@/favorites/useFavorites";
 
 type GameList = components["schemas"]["Game"];
@@ -11,6 +12,7 @@ type Franchise = components["schemas"]["Franchise"];
 
 interface HeroContentProps {
   current: GameList;
+  loadingDetail?: boolean;
   /** Description longue (depuis GameDetail) — optionnelle. */
   description?: string | null;
   /** Studio principal résolu côté orchestrateur. */
@@ -25,6 +27,7 @@ interface HeroContentProps {
 
 export function HeroContent({
   current,
+  loadingDetail,
   description,
   developer,
   totalDurationSeconds,
@@ -43,7 +46,7 @@ export function HeroContent({
 
   return (
     <>
-      <h1 className="font-display font-extrabold text-[clamp(2.375rem,5.25vw,5.375rem)] text-text uppercase leading-[0.94] tracking-[-0.015em]">
+      <h1 className="text-shadow-hero font-display font-extrabold text-[clamp(2.375rem,5.25vw,5.375rem)] text-text uppercase leading-[0.94] tracking-[-0.015em] max-md:min-h-[2lh] max-md:content-end">
         {current.name}
       </h1>
       <HeroMetaLine
@@ -56,6 +59,15 @@ export function HeroContent({
         <p className="mt-4 line-clamp-3 max-w-lg text-pretty text-sm text-white/85 leading-relaxed md:text-base">
           {description}
         </p>
+      ) : loadingDetail ? (
+        <div
+          aria-hidden
+          className="mt-4 grid h-[3lh] max-w-lg items-center text-sm leading-relaxed md:text-base"
+        >
+          <Skeleton className="h-3 w-11/12" />
+          <Skeleton className="h-3 w-4/5" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
       ) : null}
       <div className="@container mt-5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
         {hasSlug(current) && (
@@ -75,15 +87,17 @@ export function HeroContent({
               ? `Découvrir la franchise ${primaryFranchise.name}`
               : "Explorer le catalogue"
           }
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-button px-1 font-semibold text-sm text-text @max-[260px]:text-xs hover:text-accent sm:px-2"
+          className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-button px-1 font-semibold text-sm text-text @max-[260px]:text-xs hover:text-accent sm:px-2"
           title={
             primaryFranchise
               ? `Découvrir la franchise ${primaryFranchise.name}`
               : "Explorer le catalogue"
           }
         >
-          <span className="min-[480px]:hidden">{primaryFranchise ? "Franchise" : "Catalogue"}</span>
-          <span className="hidden min-[480px]:inline">
+          <span className="@min-[450px]:hidden">
+            {primaryFranchise ? "Franchise" : "Catalogue"}
+          </span>
+          <span className="hidden @min-[450px]:inline">
             {primaryFranchise ? "Découvrir la franchise" : "Explorer le catalogue"}
           </span>
           <ArrowUpRight size={17} aria-hidden className="hidden min-[410px]:block" />
@@ -108,7 +122,7 @@ function HeroMetaLine({
 }) {
   if (!year && !developer && !totalDurationSeconds && !ageRatingLabel) return null;
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 font-medium text-xs sm:gap-x-3 text-text sm:text-sm">
+    <div className="mt-4 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-2 font-medium text-xs sm:gap-x-3 text-text sm:text-sm">
       {year ? <span>{year}</span> : null}
       {developer && <span>{developer}</span>}
       {totalDurationSeconds ? (

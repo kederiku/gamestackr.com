@@ -1,4 +1,5 @@
 import type { components } from "@gamestackr/api-types";
+import { type MotionValue, motion } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
@@ -6,6 +7,7 @@ import { cn } from "@/lib/cn";
 interface HeroCarouselControlsProps {
   slides: components["schemas"]["Game"][];
   index: number;
+  progress?: MotionValue<number>;
   onSelectIndex: (i: number) => void;
   manuallyPaused: boolean;
   onToggleManualPause: () => void;
@@ -15,6 +17,7 @@ interface HeroCarouselControlsProps {
 export function HeroCarouselControls({
   slides,
   index,
+  progress,
   onSelectIndex,
   manuallyPaused,
   onToggleManualPause,
@@ -25,7 +28,11 @@ export function HeroCarouselControls({
 
   return (
     <div className="relative flex items-center justify-between gap-2 px-4 pb-2 sm:px-7 md:absolute md:inset-x-9 md:bottom-5 md:justify-start md:p-0 lg:inset-x-12">
-      <div role="tablist" aria-label="Sélectionner un jeu" className="flex items-center">
+      <div
+        role="tablist"
+        aria-label="Sélectionner un jeu"
+        className="flex min-w-0 flex-1 items-center md:flex-none"
+      >
         {slides.map((slide, i) => (
           <button
             key={slide.slug ?? slide.id}
@@ -53,30 +60,48 @@ export function HeroCarouselControls({
               onSelectIndex(next);
               tabs.current[next]?.focus();
             }}
-            className="group/tab grid h-11 w-8 place-items-center rounded sm:w-10"
+            className="pressable group/tab flex h-11 min-w-0 max-w-20 flex-1 items-center rounded-button px-1 md:w-16 md:flex-none"
           >
             <span
               aria-hidden
               className={cn(
-                "h-1 w-[80%] rounded-full transition-colors",
-                i === index ? "bg-accent" : "bg-white/35 group-hover/tab:bg-white/75",
+                "flex h-1.5 w-full overflow-hidden rounded-full transition-[background-color,scale] duration-(--duration-fast) ease-out",
+                i !== index
+                  ? "scale-x-85 bg-text/35 group-hover/tab:scale-x-100 group-hover/tab:bg-text/75"
+                  : progress
+                    ? "bg-accent/35"
+                    : "bg-accent",
               )}
-            />
+            >
+              {i === index && progress && (
+                <>
+                  <span className="w-1.5 bg-accent" />
+                  <motion.span
+                    className="origin-left flex-1 bg-accent"
+                    style={{ scaleX: progress }}
+                  />
+                </>
+              )}
+            </span>
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={onToggleManualPause}
-        aria-label={manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"}
-        className="grid size-11 place-items-center rounded-full text-text transition-colors hover:bg-white/15 motion-reduce:hidden"
-      >
-        {manuallyPaused ? (
-          <Play size={16} fill="currentColor" aria-hidden />
-        ) : (
-          <Pause size={16} fill="currentColor" aria-hidden />
+      <div className="size-11 shrink-0">
+        {progress && (
+          <button
+            type="button"
+            onClick={onToggleManualPause}
+            aria-label={manuallyPaused ? "Reprendre le carousel" : "Mettre en pause le carousel"}
+            className="pressable grid size-full place-items-center rounded-full border border-text/20 bg-bg/50 text-text hover:border-accent hover:text-accent"
+          >
+            {manuallyPaused ? (
+              <Play size={16} fill="currentColor" aria-hidden />
+            ) : (
+              <Pause size={16} fill="currentColor" aria-hidden />
+            )}
+          </button>
         )}
-      </button>
+      </div>
     </div>
   );
 }

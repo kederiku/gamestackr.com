@@ -1,9 +1,11 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useId } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useId, useRef } from "react";
 import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
 import { Skeleton } from "@/components/Skeleton";
 import { gameScenes } from "@/lib/gameScene";
+import { easeOut, motionDuration } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { HeroCarouselControls } from "./hero/HeroCarouselControls";
 import { HeroContent } from "./hero/HeroContent";
 import { useHeroCarousel } from "./hero/useHeroCarousel";
@@ -11,25 +13,28 @@ import { useHeroCarousel } from "./hero/useHeroCarousel";
 /** Le texte participe à la hauteur du panorama, même avec un titre long ou un zoom. */
 export function HomeHero() {
   const panelId = useId();
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const query = api.useGamesInfinite({ ordering: "-created_at" });
   const reduceMotion = useReducedMotion();
   const all = query.data?.pages.flatMap((p) => p.results) ?? [];
   const {
+    sectionRef,
     slides,
     index,
     setIndex,
+    progress,
     isPaused,
     manuallyPaused,
     setHoverPaused,
     setFocusPaused,
     toggleManualPause,
-  } = useHeroCarousel(all, reduceMotion ?? false);
+  } = useHeroCarousel(all, reduceMotion);
 
   // Fetch le détail du slide courant pour companies + age_ratings + duration
   // + franchise + description (champs absents du GameList). Cache TanStack →
   // 0 surcoût sur les slides déjà visités.
   const currentSlug = slides[index]?.slug;
-  const { data: currentDetail } = api.useGame(currentSlug);
+  const { data: currentDetail, isLoading: loadingDetail } = api.useGame(currentSlug);
   const primaryFranchise = currentDetail?.franchises?.[0];
 
   if (query.isLoading) return <HomeHeroSkeleton />;
@@ -51,12 +56,18 @@ export function HomeHero() {
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Jeux à découvrir"
       aria-roledescription="carousel"
       className="spotlight"
-      onMouseEnter={() => setHoverPaused(true)}
-      onMouseLeave={() => setHoverPaused(false)}
-      onFocus={() => setFocusPaused(true)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHoverPaused(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setHoverPaused(false);
+      }}
+      // Un clic peut laisser le focus sur « Reprendre » après la sortie du pointeur.
+      onFocus={(event) => setFocusPaused(event.target.matches(":focus-visible"))}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusPaused(false);
       }}
@@ -67,16 +78,40 @@ export function HomeHero() {
           ? { role: "tabpanel", "aria-labelledby": `${panelId}-tab-${index}` }
           : {})}
         aria-live={isPaused ? "polite" : "off"}
-        className="spotlight-panel"
+        className="spotlight-panel [touch-action:pan-y_pinch-zoom]"
+        onTouchStart={(event) => {
+          setHoverPaused(true);
+          const touch = event.touches[0];
+          const onAction = event.target instanceof Element && event.target.closest("a, button");
+          touchStart.current =
+            touch && event.touches.length === 1 && !onAction
+              ? { x: touch.clientX, y: touch.clientY }
+              : null;
+        }}
+        onTouchCancel={() => {
+          setHoverPaused(false);
+          touchStart.current = null;
+        }}
+        onTouchEnd={(event) => {
+          if (event.targetTouches.length === 0) setHoverPaused(false);
+          const start = touchStart.current;
+          touchStart.current = null;
+          const end = event.changedTouches[0];
+          if (!start || !end || slides.length < 2) return;
+          const dx = end.clientX - start.x;
+          const dy = end.clientY - start.y;
+          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          setIndex((index + (dx < 0 ? 1 : -1) + slides.length) % slides.length);
+        }}
       >
         <AnimatePresence initial={false}>
           <motion.div
             key={current.id}
             aria-hidden="true"
-            initial={{ opacity: 0 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.32 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : motionDuration.slow, ease: easeOut }}
             className="spotlight-art"
           >
             <GameImage
@@ -96,6 +131,7 @@ export function HomeHero() {
           <HeroContent
             key={current.id}
             current={current}
+            loadingDetail={loadingDetail}
             description={currentDetail?.description}
             developer={developer}
             totalDurationSeconds={currentDetail?.total_playlists_duration_seconds ?? null}
@@ -108,6 +144,7 @@ export function HomeHero() {
         panelId={panelId}
         slides={slides}
         index={index}
+        progress={reduceMotion ? undefined : progress}
         onSelectIndex={setIndex}
         manuallyPaused={manuallyPaused}
         onToggleManualPause={toggleManualPause}
@@ -123,9 +160,11 @@ function HomeHeroSkeleton() {
         <div className="spotlight-body">
           <Skeleton className="h-20 w-4/5" />
           <Skeleton className="mt-4 h-5 w-2/3" />
+          <Skeleton className="mt-4 h-[3lh] max-w-lg text-sm leading-relaxed md:text-base" />
           <Skeleton className="mt-5 h-11 w-40" />
         </div>
       </div>
+      <div className="h-13 md:hidden" />
     </div>
   );
 }
