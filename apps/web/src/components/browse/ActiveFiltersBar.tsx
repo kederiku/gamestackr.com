@@ -46,6 +46,14 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
     const lookup = <T extends { id: number; name: string }>(items: T[] | undefined, id: number) =>
       items?.find((x) => x.id === id)?.name ?? `#${id}`;
 
+    if (filters.search) {
+      out.push({
+        key: "search",
+        category: "Recherche",
+        label: filters.search,
+        onRemove: () => filters.setSearch(""),
+      });
+    }
     for (const id of applied.genreIds) {
       out.push({
         key: `genre-${id}`,
@@ -107,13 +115,13 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
           key={p.key}
           type="button"
           onClick={p.onRemove}
-          className="inline-flex items-center gap-2 rounded-pill bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
+          className="inline-flex max-w-full items-center gap-2 rounded-pill bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
         >
           <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
             {p.category}
           </span>
-          <span className="font-medium text-text">{p.label}</span>
-          <X size={14} strokeWidth={2.5} className="text-text" aria-hidden="true" />
+          <span className="truncate font-medium text-text">{p.label}</span>
+          <X size={14} strokeWidth={2.5} className="shrink-0 text-text" aria-hidden="true" />
         </button>
       ))}
       <button

@@ -23,6 +23,8 @@ import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildFAQPageSchema, buildPersonSchema } from "@/lib/schemas";
 import type { Route } from "./+types/creators.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type Creator = components["schemas"]["Creator"];
 
 /** Loader — prefetch le créateur au build + déshydrate (cf. games.$slug). */

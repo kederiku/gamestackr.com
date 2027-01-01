@@ -9,6 +9,8 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/platforms.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type PlatformDetail = components["schemas"]["PlatformDetail"];
 
 /** Loader — détail plateforme + ses jeux (cascade), déshydratés pour le build. */

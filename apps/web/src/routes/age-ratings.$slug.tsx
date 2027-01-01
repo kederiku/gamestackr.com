@@ -9,6 +9,8 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/age-ratings.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type AgeRatingDetail = components["schemas"]["AgeRatingDetail"];
 
 /** Loader — détail classification + ses jeux (cascade), déshydratés pour le build. */

@@ -22,11 +22,13 @@ import { SectionGames } from "@/components/game-detail/SectionGames";
 import { SectionPlaylists } from "@/components/game-detail/SectionPlaylists";
 import { SectionVersions } from "@/components/game-detail/SectionVersions";
 import { buildGameFAQ } from "@/lib/gameFaq";
-import { prefetchDetail } from "@/lib/routeData";
+import { catalogNotFound, prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@/lib/schemas";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import type { Route } from "./+types/games.$slug";
+
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
 type GameDetail = components["schemas"]["GameDetail"];
 
@@ -37,9 +39,12 @@ type GameDetail = components["schemas"]["GameDetail"];
  * throttle anon 60/min) et bénéficie du cache mémoire SSR (TTL 5 min) — crucial
  * sur la page jeu, la plus crawlée. Le composant hydrate via <HydrationBoundary>
  * → `api.useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
- * (lisible des crawlers IA non-JS). Slug inconnu → game:null → EmptyState.
+ * (lisible des crawlers IA non-JS). Slug inconnu → réponse 404.
  */
 export async function loader({ params }: Route.LoaderArgs) {
+  // Ce chemin Django fournit les bornes du filtre d'années, jamais une fiche.
+  if (params.slug === "year-range") throw catalogNotFound("Jeu introuvable");
+
   const { data, dehydratedState } = await prefetchDetail<GameDetail>(
     queryKeys.games.detail,
     "games",

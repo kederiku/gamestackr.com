@@ -11,7 +11,7 @@ import { index, layout, type RouteConfig, route } from "@react-router/dev/routes
  * STRUCTURE :
  *   - login / register / verifier-email / mot-de-passe-oublie : hors layout app
  *     (entrée auth nue).
- *   - layout `_layout` : shell app (Header/Footer/Toaster) pour tout le reste.
+ *   - layout `_layout` : shell app (Header/Footer) pour tout le reste.
  *   - layout `_protected` : routes auth-only (redirect /login si non connecté).
  */
 export default [

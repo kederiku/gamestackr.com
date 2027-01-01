@@ -8,7 +8,7 @@ import { type RefObject, useEffect, useRef } from "react";
  * dialog (le backdrop, externe et `aria-hidden`, n'en fait pas partie).
  */
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  ':is(a[href], button, input, textarea, select, [tabindex]):not(:disabled):not([type="hidden"]):not([tabindex="-1"])';
 
 interface FocusTrapOptions {
   /** Appelé sur la touche Escape (fermeture de la modale). */
@@ -55,19 +55,13 @@ export function useFocusTrap<T extends HTMLElement>(
   useEffect(() => {
     if (typeof document === "undefined") return;
     const previousActive = document.activeElement as HTMLElement | null;
-    // Léger délai : laisse le DOM de la modale (AnimatePresence, portal) se
-    // monter avant de poser le focus initial.
-    const t = setTimeout(() => {
-      const explicit = initialFocusRef.current?.current;
-      if (explicit) {
-        explicit.focus();
-        return;
-      }
-      const first = containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      first?.focus();
-    }, 50);
+    // Les refs sont déjà attachées. Un délai reprendrait le focus après un
+    // premier Tab ou un clic rapide dans la modale.
+    const target =
+      initialFocusRef.current?.current ??
+      containerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    target?.focus();
     return () => {
-      clearTimeout(t);
       previousActive?.focus();
     };
   }, []);
@@ -87,12 +81,11 @@ export function useFocusTrap<T extends HTMLElement>(
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
+      // Une étape peut commencer sur un titre (tabIndex=-1), hors du cycle Tab.
+      const active = document.activeElement;
+      if (!active?.matches(FOCUSABLE_SELECTOR) || active === (e.shiftKey ? first : last)) {
         e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        (e.shiftKey ? last : first).focus();
       }
     };
     node.addEventListener("keydown", onKeyDown);

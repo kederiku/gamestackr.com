@@ -10,7 +10,8 @@ import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
-import { RouteError } from "@/components/RouteError";
+import { Toaster } from "sonner";
+import { RouteError, routeErrorContent } from "@/components/RouteError";
 import { pageMeta } from "@/lib/routeMeta";
 
 /**
@@ -18,7 +19,8 @@ import { pageMeta } from "@/lib/routeMeta";
  * (title "Gamestackr" + description + image OG par défaut + Twitter). Chaque
  * route publique fournit son propre `meta` (via `pageMeta`) qui REMPLACE ceci.
  */
-export function meta() {
+export function meta({ error }: { error?: unknown }) {
+  if (error) return pageMeta(routeErrorContent(error));
   return pageMeta({
     description:
       "Gamestackr — catalogue de jeux et Let's play. Découvre les sorties récentes, explore par genre/franchise, accède aux playlists des creators.",
@@ -63,6 +65,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        {/* Une seule restauration par navigation. Pour les filtres et onglets,
+            utiliser preventScrollReset afin de conserver la position. */}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -93,6 +97,18 @@ export default function Root() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      {/* Les pages d’authentification sont hors du layout avec en-tête et pied de page. */}
+      <Toaster
+        position="bottom-right"
+        theme="dark"
+        toastOptions={{
+          style: {
+            background: "var(--color-bg-elevated)",
+            border: "1px solid var(--color-bg-divider)",
+            color: "var(--color-text)",
+          },
+        }}
+      />
     </QueryClientProvider>
   );
 }

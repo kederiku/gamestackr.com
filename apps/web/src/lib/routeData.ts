@@ -1,4 +1,5 @@
 import {
+  ApiError,
   fetchAllPages,
   type Game,
   type LegalDoc,
@@ -7,7 +8,9 @@ import {
 } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
+import { data as routeData } from "react-router";
 import { API_URL } from "@/api/client";
+import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 
 // Cache serveur des réponses API (en SSR uniquement) : le serveur Node est
 // long-vécu, donc cette Map persiste entre requêtes. Un crawler qui parcourt
@@ -55,8 +58,10 @@ export async function ssrFetch<T>(path: string): Promise<T> {
     headers["X-Render-Token"] = process.env.RENDER_BYPASS_TOKEN;
   }
 
+  // Le proxy /v1 de Vite ne résout les chemins relatifs que dans le navigateur.
+  const origin = API_URL || (onServer && import.meta.env.DEV ? "http://localhost:8000" : "");
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${API_URL}${path}`, { headers });
+    const res = await fetch(`${origin}${path}`, { headers });
     if (res.status === 429 && onServer && attempt < 3) {
       const retryAfter = Number(res.headers.get("retry-after"));
       const waitMs =
@@ -64,7 +69,7 @@ export async function ssrFetch<T>(path: string): Promise<T> {
       await new Promise((r) => setTimeout(r, waitMs));
       continue;
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status} pour ${path}`);
+    if (!res.ok) throw new ApiError(`HTTP ${res.status} pour ${path}`, res.status, null);
     const data = (await res.json()) as T;
     if (onServer) ssrCache.set(path, { data, expiry: Date.now() + SSR_CACHE_TTL_MS });
     return data;
@@ -89,10 +94,40 @@ export function makeLoaderClient(): QueryClient {
   });
 }
 
+export function catalogNotFound(title: string) {
+  return routeData({ title }, { status: 404, headers: privateNoCacheHeaders() });
+}
+
+/** Seule une 404 explicite de la ressource principale signifie qu'elle est absente.
+ * Les pannes de l'API ne doivent pas faire disparaître les fiches de l'index. */
+export async function fetchCatalogDetail<T>(
+  qc: QueryClient,
+  queryKey: readonly unknown[],
+  entity: string,
+  id: string | number,
+): Promise<T> {
+  try {
+    return await qc.fetchQuery({
+      queryKey,
+      queryFn: () => ssrFetch<T>(`/v1/${entity}/${encodeURIComponent(id)}/`),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      const titles: Record<string, string> = {
+        games: "Jeu introuvable",
+        companies: "Studio introuvable",
+        creators: "Créateur introuvable",
+        playlists: "Playlist introuvable",
+      };
+      throw catalogNotFound(titles[entity] ?? "Page introuvable");
+    }
+    throw routeData(null, { status: 503, headers: privateNoCacheHeaders() });
+  }
+}
+
 /**
  * Loader générique « détail par slug » : prefetch `/v1/{urlBase}/{slug}/` dans la
- * clé fournie par `keyFn(slug)`, puis renvoie `{ data, dehydratedState }`. Un slug
- * inconnu (nav client) → `data: null` (le composant affiche son EmptyState).
+ * clé fournie par `keyFn(slug)`, puis renvoie `{ data, dehydratedState }`.
  *
  * `keyFn` est LA fonction de la queryKeys factory que le hook correspondant
  * consomme (ex. `queryKeys.games.detail`) : le loader hydrate ainsi exactement la
@@ -107,15 +142,7 @@ export async function prefetchDetail<T>(
   slug: string,
 ) {
   const qc = makeLoaderClient();
-  let data: T | null = null;
-  try {
-    data = await qc.fetchQuery({
-      queryKey: keyFn(slug),
-      queryFn: () => ssrFetch<T>(`/v1/${urlBase}/${encodeURIComponent(slug)}/`),
-    });
-  } catch {
-    data = null;
-  }
+  const data = await fetchCatalogDetail<T>(qc, keyFn(slug), urlBase, slug);
   return { data, dehydratedState: dehydrate(qc) };
 }
 
@@ -140,13 +167,9 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
   slug: string,
 ) {
   const qc = makeLoaderClient();
-  let taxonomy: T | null = null;
+  const taxonomy = await fetchCatalogDetail<T>(qc, detailKeyFn(slug), entity, slug);
   let games: Game[] = [];
   try {
-    taxonomy = await qc.fetchQuery({
-      queryKey: detailKeyFn(slug),
-      queryFn: () => ssrFetch<T>(`/v1/${entity}/${encodeURIComponent(slug)}/`),
-    });
     const id = taxonomy?.id;
     if (id != null) {
       const paginated = await qc.fetchQuery({
@@ -157,7 +180,8 @@ export async function prefetchTaxonomyHub<T extends { id?: number }>(
       games = paginated.results ?? [];
     }
   } catch {
-    taxonomy = null;
+    // Conserver le détail déjà chargé si seule la liste des jeux a échoué.
+    // React Query pourra redemander les jeux côté navigateur.
   }
   return { taxonomy, games, dehydratedState: dehydrate(qc) };
 }

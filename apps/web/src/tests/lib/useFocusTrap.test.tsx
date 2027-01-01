@@ -3,7 +3,7 @@
  * restauration du focus au déclencheur (WCAG 2.1.2 / 2.4.3).
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type RefObject, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -66,6 +66,22 @@ function DialogWithInitial({
 }
 
 describe("useFocusTrap", () => {
+  it("ne ramène pas le focus au début après une navigation clavier dès l'ouverture", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Dialog />);
+      const last = screen.getByRole("button", { name: "Dernier" });
+      const first = screen.getByRole("button", { name: "Premier" });
+      first.focus();
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(last).toHaveFocus();
+      vi.runOnlyPendingTimers();
+      expect(last).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("place le focus initial sur le 1er focusable du conteneur", async () => {
     render(<Dialog />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Premier" })).toHaveFocus());

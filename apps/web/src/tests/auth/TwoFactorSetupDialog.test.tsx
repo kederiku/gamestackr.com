@@ -34,6 +34,16 @@ async function advanceToPhase2(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("TwoFactorSetupDialog", () => {
+  it("permet de quitter la modale au clavier même si le chargement du QR échoue", async () => {
+    const user = userEvent.setup();
+    server.use(http.post("*/v1/auth/2fa/setup/", () => new HttpResponse(null, { status: 503 })));
+    const { onClose } = setup();
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("est une modale a11y (role=dialog, aria-modal)", async () => {
     setup();
     const dialog = await screen.findByRole("dialog");
@@ -59,6 +69,9 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
     expect(screen.getByText(/2 \/ 3/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("123456")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Retour" }));
+    expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
   });
 
   it("confirme avec code + mot de passe et affiche les codes de secours (phase 3)", async () => {

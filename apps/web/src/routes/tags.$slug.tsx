@@ -8,6 +8,8 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/tags.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type TagDetail = components["schemas"]["TagDetail"];
 
 /** Loader — détail tag + ses jeux (cascade), déshydratés pour le prerender. */

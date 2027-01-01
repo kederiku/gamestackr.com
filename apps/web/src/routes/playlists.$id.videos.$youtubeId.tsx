@@ -17,7 +17,7 @@ import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
-import { makeLoaderClient, ssrFetch } from "@/lib/routeData";
+import { catalogNotFound, fetchCatalogDetail, makeLoaderClient } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildVideoObjectSchema } from "@/lib/schemas";
 import { useAutoplayNext } from "@/lib/useAutoplayNext";
@@ -26,29 +26,34 @@ import type { FavoriteEntry } from "@/lib/useFavorites";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import type { Route } from "./+types/playlists.$id.videos.$youtubeId";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type Video = components["schemas"]["Video"];
 type Playlist = components["schemas"]["Playlist"];
+
+function parsePlaylistId(raw: string | undefined) {
+  const id = Number(raw);
+  return raw && /^\d+$/.test(raw) && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
 
 /**
  * Loader — prefetch la playlist par id NUMÉRIQUE puis déshydrate. La queryKey
  * `queryKeys.playlists.detail(playlistId)` (même clé que `usePlaylist`) →
  * hydratation synchrone côté SSR. Loader sur-mesure (et non `prefetchDetail`)
- * car la clé est un nombre, pas un slug. `id` non numérique → playlist:null
- * (le composant rend son EmptyState).
+ * car la clé est un nombre, pas un slug.
  */
 export async function loader({ params }: Route.LoaderArgs) {
-  const playlistId = Number.parseInt(params.id ?? "", 10);
+  const playlistId = parsePlaylistId(params.id);
+  if (!playlistId) throw catalogNotFound("Playlist introuvable");
   const qc = makeLoaderClient();
-  let playlist: Playlist | null = null;
-  if (Number.isFinite(playlistId)) {
-    try {
-      playlist = await qc.fetchQuery({
-        queryKey: queryKeys.playlists.detail(playlistId),
-        queryFn: () => ssrFetch<Playlist>(`/v1/playlists/${playlistId}/`),
-      });
-    } catch {
-      playlist = null;
-    }
+  const playlist = await fetchCatalogDetail<Playlist>(
+    qc,
+    queryKeys.playlists.detail(playlistId),
+    "playlists",
+    playlistId,
+  );
+  if (!playlist.videos.some((video) => video.youtube_id === params.youtubeId)) {
+    throw catalogNotFound("Vidéo introuvable dans cette playlist");
   }
   return { playlist, dehydratedState: dehydrate(qc) };
 }
@@ -110,7 +115,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 function VideoPlayerContent() {
   const { id, youtubeId } = useParams<{ id: string; youtubeId: string }>();
   const navigate = useNavigate();
-  const playlistId = Number.parseInt(id ?? "", 10) || undefined;
+  const playlistId = parsePlaylistId(id);
   const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
   // Auth state — pilote l'activation du beacon de flush final côté
   // VideoEmbed (cf. plus bas). Le hook continue-watching gère déjà la

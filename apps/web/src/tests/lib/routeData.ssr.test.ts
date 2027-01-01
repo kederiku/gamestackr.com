@@ -18,7 +18,9 @@
  *     lancer le setInterval de purge du module à l'infini.
  */
 
+import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { server } from "../msw/server";
 
 // ---------------------------------------------------------------------------
 // Helpers — réponses fetch simulées
@@ -78,6 +80,17 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 // Cache mémoire serveur (SSR uniquement)
 // ---------------------------------------------------------------------------
+
+describe("ssrFetch — adresse de l'API", () => {
+  it("joint Django depuis Node en développement quand seul le navigateur a un proxy", async () => {
+    vi.stubEnv("VITE_API_URL", "");
+    server.use(
+      http.get("http://localhost:8000/v1/genres/rpg/", () => HttpResponse.json({ id: 8 })),
+    );
+    const ssrFetch = await freshSsrFetch();
+    await expect(ssrFetch("/v1/genres/rpg/")).resolves.toEqual({ id: 8 });
+  });
+});
 
 describe("ssrFetch — cache mémoire serveur", () => {
   it("deux appels au même path → 1 seul fetch upstream (cache hit sur le 2e)", async () => {

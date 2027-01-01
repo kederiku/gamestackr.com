@@ -9,17 +9,63 @@
  * douce) ?
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { migrateLegacyDisplayPrefs, useDisplayPrefsStore } from "@/prefs/store";
 import BrowseRoute from "@/routes/browse";
-import { mockLocalStorageFailure, renderRoute } from "../utils";
+import { mockLocalStorageFailure, renderRoute, withQueryClient } from "../utils";
 
 const LEGACY_VIEW_MODE_KEY = STORAGE_KEYS.browseViewMode;
 
+function BrowseWithUrl() {
+  const { search } = useLocation();
+  return (
+    <>
+      <output aria-label="URL du catalogue">{search}</output>
+      <BrowseRoute />
+    </>
+  );
+}
+
+function renderBrowseAt(path: string) {
+  render(
+    withQueryClient(
+      <MemoryRouter initialEntries={[path]}>
+        <BrowseWithUrl />
+      </MemoryRouter>,
+    ),
+  );
+  return () => new URLSearchParams(screen.getByLabelText("URL du catalogue").textContent ?? "");
+}
+
 describe("Browse — deep link URL filters (P0)", () => {
+  it("conserve la recherche dans le lien du catalogue après un changement de tri", async () => {
+    const user = userEvent.setup();
+    const readParams = renderBrowseAt("/browse?search=hollow+knight");
+
+    await user.click(screen.getByRole("button", { name: "Récents" }));
+    await user.click(screen.getByRole("option", { name: "A → Z" }));
+
+    const params = readParams();
+    expect(params.get("ordering")).toBe("name");
+    expect(params.get("search")).toBe("hollow knight");
+  });
+
+  it("permet de retirer la recherche sans perdre le tri ou les autres filtres", async () => {
+    const user = userEvent.setup();
+    const readParams = renderBrowseAt("/browse?search=celeste&genre=2&ordering=name");
+
+    await user.click(screen.getByRole("button", { name: /recherche celeste/i }));
+    const params = readParams();
+    expect(params.has("search")).toBe(false);
+    expect(params.get("genre")).toBe("2");
+    expect(params.get("ordering")).toBe("name");
+    expect(screen.queryByRole("button", { name: /recherche celeste/i })).not.toBeInTheDocument();
+  });
+
   it("/browse?search=celeste hydrate le filtre et filtre la grille via MSW", async () => {
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {
       initialEntries: ["/browse?search=celeste"],
