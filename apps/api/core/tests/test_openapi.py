@@ -58,7 +58,9 @@ def test_verification_code_response_is_distinct_from_legacy_token_input(schema):
 
 def test_barcode_returns_the_game_and_cover_list(schema):
     responses = schema["paths"]["/v1/releases/by-barcode/{barcode}/"]["get"]["responses"]
-    assert "404" in responses
+    error = _json_schema(schema, responses["404"])
+    assert "detail" in error["required"]
+    assert error["properties"]["detail"]["type"] == "string"
     fields = _json_schema(schema, responses["200"])["properties"]
     assert fields["covers"]["type"] == "array"
     assert fields["covers"]["items"]["$ref"] == "#/components/schemas/ReleaseAsset"
@@ -81,3 +83,23 @@ def test_session_ids_are_numeric(schema, suffix, method):
     operation = schema["paths"]["/v1/me/watch-sessions/{id}/" + suffix][method]
     session_id = next(p for p in operation["parameters"] if p["name"] == "id")
     assert session_id["schema"]["type"] == "integer"
+
+
+def test_watch_session_upsert_returns_a_session_on_update_and_creation(schema):
+    responses = schema["paths"]["/v1/me/watch-sessions/"]["post"]["responses"]
+    for code in ("200", "201"):
+        assert (
+            _json_schema(schema, responses[code]) == schema["components"]["schemas"]["WatchSession"]
+        )
+
+
+def test_reset_does_not_require_a_new_watch_session(schema):
+    reset = schema["paths"]["/v1/me/watch-sessions/{id}/reset/"]["post"]
+    assert "requestBody" not in reset
+
+
+def test_bulk_returns_an_unpaginated_session_list(schema):
+    bulk = schema["paths"]["/v1/me/watch-sessions/bulk/"]["post"]
+    body = bulk["responses"]["200"]["content"]["application/json"]["schema"]
+    assert body["type"] == "array"
+    assert body["items"]["$ref"] == "#/components/schemas/WatchSession"

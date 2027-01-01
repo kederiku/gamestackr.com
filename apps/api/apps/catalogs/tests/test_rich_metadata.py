@@ -896,6 +896,7 @@ class TestByBarcodeEndpoint:
     def test_404_on_unknown_barcode(self, api_client):
         response = api_client.get("/v1/releases/by-barcode/0000000000000/")
         assert response.status_code == 404
+        assert isinstance(response.json()["detail"], str)
 
     def test_cache_control_header(self, api_client, game_elden_ring, platform_ps5):
         GameRelease.objects.create(

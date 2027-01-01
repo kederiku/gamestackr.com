@@ -4418,6 +4418,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4459,13 +4467,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WatchSessionRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
-                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -4479,12 +4481,7 @@ export interface operations {
     };
     me_watch_sessions_bulk_create: {
         parameters: {
-            query?: {
-                /** @description Un numéro de page de l'ensemble des résultats. */
-                page?: number;
-                /** @description Nombre de résultats à retourner par page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -4502,7 +4499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                    "application/json": components["schemas"]["WatchSession"][];
                 };
             };
         };

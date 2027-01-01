@@ -122,6 +122,7 @@ class WatchSessionViewSet(
     def list(self, request: Request, *args, **kwargs) -> Response:
         return super().list(request, *args, **kwargs)
 
+    @extend_schema(responses={200: WatchSessionSerializer, 201: WatchSessionSerializer})
     def create(self, request: Request, *args, **kwargs) -> Response:
         """Upsert atomique d'une session de visionnage, par (user, video)."""
         serializer = self.get_serializer(data=request.data)
@@ -157,6 +158,7 @@ class WatchSessionViewSet(
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
+        request=None,
         responses=WatchSessionSerializer,
         description=(
             "Reset explicite d'une session : `progress_seconds=0` et "
@@ -221,7 +223,7 @@ class WatchSessionViewSet(
             "se connecter."
         ),
     )
-    @action(detail=False, methods=["post"], url_path="bulk")
+    @action(detail=False, methods=["post"], url_path="bulk", pagination_class=None)
     def bulk(self, request: Request) -> Response:
         serializer = WatchSessionBulkItemSerializer(data=request.data, many=True)
         serializer.is_valid(raise_exception=True)
