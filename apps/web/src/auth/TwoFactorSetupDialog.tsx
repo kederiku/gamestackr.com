@@ -1,13 +1,17 @@
 import { Check, Copy } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { authRequestError } from "@/auth/authErrors";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
+import { useCopySecret } from "@/auth/useCopySecret";
+import { AuthAlert } from "@/components/auth/AuthAlert";
 import { DialogSurface } from "@/components/DialogSurface";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { PasswordField } from "@/components/TextField";
 import { ICON_SIZE } from "@/lib/icons";
-import { notify } from "@/lib/toast";
 
 interface TwoFactorSetupDialogProps {
   onClose: () => void;
@@ -33,8 +37,11 @@ type Phase = "qr" | "confirm" | "codes";
  */
 export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
   const titleId = useId();
+  const errorId = useId();
   const setup = api.useTotpSetup();
   const confirm = api.useTotpConfirm();
+  const rejected = confirm.error instanceof ApiError && confirm.error.status === 400;
+  const alreadyEnabled = setup.error instanceof ApiError && setup.error.status === 409;
 
   const [phase, setPhase] = useState<Phase>("qr");
   const [code, setCode] = useState("");
@@ -43,15 +50,19 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
   // state local uniquement — jamais persisté ni loggué, effacé à la fermeture.
   const [password, setPassword] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [secretCopied, setSecretCopied] = useState(false);
+  const { copy, copied, failed } = useCopySecret();
 
-  // Démarre le setup une seule fois au montage (génère le secret + le QR).
-  // `mutate` est stable (référence TanStack) → safe en dépendance.
+  // En StrictMode React démonte immédiatement le premier effet. Attendre la fin
+  // du montage évite de générer deux clés ou de perdre l'observateur de la requête.
   const triggerSetup = setup.mutate;
   useEffect(() => {
-    triggerSetup(undefined, {
-      onError: (err) => notify.error(err),
+    let active = true;
+    queueMicrotask(() => {
+      if (active) triggerSetup();
     });
+    return () => {
+      active = false;
+    };
   }, [triggerSetup]);
 
   // Efface le mot de passe puis ferme — garantit qu'il ne survit pas à la
@@ -74,20 +85,9 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
     if (phase === "codes") recoveryHeadingRef.current?.focus();
   }, [phase]);
 
-  const handleCopySecret = async () => {
-    if (!setup.data) return;
-    try {
-      await navigator.clipboard.writeText(setup.data.secret);
-      setSecretCopied(true);
-      setTimeout(() => setSecretCopied(false), 2000);
-    } catch {
-      // Clipboard indisponible — le secret reste lisible à l'écran.
-    }
-  };
-
   const handleConfirm = (e: FormEvent) => {
     e.preventDefault();
-    if (code.length !== 6 || !password) return;
+    if (code.length !== 6 || !password || confirm.isPending) return;
     confirm.mutate(
       { code, password },
       {
@@ -95,9 +95,7 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
           setRecoveryCodes(data.recovery_codes);
           setPassword("");
           setPhase("codes");
-          notify.success("Authentification à deux facteurs activée.");
         },
-        onError: () => notify.error("Code ou mot de passe invalide. Réessaie."),
       },
     );
   };
@@ -168,40 +166,62 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             conserver.
           </div>
 
-          <form onSubmit={handleConfirm} className="mt-5 space-y-4">
-            <AuthCodeField value={code} onChange={setCode} autoFocus />
+          <form
+            onSubmit={handleConfirm}
+            onChange={confirm.isError ? confirm.reset : undefined}
+            className="mt-5 space-y-4"
+          >
+            <AuthCodeField
+              value={code}
+              onChange={setCode}
+              autoFocus
+              readOnly={confirm.isPending}
+              hasError={rejected}
+              aria-describedby={rejected ? errorId : undefined}
+            />
 
             <PasswordField
               label="Mot de passe"
               id="totp-confirm-password"
               autoComplete="current-password"
               value={password}
+              readOnly={confirm.isPending}
+              aria-invalid={rejected}
+              aria-describedby={rejected ? errorId : undefined}
               onChange={(e) => setPassword(e.target.value)}
             />
 
             {confirm.isError ? (
-              <p role="alert" className="text-sm text-status-error">
-                Code ou mot de passe invalide. Réessaie.
-              </p>
+              <AuthAlert id={errorId}>
+                {rejected
+                  ? "Code ou mot de passe invalide. Réessaie."
+                  : authRequestError(
+                      confirm.error,
+                      "Activation impossible. Réessaie dans un instant.",
+                    )}
+              </AuthAlert>
             ) : null}
 
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end">
               <button
                 type="button"
-                onClick={() => setPhase("qr")}
+                onClick={() => {
+                  confirm.reset();
+                  setPhase("qr");
+                }}
                 disabled={confirm.isPending}
                 className="action-secondary"
               >
                 Retour
               </button>
-              <button
+              <PrimaryButton
                 type="submit"
-                disabled={code.length !== 6 || !password || confirm.isPending}
-                className="action-primary"
-              >
-                {confirm.isPending ? <LoadingSpinner size="sm" /> : null}
-                <span>Activer la 2FA</span>
-              </button>
+                disabled={code.length !== 6 || !password}
+                loading={confirm.isPending}
+                label="Activer la 2FA"
+                loadingLabel="Activation…"
+                className="sm:w-auto"
+              />
             </div>
           </form>
         </>
@@ -216,15 +236,19 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             code pour configurer la 2FA.
           </p>
 
-          {setup.isPending || !setup.data ? (
-            <div className="mt-6 flex justify-center">
-              {setup.isError ? (
-                <p role="alert" className="text-sm text-status-error">
-                  Impossible de démarrer l'activation. Ferme et réessaie.
-                </p>
-              ) : (
-                <LoadingSpinner size="md" />
-              )}
+          {setup.isError ? (
+            <AuthAlert>
+              {alreadyEnabled
+                ? "La double authentification est déjà active."
+                : authRequestError(
+                    setup.error,
+                    "Impossible de préparer le QR code. Réessaie dans un instant.",
+                  )}
+            </AuthAlert>
+          ) : !setup.data ? (
+            <div className="mt-5 flex min-h-44 flex-col items-center justify-center gap-3 text-sm text-text-muted">
+              <LoadingSpinner size="md" label="Préparation du QR code" />
+              <span aria-hidden="true">Préparation du QR code…</span>
             </div>
           ) : (
             <>
@@ -248,17 +272,25 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
                   </code>
                   <button
                     type="button"
-                    onClick={handleCopySecret}
-                    aria-label={secretCopied ? "Clé secrète copiée" : "Copier la clé secrète"}
+                    onClick={() => copy(setup.data.secret)}
+                    aria-label={copied ? "Clé secrète copiée" : "Copier la clé secrète"}
                     className="action-icon"
                   >
-                    {secretCopied ? (
+                    {copied ? (
                       <Check size={ICON_SIZE.md} strokeWidth={2} className="text-status-success" />
                     ) : (
                       <Copy size={ICON_SIZE.md} strokeWidth={2} />
                     )}
                   </button>
                 </div>
+                {failed ? (
+                  <p role="alert" className="mt-2 text-sm text-status-error">
+                    Copie impossible. Sélectionne la clé pour la copier manuellement.
+                  </p>
+                ) : null}
+                <span role="status" className="sr-only">
+                  {copied ? "Clé secrète copiée" : ""}
+                </span>
               </div>
             </>
           )}
@@ -267,6 +299,18 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             <button ref={cancelRef} type="button" onClick={close} className="action-secondary">
               Annuler
             </button>
+            {setup.isError && !alreadyEnabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  cancelRef.current?.focus();
+                  triggerSetup();
+                }}
+                className="action-primary"
+              >
+                Réessayer
+              </button>
+            ) : null}
             {setup.data ? (
               <button type="button" onClick={() => setPhase("confirm")} className="action-primary">
                 J'ai scanné, continuer

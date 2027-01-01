@@ -80,7 +80,6 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
         notify.success("Double authentification désactivée.");
         setDisableOpen(false);
       },
-      onError: (err) => notify.error(err),
     });
   };
 
@@ -89,9 +88,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
       onSuccess: (data) => {
         setRegeneratedCodes(data.recovery_codes);
         setRegenOpen(false);
-        notify.success("Nouveaux codes de secours générés.");
       },
-      onError: (err) => notify.error(err),
     });
   };
 
@@ -163,7 +160,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           description="Confirme avec ton mot de passe et un code pour désactiver la 2FA."
           confirmLabel="Désactiver"
           isPending={disable2fa.isPending}
-          isError={disable2fa.isError}
+          error={disable2fa.error}
+          clearError={disable2fa.reset}
           onSubmit={handleDisable}
           onClose={() => setDisableOpen(false)}
         />
@@ -175,7 +173,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           description="Tes anciens codes seront invalidés. Confirme avec ton mot de passe et un code."
           confirmLabel="Régénérer"
           isPending={regenerate.isPending}
-          isError={regenerate.isError}
+          error={regenerate.error}
+          clearError={regenerate.reset}
           onSubmit={handleRegenerate}
           onClose={() => setRegenOpen(false)}
         />

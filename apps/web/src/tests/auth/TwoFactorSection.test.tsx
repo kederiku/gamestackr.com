@@ -5,9 +5,9 @@
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TwoFactorSection } from "@/auth/TwoFactorSection";
-import { withQueryClient } from "../utils";
+import { mockApiError, withQueryClient } from "../utils";
 
 describe("TwoFactorSection — désactivée", () => {
   it("propose d'activer la 2FA et ouvre la modale de setup", async () => {
@@ -61,6 +61,23 @@ describe("TwoFactorSection — activée", () => {
     await user.click(screen.getByRole("button", { name: /^désactiver$/i }));
 
     await waitFor(() => expect(screen.getByText(/vérification échouée/i)).toBeInTheDocument());
+    await user.clear(screen.getByLabelText("Mot de passe"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("oublie l'erreur de limitation après fermeture du dialogue", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/2fa/disable/", 429);
+    render(withQueryClient(<TwoFactorSection enabled />));
+    const open = screen.getByRole("button", { name: /désactiver la 2fa/i });
+    await user.click(open);
+    await user.type(screen.getByLabelText("Mot de passe"), "goodpass");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
+    await user.click(screen.getByRole("button", { name: "Désactiver" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/trop de tentatives/i);
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await user.click(open);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("régénère les codes de secours et les affiche", async () => {
@@ -76,5 +93,9 @@ describe("TwoFactorSection — activée", () => {
     await user.click(screen.getByRole("button", { name: /^régénérer$/i }));
 
     await waitFor(() => expect(screen.getByText("dddd-4444")).toBeInTheDocument());
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    await user.click(screen.getByRole("button", { name: "Copier les codes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/copie impossible/i);
+    expect(screen.getByRole("button", { name: /télécharger/i })).toBeEnabled();
   });
 });

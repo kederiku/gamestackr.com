@@ -1,10 +1,7 @@
 /**
  * Tests du formulaire de changement de mot de passe (compte connecté).
  *
- * Les retours utilisateur passent par des toasts Sonner (`notify`), rendus par
- * le `<Toaster>` du `_layout` — absent en test isolé. On mocke donc `@/lib/toast`
- * pour observer les appels success/error, et on assert l'état DOM observable
- * (reset des champs) pour le happy path.
+ * Les erreurs restent dans le formulaire. Le succès notifie et vide les champs.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -12,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ChangePasswordForm } from "@/auth/ChangePasswordForm";
 import { notify } from "@/lib/toast";
-import { withQueryClient } from "../utils";
+import { mockApiError, withQueryClient } from "../utils";
 
 vi.mock("@/lib/toast", () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -55,7 +52,7 @@ describe("ChangePasswordForm", () => {
     expect(screen.getByRole("button", { name: /changer le mot de passe/i })).toBeDisabled();
   });
 
-  it("notifie une erreur si le mot de passe actuel est faux", async () => {
+  it("associe l'erreur au mot de passe actuel sans afficher un second message", async () => {
     const user = userEvent.setup();
     setup();
 
@@ -64,7 +61,27 @@ describe("ChangePasswordForm", () => {
     await user.type(screen.getByLabelText(/confirmer le nouveau mot de passe/i), "Sup3rStr0ng!");
     await user.click(screen.getByRole("button", { name: /changer le mot de passe/i }));
 
-    await waitFor(() => expect(notify.error).toHaveBeenCalled());
+    await screen.findByRole("alert");
+    const current = screen.getByLabelText("Mot de passe actuel");
+    expect(current).toHaveAccessibleDescription(/incorrect/i);
+    expect(screen.getByLabelText("Nouveau mot de passe")).toBeValid();
+    expect(notify.error).not.toHaveBeenCalled();
+    await user.clear(current);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("garde les mots de passe après une indisponibilité du serveur", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/password/change/", 503);
+    setup();
+    await user.type(screen.getByLabelText("Mot de passe actuel"), "secret");
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "Sup3rStr0ng!");
+    await user.type(screen.getByLabelText("Confirmer le nouveau mot de passe"), "Sup3rStr0ng!");
+    await user.click(screen.getByRole("button", { name: /changer le mot de passe/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/réessaie/i);
+    expect(screen.getByLabelText("Mot de passe actuel")).toBeValid();
+    expect(screen.getByLabelText("Nouveau mot de passe")).toHaveValue("Sup3rStr0ng!");
+    expect(screen.getByRole("button", { name: /changer le mot de passe/i })).toBeEnabled();
   });
 
   it("affiche l'indicateur de robustesse dès la saisie du nouveau mot de passe", async () => {

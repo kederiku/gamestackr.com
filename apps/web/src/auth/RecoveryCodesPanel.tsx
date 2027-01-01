@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, Copy, Download } from "lucide-react";
-import { useState } from "react";
+import { useCopySecret } from "@/auth/useCopySecret";
 import { ICON_SIZE } from "@/lib/icons";
 
 interface RecoveryCodesPanelProps {
@@ -23,18 +23,7 @@ interface RecoveryCodesPanelProps {
  *   possible côté serveur.
  */
 export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard indisponible (permissions / contexte non sécurisé) — non
-      // bloquant : les codes restent visibles à l'écran pour copie manuelle.
-    }
-  };
+  const { copy, copied, failed } = useCopySecret();
 
   return (
     <div className="rounded-card border border-warning/30 bg-warning/[0.06] p-4">
@@ -63,7 +52,7 @@ export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProp
       </ul>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={handleCopy} className="action-secondary">
+        <button type="button" onClick={() => copy(codes.join("\n"))} className="action-secondary">
           {copied ? (
             <Check
               size={ICON_SIZE.sm}
@@ -74,7 +63,7 @@ export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProp
           ) : (
             <Copy size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
           )}
-          <span>{copied ? "Copié" : "Copier les codes"}</span>
+          <span aria-live="polite">{copied ? "Codes copiés" : "Copier les codes"}</span>
         </button>
 
         {onDownload ? (
@@ -84,6 +73,11 @@ export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProp
           </button>
         ) : null}
       </div>
+      {failed ? (
+        <p role="alert" className="mt-3 text-sm text-status-error">
+          Copie impossible. Sélectionne les codes pour les copier manuellement.
+        </p>
+      ) : null}
     </div>
   );
 }

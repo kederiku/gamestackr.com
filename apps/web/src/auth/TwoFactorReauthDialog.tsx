@@ -1,7 +1,9 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { ApiError } from "@/api/client";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { authRequestError } from "@/auth/authErrors";
+import { AuthAlert } from "@/components/auth/AuthAlert";
 import { DialogSurface } from "@/components/DialogSurface";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { PasswordField, TextField } from "@/components/TextField";
 
 /** Charge de réauthentification 2FA : mot de passe + (code TOTP OU code de secours). */
@@ -18,7 +20,8 @@ interface TwoFactorReauthDialogProps {
   /** Style rouge (désactivation). */
   destructive?: boolean;
   isPending: boolean;
-  isError: boolean;
+  error: Error | null;
+  clearError: () => void;
   onSubmit: (input: TwoFactorReauthInput) => void;
   onClose: () => void;
 }
@@ -41,19 +44,24 @@ export function TwoFactorReauthDialog({
   confirmLabel,
   destructive = false,
   isPending,
-  isError,
+  error,
+  clearError,
   onSubmit,
   onClose,
 }: TwoFactorReauthDialogProps) {
   const titleId = useId();
   const descId = useId();
+  const errorId = useId();
+  const rejected = error instanceof ApiError && error.status === 400;
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
 
   const requestClose = () => {
-    if (!isPending) onClose();
+    if (isPending) return;
+    clearError();
+    onClose();
   };
 
   const secondFactorOk = useRecovery ? recoveryCode.trim().length > 0 : code.length === 6;
@@ -82,12 +90,19 @@ export function TwoFactorReauthDialog({
         {description}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        onChange={error ? clearError : undefined}
+        className="mt-4 space-y-4"
+      >
         <PasswordField
           label="Mot de passe"
           id="reauth-password"
           autoComplete="current-password"
           value={password}
+          readOnly={isPending}
+          aria-invalid={rejected}
+          aria-describedby={rejected ? errorId : undefined}
           onChange={(e) => setPassword(e.target.value)}
         />
 
@@ -98,39 +113,60 @@ export function TwoFactorReauthDialog({
             type="text"
             autoComplete="one-time-code"
             value={recoveryCode}
+            readOnly={isPending}
+            aria-invalid={rejected}
+            aria-describedby={rejected ? errorId : undefined}
             onChange={(e) => setRecoveryCode(e.target.value)}
             placeholder="xxxx-xxxx"
             className="text-center font-mono tracking-widest"
           />
         ) : (
-          <AuthCodeField value={code} onChange={setCode} />
+          <AuthCodeField
+            value={code}
+            onChange={setCode}
+            readOnly={isPending}
+            hasError={rejected}
+            aria-describedby={rejected ? errorId : undefined}
+          />
         )}
 
         <button
           type="button"
-          onClick={() => setUseRecovery((v) => !v)}
+          disabled={isPending}
+          onClick={() => {
+            if (error) clearError();
+            setUseRecovery((v) => !v);
+          }}
           className="min-h-11 text-accent text-sm underline-offset-2 hover:underline"
         >
           {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
         </button>
 
-        {isError ? (
-          <p role="alert" className="text-sm text-status-error">
-            Vérification échouée. Vérifie tes informations.
-          </p>
+        {error ? (
+          <AuthAlert id={errorId}>
+            {rejected
+              ? "Vérification échouée. Vérifie ton mot de passe et ton code."
+              : authRequestError(error, "Vérification impossible. Réessaie dans un instant.")}
+          </AuthAlert>
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end">
-          <button type="button" onClick={onClose} disabled={isPending} className="action-secondary">
+          <button
+            type="button"
+            onClick={requestClose}
+            disabled={isPending}
+            className="action-secondary"
+          >
             Annuler
           </button>
           <button
             type="submit"
             disabled={!canSubmit}
+            aria-label={isPending ? confirmLabel : undefined}
+            aria-busy={isPending || undefined}
             className={destructive ? "action-danger" : "action-primary"}
           >
-            {isPending ? <LoadingSpinner size="sm" /> : null}
-            <span>{confirmLabel}</span>
+            {isPending ? "Vérification…" : confirmLabel}
           </button>
         </div>
       </form>
