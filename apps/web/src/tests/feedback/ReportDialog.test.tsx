@@ -107,6 +107,11 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/choisis une catégorie/i);
+    const category = screen.getByRole("radio", { name: "Information incorrecte" });
+    expect(category).toHaveFocus();
+    expect(category).toHaveAccessibleDescription(/choisis une catégorie/i);
+    await user.click(category);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(posted).toBe(false);
   });
 
@@ -125,6 +130,13 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/décris le problème/i);
+    const message = screen.getByLabelText(/message/i);
+    expect(message).toHaveFocus();
+    expect(message).toBeRequired();
+    expect(message).toHaveAccessibleDescription(/décris le problème/i);
+    await user.click(screen.getByRole("radio", { name: "Information manquante" }));
+    expect(message).not.toBeRequired();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(posted).toBe(false);
   });
 
@@ -144,6 +156,7 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
     await waitFor(() => expect(screen.getByText(/merci pour ton signalement/i)).toBeVisible());
+    expect(screen.getByRole("status")).toHaveTextContent("Hollow Knight");
     expect(received).toEqual({
       game: 7,
       category: "INCORRECT_INFO",
@@ -173,6 +186,8 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/adresse e-mail invalide/i);
+    expect(screen.getByLabelText(/e-mail/i)).toHaveFocus();
+    expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(/e-mail invalide/i);
     expect(posted).toBe(false);
   });
 
@@ -256,6 +271,10 @@ describe("ReportDialog", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
     // Soumission en cours : « Annuler » désactivé, ESC + backdrop no-op.
     await waitFor(() => expect(screen.getByRole("button", { name: /annuler/i })).toBeDisabled());
+    const submit = screen.getByRole("button", { name: "Envoyer" });
+    expect(submit).toHaveAttribute("aria-busy", "true");
+    expect(submit).toHaveTextContent(/envoi/i);
+    expect(screen.getByLabelText(/message/i)).toHaveAttribute("readonly");
 
     // Focus explicite dans la modale (le submit désactivé a pu perdre le
     // focus) pour que l'Escape bubble jusqu'au listener du dialog.

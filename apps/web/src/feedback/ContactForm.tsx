@@ -5,11 +5,9 @@ import { api } from "@/api/queries";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { TextField } from "@/components/TextField";
 import { HoneypotField } from "@/feedback/HoneypotField";
-import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
+import { MessageField } from "@/feedback/MessageField";
+import { emailError, useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { ICON_SIZE } from "@/lib/icons";
-
-/** Format e-mail minimal côté client (le serveur reste l'autorité). */
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 /**
  * Formulaire de contact — nom / e-mail / sujet / message + protections anti-spam.
@@ -27,14 +25,13 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
 export function ContactForm() {
   const { data: user } = api.useMe();
   const submitContact = api.useSubmitContact();
-  const { submit, isSubmitting, submitError, clearError } = useFeedbackSubmission();
+  const { formRef, submit, isSubmitting, errors, validate, clearError } = useFeedbackSubmission();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
-  const [validationError, setValidationError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const errorId = useId();
 
@@ -55,16 +52,12 @@ export function ContactForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    clearError();
-    if (!name.trim() || !email.trim() || !message.trim()) {
-      setValidationError("Renseigne les champs obligatoires : nom, e-mail et message.");
-      return;
-    }
-    if (!EMAIL_RE.test(email.trim())) {
-      setValidationError("Adresse e-mail invalide.");
-      return;
-    }
-    setValidationError(null);
+    const valid = validate({
+      name: name.trim() ? undefined : "Indique ton nom.",
+      email: emailError(email, true),
+      message: message.trim() ? undefined : "Écris ton message.",
+    });
+    if (!valid) return;
     const ok = await submit(
       submitContact.mutateAsync,
       (formToken): ContactMessageInput => ({
@@ -85,30 +78,40 @@ export function ContactForm() {
         ref={successRef}
         role="status"
         tabIndex={-1}
-        className="rounded-card border border-bg-divider self-start bg-bg-elevated px-6 py-10 text-center outline-none"
+        className="min-w-0 rounded-card border border-bg-divider self-start bg-bg-elevated px-6 py-10 text-center outline-none"
       >
         <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
           <MailCheck size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
         </div>
         <h2 className="h-display-lg">Merci pour ton message !</h2>
         <p className="mt-2 text-sm text-text-muted">
-          On l'a bien reçu et on te répondra dès que possible à l'adresse indiquée.
+          On te répondra à l'adresse{" "}
+          <strong className="font-medium text-text [overflow-wrap:anywhere]">{email.trim()}</strong>
+          .
         </p>
       </div>
     );
   }
 
-  const displayedError = validationError ?? submitError;
-
   return (
     // `relative` : ancre le conteneur hors-viewport du honeypot.
-    <form onSubmit={handleSubmit} noValidate className="relative min-w-0 space-y-4 sm:space-y-5">
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      noValidate
+      className="relative min-w-0 space-y-4 sm:space-y-5"
+    >
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
         <TextField
           label="Nom"
           type="text"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          readOnly={isSubmitting}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearError("name");
+          }}
           required
           maxLength={100}
           autoComplete="name"
@@ -119,7 +122,12 @@ export function ContactForm() {
           label="E-mail"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          error={errors.email}
+          readOnly={isSubmitting}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearError("email");
+          }}
           required
           autoComplete="email"
           placeholder="toi@exemple.fr"
@@ -129,29 +137,37 @@ export function ContactForm() {
         label="Sujet (optionnel)"
         type="text"
         value={subject}
-        onChange={(e) => setSubject(e.target.value)}
+        error={errors.subject}
+        readOnly={isSubmitting}
+        onChange={(e) => {
+          setSubject(e.target.value);
+          clearError("subject");
+        }}
         maxLength={200}
         placeholder="De quoi veux-tu parler ?"
       />
 
-      <label className="block">
-        <span className="field-label">Message</span>
-        <textarea
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          required
-          maxLength={5000}
-          rows={4}
-          placeholder="Ton message…"
-          className="field-control block min-h-28 resize-y sm:min-h-40"
-        />
-      </label>
+      <MessageField
+        label="Message"
+        value={message}
+        error={errors.message}
+        readOnly={isSubmitting}
+        onChange={(e) => {
+          setMessage(e.target.value);
+          clearError("message");
+        }}
+        required
+        maxLength={5000}
+        rows={4}
+        placeholder="Ton message…"
+        className="min-h-28 sm:min-h-40"
+      />
 
       <HoneypotField value={website} onChange={setWebsite} />
 
-      {displayedError ? (
+      {errors.general ? (
         <p id={errorId} role="alert" className="text-sm text-status-error">
-          {displayedError}
+          {errors.general}
         </p>
       ) : null}
 
@@ -159,9 +175,10 @@ export function ContactForm() {
         <PrimaryButton
           type="submit"
           label="Envoyer"
+          loadingLabel="Envoi…"
           loading={isSubmitting}
           disabled={isSubmitting}
-          aria-describedby={displayedError ? errorId : undefined}
+          aria-describedby={errors.general ? errorId : undefined}
         />
       </div>
     </form>

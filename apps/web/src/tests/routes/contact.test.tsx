@@ -85,6 +85,7 @@ describe("ContactRoute", () => {
 
     await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
     expect(screen.getByText(/merci pour ton message/i)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("cedric@example.com");
     // A11y : le conteneur succès reçoit le focus (annonce lecteur d'écran).
     await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
     // Le formulaire est remplacé par l'état de confirmation.
@@ -112,7 +113,13 @@ describe("ContactRoute", () => {
     renderContact();
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/champs obligatoires/i);
+    expect(screen.getByLabelText("Nom")).toHaveFocus();
+    expect(screen.getByLabelText("Nom")).toHaveAccessibleDescription(/nom/i);
+    expect(screen.getByLabelText("E-mail")).toHaveAccessibleDescription(/adresse e-mail/i);
+    expect(screen.getByLabelText("Message")).toHaveAccessibleDescription(/message/i);
+    await user.type(screen.getByLabelText("Nom"), "Cédric");
+    expect(screen.getByLabelText("Nom")).toBeValid();
+    expect(screen.getByLabelText("Message")).toBeInvalid();
     expect(posted).toBe(false);
   });
 
@@ -133,14 +140,22 @@ describe("ContactRoute", () => {
     await user.click(screen.getByRole("button", { name: /envoyer/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/adresse e-mail invalide/i);
+    const email = screen.getByLabelText("E-mail");
+    expect(email).toHaveFocus();
+    expect(email).toHaveAccessibleDescription(/adresse e-mail invalide/i);
+    await user.clear(email);
+    await user.type(email, "cedric@example.com");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(posted).toBe(false);
   });
 
-  it("erreur serveur (500) → message générique, le formulaire reste affiché", async () => {
+  it("après une panne, conserve la saisie et permet un nouvel envoi", async () => {
     const user = userEvent.setup();
     server.use(
-      http.post("*/v1/feedback/contact/", () =>
-        HttpResponse.json({ detail: "boom" }, { status: 500 }),
+      http.post(
+        "*/v1/feedback/contact/",
+        () => HttpResponse.json({ detail: "boom" }, { status: 500 }),
+        { once: true },
       ),
     );
 
@@ -148,7 +163,31 @@ describe("ContactRoute", () => {
     await fillAndSubmit(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/l'envoi a échoué/i);
-    expect(screen.getByLabelText("Nom")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Envoyer" })).toHaveFocus();
+    expect(screen.getByLabelText("Nom")).toHaveValue("Cédric");
+    expect(screen.getByLabelText("Message")).toHaveValue("Bonjour l'équipe !");
+    expect(screen.getByLabelText("Message")).toBeValid();
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/merci/i);
+  });
+
+  it("associe les erreurs de l'API au champ concerné et revient au champ", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/v1/feedback/contact/", () =>
+        HttpResponse.json({ email: ["Invalid address."] }, { status: 400 }),
+      ),
+    );
+    renderContact();
+    await fillAndSubmit(user);
+    await screen.findByRole("alert");
+    const email = screen.getByLabelText("E-mail");
+    expect(email).toHaveFocus();
+    expect(email).toHaveAccessibleDescription(/adresse e-mail invalide/i);
+    await user.type(screen.getByLabelText("Message"), "...");
+    expect(email).toBeInvalid();
+    await user.clear(email);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("429 → « Trop de tentatives »", async () => {
@@ -188,6 +227,17 @@ describe("ContactRoute", () => {
 });
 
 describe("ContactRoute — utilisateur connecté", () => {
+  it("ne demande que le message si les coordonnées sont déjà renseignées", async () => {
+    const user = userEvent.setup();
+    renderContact();
+    await screen.findByDisplayValue("admin@example.com");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Écris ton message.");
+    expect(screen.getByLabelText("Message")).toHaveFocus();
+    expect(screen.getByLabelText("E-mail")).toBeValid();
+    expect(screen.getByLabelText("Nom")).toBeValid();
+  });
+
   it("pré-remplit nom + e-mail (champs éditables)", async () => {
     renderContact();
     // baseUser des handlers MSW : admin / admin@example.com.

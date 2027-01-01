@@ -10,9 +10,11 @@ import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { DialogSurface } from "@/components/DialogSurface";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { TextField } from "@/components/TextField";
 import { HoneypotField } from "@/feedback/HoneypotField";
-import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
+import { MessageField } from "@/feedback/MessageField";
+import { emailError, useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 
@@ -29,9 +31,6 @@ interface ReportDialogProps {
   target: ReportTarget;
   onClose: () => void;
 }
-
-/** Format e-mail minimal côté client (le serveur reste l'autorité). */
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 /** Payload FK : EXACTEMENT une cible non-nulle selon le kind. */
 function targetPayload(target: ReportTarget): Pick<ReportInput, "game" | "company" | "video"> {
@@ -62,16 +61,16 @@ function targetPayload(target: ReportTarget): Pick<ReportInput, "game" | "compan
 export function ReportDialog({ target, onClose }: ReportDialogProps) {
   const { data: user } = api.useMe();
   const submitReport = api.useSubmitReport();
-  const { submit, isSubmitting, submitError, clearError } = useFeedbackSubmission();
+  const { formRef, submit, isSubmitting, errors, validate, clearError } = useFeedbackSubmission();
 
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
-  const [validationError, setValidationError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   const titleId = useId();
+  const errorId = useId();
   const categoryName = useId();
 
   const categories = REPORT_CATEGORIES_BY_TARGET[target.kind];
@@ -98,20 +97,15 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    clearError();
-    if (!category) {
-      setValidationError("Choisis une catégorie.");
-      return;
-    }
-    if (category === "OTHER" && !message.trim()) {
-      setValidationError("Décris le problème pour un signalement « Autre ».");
-      return;
-    }
-    if (email.trim() && !EMAIL_RE.test(email.trim())) {
-      setValidationError("Adresse e-mail invalide.");
-      return;
-    }
-    setValidationError(null);
+    const valid = validate({
+      category: category ? undefined : "Choisis une catégorie.",
+      message:
+        category === "OTHER" && !message.trim()
+          ? "Décris le problème pour un signalement « Autre »."
+          : undefined,
+      email: emailError(email),
+    });
+    if (!valid || !category) return;
     const chosen = category;
     const ok = await submit(
       submitReport.mutateAsync,
@@ -127,8 +121,6 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
     if (ok) setSubmitted(true);
   };
 
-  const displayedError = validationError ?? submitError;
-
   return (
     <DialogSurface titleId={titleId} onDismiss={requestClose}>
       {submitted ? (
@@ -140,7 +132,11 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
             Merci pour ton signalement !
           </h2>
           <p className="mt-2 text-sm text-text-muted">
-            On va vérifier ça rapidement. Merci de nous aider à garder le catalogue fiable.
+            On va vérifier ton signalement concernant{" "}
+            <strong className="font-medium text-text [overflow-wrap:anywhere]">
+              {target.label}
+            </strong>
+            .
           </p>
           <button
             ref={successCloseRef}
@@ -159,8 +155,8 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
           <p className="mt-1 truncate text-sm text-text-muted">{target.label}</p>
 
           {/* `relative` : ancre le conteneur hors-viewport du honeypot. */}
-          <form onSubmit={handleSubmit} noValidate className="relative mt-4">
-            <fieldset>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate className="relative mt-4">
+            <fieldset disabled={isSubmitting}>
               <legend className="mb-2 block font-medium text-sm text-text-muted">
                 Quel est le problème ?
               </legend>
@@ -169,7 +165,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                   <label
                     key={cat}
                     className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors",
+                      "flex min-h-11 cursor-pointer items-center gap-3 rounded-button border px-4 py-2.5 text-sm transition-colors",
                       category === cat
                         ? "border-accent/40 bg-accent/10 text-text"
                         : "border-bg-divider bg-bg-card text-text-muted hover:bg-bg-chip",
@@ -180,48 +176,62 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                       name={categoryName}
                       value={cat}
                       checked={category === cat}
-                      onChange={() => setCategory(cat)}
+                      required
+                      aria-invalid={Boolean(errors.category)}
+                      aria-describedby={errors.category ? categoryName : undefined}
+                      onChange={() => {
+                        setCategory(cat);
+                        clearError("category", "message");
+                      }}
                       className="accent-accent"
                     />
                     <span>{REPORT_CATEGORY_LABELS[cat]}</span>
                   </label>
                 ))}
               </div>
+              {errors.category ? (
+                <p id={categoryName} role="alert" className="mt-2 text-sm text-status-error">
+                  {errors.category}
+                </p>
+              ) : null}
             </fieldset>
 
-            <label className="mt-4 block">
-              <span className="mb-2 block font-medium text-sm text-text-muted">
-                Message {category === "OTHER" ? "(obligatoire)" : "(optionnel)"}
-              </span>
-              <textarea
+            <div className="mt-4 space-y-3">
+              <MessageField
+                label={category === "OTHER" ? "Message (obligatoire)" : "Message (optionnel)"}
+                error={errors.message}
+                required={category === "OTHER"}
+                readOnly={isSubmitting}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  clearError("message");
+                }}
                 maxLength={2000}
                 rows={3}
                 placeholder="Détaille ce qui ne va pas…"
-                className="field-control resize-y"
               />
-            </label>
 
-            <label className="mt-3 block">
-              <span className="mb-2 block font-medium text-sm text-text-muted">
-                E-mail (optionnel — pour te tenir au courant)
-              </span>
-              <input
+              <TextField
+                label="E-mail (optionnel — pour te tenir au courant)"
+                error={errors.email}
+                readOnly={isSubmitting}
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearError("email");
+                }}
                 autoComplete="email"
                 placeholder="toi@exemple.fr"
-                className="field-control"
               />
-            </label>
+            </div>
 
             <HoneypotField value={website} onChange={setWebsite} />
 
-            {displayedError ? (
-              <p role="alert" className="mt-3 text-status-error text-sm">
-                {displayedError}
+            {errors.general ? (
+              <p id={errorId} role="alert" className="mt-3 text-status-error text-sm">
+                {errors.general}
               </p>
             ) : null}
 
@@ -234,10 +244,14 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
               >
                 Annuler
               </button>
-              <button type="submit" disabled={isSubmitting} className="action-primary">
-                {isSubmitting ? <LoadingSpinner size="sm" /> : null}
-                <span>Envoyer</span>
-              </button>
+              <PrimaryButton
+                type="submit"
+                loading={isSubmitting}
+                label="Envoyer"
+                loadingLabel="Envoi…"
+                aria-describedby={errors.general ? errorId : undefined}
+                className="sm:w-auto"
+              />
             </div>
           </form>
         </>
