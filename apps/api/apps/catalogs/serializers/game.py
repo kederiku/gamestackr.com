@@ -227,6 +227,7 @@ class GameListSerializer(serializers.ModelSerializer):
     aplatit les plateformes en abréviations pour économiser le payload.
     """
 
+    # Pour chaque nouvelle relation, vérifier catalogs.queries.game_cards.GAME_LIST_PREFETCH.
     genres = GenreSerializer(many=True, read_only=True)
     assets = AssetSerializer(many=True, read_only=True)
     platforms = serializers.SerializerMethodField()
