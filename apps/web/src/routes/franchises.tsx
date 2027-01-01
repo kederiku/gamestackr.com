@@ -1,5 +1,4 @@
-import type { Franchise } from "@gamestackr/api-client";
-import { queryKeys } from "@gamestackr/api-client";
+import { catalogLists } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { api } from "@/api/queries";
 import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
@@ -7,9 +6,7 @@ import { prefetchList } from "@/lib/routeData";
 import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/franchises";
 
-/** Loader — liste complète des franchises (toutes pages), déshydratée pour le SSR. */
-export const loader = () =>
-  prefetchList<Franchise>(queryKeys.franchises.all(), "/v1/franchises/?ordering=name");
+export const loader = () => prefetchList(catalogLists.franchises);
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {

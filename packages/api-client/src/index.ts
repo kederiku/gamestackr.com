@@ -14,6 +14,8 @@ export {
   toggleId,
   VALID_ORDERINGS,
 } from "./browseFilters";
+export { gameDetailQuery, gamesInfiniteQuery } from "./catalog/games";
+export { catalogLists, type TaxonomyHub, taxonomyHubs } from "./catalog/taxonomies";
 export {
   type FavoriteEntry,
   type FavoriteGame,

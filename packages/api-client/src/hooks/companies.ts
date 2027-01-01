@@ -1,8 +1,9 @@
 import { STALE_TIMES } from "@gamestackr/constants";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { catalogLists } from "../catalog/taxonomies";
 import { queryKeys } from "../queryKeys";
-import type { Company, CompanyDetail, PaginatedGames } from "../types";
-import { extractRelativePath, fetchAllPages } from "../utils";
+import type { CompanyDetail, PaginatedGames } from "../types";
+import { extractRelativePath } from "../utils";
 import type { ApiHooksDeps } from "./deps";
 
 /** Params optionnels pour driver le scroll infini par décennie + sort +
@@ -33,26 +34,11 @@ function buildRoleGamesUrl(
 /** Hooks studios/éditeurs (Company) : listes, détail, jeux par rôle, décennies. */
 export function createCompanyHooks({ fetcher }: ApiHooksDeps) {
   function useCompanies() {
-    // Liste complète des studios/éditeurs (dev + publisher confondus). Volume
-    // raisonnable (~100 entrées), staleTime catalog → 1 fetch puis tout en
-    // cache. Permet le filtrage/recherche local côté UI.
-    return useQuery({
-      queryKey: queryKeys.companies.all(),
-      queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?ordering=name"),
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery(catalogLists.companies(fetcher));
   }
 
   function useStudios() {
-    // Variante filtrée de `useCompanies()` : ne retourne que les Companies
-    // ayant ≥1 jeu rattaché (filtre serveur via ?has_games=true). Sert la page
-    // d'index `/studios`. Cache séparé pour ne pas marcher sur celui de
-    // `useCompanies`.
-    return useQuery({
-      queryKey: queryKeys.companies.withGames(),
-      queryFn: () => fetchAllPages<Company>(fetcher, "/v1/companies/?has_games=true&ordering=name"),
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery(catalogLists.studios(fetcher));
   }
 
   function useCompany(slug: string | undefined) {

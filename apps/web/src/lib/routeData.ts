@@ -1,10 +1,13 @@
 import {
   ApiError,
-  fetchAllPages,
+  type ApiFetch,
   type Game,
+  gameDetailQuery,
+  gamesInfiniteQuery,
   type LegalDoc,
   type LegalDocKey,
   queryKeys,
+  type TaxonomyHub,
 } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
@@ -34,11 +37,28 @@ export async function fetchCatalogDetail<T>(
   entity: string,
   id: string | number,
 ): Promise<T> {
-  try {
-    return await qc.fetchQuery({
+  return fetchPrimary(
+    qc,
+    {
       queryKey,
       queryFn: () => ssrFetch<T>(`/v1/${entity}/${encodeURIComponent(id)}/`),
-    });
+    },
+    entity,
+  );
+}
+
+interface LoaderQuery<T> {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<T>;
+}
+
+async function fetchPrimary<T>(
+  qc: QueryClient,
+  query: LoaderQuery<T>,
+  entity?: string,
+): Promise<T> {
+  try {
+    return await qc.fetchQuery(query);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       const titles: Record<string, string> = {
@@ -47,23 +67,12 @@ export async function fetchCatalogDetail<T>(
         creators: "Créateur introuvable",
         playlists: "Playlist introuvable",
       };
-      throw catalogNotFound(titles[entity] ?? "Page introuvable");
+      throw catalogNotFound((entity && titles[entity]) ?? "Page introuvable");
     }
     throw routeData(null, { status: 503, headers: privateNoCacheHeaders() });
   }
 }
 
-/**
- * Loader générique « détail par slug » : prefetch `/v1/{urlBase}/{slug}/` dans la
- * clé fournie par `keyFn(slug)`, puis renvoie `{ data, dehydratedState }`.
- *
- * `keyFn` est LA fonction de la queryKeys factory que le hook correspondant
- * consomme (ex. `queryKeys.games.detail`) : le loader hydrate ainsi exactement la
- * clé que `useGame` lira, sans reconstruction manuelle qui pourrait driter.
- *
- * @param keyFn   builder de queryKey de la factory (ex. `queryKeys.games.detail`)
- * @param urlBase segment d'URL API (ex. "creators", "companies", "games")
- */
 export async function prefetchDetail<T>(
   keyFn: (slug: string) => readonly unknown[],
   urlBase: string,
@@ -74,63 +83,25 @@ export async function prefetchDetail<T>(
   return { data, dehydratedState: dehydrate(qc) };
 }
 
-/**
- * Loader d'un hub taxonomy : cascade détail → jeux. Prefetch `/v1/{entity}/{slug}/`
- * (clé `detailKeyFn(slug)`) puis, si l'entité a un id,
- * `/v1/games/?{gamesParam}={id}&ordering=-created_at` (clé `gamesKeyFn(id)`).
- * `detailKeyFn`/`gamesKeyFn` sont les fonctions de la factory consommées par les
- * hooks (`queryKeys.genres.detail` / `queryKeys.games.byGenre`) → hydratation
- * alignée par construction. Renvoie `{ taxonomy, games, dehydratedState }`.
- *
- * @param detailKeyFn builder détail (ex. `queryKeys.genres.detail`)
- * @param gamesKeyFn  builder jeux-par-taxonomy (ex. `queryKeys.games.byGenre`)
- * @param entity      segment d'URL API de la taxonomy (ex. "genres")
- * @param gamesParam  param d'URL côté /v1/games/ (ex. "genre", "age_rating")
- */
+/** Le détail pilote le statut HTTP. Une panne de la liste de jeux laisse
+ * le titre et les métadonnées disponibles pour un nouvel essai côté client. */
 export async function prefetchTaxonomyHub<T extends { id?: number }>(
-  detailKeyFn: (slug: string) => readonly unknown[],
-  gamesKeyFn: (id: number) => readonly unknown[],
-  entity: string,
-  gamesParam: string,
+  hub: TaxonomyHub<T>,
   slug: string,
 ) {
   const qc = makeLoaderClient();
-  const taxonomy = await fetchCatalogDetail<T>(qc, detailKeyFn(slug), entity, slug);
+  const taxonomy = await fetchPrimary(qc, hub.detail(ssrFetch, slug));
   let games: Game[] = [];
-  try {
-    const id = taxonomy?.id;
-    if (id != null) {
-      const paginated = await qc.fetchQuery({
-        queryKey: gamesKeyFn(id),
-        queryFn: () =>
-          ssrFetch<{ results: Game[] }>(`/v1/games/?${gamesParam}=${id}&ordering=-created_at`),
-      });
-      games = paginated.results ?? [];
-    }
-  } catch {
-    // Conserver le détail déjà chargé si seule la liste des jeux a échoué.
-    // React Query pourra redemander les jeux côté navigateur.
+  if (taxonomy?.id != null) {
+    const page = await qc.fetchQuery(hub.games(ssrFetch, taxonomy.id)).catch(() => null);
+    games = page?.results ?? [];
   }
   return { taxonomy, games, dehydratedState: dehydrate(qc) };
 }
 
-/**
- * Loader « liste complète » (pages index taxonomies) : prefetch toutes les
- * pages de `url` via `fetchAllPages` dans `queryKey` (alignée sur
- * useGenres/useTags/… → ex. `["genres","all"]`). Renvoie `{ items,
- * dehydratedState }` (items pour l'ItemList du `meta`).
- */
-export async function prefetchList<T>(queryKey: readonly unknown[], url: string) {
+export async function prefetchList<T>(list: (fetcher: ApiFetch) => LoaderQuery<T[]>) {
   const qc = makeLoaderClient();
-  let items: T[] = [];
-  try {
-    items = await qc.fetchQuery({
-      queryKey,
-      queryFn: () => fetchAllPages<T>(ssrFetch, url),
-    });
-  } catch {
-    items = [];
-  }
+  const items = await qc.fetchQuery(list(ssrFetch)).catch(() => []);
   return { items, dehydratedState: dehydrate(qc) };
 }
 
@@ -171,24 +142,12 @@ export async function prefetchLegal(key: LegalDocKey) {
  */
 export async function prefetchHome() {
   const qc = makeLoaderClient();
-  // Miroir de `buildQueryString({ ordering: "-created_at" })` — la clé exacte que
-  // construit `useGamesInfinite` (filtre unique → sérialisation triviale et stable).
-  // `home-ssr.test` verrouille l'alignement clé loader ↔ hook (anti-drift, cf. #8).
-  const heroQs = new URLSearchParams({ ordering: "-created_at" }).toString();
   try {
-    const firstPage = await qc.fetchInfiniteQuery({
-      queryKey: queryKeys.games.infinite(heroQs),
-      queryFn: () => ssrFetch<{ results: Game[]; next: string | null }>(`/v1/games/?${heroQs}`),
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: () => undefined,
-    });
+    const firstPage = await qc.fetchInfiniteQuery(
+      gamesInfiniteQuery(ssrFetch, { ordering: "-created_at" }),
+    );
     const firstSlug = firstPage.pages[0]?.results[0]?.slug;
-    if (firstSlug) {
-      await qc.fetchQuery({
-        queryKey: queryKeys.games.detail(firstSlug),
-        queryFn: () => ssrFetch(`/v1/games/${encodeURIComponent(firstSlug)}/`),
-      });
-    }
+    if (firstSlug) await qc.fetchQuery(gameDetailQuery(ssrFetch, firstSlug));
   } catch {
     // SSR best-effort : le hero s'hydratera/refetchera côté client.
   }

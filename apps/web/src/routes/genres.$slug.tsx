@@ -1,5 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
@@ -10,17 +9,8 @@ import type { Route } from "./+types/genres.$slug";
 
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
-type GenreDetail = components["schemas"]["GenreDetail"];
-
-/** Loader — détail genre + ses jeux (cascade), déshydratés pour le prerender. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<GenreDetail>(
-    queryKeys.genres.detail,
-    queryKeys.games.byGenre,
-    "genres",
-    "genre",
-    params.slug,
-  );
+  prefetchTaxonomyHub(taxonomyHubs.genres, params.slug);
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {

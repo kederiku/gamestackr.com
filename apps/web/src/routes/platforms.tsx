@@ -1,5 +1,4 @@
-import type { Platform } from "@gamestackr/api-client";
-import { queryKeys } from "@gamestackr/api-client";
+import { catalogLists } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { api } from "@/api/queries";
 import { PlatformsIndexPage } from "@/components/PlatformsIndexPage";
@@ -7,10 +6,7 @@ import { prefetchList } from "@/lib/routeData";
 import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/platforms";
 
-/** Loader — liste complète des plateformes, déshydratée pour le SSR (même
- *  queryKey/URL que `usePlatforms` → hydratation synchrone). */
-export const loader = () =>
-  prefetchList<Platform>(queryKeys.platforms.all(), "/v1/platforms/?ordering=name");
+export const loader = () => prefetchList(catalogLists.platforms);
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {

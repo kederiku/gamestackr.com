@@ -7,45 +7,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { gameDetailQuery, gamesInfiniteQuery } from "../catalog/games";
+import { taxonomyHubs } from "../catalog/taxonomies";
 import { queryKeys } from "../queryKeys";
-import type { GameDetail, InfiniteFilters, PaginatedGames } from "../types";
-import { extractRelativePath } from "../utils";
+import type { InfiniteFilters, PaginatedGames } from "../types";
 import type { ApiHooksDeps } from "./deps";
 
 export type GameYearRange = components["schemas"]["GameYearRange"];
-
-/** Sérialisation canonique des filtres browse → query string (ordre déterministe
- *  via URLSearchParams). Sert de queryKey lisible pour `useGamesInfinite`. */
-function buildQueryString(filters: InfiniteFilters): string {
-  const params = new URLSearchParams();
-  if (filters.search) params.set("search", filters.search);
-  if (filters.ordering) params.set("ordering", filters.ordering);
-  if (filters.franchise !== undefined) params.set("franchise", String(filters.franchise));
-  // @deprecated `year` — gardé pour la rétro-compat des callers existants ;
-  // les nouveaux callers doivent utiliser year_min / year_max.
-  if (filters.year !== undefined) params.set("year", String(filters.year));
-  if (filters.year_min !== undefined) params.set("year_min", String(filters.year_min));
-  if (filters.year_max !== undefined) params.set("year_max", String(filters.year_max));
-  if (filters.category) params.set("category", filters.category);
-  if (filters.macroRegion) params.set("macro_region", filters.macroRegion);
-  if (filters.worldwide !== undefined) params.set("worldwide", String(filters.worldwide));
-  if (filters.genres) {
-    for (const id of filters.genres) params.append("genre", String(id));
-  }
-  if (filters.tags) {
-    for (const id of filters.tags) params.append("tag", String(id));
-  }
-  if (filters.platforms) {
-    for (const id of filters.platforms) params.append("platform", String(id));
-  }
-  if (filters.companies) {
-    for (const id of filters.companies) params.append("company", String(id));
-  }
-  if (filters.countries) {
-    for (const code of filters.countries) params.append("country", code);
-  }
-  return params.toString();
-}
 
 /** Hooks catalogs : jeux (par taxonomy, détail, year-range) + browse infini. */
 export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
@@ -58,30 +26,15 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
   }
 
   function useGamesByGenre(id: number | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.byGenre(id),
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?genre=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...taxonomyHubs.genres.games(fetcher, id), enabled: id !== undefined });
   }
 
   function useGamesByFranchise(id: number | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.byFranchise(id),
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...taxonomyHubs.franchises.games(fetcher, id), enabled: id !== undefined });
   }
 
   function useGamesByTag(id: number | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.byTag(id),
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?tag=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...taxonomyHubs.tags.games(fetcher, id), enabled: id !== undefined });
   }
 
   function useGamesByCompany(id: number | undefined) {
@@ -94,21 +47,11 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
   }
 
   function useGamesByPlatform(id: number | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.byPlatform(id),
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?platform=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...taxonomyHubs.platforms.games(fetcher, id), enabled: id !== undefined });
   }
 
   function useGamesByAgeRating(id: number | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.byAgeRating(id),
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?age_rating=${id}&ordering=-created_at`),
-      enabled: id !== undefined,
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...taxonomyHubs.ageRatings.games(fetcher, id), enabled: id !== undefined });
   }
 
   function useGameYearRange() {
@@ -122,44 +65,19 @@ export function createCatalogHooks({ fetcher }: ApiHooksDeps) {
   }
 
   function useGame(slug: string | undefined) {
-    return useQuery({
-      queryKey: queryKeys.games.detail(slug),
-      queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug ?? "")}/`),
-      enabled: Boolean(slug),
-      staleTime: STALE_TIMES.catalog,
-    });
+    return useQuery({ ...gameDetailQuery(fetcher, slug), enabled: Boolean(slug) });
   }
 
   function usePrefetchGame() {
     const queryClient = useQueryClient();
     return (slug: string | undefined) => {
-      if (!slug) return;
-      queryClient.prefetchQuery({
-        queryKey: queryKeys.games.detail(slug),
-        queryFn: () => fetcher<GameDetail>(`/v1/games/${encodeURIComponent(slug)}/`),
-        staleTime: STALE_TIMES.catalog,
-      });
+      if (slug) queryClient.prefetchQuery(gameDetailQuery(fetcher, slug));
     };
   }
 
   function useGamesInfinite(filters: InfiniteFilters) {
-    // `queryString` est la sérialisation canonique des filtres (mêmes filtres
-    // → même string, ordre des clés déterministe via URLSearchParams). On
-    // l'utilise comme queryKey plutôt que l'objet `filters` : clé lisible dans
-    // les Devtools (`?genre=1&ordering=...` vs un objet imbriqué) et identité
-    // de cache strictement fondée sur ce qui part dans l'URL.
-    const queryString = buildQueryString(filters);
     return useInfiniteQuery({
-      queryKey: queryKeys.games.infinite(queryString),
-      queryFn: ({ pageParam }: { pageParam?: string }) => {
-        // Cursor pagination : le serveur renvoie `next` avec le cursor encodé,
-        // on suit cette URL telle quelle (et on retombe sur l'origin courant).
-        const url = pageParam ? extractRelativePath(pageParam) : `/v1/games/?${queryString}`;
-        return fetcher<PaginatedGames>(url);
-      },
-      initialPageParam: undefined as string | undefined,
-      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
-      staleTime: STALE_TIMES.catalog,
+      ...gamesInfiniteQuery(fetcher, filters),
       placeholderData: keepPreviousData,
     });
   }

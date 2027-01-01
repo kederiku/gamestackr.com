@@ -1,5 +1,4 @@
-import { queryKeys } from "@gamestackr/api-client";
-import type { components } from "@gamestackr/api-types";
+import { taxonomyHubs } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
@@ -11,17 +10,8 @@ import type { Route } from "./+types/platforms.$slug";
 
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
-type PlatformDetail = components["schemas"]["PlatformDetail"];
-
-/** Loader — détail plateforme + ses jeux (cascade), déshydratés pour le build. */
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub<PlatformDetail>(
-    queryKeys.platforms.detail,
-    queryKeys.games.byPlatform,
-    "platforms",
-    "platform",
-    params.slug,
-  );
+  prefetchTaxonomyHub(taxonomyHubs.platforms, params.slug);
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {

@@ -1,5 +1,4 @@
-import type { AgeRating } from "@gamestackr/api-client";
-import { queryKeys } from "@gamestackr/api-client";
+import { catalogLists } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { api } from "@/api/queries";
 import { AgeRatingsIndexPage } from "@/components/AgeRatingsIndexPage";
@@ -7,13 +6,7 @@ import { prefetchList } from "@/lib/routeData";
 import { taxonomyIndexMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/age-ratings";
 
-/** Loader — liste complète des classifications, déshydratée pour le SSR (même
- *  queryKey/URL que `useAgeRatings` → hydratation synchrone). */
-export const loader = () =>
-  prefetchList<AgeRating>(
-    queryKeys.ageRatings.all(),
-    "/v1/age-ratings/?ordering=organization,code",
-  );
+export const loader = () => prefetchList(catalogLists.ageRatings);
 
 /** Head SSR : CollectionPage + ItemList (liens hubs) + BreadcrumbList. */
 export function meta({ data }: Route.MetaArgs) {
