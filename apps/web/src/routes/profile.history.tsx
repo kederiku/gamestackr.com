@@ -168,14 +168,11 @@ export default function ProfileHistoryRoute() {
             onClick={() => setTab(t.id)}
             onKeyDown={onTabKeyDown}
             className={cn(
-              "-mb-px relative min-h-12 flex-1 px-2 font-semibold text-sm transition-colors sm:flex-none",
+              "-mb-px nav-indicator min-h-12 flex-1 px-2 font-semibold text-sm transition-colors sm:flex-none",
               tab === t.id ? "text-accent" : "text-text-muted hover:text-text",
             )}
           >
             {t.label}
-            {tab === t.id ? (
-              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />
-            ) : null}
           </button>
         ))}
       </div>

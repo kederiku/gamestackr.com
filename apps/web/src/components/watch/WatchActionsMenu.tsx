@@ -73,7 +73,9 @@ export function WatchActionsMenu({
     <div
       ref={menuRef}
       className={cn(
-        "absolute z-10",
+        "absolute",
+        // Une autre ligne peut avoir une commande à la même hauteur que le menu.
+        menuOpen ? "z-20" : "z-10",
         placement === "center" ? "right-0 top-1/2 -translate-y-1/2" : "top-2 right-2",
       )}
     >
@@ -133,7 +135,7 @@ export function WatchActionsMenu({
                 triggerRef.current?.focus();
                 onSelect();
               }}
-              className="flex min-h-11 w-full items-center gap-2 rounded-button px-3 py-2 text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text focus-visible:bg-bg-chip focus-visible:text-accent"
+              className="flex min-h-11 w-full items-center gap-2 rounded-button px-3 py-2 text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text focus-visible:-outline-offset-2 focus-visible:bg-bg-chip focus-visible:text-accent"
             >
               <Icon size={16} aria-hidden="true" className="shrink-0" />
               {label}

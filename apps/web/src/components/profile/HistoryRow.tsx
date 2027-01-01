@@ -65,7 +65,7 @@ export function HistoryRow({ session }: HistoryRowProps) {
             </span>
             <span className="truncate">{session.game_name}</span>
           </div>
-          <p className="mt-1 line-clamp-2 font-semibold text-sm leading-snug [overflow-wrap:anywhere] group-hover/row:text-accent sm:text-lg">
+          <p className="mt-1 line-clamp-2 font-semibold text-sm leading-snug [overflow-wrap:anywhere] transition-colors group-hover/row:text-accent group-focus-visible/row:text-accent sm:text-lg">
             {session.video_title}
           </p>
           <div className="mt-2 flex items-center gap-2 text-text-muted text-xs sm:text-sm">
@@ -81,7 +81,7 @@ export function HistoryRow({ session }: HistoryRowProps) {
           aria-hidden="true"
           size={20}
           fill="currentColor"
-          className="mr-3 hidden text-text-muted group-hover/row:text-accent sm:block"
+          className="mr-3 hidden text-text-muted transition-colors group-hover/row:text-accent group-focus-visible/row:text-accent sm:block"
         />
       </Link>
 
