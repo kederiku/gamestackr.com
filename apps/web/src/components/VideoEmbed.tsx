@@ -103,7 +103,7 @@ function YouTubeFrame({
       {unavailable && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-warning/30 bg-bg-elevated p-3 sm:p-4">
           <p role="status" className="min-w-0 flex-[1_1_16rem] text-sm text-status-warning">
-            Lecture indisponible sur ce site. Tu peux aussi ouvrir la vidéo sur YouTube.
+            Le lecteur ne répond pas. Si la vidéo ne démarre pas, ouvre-la sur YouTube.
           </p>
           <button type="button" className="action-secondary" onClick={onRetry}>
             <RefreshCw size={16} aria-hidden /> Relancer le lecteur

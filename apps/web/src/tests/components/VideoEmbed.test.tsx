@@ -26,7 +26,7 @@ describe("VideoEmbed", () => {
 it("annonce l'erreur YouTube à côté du lecteur sans supprimer ses commandes", () => {
   vi.mocked(useYouTubePlayer).mockReturnValueOnce(true);
   const { container } = render(<VideoEmbed youtubeId="first" />);
-  expect(screen.getByRole("status")).toHaveTextContent(/lecture indisponible/i);
+  expect(screen.getByRole("status")).toHaveTextContent(/lecteur ne répond pas/i);
   const firstFrame = container.querySelector("iframe");
   expect(firstFrame).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Relancer le lecteur" }));

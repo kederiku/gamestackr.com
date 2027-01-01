@@ -44,31 +44,47 @@ declare global {
   }
 }
 
-/** Charge le script `iframe_api` une seule fois pour toute la session.
- *  Retourne une promesse résolue dès que `window.YT.Player` est dispo —
- *  re-résolution immédiate si déjà chargé. Exposé pour les tests qui veulent
- *  pré-injecter un mock `window.YT.Player` avant le mount du hook. */
+const START_TIMEOUT_MS = 15_000;
+let pendingApi: Promise<void> | undefined;
+
+/** Partager un chargement en cours, puis libérer le script en échec pour la relance. */
 export function loadYouTubeIframeApi(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject();
   if (window.YT?.Player) return Promise.resolve();
+  if (pendingApi) return pendingApi;
 
-  return new Promise<void>((resolve) => {
-    // Chain l'éventuel `onYouTubeIframeAPIReady` précédent (au cas où un
-    // autre composant l'aurait déjà branché — peu probable, mais safe).
-    const previous = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      resolve();
-    };
-
+  pendingApi = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${YT_API_SRC}"]`);
+    const tag = existing ?? document.createElement("script");
+    const previous = window.onYouTubeIframeAPIReady;
+    const timeout = window.setTimeout(fail, START_TIMEOUT_MS);
+
+    function cleanup() {
+      window.clearTimeout(timeout);
+      tag.removeEventListener("error", fail);
+      if (window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = previous;
+      pendingApi = undefined;
+    }
+    function fail() {
+      cleanup();
+      tag.remove();
+      reject(new Error("Le lecteur YouTube ne répond pas."));
+    }
+    function ready() {
+      cleanup();
+      resolve();
+      previous?.();
+    }
+
+    window.onYouTubeIframeAPIReady = ready;
+    tag.addEventListener("error", fail);
     if (!existing) {
-      const tag = document.createElement("script");
       tag.src = YT_API_SRC;
       tag.async = true;
       document.head.appendChild(tag);
     }
   });
+  return pendingApi;
 }
 
 export interface UseYouTubePlayerOptions {
@@ -249,42 +265,55 @@ export function useYouTubePlayer({
     };
     window.addEventListener("pagehide", handlePageHide);
 
-    loadYouTubeIframeApi().then(() => {
-      if (destroyed || !window.YT?.Player) return;
-      const target = document.getElementById(iframeId);
-      if (!target) return;
-      playerRef.current = new window.YT.Player(target, {
-        events: {
-          onError: () => {
-            if (destroyed) return;
-            stopPolling();
-            setUnavailable(true);
-          },
-          onReady: (event) => {
-            applySeek(event.target);
-          },
-          onStateChange: (event) => {
-            if (event.data === YT_PLAYING) {
+    // Le navigateur peut déclencher « load » même pour une iframe bloquée.
+    // Seule une réponse du lecteur confirme que ses commandes sont prêtes.
+    const unavailablePlayer = () => {
+      if (destroyed) return;
+      window.clearTimeout(readyTimeout);
+      stopPolling();
+      setUnavailable(true);
+    };
+    const readyTimeout = window.setTimeout(unavailablePlayer, START_TIMEOUT_MS);
+    loadYouTubeIframeApi()
+      .then(() => {
+        if (destroyed || !window.YT?.Player) return;
+        const target = document.getElementById(iframeId);
+        if (!target) return;
+        playerRef.current = new window.YT.Player(target, {
+          events: {
+            onError: unavailablePlayer,
+            onReady: (event) => {
+              if (destroyed) return;
+              window.clearTimeout(readyTimeout);
               setUnavailable(false);
-              // Filet anti-race autoplay : YT lance parfois `PLAYING` à la
-              // position 0 même après un `seekTo(onReady)`. On retente.
               applySeek(event.target);
-              flush();
-              startPolling();
-            } else if (event.data === YT_PAUSED || event.data === YT_ENDED) {
-              stopPolling();
-              flush({ force: true });
-              // Auto-advance : à la fin de la vidéo uniquement (pas au pause).
-              if (event.data === YT_ENDED) {
-                onEndedRef.current?.();
+            },
+            onStateChange: (event) => {
+              if (destroyed) return;
+              if (event.data === YT_PLAYING) {
+                window.clearTimeout(readyTimeout);
+                setUnavailable(false);
+                // Filet anti-race autoplay : YT lance parfois `PLAYING` à la
+                // position 0 même après un `seekTo(onReady)`. On retente.
+                applySeek(event.target);
+                flush();
+                startPolling();
+              } else if (event.data === YT_PAUSED || event.data === YT_ENDED) {
+                stopPolling();
+                flush({ force: true });
+                // Auto-advance : à la fin de la vidéo uniquement (pas au pause).
+                if (event.data === YT_ENDED) {
+                  onEndedRef.current?.();
+                }
               }
-            }
+            },
           },
-        },
-      });
-    });
+        });
+      })
+      .catch(unavailablePlayer);
 
     return () => {
+      window.clearTimeout(readyTimeout);
       destroyed = true;
       stopPolling();
       document.removeEventListener("visibilitychange", handleVisibilityChange);

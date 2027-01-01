@@ -428,3 +428,46 @@ it("efface une erreur vidéo dès la reprise ou au changement d'épisode", async
   rerender("next");
   expect(result.current).toBe(false);
 });
+
+it("permet de recharger un script bloqué pendant le montage du lecteur", async () => {
+  mountIframe("test-api");
+  const usePlayer = () =>
+    useYouTubePlayer({ iframeId: "test-api", youtubeId: "abc", onEnded: vi.fn() });
+  const { result, unmount } = renderHook(usePlayer);
+  const selector = 'script[src="https://www.youtube.com/iframe_api"]';
+  const script = document.querySelector(selector);
+  expect(script).not.toBeNull();
+  await act(async () => {
+    script?.dispatchEvent(new Event("error"));
+  });
+  expect(result.current).toBe(true);
+  unmount();
+  const again = renderHook(usePlayer);
+  expect(document.querySelector(selector)).not.toBe(script);
+  setupYouTubeMock();
+  await act(async () => {
+    window.onYouTubeIframeAPIReady?.();
+  });
+  expect(lastPlayerInstance).toBeTruthy();
+  expect(again.result.current).toBe(false);
+  document.querySelector(selector)?.remove();
+});
+
+it("propose une relance après un démarrage sans réponse puis reconnaît une réponse tardive", async () => {
+  vi.useFakeTimers();
+  try {
+    setupYouTubeMock();
+    mountIframe("test-slow");
+    const { result } = renderHook(() =>
+      useYouTubePlayer({ iframeId: "test-slow", youtubeId: "abc", onEnded: vi.fn() }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16000);
+    });
+    expect(result.current).toBe(true);
+    act(() => lastPlayerInstance?.fireOnReady());
+    expect(result.current).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
