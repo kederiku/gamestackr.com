@@ -66,6 +66,8 @@ class WatchSessionViewSet(
     endpoint à chaque flush du player. `completed` est recalculé serveur-side.
     """
 
+    # L'introspection récupère le modèle sans appeler get_queryset() avec un anonyme.
+    queryset = WatchSession.objects.none()
     serializer_class = WatchSessionSerializer
     permission_classes = (IsAuthenticated,)
     pagination_class = WatchSessionPagination

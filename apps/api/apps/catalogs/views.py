@@ -543,6 +543,17 @@ class GameReleaseByBarcodeView(APIView):
 
     permission_classes = (AllowAny,)
 
+    @extend_schema(
+        responses={
+            200: GameReleaseByBarcodeSerializer,
+            404: OpenApiResponse(
+                response=inline_serializer(
+                    name="BarcodeNotFound", fields={"detail": serializers.CharField()}
+                ),
+                description="Code-barres inconnu ou jeu non publié.",
+            ),
+        }
+    )
     def get(self, request, barcode: str) -> Response:
         release = get_object_or_404(
             GameRelease.objects.select_related("game", "platform__manufacturer")
