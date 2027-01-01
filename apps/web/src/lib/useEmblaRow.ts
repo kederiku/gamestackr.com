@@ -1,6 +1,7 @@
 import useEmblaCarousel from "embla-carousel-react";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { reducedMotionQuery } from "@/lib/motion";
 
 /** Ratio de scroll (0→1) au-delà duquel on pré-fetch la page suivante. */
 const LOAD_MORE_THRESHOLD = 0.8;
@@ -49,6 +50,8 @@ export function useEmblaRow({
     () => ({
       loop,
       dragFree: true,
+      // Embla observe la préférence même si elle change en cours de navigation.
+      breakpoints: { [reducedMotionQuery]: { duration: 0 } },
       align: "start" as const,
       // "auto" : les flèches sautent d'une page visible entière.
       slidesToScroll: "auto" as const,

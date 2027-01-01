@@ -42,7 +42,11 @@
   --radius-modal: 1.25rem;
   --radius-pill: 9999px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.22, 1.14, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-out);
   --shadow-card: 0 6px 16px -6px rgb(0 0 0 / 48%);
   --shadow-popover: 0 16px 48px -12px rgb(0 0 0 / 72%);
   --shadow-hero: 0 20px 56px -16px rgb(0 0 0 / 66%);
@@ -55,6 +59,7 @@
     scroll-padding-top: 8rem;
     scrollbar-color: var(--color-bg-chip-active) var(--color-bg);
     scrollbar-width: thin;
+    scrollbar-gutter: stable;
     accent-color: var(--color-accent);
     caret-color: var(--color-accent);
   }
@@ -81,11 +86,37 @@
 @layer components {
   .page-shell { @apply mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-8; }
   .action-primary, .action-secondary, .action-icon {
-    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-button px-5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-button px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .action-primary { @apply bg-accent text-on-accent enabled:hover:bg-accent-hover; }
-  a.action-primary:hover { background-color: var(--color-accent-hover); }
-  .action-secondary, .action-icon { @apply bg-bg-chip text-text hover:bg-bg-chip-active; }
+  .action-primary { @apply bg-accent text-on-accent; }
+  .action-primary:is(:enabled, a):not([aria-disabled="true"]) { @apply hover:bg-accent-hover; }
+  .action-secondary, .action-icon { @apply bg-bg-chip text-text; }
+  :is(.action-secondary, .action-icon):is(:enabled, a):not([aria-disabled="true"]) { @apply hover:bg-bg-chip-active; }
+  :is(.action-primary, .action-secondary, .action-icon, .pressable) {
+    transition: background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
+    touch-action: manipulation;
+  }
+  :is(.action-primary, .action-secondary, .action-icon, .pressable):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.action-primary, .action-secondary, .action-icon, .pressable):active:not(:disabled, [aria-disabled="true"]) {
+      scale: 0.97;
+      transition-duration: 60ms;
+    }
+  }
+  .disclosure-icon { transition: rotate var(--duration-normal) var(--ease-out); }
+  [aria-expanded="true"] .disclosure-icon, details[open] > summary .disclosure-icon { rotate: 180deg; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mark-in { animation: mark-in var(--duration-normal) var(--ease-out); }
+    .popover-in { animation: popover-in var(--duration-fast) var(--ease-out); }
+    .backdrop-in { animation: backdrop-in var(--duration-fast) var(--ease-out); }
+    .dialog-in { animation: dialog-in var(--duration-normal) var(--ease-out); }
+    .sheet-in { animation: sheet-in var(--duration-normal) var(--ease-out); }
+  }
   .action-icon { @apply size-11 p-0; }
   .field-label { @apply mb-2 block text-sm font-medium text-text; }
   .field-control {
@@ -107,7 +138,7 @@
   }
   .text-meta { @apply text-sm text-text-muted tabular-nums; }
   .card-interactive {
-    @apply rounded-card border border-bg-divider bg-bg-card transition-colors duration-200 hover:border-text-faint hover:bg-bg-chip;
+    @apply rounded-card border border-bg-divider bg-bg-card transition-colors hover:border-text-faint hover:bg-bg-chip;
   }
   .card-vignette { background: linear-gradient(to top, var(--color-overlay), transparent 46%); }
   .text-shadow-hero { text-shadow: 0 3px 14px rgb(0 0 0 / 55%); }
@@ -120,12 +151,21 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
 }
-@keyframes auth-shake {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-6px); }
-  40% { transform: translateX(6px); }
-  65% { transform: translateX(-4px); }
-  85% { transform: translateX(4px); }
+@keyframes mark-in {
+  from { opacity: 0.35; scale: 0.72; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes popover-in {
+  from { opacity: 0; translate: 0 -0.25rem; }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; translate: 0 0.5rem; scale: 0.99; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; translate: 0 2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -133,6 +173,8 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
