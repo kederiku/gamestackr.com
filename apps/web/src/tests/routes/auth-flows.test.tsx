@@ -3,7 +3,7 @@
  * Les cas unitaires de safeNext sont dans tests/lib/safeNext.test.ts.
  */
 
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -62,11 +62,12 @@ describe("Logout flow (P0)", () => {
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 
-  it("conserve le cache de session si la déconnexion échoue avec une erreur 500", async () => {
+  it("conserve la session et permet de réessayer la déconnexion après un 500", async () => {
     const user = userEvent.setup();
     let logoutAttempted = false;
     server.use(
       http.post("*/v1/auth/web/logout/", () => {
+        if (logoutAttempted) return HttpResponse.json({});
         logoutAttempted = true;
         return HttpResponse.json({ detail: "Server error" }, { status: 500 });
       }),
@@ -77,9 +78,13 @@ describe("Logout flow (P0)", () => {
     expect(queryClient.getQueryData(["me"])).toBeTruthy();
     await user.click(logoutButton);
 
-    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
-    expect(logoutAttempted).toBe(true);
+    await waitFor(() => expect(logoutAttempted).toBe(true));
+    await waitFor(() => expect(logoutButton).toBeEnabled());
+    expect(screen.getByRole("heading", { name: "Profil" })).toBeVisible();
     expect(queryClient.getQueryData(["me"])).toBeTruthy();
+    await user.click(logoutButton);
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
+    expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 });
 
