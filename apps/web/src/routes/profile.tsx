@@ -50,9 +50,13 @@ export default function ProfileRoute() {
           <LoadingSpinner size="md" />
         </div>
       ) : user ? (
-        <div className="mt-8 grid gap-8 border-bg-divider border-y py-8 md:grid-cols-2 md:gap-12">
+        <div className="mt-6 grid gap-4 border-bg-divider border-y py-6 sm:mt-8 sm:py-8 md:grid-cols-2 md:gap-12">
           <div className="flex min-w-0 items-center gap-4">
-            <Avatar username={user.username} size="lg" className="shrink-0" />
+            <Avatar
+              username={user.username}
+              size="lg"
+              className="shrink-0 max-sm:size-16 max-sm:text-2xl"
+            />
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <h2 className="font-bold text-2xl">{user.username}</h2>
               {user.email ? (

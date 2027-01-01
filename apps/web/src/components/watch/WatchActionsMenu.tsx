@@ -16,6 +16,7 @@ interface WatchActionsMenuProps {
   triggerClassName: string;
   /** Classes appliquées menu fermé (ex. `"opacity-0 group-hover/row:opacity-100"`). */
   triggerIdleClassName: string;
+  placement?: "corner" | "center";
   /** strokeWidth de l'icône kebab — varie selon le contraste du fond hôte. */
   iconStrokeWidth?: number;
   /** « Recommencer du début » — remet la progression à zéro. */
@@ -33,6 +34,7 @@ export function WatchActionsMenu({
   menuLabel,
   triggerClassName,
   triggerIdleClassName,
+  placement = "corner",
   iconStrokeWidth = 2,
   onReset,
   onRemove,
@@ -68,7 +70,13 @@ export function WatchActionsMenu({
   };
 
   return (
-    <div ref={menuRef} className="absolute top-2 right-2 z-10">
+    <div
+      ref={menuRef}
+      className={cn(
+        "absolute z-10",
+        placement === "center" ? "right-0 top-1/2 -translate-y-1/2" : "top-2 right-2",
+      )}
+    >
       <button
         ref={triggerRef}
         type="button"

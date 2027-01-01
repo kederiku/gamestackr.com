@@ -40,6 +40,14 @@ async function openModalAndSearch(
 }
 
 describe("GlobalSearch — interaction modal", () => {
+  it("annonce les deux raccourcis clavier acceptés", () => {
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    expect(screen.getByRole("button", { name: "Ouvrir la recherche" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+k Meta+k",
+    );
+  });
+
   it("clic sur le trigger ouvre le modal centré", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);

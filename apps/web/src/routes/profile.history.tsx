@@ -96,13 +96,15 @@ export default function ProfileHistoryRoute() {
     <div className="page-shell max-w-5xl pt-4 pb-14 sm:pt-6">
       <ProfileBackLink />
 
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <header className="mb-4 flex items-center justify-between gap-2 sm:mb-6">
         <div>
           <h1 className="h-display-xl">Mon historique</h1>
           <p className="mt-1 text-sm text-text-muted">
-            {total > 0
-              ? `${total} ${pluralize(total, "session")} de visionnage`
-              : "Aucune session de visionnage pour l'instant."}
+            {isLoading || isError
+              ? null
+              : total > 0
+                ? `${total} ${pluralize(total, "session")} de visionnage`
+                : "Aucune session de visionnage pour l'instant."}
           </p>
         </div>
         {/* « Effacer tout » — disabled tant qu'on n'a rien à effacer pour
@@ -111,10 +113,11 @@ export default function ProfileHistoryRoute() {
           type="button"
           onClick={() => setClearOpen(true)}
           disabled={total === 0 || clearMutation.isPending}
-          className="action-secondary text-status-error"
+          className="action-secondary shrink-0 bg-transparent text-status-error max-sm:size-11 max-sm:p-0"
+          title="Effacer tout"
         >
           <Trash size={14} strokeWidth={2} aria-hidden="true" />
-          <span>Effacer tout</span>
+          <span className="max-sm:sr-only">Effacer tout</span>
         </button>
       </header>
 

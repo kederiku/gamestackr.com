@@ -90,13 +90,18 @@ interface GlobalSearchTriggerProps {
  *  search inactif (search icon + placeholder + kbd hint à droite). Click
  *  ouvre la modal. Hide kbd hint sur mobile (manque de place). */
 function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
+  const [modifier, setModifier] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setModifier("⌘");
+  }, []);
   return (
     <button
       type="button"
       onClick={onClick}
       onFocus={onIntent}
       onMouseEnter={onIntent}
-      aria-label="Ouvrir la recherche (raccourci Ctrl+K)"
+      aria-label="Ouvrir la recherche"
+      aria-keyshortcuts="Control+k Meta+k"
       className="group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:h-10 sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
     >
       <Search
@@ -107,7 +112,7 @@ function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
       />
       <span className="hidden flex-1 truncate sm:block">Rechercher un jeu, studio…</span>
       <kbd className="hidden shrink-0 items-center gap-1 rounded bg-bg-chip px-1.5 py-0.5 font-mono text-text-muted text-xs sm:inline-flex">
-        ⌘ K
+        {modifier} K
       </kbd>
     </button>
   );

@@ -83,7 +83,7 @@ export function KbdHint({ keys, label }: KbdHintProps) {
       {keys.map((k) => (
         <kbd
           key={k}
-          className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm border border-bg-divider/60 bg-bg-chip px-1 font-medium font-mono text-[9px] text-text-muted"
+          className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-bg-divider/60 bg-bg-chip px-1 font-medium font-mono text-xs text-text-muted"
         >
           {k}
         </kbd>

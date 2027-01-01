@@ -361,7 +361,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         </div>
 
         {/* Footer hints */}
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-bg-divider/40 border-t bg-bg-chip/40 px-4 text-[11px] text-text-muted">
+        <div className="hidden h-11 shrink-0 has-[button]:flex sm:flex items-center justify-between gap-3 border-bg-divider/40 border-t bg-bg-chip/40 px-4 text-xs text-text-muted">
           <div className="hidden items-center gap-4 sm:flex">
             <KbdHint keys={["↑", "↓"]} label="Naviguer" />
             <KbdHint keys={["↵"]} label="Ouvrir" />
@@ -371,7 +371,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <button
               type="button"
               onClick={submitGlobalSearch}
-              className="ml-auto inline-flex items-center gap-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover"
+              className="ml-auto inline-flex min-h-11 items-center gap-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover"
             >
               Voir tous les résultats
               <ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />

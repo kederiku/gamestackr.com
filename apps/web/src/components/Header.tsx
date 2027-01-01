@@ -130,7 +130,7 @@ export function Header() {
                 <Bookmark size={19} aria-hidden />
                 <span className="hidden xl:inline">Ma file</span>
               </NavLink>
-              <NavLink to={loginHref} className="action-primary min-h-10 px-4">
+              <NavLink to={loginHref} className="action-secondary min-h-10 px-4">
                 Se connecter
               </NavLink>
             </>

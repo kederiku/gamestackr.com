@@ -38,7 +38,7 @@ export function HistoryRow({ session }: HistoryRowProps) {
     <li className="relative">
       <Link
         to={`/playlists/${session.playlist_id}/videos/${session.youtube_id}`}
-        className="group/row flex items-center gap-3 rounded-button py-4 pr-14 sm:gap-5"
+        className="group/row flex items-center gap-3 rounded-button py-4 pr-12 sm:gap-5 sm:pr-14"
       >
         <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-button bg-bg-card sm:w-48">
           <VideoThumbnail src={session.video_thumbnail} />
@@ -85,12 +85,13 @@ export function HistoryRow({ session }: HistoryRowProps) {
         />
       </Link>
 
-      {/* Menu kebab — absolute top-right, en dehors du Link pour ne pas être
+      {/* Menu kebab — centré à droite, en dehors du Link pour ne pas être
        *  considéré comme un clic de nav. */}
       <WatchActionsMenu
         triggerLabel={`Actions pour ${session.video_title}`}
         menuLabel={`Actions pour ${session.video_title}`}
-        triggerClassName="action-icon"
+        triggerClassName="action-icon bg-transparent text-text-muted hover:text-text"
+        placement="center"
         triggerIdleClassName="opacity-100"
         onReset={() => reset.mutate(session.id)}
         onRemove={() => remove.mutate(session.id)}
