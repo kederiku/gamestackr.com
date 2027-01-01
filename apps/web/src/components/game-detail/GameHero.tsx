@@ -8,7 +8,7 @@ import {
 } from "@gamestackr/utils";
 import { ChevronLeft, Clock3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { gameScene } from "@/lib/gameScene";
@@ -20,7 +20,11 @@ type GameDetail = components["schemas"]["GameDetail"];
 /** Le panorama reste visible au-dessus du titre sur mobile. Les actions suivent la hauteur du texte. */
 export function GameHero({ game }: { game: GameDetail }) {
   const navigate = useNavigate();
-  const { key } = useLocation();
+  // La clé de navigation peut déjà être définie avant l’hydratation,
+  // même en accès direct. Seul l’index indique une page précédente dans l’app.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const canGoBack = mounted && window.history.state?.idx > 0;
   const studio = game.companies?.find((c) => c.role === "DEVELOPER")?.company.name;
   const franchise = game.franchises?.[0];
   const rating = game.age_ratings?.[0]?.age_rating;
@@ -44,7 +48,7 @@ export function GameHero({ game }: { game: GameDetail }) {
           priority
         />
       </div>
-      {key === "default" ? (
+      {!canGoBack ? (
         <Link
           to="/browse"
           className="action-icon absolute top-3 left-3 bg-overlay-strong md:hidden"
@@ -57,7 +61,7 @@ export function GameHero({ game }: { game: GameDetail }) {
           type="button"
           className="action-icon absolute top-3 left-3 bg-overlay-strong md:hidden"
           aria-label="Retour à la page précédente"
-          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/browse"))}
+          onClick={() => navigate(-1)}
         >
           <ChevronLeft size={22} aria-hidden />
         </button>

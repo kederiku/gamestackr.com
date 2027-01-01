@@ -32,6 +32,19 @@ describe("GameHero", () => {
       "/browse",
     );
   });
+  it("propose un retour à la page précédente si le routeur a déjà un historique interne", () => {
+    const initial = window.history.state;
+    try {
+      window.history.replaceState({ idx: 1, key: "history-key" }, "");
+      render(withQueryClientAndRouter(<GameHero game={buildGame()} />));
+      expect(
+        screen.getByRole("button", { name: "Retour à la page précédente" }),
+      ).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(initial, "");
+    }
+  });
+
   it("affiche le titre du jeu en h1", () => {
     render(withQueryClientAndRouter(<GameHero game={buildGame({ name: "Cyberpunk 2077" })} />));
     expect(screen.getByRole("heading", { level: 1, name: "Cyberpunk 2077" })).toBeInTheDocument();

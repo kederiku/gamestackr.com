@@ -39,6 +39,7 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
               <li
                 className={cn(
                   "flex min-w-0 items-center",
+                  isHomeLink && "max-sm:-mx-3 max-sm:shrink-0",
                   isLast && items.length > 2 && "max-sm:sr-only",
                 )}
               >
@@ -52,7 +53,10 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
                 ) : (
                   <Link
                     to={item.path}
-                    className="flex min-h-11 min-w-0 max-w-[220px] sm:min-h-9 items-center gap-1.5 rounded text-text-muted transition-colors hover:text-accent"
+                    className={cn(
+                      "flex min-h-11 min-w-0 max-w-[220px] sm:min-h-9 items-center gap-1.5 rounded text-text-muted transition-colors hover:text-accent",
+                      isHomeLink && "max-sm:min-w-11 max-sm:justify-center",
+                    )}
                   >
                     {isHomeLink ? (
                       <House

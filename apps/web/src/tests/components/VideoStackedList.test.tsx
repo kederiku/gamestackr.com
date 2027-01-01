@@ -42,6 +42,14 @@ describe("VideoStackedList", () => {
     expect(screen.queryByAltText("")).not.toBeInTheDocument();
   });
 
+  it("distingue deux titres identiques par leur position dans la liste pour le lecteur d'écran", () => {
+    const episodes = videos.map((video) => ({ ...video, title: "Suite" }));
+    render(<VideoStackedList videos={episodes} onSelect={vi.fn()} />);
+    const rows = screen.getAllByRole("button", { name: "Suite" });
+    expect(rows[0]).toHaveAccessibleDescription("Épisode 1");
+    expect(rows[1]).toHaveAccessibleDescription("Épisode 2");
+  });
+
   it("click sur un row déclenche onSelect avec le video", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

@@ -47,6 +47,7 @@ function VideoRowImpl({
             ? `Lecture en cours : ${video.title}`
             : video.title
       }
+      aria-description={episodeNumber !== undefined ? `Épisode ${episodeNumber}` : undefined}
       aria-current={highlighted ? "true" : undefined}
       className={cn(
         "group/video flex w-full items-center gap-2 p-2 text-left transition-colors focus-visible:-outline-offset-4 sm:gap-3 sm:p-3",

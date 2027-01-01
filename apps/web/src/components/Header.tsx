@@ -106,7 +106,7 @@ export function Header() {
                 aria-expanded={dropdownOpen}
                 aria-controls={dropdownOpen ? "account-menu" : undefined}
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="flex rounded-full"
+                className="grid size-11 place-items-center rounded-full"
               >
                 <Avatar username={user.username} size="sm" />
               </button>
@@ -125,12 +125,12 @@ export function Header() {
                 to="/favorites"
                 aria-label="Ma file"
                 title="Ma file"
-                className="inline-flex min-h-11 items-center gap-2 font-medium text-sm text-text-muted hover:text-text aria-[current=page]:text-accent"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 font-medium text-sm text-text-muted hover:text-text aria-[current=page]:text-accent"
               >
                 <Bookmark size={19} aria-hidden />
                 <span className="hidden xl:inline">Ma file</span>
               </NavLink>
-              <NavLink to={loginHref} className="action-secondary min-h-10 px-4">
+              <NavLink to={loginHref} className="action-secondary px-4">
                 Se connecter
               </NavLink>
             </>
