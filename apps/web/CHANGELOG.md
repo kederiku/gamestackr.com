@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/kederiku/gamestackr.com/compare/web-v0.22.0...web-v0.22.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** fiabiliser le catalogue, les erreurs de navigation et l’activation de la 2FA ([#86](https://github.com/kederiku/gamestackr.com/issues/86)) ([6d60f9c](https://github.com/kederiku/gamestackr.com/commit/6d60f9c6254fba6ad03e90ea2445200b35a74e64))
+
 ## [0.22.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.21.0...web-v0.22.0) (2026-06-12)
 
 
