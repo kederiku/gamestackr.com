@@ -10,6 +10,7 @@
 
 import type { Platform } from "@gamestackr/api-client";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { PlatformsIndexPage } from "@/components/PlatformsIndexPage";
 import { withQueryClientAndRouter } from "../utils";
@@ -158,7 +159,7 @@ describe("PlatformsIndexPage — header compteurs", () => {
     expect(header?.textContent).toMatch(/2 constructeurs/);
   });
 
-  it("plateformes sans manufacturer comptent un constructeur unique 'Autres'", () => {
+  it("le groupe Autres contribue au total de plateformes sans inventer un constructeur", () => {
     const { container } = render(
       withQueryClientAndRouter(
         <PlatformsIndexPage items={[PS5, PC]} isLoading={false} isError={false} />,
@@ -166,7 +167,26 @@ describe("PlatformsIndexPage — header compteurs", () => {
     );
     const header = getPageHeader(container);
     expect(header?.textContent).toMatch(/2 plateformes/);
-    expect(header?.textContent).toMatch(/2 constructeurs/);
+    expect(header?.textContent).toMatch(/1 constructeur/);
+  });
+});
+
+describe("PlatformsIndexPage — recherche", () => {
+  it("filtre par constructeur ou abréviation et retire les groupes sans résultat", async () => {
+    const user = userEvent.setup();
+    render(
+      withQueryClientAndRouter(
+        <PlatformsIndexPage items={[PS5, PS4, SWITCH, PC]} isLoading={false} isError={false} />,
+      ),
+    );
+    const input = screen.getByRole("searchbox", { name: /plateforme/i });
+    await user.type(input, "sony");
+    expect(screen.getByRole("status")).toHaveTextContent("2 plateformes · 1 constructeur");
+    expect(screen.queryByRole("heading", { name: "Nintendo" })).not.toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "ps4");
+    expect(screen.getByRole("link", { name: /PlayStation 4/ })).toBeVisible();
+    expect(screen.queryByText("PlayStation 5")).not.toBeInTheDocument();
   });
 });
 

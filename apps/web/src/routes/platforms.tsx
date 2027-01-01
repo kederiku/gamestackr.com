@@ -23,8 +23,10 @@ export function meta({ data }: Route.MetaArgs) {
  * DEPS : `api.usePlatforms()` (TanStack Query, cache long).
  */
 function PlatformsIndexContent() {
-  const { data, isLoading, isError } = api.usePlatforms();
-  return <PlatformsIndexPage items={data} isLoading={isLoading} isError={isError} />;
+  const { data, isLoading, isError, refetch } = api.usePlatforms();
+  return (
+    <PlatformsIndexPage items={data} isLoading={isLoading} isError={isError} onRetry={refetch} />
+  );
 }
 
 export default function PlatformsIndexRoute({ loaderData }: Route.ComponentProps) {

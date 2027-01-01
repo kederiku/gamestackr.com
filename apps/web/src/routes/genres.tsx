@@ -18,9 +18,15 @@ export function meta({ data }: Route.MetaArgs) {
  * générique `TaxonomyIndexPage`. Prérendue au build (head + ItemList + pills).
  */
 function GenresIndexContent() {
-  const { data, isLoading, isError } = api.useGenres();
+  const { data, isLoading, isError, refetch } = api.useGenres();
   return (
-    <TaxonomyIndexPage taxonomyKind="genres" items={data} isLoading={isLoading} isError={isError} />
+    <TaxonomyIndexPage
+      taxonomyKind="genres"
+      items={data}
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={refetch}
+    />
   );
 }
 

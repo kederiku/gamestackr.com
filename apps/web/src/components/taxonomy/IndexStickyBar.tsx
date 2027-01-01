@@ -26,14 +26,14 @@ export function IndexStickyBar({
 }: IndexStickyBarProps) {
   return (
     <div className="sticky top-16 z-30 border-bg-divider border-y bg-bg">
-      <div className="page-shell py-3">
-        <div className="flex min-w-0 flex-col gap-1 xl:flex-row xl:items-center xl:gap-6">
+      <div className="page-shell py-2.5">
+        <div className="flex items-center gap-2 lg:gap-4 xl:gap-6">
           <TaxonomySearchField
             value={searchInput}
             onChange={onSearchChange}
             placeholder={placeholder}
             ariaLabel={ariaLabel}
-            className="max-w-none xl:max-w-xs"
+            className="max-w-none lg:max-w-64 xl:max-w-xs"
           />
           <TaxonomyLetterNav availableLetters={availableLetters} />
         </div>

@@ -1,103 +1,49 @@
+import type { Genre, Tag } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
-import { ArrowUpRight, PackageX } from "lucide-react";
-import { Link } from "react-router";
-import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
-import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
-import { KIND_INDEX_LABELS } from "@/lib/taxonomyHub";
+import { Chip } from "@/components/Chip";
+import { FilterableIndex, type IndexPageProps } from "@/components/taxonomy/FilterableIndex";
+import { GenreLink } from "@/components/taxonomy/GenreLink";
+import { useIndexSearch } from "@/lib/useIndexSearch";
 
-interface TaxonomyEntry {
-  id: number;
-  name: string;
-  slug?: string;
+interface TaxonomyIndexPageProps extends IndexPageProps<Genre | Tag> {
+  taxonomyKind: "genres" | "tags";
 }
 
-interface TaxonomyIndexPageProps {
-  /** Type d'entité — pilote breadcrumb, title, path des liens. */
-  taxonomyKind: "genres" | "franchises" | "tags" | "studios";
-  /** Liste alphabétiquement triable des entités. */
-  items: TaxonomyEntry[] | undefined;
-  isLoading: boolean;
-  isError: boolean;
-}
-
-export function TaxonomyIndexPage({
-  taxonomyKind,
-  items,
-  isLoading,
-  isError,
-}: TaxonomyIndexPageProps) {
-  const pluralLabel = KIND_INDEX_LABELS[taxonomyKind];
-
-  // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) émis AU BUILD via
-  // le `meta` export de chaque route index (cf. `taxonomyIndexMeta`).
-
-  const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: pluralLabel }];
-
-  if (isLoading) {
-    return <LoadingSpinner size="lg" fullHeight />;
-  }
-
-  if (isError) {
-    return (
-      <EmptyState
-        icon={PackageX}
-        title="Erreur de chargement"
-        description={`Impossible de charger la liste des ${pluralLabel.toLowerCase()}.`}
-        fullHeight
-      />
-    );
-  }
-
-  // Tri alphabétique côté client (les API listent déjà par `?ordering=name`,
-  // mais on s'assure pour les locales avec accents). On filtre les entrées
-  // sans slug (sécurité — slug auto-géré côté API mais le typage l'a optionnel).
-  const sorted = (items ?? [])
-    .filter((it): it is TaxonomyEntry & { slug: string } => Boolean(it.slug))
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+export function TaxonomyIndexPage({ taxonomyKind, items, ...state }: TaxonomyIndexPageProps) {
+  const search = useIndexSearch(items, (item) => item.name);
+  const results = search.results.sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
   return (
-    <div className="pb-12">
-      {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
-          `meta` export de chaque route index (cf. `taxonomyIndexMeta`). */}
-      <Breadcrumbs className="page-shell" items={breadcrumbs} />
-
-      <CatalogHeading
-        title={pluralLabel}
-        metadata={
-          <>
-            {sorted.length} {pluralize(sorted.length, "entrée")}
-          </>
-        }
-      />
-      <section className="page-shell">
-        {sorted.length === 0 ? (
-          <EmptyState
-            icon={PackageX}
-            title="Aucune entrée"
-            description={`Pas encore de ${pluralLabel.toLowerCase()} référencé.`}
-          />
-        ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {sorted.map((it) => (
-              <li key={it.id}>
-                <Link
-                  to={`/${taxonomyKind}/${it.slug}`}
-                  className="card-interactive group flex h-full min-h-14 items-center justify-between gap-3 px-4 py-3 wrap-anywhere font-medium text-sm hover:text-accent sm:text-base"
-                >
-                  {it.name}
-                  <ArrowUpRight
-                    size={17}
-                    aria-hidden="true"
-                    className="shrink-0 text-text-dim group-hover:text-accent"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+    <FilterableIndex kind={taxonomyKind} search={search} {...state}>
+      {taxonomyKind === "genres" ? (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+          {results.map((genre) => (
+            <li key={genre.id}>
+              <GenreLink genre={genre} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="flex flex-wrap gap-2 sm:gap-3">
+          {results.map((tag) => (
+            <li key={tag.id} className="min-w-0">
+              <Chip
+                to={`/tags/${tag.slug}`}
+                label={tag.name}
+                className="min-h-11 max-w-full gap-2 wrap-anywhere whitespace-normal hover:text-accent sm:gap-3 sm:px-4 sm:text-base"
+                trailing={
+                  tag.games_count != null && (
+                    <span className="text-text-dim text-xs tabular-nums sm:text-sm">
+                      {tag.games_count}
+                      <span className="sr-only"> {pluralize(tag.games_count, "jeu", "jeux")}</span>
+                    </span>
+                  )
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </FilterableIndex>
   );
 }

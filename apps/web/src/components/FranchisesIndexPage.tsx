@@ -1,11 +1,13 @@
 import type { components } from "@gamestackr/api-types";
-import { Layers, PackageX } from "lucide-react";
+import { Layers } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { FranchisesIndexListCard } from "@/components/franchise/FranchisesIndexListCard";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { DirectoryIndex } from "@/components/taxonomy/DirectoryIndex";
 import { HeroStat } from "@/components/taxonomy/HeroStat";
+import { IndexLoadError } from "@/components/taxonomy/IndexLoadError";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 import { useTaxonomyIndexFilter } from "@/lib/useTaxonomyIndexFilter";
 
 type Franchise = components["schemas"]["Franchise"];
@@ -14,24 +16,22 @@ interface FranchisesIndexPageProps {
   items: Franchise[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
 }
 
 const TOP_COUNT = 12;
 const matchFranchise = (f: Franchise & { slug: string }, q: string): boolean =>
-  f.name.toLowerCase().includes(q);
+  normalizeSearch(f.name).includes(q);
 
-export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesIndexPageProps) {
+export function FranchisesIndexPage({
+  items,
+  isLoading,
+  isError,
+  onRetry,
+}: FranchisesIndexPageProps) {
   const index = useTaxonomyIndexFilter<Franchise>(items, TOP_COUNT, matchFranchise);
   if (isLoading) return <LoadingSpinner size="lg" fullHeight />;
-  if (isError)
-    return (
-      <EmptyState
-        icon={PackageX}
-        title="Erreur de chargement"
-        description="Impossible de charger la liste des franchises."
-        fullHeight
-      />
-    );
+  if (isError) return <IndexLoadError kind="franchises" onRetry={onRetry} />;
 
   const { sorted } = index;
   const totalGames = sorted.reduce((a, f) => a + (f.games_count ?? 0), 0);
@@ -49,7 +49,7 @@ export function FranchisesIndexPage({ items, isLoading, isError }: FranchisesInd
       breadcrumb="Franchises"
       singular="franchise"
       searchLabel="Rechercher une franchise"
-      placeholder="Rechercher une franchise…"
+      placeholder="Nom de franchise…"
       empty={
         <EmptyState
           icon={Layers}

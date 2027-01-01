@@ -1,4 +1,5 @@
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 
@@ -25,22 +26,45 @@ export function TaxonomySearchField({
   ariaLabel,
   className,
 }: TaxonomySearchFieldProps) {
+  const field = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    onChange("");
+    field.current?.focus();
+  }
+
   return (
-    <div className={cn("relative w-full max-w-md", className)}>
+    <div className={cn("relative w-full min-w-0 max-w-md", className)}>
       <Search
-        size={ICON_SIZE.sm}
+        size={ICON_SIZE.lg}
         strokeWidth={2}
         aria-hidden="true"
-        className="-translate-y-1/2 absolute top-1/2 left-3.5 text-text-dim"
+        className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 text-text-dim"
       />
       <input
+        ref={field}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && value && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            clearSearch();
+          }
+        }}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="field-control h-11 pl-10"
+        className="field-control h-11 pr-11 pl-10 [&::-webkit-search-cancel-button]:hidden"
       />
+      {value && (
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 grid size-11 place-items-center rounded-button text-text-muted hover:text-accent"
+          aria-label="Effacer la recherche"
+          onClick={clearSearch}
+        >
+          <X size={ICON_SIZE.lg} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

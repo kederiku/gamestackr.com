@@ -14,6 +14,7 @@
  */
 
 import { useDeferredValue, useMemo, useState } from "react";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 
 /** Forme minimale attendue d'un item taxonomie. */
 export interface TaxonomyItem {
@@ -39,7 +40,7 @@ export interface TaxonomyIndexFilter<T extends TaxonomyItem> {
  * @param items   Items bruts (depuis la route) — filtrés sur slug valide.
  * @param topCount Taille de la section "Top".
  * @param matcher  Prédicat de recherche : `(item, deferredSearch) => boolean`.
- *   `deferredSearch` est déjà trim + lowercase. Appelé uniquement quand une
+ *   `deferredSearch` est déjà normalisé sans accents. Appelé uniquement quand une
  *   recherche est active (chaîne non vide).
  */
 export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
@@ -50,7 +51,7 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
   const [searchInput, setSearchInput] = useState("");
   // useDeferredValue : sur une grande liste (200+), le filter n'est pas
   // bloquant — la frappe reste fluide.
-  const deferredSearch = useDeferredValue(searchInput.trim().toLowerCase());
+  const deferredSearch = useDeferredValue(normalizeSearch(searchInput));
 
   // Items avec slug valide, triés alpha FR. Source des dérivés top + A-Z.
   const sorted = useMemo<Array<T & { slug: string }>>(
@@ -82,7 +83,7 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
   const grouped = useMemo(() => {
     const map = new Map<string, Array<T & { slug: string }>>();
     for (const item of sorted) {
-      const firstChar = item.name[0]?.toUpperCase() ?? "#";
+      const firstChar = normalizeSearch(item.name)[0]?.toUpperCase() ?? "#";
       const letter = /^[A-Z]$/.test(firstChar) ? firstChar : "#";
       const arr = map.get(letter) ?? [];
       arr.push(item);
@@ -96,28 +97,18 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
     return letters.map((letter) => ({ letter, items: map.get(letter) ?? [] }));
   }, [sorted]);
 
-  const matchesSearch = (item: T & { slug: string }): boolean => {
-    if (!deferredSearch) return true;
-    return matcher(item, deferredSearch);
-  };
-
-  // Mémoïsé sur les vraies deps (`sorted`, `deferredSearch`, `matcher`) — on
-  // recalcule le filtre inline plutôt que de dépendre de `matchesSearch`, qui
-  // est recréée à chaque render et invaliderait le memo (recompte O(N) inutile).
-  const matchCount = useMemo(
-    () =>
-      deferredSearch
-        ? sorted.filter((item) => matcher(item, deferredSearch)).length
-        : sorted.length,
-    [sorted, deferredSearch, matcher],
-  );
+  // Le compteur, l’alphabet et les cartes partagent les mêmes résultats.
+  const matchingIds = useMemo(() => {
+    if (!deferredSearch) return null;
+    return new Set(sorted.filter((item) => matcher(item, deferredSearch)).map((item) => item.id));
+  }, [sorted, deferredSearch, matcher]);
 
   return {
     sorted,
     top,
     grouped,
-    matchesSearch,
-    matchCount,
+    matchesSearch: (item) => matchingIds?.has(item.id) ?? true,
+    matchCount: matchingIds?.size ?? sorted.length,
     showTopSection,
     searchInput,
     setSearchInput,

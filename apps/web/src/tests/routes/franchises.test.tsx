@@ -29,9 +29,9 @@ const buildFranchise = (overrides: Record<string, unknown> = {}): any => ({
 });
 
 describe("FranchisesIndexTopCard", () => {
-  it("rend l'initiale, le nom, year range + count jeux", () => {
+  it("affiche le nom, les années et le nombre de jeux sans doubler le rang avec une initiale", () => {
     render(withQueryClientAndRouter(<FranchisesIndexTopCard franchise={buildFranchise()} />));
-    expect(screen.getByText("H")).toBeInTheDocument();
+    expect(screen.queryByText("H")).not.toBeInTheDocument();
     expect(screen.getByText("Hollow Knight")).toBeInTheDocument();
     expect(screen.getByText("2017 → 2024")).toBeInTheDocument();
     // Stat games_count split en 2 spans (chiffre `font-display` + label

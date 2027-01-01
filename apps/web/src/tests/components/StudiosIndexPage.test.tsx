@@ -22,7 +22,7 @@ import type { components } from "@gamestackr/api-types";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StudiosIndexPage } from "@/components/StudiosIndexPage";
 
 type Company = components["schemas"]["Company"];
@@ -145,6 +145,39 @@ describe("StudiosIndexPage — stats hero", () => {
 // ---------------------------------------------------------------------------
 
 describe("StudiosIndexPage — recherche client-side", () => {
+  it("range É sous E et retrouve les noms et pays avec ou sans accents", async () => {
+    const user = userEvent.setup();
+    const studio = makeStudio({
+      id: 8,
+      name: "Éclipse",
+      country: { name: "Corée", slug: "kr", code: "KR", flag_url: null },
+    });
+    renderStudiosPage({ items: [studio, studioAtlus] });
+    const input = screen.getByRole("searchbox", { name: /studio/i });
+    await user.type(input, "eclipse");
+    const nav = screen.getByRole("navigation", { name: /alphabétique/i });
+    expect(within(nav).getByRole("link", { name: "E" })).toHaveAttribute("href", "#section-E");
+    expect(screen.getByRole("link", { name: /Éclipse/ })).toBeVisible();
+    await user.clear(input);
+    await user.type(input, "coree");
+    expect(screen.getByRole("link", { name: /Éclipse/ })).toBeVisible();
+  });
+
+  it("permet d’atteindre la dernière lettre disponible depuis le sélecteur compact", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({ items: [...defaultStudios, makeStudio({ id: 5, name: "Zénith" })] });
+    const nav = screen.getByRole("navigation", { name: /alphabétique/i });
+    const picker = within(nav).getByRole("combobox", { name: "Aller à la lettre" });
+    const section = document.getElementById("section-Z");
+    if (!section) throw new Error("Section Z manquante");
+    section.scrollIntoView = vi.fn();
+    expect(within(picker).queryByRole("option", { name: "Y" })).not.toBeInTheDocument();
+    await user.selectOptions(picker, "Z");
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    expect(section).toHaveFocus();
+    expect(within(nav).getByRole("link", { name: "Z" })).toHaveAttribute("href", "#section-Z");
+  });
+
   it("saisir une query affiche le compteur 'N résultat(s) pour « q »'", async () => {
     const user = userEvent.setup();
     renderStudiosPage({});

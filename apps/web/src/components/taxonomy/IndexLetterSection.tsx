@@ -26,8 +26,10 @@ export function IndexLetterSection<T extends { id: number }>({
   return (
     <div
       id={letterToSectionId(letter)}
+      tabIndex={-1}
       className={cn(
-        "mb-8 scroll-mt-24 xl:scroll-mt-12",
+        "mb-8",
+        hasSearch ? "scroll-mt-10" : "scroll-mt-4",
         hasSearch && visibleCount === 0 && "hidden",
       )}
     >

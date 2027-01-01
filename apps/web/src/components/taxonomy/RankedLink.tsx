@@ -1,6 +1,6 @@
 import { pluralize } from "@gamestackr/utils";
+import { useState } from "react";
 import { Link } from "react-router";
-import { TaxonomyMark } from "./TaxonomyMark";
 
 interface RankedLinkProps {
   to: string;
@@ -11,9 +11,21 @@ interface RankedLinkProps {
 }
 
 export function RankedLink({ to, title, logo, subtitle, count }: RankedLinkProps) {
+  const [failedLogo, setFailedLogo] = useState<string>();
   return (
-    <Link to={to} className="group flex min-w-0 flex-1 items-center gap-3 rounded-button py-3">
-      <TaxonomyMark name={title} logo={logo} />
+    <Link
+      to={to}
+      className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-button py-2"
+    >
+      {logo && failedLogo !== logo ? (
+        <img
+          src={logo}
+          alt=""
+          loading="lazy"
+          className="size-11 shrink-0 rounded-button bg-text object-contain p-1"
+          onError={() => setFailedLogo(logo)}
+        />
+      ) : null}
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 wrap-anywhere font-semibold text-sm group-hover:text-accent sm:text-base">
           {title}

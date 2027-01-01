@@ -1,11 +1,13 @@
 import type { components } from "@gamestackr/api-types";
-import { Building2, PackageX } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StudiosIndexListCard } from "@/components/studio/StudiosIndexListCard";
 import { StudiosIndexTopCard } from "@/components/studio/StudiosIndexTopCard";
 import { DirectoryIndex } from "@/components/taxonomy/DirectoryIndex";
 import { HeroStat } from "@/components/taxonomy/HeroStat";
+import { IndexLoadError } from "@/components/taxonomy/IndexLoadError";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 import { useTaxonomyIndexFilter } from "@/lib/useTaxonomyIndexFilter";
 
 type Company = components["schemas"]["Company"];
@@ -14,24 +16,17 @@ interface StudiosIndexPageProps {
   items: Company[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
 }
 
 const TOP_COUNT = 12;
 const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
-  s.name.toLowerCase().includes(q) || (s.country?.name?.toLowerCase().includes(q) ?? false);
+  normalizeSearch(s.name).includes(q) || normalizeSearch(s.country?.name ?? "").includes(q);
 
-export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPageProps) {
+export function StudiosIndexPage({ items, isLoading, isError, onRetry }: StudiosIndexPageProps) {
   const index = useTaxonomyIndexFilter<Company>(items, TOP_COUNT, matchStudio);
   if (isLoading) return <LoadingSpinner size="lg" fullHeight />;
-  if (isError)
-    return (
-      <EmptyState
-        icon={PackageX}
-        title="Erreur de chargement"
-        description="Impossible de charger la liste des studios."
-        fullHeight
-      />
-    );
+  if (isError) return <IndexLoadError kind="studios" onRetry={onRetry} />;
 
   const { sorted } = index;
   const totalGames = sorted.reduce((a, s) => a + (s.games_count ?? 0), 0);
@@ -46,8 +41,8 @@ export function StudiosIndexPage({ items, isLoading, isError }: StudiosIndexPage
       sectionTitle="Tous les studios"
       breadcrumb="Studios"
       singular="studio"
-      searchLabel="Rechercher un studio"
-      placeholder="Rechercher un studio, un pays…"
+      searchLabel="Rechercher un studio ou un pays"
+      placeholder="Studio ou pays…"
       empty={
         <EmptyState
           icon={Building2}
