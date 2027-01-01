@@ -42,6 +42,7 @@ export function GamePoster({
           slug={slug}
           name={name}
           assets={assets}
+          fallbackTypes={["KEY_ART", "HERO", "BANNER"]}
           className="size-full rounded-none transition-transform duration-300 motion-safe:group-hover/card:scale-[1.04]"
         />
         {playHref && (

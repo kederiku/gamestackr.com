@@ -7,8 +7,8 @@ export const ASPECT_CLASSES: Record<AspectRatio, string> = {
   square: "aspect-square",
 };
 
-const SCENES = ["vista", "frost", "orbit"] as const;
-const COVER_COUNT = 12;
+const SCENES = ["vista", "frost", "orbit", "maple", "station"] as const;
+const COVER_COUNT = 24;
 
 /** Un même slug garde son illustration dans la recherche, la grille et sa fiche. */
 function artIndex(slug: string) {
@@ -45,7 +45,7 @@ export function PlaceholderImage({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-button bg-bg-chip",
+        "@container relative overflow-hidden rounded-button bg-bg-chip",
         ASPECT_CLASSES[aspectRatio],
         className,
       )}
@@ -68,7 +68,7 @@ export function PlaceholderImage({
             <span
               title="Illustration GameStackr"
               aria-hidden="true"
-              className="absolute top-2 left-2 size-6 rounded-md bg-bg/80 p-1"
+              className="absolute top-2 left-2 hidden size-6 rounded-md bg-bg/80 p-1 @min-[100px]:block"
             >
               <img src="/favicon.svg" alt="" width={16} height={16} />
             </span>

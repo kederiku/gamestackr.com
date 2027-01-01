@@ -18,7 +18,7 @@ interface GameImageProps {
    *  re-seedés avec des icônes. */
   fallbackTypes?: readonly AssetType[];
   /** Forme du placeholder si aucun asset n'est trouvé. "name" (default) =
-   *  nom complet centré (cards). "initial" = 1ère lettre uniquement
+   *  illustration et nom accessible. "initial" = 1ère lettre uniquement
    *  (icônes 40×40 où le nom complet déborderait). */
   placeholderVariant?: "name" | "initial";
   aspectRatio?: AspectRatio;
@@ -55,7 +55,7 @@ const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> 
  *   - Sélection d'asset : `preferredType` puis chaque `fallbackTypes`
  *   - Si aucun asset : `PlaceholderImage` (illustration ou initiale)
  *   - Sinon : `<picture key={asset.image}>` avec sources AVIF + WebP + `<img>` fallback
- *   - `BlurhashBackground` en absolute fill pendant `!loaded`, fade-out au load
+ *   - `BlurhashBackground` en absolute fill pendant `!loaded`
  * DEPS :
  *   - `buildVariantSrcset` + `DEFAULT_SIZES` (lib/imageVariants)
  *   - `BlurhashBackground`, `PlaceholderImage` (composants frères)
@@ -131,10 +131,7 @@ export function GameImage({
           decoding="async"
           onLoad={() => setLoadedImage(asset.image)}
           onError={() => setUnavailable((previous) => [...previous, asset.image])}
-          className={cn(
-            "relative size-full object-cover transition-opacity duration-200",
-            loaded ? "opacity-100" : "opacity-0",
-          )}
+          className="relative size-full object-cover"
         />
       </picture>
     </div>

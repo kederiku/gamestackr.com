@@ -2,9 +2,14 @@
 
 Ces illustrations originales servent aux fiches sans visuel. Elles représentent des univers imaginaires et ne constituent pas les jaquettes officielles des jeux.
 
-L’outil Imagegen intégré à Codex a généré quatre PNG opaques avec les consignes ci-dessous. Les sources restent hors dépôt. Les quinze JPEG de `apps/web/public/art/` sont encodés avec MozJPEG via Sharp, en qualité 79 pour les panoramas et 80 pour les couvertures.
+L’outil Imagegen intégré à Codex a généré sept PNG opaques avec les consignes ci-dessous. Les sources restent hors dépôt. Les 29 JPEG de `apps/web/public/art/` sont encodés avec MozJPEG via Sharp, en qualité 79 pour les panoramas et 80 pour les couvertures.
 
-Les panoramas au format 2,4:1 concentrent l’action dans le tiers droit. Pour les douze couvertures, la planche de 1 182 × 1 330 px a été découpée avec pngjs, de gauche à droite puis de haut en bas. Chaque rectangle de 284 × 426 px commence à l’une des quatre abscisses (9, 305, 594, 889) et des trois ordonnées (8, 451, 895), mesurées depuis le coin supérieur gauche. En cas de nouvelle génération, vérifier les limites entre les cases avant la découpe.
+Les cinq panoramas au format 2,4:1 concentrent l’action dans le tiers droit. Pour les 24 couvertures, deux planches de 1 182 × 1 330 px ont été découpées avec pngjs, de gauche à droite puis de haut en bas. Chaque rectangle mesure 284 × 426 px. Les coordonnées en pixels sont mesurées depuis le coin supérieur gauche. En cas de nouvelle génération, vérifier les limites entre les cases avant la découpe.
+
+| Couvertures | Abscisses des colonnes | Ordonnées des rangées |
+| --- | --- | --- |
+| 0 à 11 | 9, 305, 594, 889 | 8, 451, 895 |
+| 12 à 23 | 6, 301, 597, 893 | 8, 451, 895 |
 
 ## `vista.jpg`
 
@@ -46,4 +51,36 @@ Asset type: extra-wide panoramic science fiction game key art, 2.4:1 horizontal,
 Primary request: Skimming the rings of a giant gold and apricot gas planet. A single bold, striking retrofuturist spacecraft, ivory enamel hull with scarlet wing tips, cyan engine light trails, mid-flight banking towards the left, dynamic perspective on RIGHT third, warm highlights on paneling, hand-painted mechanical details. Brilliant late afternoon rim light on sweeping planet rings, distant copper nebulae and violet shadows. Flecks of ice and nearby asteroids lend a sense of motion.
 Style: very polished hand-painted indie game illustration, dramatic graphic edge silhouettes and fine engraved mark making, cel painted shapes with rich gouache texture. Luminous pools of light, high contrast, sublime scale, layers of atmosphere. Evocative and kinetic.
 Composition: all the action and bright colors on right. Calm dark midnight indigo starfield in entire LEFT third. Spacecraft center x=73%, y=48%, occupying 33% of image width, huge looming planet behind it. Designed for a very wide center crop. No lettering, typography, logos, border, overlays or recognizable franchise elements.
+```
+
+## `maple.jpg`
+
+```text
+Use case: stylized-concept
+Asset type: extra-wide panoramic adventure game key art, 2.4:1 horizontal, full bleed.
+Primary request: A windswept island of the Japanese archipelago in autumn. An original lone itinerant explorer in a black rain cape and conical straw hat is seen from behind on the RIGHT third standing among vermilion red maple leaves on a bluff, watching a pearl blue ocean, a sacred stone arch on a tiny island across the strait, layers of steep sea cliffs covered with maple forests, a distant pagoda rising above golden mist. A few brilliantly sunlit scarlet leaves scatter in the wind. Early sun piercing pale mist, yellow and peach sky. Sweeping branches of one magnificent vermilion Japanese maple frame the upper RIGHT corner. Quiet and epic, intimate sense of adventure.
+Style: very polished hand-painted indie game illustration, dramatic graphic edge silhouettes and fine engraved mark making, cel painted shapes with rich gouache texture. Luminous pools of light, high contrast, sublime scale, layers of atmosphere. Evocative and majestic.
+Composition: strong diagonal reveal of the landscape, viewed past the deep dark ink navy cliffside and shadowy framing branches that fill the entire calm LEFT third with soft low contrast shapes. All the action and brilliant sky on right. Character center at x=75%, feet y=68%, height 25% of frame against a bright sunlit backdrop, distant torii x=57%. Designed for a VERY wide center crop. No lettering, no typography, logos, border, vignette, overlays or recognizable franchise elements.
+```
+
+## `cover-12.jpg` à `cover-23.jpg`
+
+```text
+Use case: stylized-concept
+Asset type: perfectly aligned rectangular contact sheet, overall 8:9 portrait ratio, high resolution. Exactly 4 columns by 3 rows, 12 separate equal-sized PORTRAIT 2:3 artworks, zero gutters, zero borders, directly touching edge-to-edge. Each cell is a finished original illustrated indie game cover without any lettering. Nothing crosses between cells. Cuts at exactly 25%, 50%, 75% width and 33.33%, 66.67% height.
+Art direction: beautiful high-end painterly game posters, expressive graphic shapes, strong value contrast, textured cel-painted brushwork, striking central iconic silhouettes, rich saturated limited palette different per image. Visual variety of scale and framing, each reads instantly when tiny.
+Top row from left to right: 1) A close-up of a determined original ronin in profile, dark conical straw hat against a red sun and cream sky, crimson maple leaves. 2) Three-masted pirate ship with black sails charging into enormous teal waves, golden sky. 3) Bright tangerine retro rally sports car skidding around a mountain bend, low front angle, blue sky and dust. 4) A tiny explorer holding a lantern in a midnight blue grotto of huge glowing pink mushrooms.
+Middle row from left to right: 5) Massive weathered jade stone golem with a single luminous eye, overgrown with moss in a sunlit rainforest. 6) Close-up portrait of a fearless young adult female pilot in a leather helmet with goggles on her forehead, floating ginger curls, teal scarf, against pale yellow clouds. 7) A sinister black industrial robot with one glowing red eye emerging from scarlet steam in a factory, amber sparks. 8) Cheerful cottage on green hillside with a white-sailed windmill, sunflowers in foreground and fluffy clouds.
+Bottom row from left to right: 9) An anthropomorphic red panda adventurer in a green cape carrying a big backpack, in autumn woodland, warm gold light. 10) Enormous white barn owl in flight against a violet starry sky and crescent moon. 11) A ghostly emerald skull hovering over a weathered treasure chest in a dark crypt, mystical green light. 12) A lonely red lighthouse on a rocky coast at pink dawn, seagulls and cool blue crashing surf.
+Constraints: Absolutely NO words, symbols, letters, logos, UI or margins. No frames. Separate rectangular images, no blending. All subjects original.
+```
+
+## `station.jpg`
+
+```text
+Use case: stylized-concept
+Asset type: extra-wide panoramic science fiction horror game key art, 2.4:1 horizontal, full bleed.
+Primary request: An ominous industrial space station lost in red fog. Seen from the exterior on a narrow suspended metal catwalk, a tiny solitary astronaut in a bulky pale suit with a cold white torch on the RIGHT third faces the colossal circular docking bay of an orbital mining station. Giant broken machinery half-lost in roiling crimson steam, vertical shafts of blood red emergency lights cut through billowing dark smoke, a few sparks, steel cables droop overhead. Glimpses of stars and a distant moon through gaps. A sense of isolation, eerie mystery and immense threatening scale.
+Style: very polished hand-painted indie game illustration, dramatic graphic edge silhouettes and fine engraved mark making, cel painted shapes with rich gouache texture. Luminous pools of light, high contrast, layers of atmosphere. Deep black silhouettes, a few white highlights, glowing vermilion atmosphere. Intricate retro industrial sci-fi details.
+Composition: all the action and bright colors on right. Calm dark charcoal black shadowy shapes in entire LEFT third. Astronaut center x=75%, y=54%, height 24% of frame, huge circular airlock x=59%, y=43%, an immense wall of industrial machinery behind. Designed for a very wide center crop. No lettering, typography, logos, border, overlays or recognizable franchise elements.
 ```

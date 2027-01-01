@@ -33,6 +33,7 @@ describe("GameImage — variantes", () => {
       ),
     );
     const img = container.querySelector("img");
+    expect(img).not.toHaveClass("opacity-0");
     expect(img?.getAttribute("loading")).toBe("eager");
     expect(img?.getAttribute("fetchpriority")).toBe("high");
   });
@@ -122,4 +123,20 @@ it("essaie les autres formats puis l’illustration si le CDN échoue, et retent
   expect(screen.getByText("Ice")).toBeInTheDocument();
   rerender(view("/new.jpg"));
   expect(screen.getByAltText("Ice")).toHaveAttribute("src", "/new.jpg");
+});
+
+it("varie les illustrations pour les cinq positions du panorama", () => {
+  const { container } = render(
+    Array.from({ length: 5 }, (_, i) => (
+      <GameImage
+        key={String.fromCharCode(65 + i)}
+        slug="x"
+        name="Jeu"
+        aspectRatio="landscape"
+        sceneIndex={i}
+      />
+    )),
+  );
+  const sources = Array.from(container.querySelectorAll("img"), (img) => img.src);
+  expect(new Set(sources).size).toBe(5);
 });
