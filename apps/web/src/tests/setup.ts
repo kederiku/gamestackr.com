@@ -88,8 +88,11 @@ if (typeof window !== "undefined") {
   // de JSDOM. Utiliser les deux constructeurs natifs permet de tester la
   // navigation jusqu'à destination et de laisser Vitest signaler tout rejet.
   const controller = transferableAbortController();
-  vi.stubGlobal("AbortController", controller.constructor);
-  vi.stubGlobal("AbortSignal", controller.signal.constructor);
+  // Ces adaptations doivent survivre aux vi.unstubAllGlobals() des tests.
+  Object.defineProperties(globalThis, {
+    AbortController: { configurable: true, writable: true, value: controller.constructor },
+    AbortSignal: { configurable: true, writable: true, value: controller.signal.constructor },
+  });
   // JSDOM ne simule pas le défilement demandé par les animations de Motion.
   window.scrollTo = vi.fn();
 }

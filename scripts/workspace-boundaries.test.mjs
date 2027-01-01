@@ -18,8 +18,8 @@ function workspace(folder, sources) {
   };
 }
 
-const web = workspace("apps/web", ["src", "server", "server.mjs"]);
-const mobile = workspace("apps/mobile", ["app", "src", "__tests__"]);
+const web = workspace("apps/web", ["*", "src", "server", "scripts"]);
+const mobile = workspace("apps/mobile", ["*", "app", "src", "__tests__"]);
 const packages = readdirSync(path.join(root, "packages"), { withFileTypes: true })
   .filter(
     (entry) =>
@@ -76,14 +76,26 @@ function violations(owner, file, code) {
   return invalid;
 }
 
+function sourceFiles(owner) {
+  return ts.sys.readDirectory(
+    owner.dir,
+    [".ts", ".tsx", ".mjs", ".js", ".jsx", ".mts", ".cts", ".cjs"],
+    ["**/node_modules"],
+    owner.sources,
+  );
+}
+
+test("les points d’entrée en racine et les modules imbriqués sont contrôlés", () => {
+  const files = sourceFiles(web);
+  for (const file of ["vite.config.ts", "server.mjs", "src/api/queries.ts"]) {
+    assert.ok(files.includes(path.join(web.dir, file)), file);
+  }
+  assert.ok(sourceFiles(mobile).includes(path.join(mobile.dir, "jest.setup.ts")));
+});
+
 for (const owner of [...apps, ...packages]) {
   test(`dépendances de ${owner.name}`, () => {
-    const files = ts.sys.readDirectory(
-      owner.dir,
-      [".ts", ".tsx", ".mjs", ".js", ".jsx", ".mts", ".cts", ".cjs"],
-      ["**/node_modules"],
-      owner.sources,
-    );
+    const files = sourceFiles(owner);
     assert.ok(files.length, "Aucune source à contrôler");
     const invalid = files.flatMap((file) =>
       violations(owner, path.relative(owner.dir, file), readFileSync(file, "utf8")).map(
