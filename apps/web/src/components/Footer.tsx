@@ -1,14 +1,7 @@
 import { CONTACT_PATH, LEGAL_PATHS } from "@gamestackr/constants";
 import { Link } from "react-router";
 import { Brand } from "./Brand";
-import { NAV_LINKS } from "./navigation";
-
-const TAXONOMY_INDEX_LINKS = [
-  { to: "/genres", label: "Genres" },
-  { to: "/tags", label: "Tags" },
-  { to: "/platforms", label: "Plateformes" },
-  { to: "/age-ratings", label: "Classifications" },
-] as const;
+import { NAV_LINKS, TAXONOMY_INDEX_LINKS } from "./navigation";
 
 // "Légal" — pages RGPD / LCEN. URLs centralisées dans @gamestackr/constants
 // (LEGAL_PATHS) pour rester synchro avec le router et le mobile.

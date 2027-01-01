@@ -5,12 +5,16 @@ import { useEffect, useState } from "react";
 
 interface MobileBottomBarProps {
   /** Compteur de résultats actuel à afficher dans la bar. */
-  count: number;
+  count?: number;
   /** True si la pagination est ouverte (rend "N+" pour signaler qu'il y a
    *  potentiellement plus de jeux derrière). */
   hasMore?: boolean;
   /** Ouvre le FilterSheet — passé depuis browse.tsx. */
   onOpenFilters: () => void;
+}
+
+export function formatGameCount(count: number, hasMore = false) {
+  return `${count}${hasMore ? "+" : ""} ${pluralize(count, "jeu", "jeux")}`;
 }
 
 const SHOW_AFTER_SCROLL_PX = 240;
@@ -46,8 +50,7 @@ export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomB
         >
           <div className="flex items-center justify-between gap-3">
             <span className="font-medium text-sm text-text-muted tabular-nums">
-              {count} {pluralize(count, "jeu", "jeux")}
-              {hasMore ? "+" : ""}
+              {count != null && formatGameCount(count, hasMore)}
             </span>
             <button
               type="button"

@@ -1,4 +1,7 @@
+import { ArrowUpRight } from "lucide-react";
+import { Link } from "react-router";
 import { api } from "@/api/queries";
+import { TAXONOMY_INDEX_LINKS } from "@/components/navigation";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { CheckboxListSection } from "./sections/CheckboxListSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
@@ -65,6 +68,19 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
         onToggle={filters.toggleStudio}
         searchPlaceholder="Chercher un studio ou éditeur"
       />
+      <nav aria-label="Répertoires du catalogue" className="pt-4 pb-2">
+        <h2 className="mb-1 font-semibold">Explorer par catégorie</h2>
+        {TAXONOMY_INDEX_LINKS.map(({ to, label }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex min-h-11 items-center justify-between rounded text-sm text-text-muted hover:text-accent"
+          >
+            {label}
+            <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
-import { pluralize } from "@gamestackr/utils";
+
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
-import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
+import { formatGameCount, MobileBottomBar } from "@/components/browse/MobileBottomBar";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { ViewModeToggle } from "@/components/browse/ViewModeToggle";
@@ -68,6 +68,8 @@ export default function BrowseRoute() {
     () => (data?.pages.flatMap((p) => p.results) ?? []).filter(hasSlug),
     [data],
   );
+
+  const visibleCount = isLoading || (isError && !isFetchNextPageError) ? undefined : games.length;
 
   function renderResults() {
     if (isLoading) {
@@ -137,8 +139,7 @@ export default function BrowseRoute() {
         <div className="flex min-w-0 flex-col gap-x-4 gap-y-1 min-[370px]:flex-row min-[370px]:items-center">
           <h1 className="h-display-xl">Catalogue</h1>
           <p className="text-meta" aria-live="polite">
-            {games.length}
-            {hasNextPage ? "+" : ""} {pluralize(games.length, "jeu", "jeux")}
+            {visibleCount != null && formatGameCount(visibleCount, hasNextPage)}
           </p>
         </div>
         <SurpriseMeButton games={games} className="md:ml-auto" />
@@ -179,7 +180,7 @@ export default function BrowseRoute() {
        *  accès au compteur et au bouton Filtres sans devoir remonter en
        *  haut de la page. Hidden md+ (la sticky bar du haut suffit). */}
       <MobileBottomBar
-        count={games.length}
+        count={visibleCount}
         hasMore={hasNextPage}
         onOpenFilters={() => setSheetOpen(true)}
       />

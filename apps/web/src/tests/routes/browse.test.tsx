@@ -93,6 +93,11 @@ describe("BrowseRoute — empty state branches", () => {
       initialEntries: ["/browse"],
     });
     await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument());
+    expect(screen.queryByText(/^0 jeux?$/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Classifications" })).toHaveAttribute(
+      "href",
+      "/age-ratings",
+    );
     // Le faux "aucun jeu trouvé" ne doit PAS apparaître sur une erreur réseau.
     expect(screen.queryByText(/aucun jeu trouvé/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /réessayer/i })).toBeInTheDocument();

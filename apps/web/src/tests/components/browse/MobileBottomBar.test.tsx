@@ -22,7 +22,7 @@ describe("MobileBottomBar — pluralisation + branches", () => {
     Object.defineProperty(window, "scrollY", { value: 500, writable: true });
     window.dispatchEvent(new Event("scroll"));
     await screen.findByRole("button", { name: /^filtres$/i });
-    expect(screen.getByText(/20 jeux\+/)).toBeInTheDocument();
+    expect(screen.getByText(/20\+ jeux/)).toBeInTheDocument();
   });
 });
 
@@ -43,8 +43,8 @@ describe("MobileBottomBar — visibility + count", () => {
     window.dispatchEvent(new Event("scroll"));
     const btn = await screen.findByRole("button", { name: /filtres/i });
     expect(btn).toBeInTheDocument();
-    // "10 jeux+"
-    expect(screen.getByText(/10 jeux\+/i)).toBeInTheDocument();
+    // "10+ jeux"
+    expect(screen.getByText(/10\+ jeux/i)).toBeInTheDocument();
   });
 
   it("click sur bouton Filtres appelle onOpenFilters", async () => {
