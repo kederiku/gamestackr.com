@@ -44,7 +44,7 @@ export function GlobalSearchEmptyState({
   if (!hasContent) {
     return (
       <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-        <div className="flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-accent-from/15 to-accent-to/15 ring-1 ring-accent-to/20">
+        <div className="flex size-12 items-center justify-center rounded-full bg-accent-muted">
           <Search size={20} className="text-accent-to" strokeWidth={2} aria-hidden="true" />
         </div>
         <div className="space-y-1">
@@ -80,7 +80,7 @@ export function GlobalSearchEmptyState({
                 type="button"
                 onClick={() => onRemoveRecent(s.query)}
                 aria-label={`Supprimer la recherche « ${s.query} »`}
-                className="shrink-0 rounded-md p-1 text-text-dim opacity-0 transition-opacity hover:bg-bg-chip-active hover:text-text group-hover/recent:opacity-100"
+                className="grid size-9 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip-active hover:text-text"
               >
                 <X size={12} strokeWidth={2.5} aria-hidden="true" />
               </button>
@@ -95,10 +95,7 @@ export function GlobalSearchEmptyState({
             <button
               key={g.slug}
               type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onNavigateGame(g.slug);
-              }}
+              onClick={() => onNavigateGame(g.slug)}
               className="group/recent-viewed flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-bg-chip/80"
             >
               <div className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40">

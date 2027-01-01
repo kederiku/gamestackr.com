@@ -138,3 +138,24 @@ it("rend le focus au bouton de menu après Échap sur un lien mobile", async () 
   expect(menu).toHaveAttribute("aria-expanded", "false");
   expect(menu).toHaveFocus();
 });
+
+it("ferme la navigation mobile quand Tab passe au contenu sans reprendre le focus", async () => {
+  const user = userEvent.setup();
+  render(
+    withQueryClientAndRouter(
+      <>
+        <Header />
+        <button type="button">Suite</button>
+      </>,
+    ),
+  );
+  const menu = screen.getByRole("button", { name: "Menu" });
+  await user.click(menu);
+  const links = screen
+    .getByRole("navigation", { name: "Navigation mobile" })
+    .querySelectorAll("a, button");
+  (links[links.length - 1] as HTMLElement).focus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Suite" })).toHaveFocus();
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+});

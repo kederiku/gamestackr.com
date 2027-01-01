@@ -176,11 +176,8 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     el?.scrollIntoView({ block: "nearest", behavior: "auto" });
   }, [highlightedIdx, listboxId]);
 
-  // Keyboard global : ↑↓ Enter Esc — agit tant que la modal est ouverte,
-  // peu importe quel élément est focused dans la modal (input, item
-  // hovered, etc.). `useRef` pour capturer la valeur live de
-  // highlightedIdx / flatItems / handlers sans dépendre du closure
-  // (qui se reformerait à chaque keydown et invaliderait l'event listener).
+  // Échap fonctionne dans tout le dialogue. Les autres touches restent
+  // natives sur les boutons, y compris « Effacer » et les résultats.
   const stateRef = useRef({
     highlightedIdx,
     flatItems,
@@ -203,6 +200,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
         stateRef.current.onClose();
         return;
       }
+      if (e.isComposing || document.activeElement !== inputRef.current) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
         setHighlightedIdx((i) => Math.min(i + 1, stateRef.current.flatItems.length - 1));
@@ -327,12 +325,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
                 inputRef.current?.focus();
               }}
               aria-label="Effacer la recherche"
-              className="shrink-0 rounded-md p-1 text-text-muted hover:bg-bg-chip hover:text-text"
+              className="grid size-10 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip hover:text-text"
             >
               <X size={16} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
-          <kbd className="shrink-0 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted">
+          <kbd className="hidden shrink-0 rounded-md bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-text-muted text-xs sm:block">
             Esc
           </kbd>
         </div>

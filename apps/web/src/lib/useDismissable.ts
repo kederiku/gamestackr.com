@@ -7,7 +7,9 @@ interface DismissableOptions {
    * Restaure le focus à l'élément actif au moment de l'ouverture quand le
    * surface se ferme (WCAG 2.4.3 Focus Order — défaut `false`).
    */
-  returnFocus?: boolean;
+  returnFocus?: boolean | "escape";
+  /** Ferme les menus non modaux quand Tab atteint le contenu suivant. */
+  closeOnFocusOutside?: boolean;
 }
 
 /**
@@ -45,7 +47,11 @@ export function useDismissable(
   options?: DismissableOptions,
 ): void {
   // Renommage local : Biome interdit de shadow le global `escape`.
-  const { escape: closeOnEscape = true, returnFocus = false } = options ?? {};
+  const {
+    escape: closeOnEscape = true,
+    returnFocus = false,
+    closeOnFocusOutside = false,
+  } = options ?? {};
   // Ref « live » : évite de re-poser les listeners (et de re-capturer le
   // focus précédent) quand onDismiss change d'identité à chaque render.
   const onDismissRef = useRef(onDismiss);
@@ -55,23 +61,29 @@ export function useDismissable(
     if (!open || typeof document === "undefined") return;
     const previousActive = returnFocus ? (document.activeElement as HTMLElement | null) : null;
 
-    const onMouseDown = (e: MouseEvent) => {
+    const onOutside = (e: MouseEvent | FocusEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         onDismissRef.current();
       }
     };
+    let escaped = false;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDismissRef.current();
+      if (e.key === "Escape") {
+        escaped = true;
+        onDismissRef.current();
+      }
     };
 
-    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("mousedown", onOutside);
+    if (closeOnFocusOutside) document.addEventListener("focusin", onOutside);
     if (closeOnEscape) document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("mousedown", onOutside);
+      if (closeOnFocusOutside) document.removeEventListener("focusin", onOutside);
       if (closeOnEscape) document.removeEventListener("keydown", onKeyDown);
       // Cleanup = le surface vient de se fermer (ou démonte) : on restaure le
       // focus là d'où il venait.
-      previousActive?.focus();
+      if (returnFocus === true || escaped) previousActive?.focus();
     };
-  }, [open, closeOnEscape, returnFocus, ref]);
+  }, [open, closeOnEscape, returnFocus, closeOnFocusOutside, ref]);
 }

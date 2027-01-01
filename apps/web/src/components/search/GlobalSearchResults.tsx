@@ -5,25 +5,8 @@
  *   highlighting des termes matched (mark) et navigation clavier indexée.
  *   `cursor` incrémental track les indices linéaires across sections pour
  *   que ↑↓ navigue de manière continue (pas par section).
- * STRUCTURE :
- *   - `renderSection<T>()` : helper generic pour les 4 sections — accepte
- *     `renderVisual` + `renderMeta` slots optionnels (les Jeux ont une cover
- *     + année/catégorie, les autres ont juste l'InitialBadge gradient)
- *   - Chaque item : `<button role="option" aria-selected>` avec id stable
- *     `${listboxId}-option-${idx}` pour `aria-activedescendant` du listbox
- *   - `onMouseDown` (preventDefault) au lieu d'onClick : évite que le focus
- *     quitte l'input et casse la nav clavier en cours
- *   - 4 sections en cascade :
- *     - "Jeux" (icône Gamepad2) — avec cover + meta année/catégorie
- *     - "Studios" (icône Library) — InitialBadge violet
- *     - "Créateurs" (icône Film) — InitialBadge rose
- *     - "Franchises" (icône Users) — InitialBadge emerald
- * DEPS :
- *   - Props : `results`, `query`, `highlightedIdx`, callbacks, `listboxId`
- *   - `highlightMatch` (lib/) pour le mark des termes matched
- *   - `gameCategoryLabel` (lib/) pour la meta des jeux
- *   - Sous-composants internes : `SectionWrapper`, `InitialBadge` (internals)
- *   - `GameImage` (composant racine) pour les covers de jeux
+ * Chaque résultat possède un identifiant pour aria-activedescendant
+ * et s’active au clic, au toucher ou au clavier.
  */
 
 import { gameCategoryLabel } from "@gamestackr/utils";
@@ -83,10 +66,7 @@ export function GlobalSearchResults({
               role="option"
               aria-selected={isHighlighted}
               id={`${listboxId}-option-${idx}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onNavigate(kind, slug);
-              }}
+              onClick={() => onNavigate(kind, slug)}
               onMouseEnter={() => onHover(idx)}
               className={cn(
                 "group/item flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",

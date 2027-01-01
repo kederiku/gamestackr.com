@@ -132,9 +132,6 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
       { timeout: 3000 },
     );
 
-    // Click sur le 1er résultat — onMouseDown préventDefault sert à éviter
-    // blur de l'input avant le navigate. userEvent.click déclenche
-    // mousedown + click, donc le flux fonctionne en test.
     const firstOption = screen.getAllByRole("option", { name: /hollow knight/i })[0];
     if (firstOption) await user.click(firstOption);
 
@@ -532,4 +529,16 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     // La recherche n'est plus visible dans l'UI.
     expect(screen.queryByText("witcher")).not.toBeInTheDocument();
   });
+});
+
+it("la touche Entrée sur Effacer ne valide pas la recherche", async () => {
+  const user = userEvent.setup();
+  const { router } = await openModalAndSearch(user, "hollow", [
+    { path: "/browse", element: <p>Catalogue</p> },
+  ]);
+  screen.getByRole("button", { name: "Effacer la recherche" }).focus();
+  await user.keyboard("{Enter}");
+  expect(router.state.location.pathname).toBe("/");
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(screen.getByRole("searchbox")).toHaveFocus();
 });

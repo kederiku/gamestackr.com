@@ -56,8 +56,9 @@ export function Header() {
   const mobileRef = useRef<HTMLDivElement>(null);
   const closeMenu = () => setMenuOpen(false);
   const closeDropdown = () => setDropdownOpen(false);
-  useDismissable(dropdownRef, dropdownOpen, closeDropdown, { returnFocus: true });
-  useDismissable(mobileRef, menuOpen, closeMenu, { returnFocus: true });
+  const menuOptions = { returnFocus: "escape", closeOnFocusOutside: true } as const;
+  useDismissable(dropdownRef, dropdownOpen, closeDropdown, menuOptions);
+  useDismissable(mobileRef, menuOpen, closeMenu, menuOptions);
 
   const loginHref = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
   const handleLogout = async () => {

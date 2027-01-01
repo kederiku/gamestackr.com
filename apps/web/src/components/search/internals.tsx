@@ -7,7 +7,7 @@
  *   produit. Tous sont exports nommés pour permettre l'import sélectif.
  * COMPOSANTS :
  *   - `SectionWrapper` : header section "Recherches récentes / Jeux / etc."
- *   - `InitialBadge` : badge initiale + gradient pour items sans visuel
+ *   - `InitialBadge` : badge initiale pour items sans visuel
  *   - `KbdHint` : pill kbd + label pour le footer ("↑↓ Naviguer", etc.)
  *   - `GlobalSearchNoResults` : empty state quand search non-vide → 0 match
  *   - `GlobalSearchError` : feedback quand un endpoint de recherche échoue
@@ -30,8 +30,8 @@ export function SectionWrapper({ title, icon: Icon, count, children }: SectionWr
   return (
     <div className="border-bg-divider/40 border-b last:border-b-0">
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
-        <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent-to/70" />
-        <h3 className="font-semibold text-[10px] text-text-muted uppercase tracking-[0.12em]">
+        <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent" />
+        <h3 className="font-semibold text-sm text-text">
           {title}
           {count != null ? (
             <span className="ml-1.5 font-normal text-text-dim tabular-nums">({count})</span>
@@ -48,32 +48,16 @@ interface InitialBadgeProps {
   kind: string;
 }
 
-/**
- * Petit badge initiale + gradient pour les items sans visuel propre.
- *
- * WHY : Studios sans logo / Créateurs sans avatar / Franchises (qui n'ont
- *   jamais de visuel) ont besoin d'une représentation visuelle dans les
- *   résultats. Initiale majuscule sur fond gradient distinctif. Couleur du
- *   gradient varie par kind pour un signal visuel discret du type d'entité
- *   ("ah ça c'est un studio, ça un créateur") — cohérent avec le DS.
- */
 export function InitialBadge({ name, kind }: InitialBadgeProps) {
   const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-  // Couleurs sémantiques par type — restent dans la palette accent du DS.
-  const gradient =
-    kind === "company"
-      ? "from-violet-500/80 to-indigo-600/80"
-      : kind === "creator"
-        ? "from-rose-500/80 to-orange-600/80"
-        : kind === "franchise"
-          ? "from-emerald-500/80 to-teal-600/80"
-          : "from-accent-from to-accent-to";
   return (
     <div
-      aria-hidden="true"
+      aria-hidden
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-bold text-white text-xs ring-1 ring-white/10",
-        gradient,
+        "grid size-10 shrink-0 place-items-center font-semibold",
+        kind === "creator"
+          ? "rounded-full bg-bg-chip-active text-text"
+          : "rounded-button bg-accent-muted text-accent",
       )}
     >
       {initial}
