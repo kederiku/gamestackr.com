@@ -62,22 +62,38 @@ interface AuthCodeActionsProps {
   onClick: () => void;
   disabled?: boolean;
   cooldown?: number;
+  pending?: boolean;
+  sent?: boolean;
 }
 
-export function AuthCodeActions({ label, onClick, disabled, cooldown = 0 }: AuthCodeActionsProps) {
+export function AuthCodeActions({
+  label,
+  onClick,
+  disabled,
+  cooldown = 0,
+  pending,
+  sent,
+}: AuthCodeActionsProps) {
   return (
     <div className="mt-3 flex flex-col items-center text-sm">
       <button
         type="button"
         onClick={onClick}
-        disabled={disabled || cooldown > 0}
+        aria-busy={pending || undefined}
+        aria-label={pending ? label : undefined}
+        disabled={disabled || pending || cooldown > 0}
         className="inline-flex min-h-11 items-center gap-2 font-medium text-accent underline-offset-4 enabled:hover:underline disabled:text-text-dim"
       >
-        {label}
+        {pending ? "Envoi du code…" : label}
         {cooldown > 0 ? (
           <span className="text-meta rounded-pill bg-bg-chip px-2 py-0.5">{cooldown} s</span>
         ) : null}
       </button>
+      {sent ? (
+        <p role="status" className="mb-1 text-center text-pretty text-sm text-status-success">
+          Si un compte est associé à cette adresse, tu recevras un code par e-mail.
+        </p>
+      ) : null}
       <Link
         to="/login"
         className="inline-flex min-h-11 items-center gap-1 text-text-muted hover:text-text"

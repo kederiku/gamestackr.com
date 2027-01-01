@@ -8,3 +8,39 @@ export function authRequestError(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+interface CodeErrors {
+  email?: string;
+  code?: string;
+  password?: string;
+  general?: string;
+}
+
+/** Le serveur ne révèle jamais si le compte associé à l'adresse existe. */
+export function emailCodeErrors(requestError: unknown, confirmError: unknown): CodeErrors {
+  const error = requestError ?? confirmError;
+  if (!error) return {};
+  if (error instanceof ApiError && error.status === 400) {
+    const body = error.body;
+    if (body && typeof body === "object") {
+      if ("email" in body) return { email: "Adresse e-mail invalide." };
+      if ("new_password" in body) {
+        // L'API consomme le code avant de valider la robustesse du mot de passe.
+        return {
+          password: "Mot de passe trop faible. Choisis-en un autre et demande un nouveau code.",
+        };
+      }
+    }
+    if (confirmError) {
+      return { code: "Code invalide ou expiré. Vérifie ta saisie ou demande un nouveau code." };
+    }
+  }
+  return {
+    general: authRequestError(
+      error,
+      requestError
+        ? "Impossible d'envoyer le code. Réessaie dans un instant."
+        : "Vérification impossible pour le moment. Réessaie dans un instant.",
+    ),
+  };
+}

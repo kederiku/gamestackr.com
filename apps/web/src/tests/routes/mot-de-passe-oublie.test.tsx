@@ -39,7 +39,10 @@ describe("MotDePasseOublieRoute", () => {
     );
 
     await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
-    expect(await screen.findByText(/impossible d'envoyer le code/i)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/impossible d'envoyer le code/i);
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue("toi@exemple.fr");
+    await user.clear(screen.getByLabelText("Adresse e-mail"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("affiche d'abord l'étape de demande (e-mail)", () => {
@@ -126,9 +129,47 @@ describe("MotDePasseOublieRoute", () => {
     await user.type(screen.getByLabelText("Nouveau mot de passe"), "Sup3rStr0ng!Pwd");
     await user.click(screen.getByRole("button", { name: /^réinitialiser$/i }));
 
-    await waitFor(() =>
-      expect(screen.getByText(/code invalide ou mot de passe trop faible/i)).toBeInTheDocument(),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/code invalide ou expiré/i);
+    expect(screen.getByLabelText("Code de vérification")).toBeInvalid();
+    expect(screen.getByLabelText("Nouveau mot de passe")).toBeValid();
+  });
+
+  it("invite à demander un autre code après le refus du nouveau mot de passe", async () => {
+    const user = userEvent.setup();
+    renderPage(["/mot-de-passe-oublie?email=toi%40exemple.fr"]);
+    await user.click(screen.getByRole("button", { name: "J’ai déjà un code" }));
+    const code = await screen.findByLabelText("Code de vérification");
+    const password = screen.getByLabelText("Nouveau mot de passe");
+    await user.type(code, "123456");
+    await user.type(password, "weak");
+    await user.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/mot de passe.*nouveau code/i);
+    expect(password).toBeInvalid();
+    expect(password).toHaveValue("weak");
+    expect(code).toBeValid();
+    await user.type(password, "Passw0rd!");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Renvoyer un code" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/si un compte/i);
+    expect(password).toHaveValue("weakPassw0rd!");
+    expect(code).toHaveValue("");
+  });
+
+  it("garde le mot de passe et le code valides après une panne", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/password/reset/confirm/", 503);
+    renderPage(["/mot-de-passe-oublie?email=toi%40exemple.fr"]);
+    await user.click(screen.getByRole("button", { name: "J’ai déjà un code" }));
+    const code = await screen.findByLabelText("Code de vérification");
+    const password = screen.getByLabelText("Nouveau mot de passe");
+    await user.type(code, "123456");
+    await user.type(password, "Sup3rStr0ng!Pwd");
+    await user.click(screen.getByRole("button", { name: "Réinitialiser" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/réessaie/i);
+    expect(code).toBeValid();
+    expect(code).toHaveValue("123456");
+    expect(password).toBeValid();
+    expect(password).toHaveValue("Sup3rStr0ng!Pwd");
   });
 
   it("affiche un indicateur de robustesse du nouveau mot de passe", async () => {

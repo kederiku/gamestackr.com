@@ -76,7 +76,7 @@ export function AuthOtpInput({
   );
 }
 
-export function AuthCodeField(props: AuthOtpInputProps) {
+export function AuthCodeField({ error, ...props }: AuthOtpInputProps & { error?: string }) {
   const fieldId = useId();
   const id = props.id ?? fieldId;
   return (
@@ -92,8 +92,14 @@ export function AuthCodeField(props: AuthOtpInputProps) {
       <AuthOtpInput
         {...props}
         id={id}
-        aria-describedby={props["aria-describedby"] ?? `${id}-hint`}
+        hasError={Boolean(error) || props.hasError}
+        aria-describedby={error ? `${id}-error` : (props["aria-describedby"] ?? `${id}-hint`)}
       />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-status-error">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
