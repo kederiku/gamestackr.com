@@ -1,0 +1,198 @@
+---
+name: GameStackr
+description: La pile de lecture du site web francophone
+colors:
+  bg: "#0c0f14"
+  bg-elevated: "#14181f"
+  bg-card: "#191e26"
+  bg-chip: "#222832"
+  bg-chip-active: "#303844"
+  bg-divider: "#303742"
+  bg-glass: rgb(12 15 20 / 94%)
+  overlay: rgb(4 7 11 / 60%)
+  overlay-strong: rgb(4 7 11 / 90%)
+  overlay-vignette: rgb(12 15 20 / 70%)
+  text: "#f5f6f1"
+  text-muted: "#bdc5d0"
+  text-dim: "#a4afbf"
+  text-faint: "#707c8c"
+  accent: "#d3fa54"
+  accent-hover: "#e2ff89"
+  on-accent: "#151c09"
+  accent-muted: rgb(211 250 84 / 11%)
+  accent-ring: rgb(211 250 84 / 52%)
+  success: "#40d6af"
+  success-bg: rgb(64 214 175 / 13%)
+  danger: "#e44257"
+  warning: "#ffba52"
+  status-error: "#ff929c"
+  status-success: "#6aebc8"
+  status-warning: "#ffd58a"
+typography:
+  hero:
+    fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif'
+    fontSize: clamp(2.375rem, 5.25vw, 5.375rem)
+    fontWeight: 800
+    lineHeight: 0.94
+    letterSpacing: -0.015em
+  display-xl:
+    fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif'
+    fontSize: clamp(2.5rem, 5vw, 4.25rem)
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: -0.015em
+  display-lg:
+    fontFamily: '"Barlow Condensed", "Arial Narrow", sans-serif'
+    fontSize: clamp(1.75rem, 2.5vw, 2.375rem)
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: -0.015em
+  body:
+    fontFamily: '"Geist Variable", system-ui, sans-serif'
+    fontSize: 1rem
+    fontWeight: 400
+    lineHeight: 1.5
+  action:
+    fontFamily: '"Geist Variable", system-ui, sans-serif'
+    fontSize: 0.875rem
+    fontWeight: 600
+    lineHeight: 1.4285714285714286
+  label:
+    fontFamily: '"Geist Variable", system-ui, sans-serif'
+    fontSize: 0.875rem
+    fontWeight: 500
+    lineHeight: 1.4285714285714286
+  shortcut:
+    fontFamily: '"Geist Mono Variable", ui-monospace, monospace'
+    fontSize: 0.75rem
+    fontWeight: 400
+    lineHeight: 1.3333333333333333
+rounded:
+  button: 0.625rem
+  card: 0.875rem
+  modal: 1.25rem
+  pill: 9999px
+spacing:
+  "2": 0.5rem
+  "3": 0.75rem
+  "4": 1rem
+  "5": 1.25rem
+  "6": 1.5rem
+  "8": 2rem
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.button}"
+    typography: "{typography.action}"
+    padding: 0 1.25rem
+  button-primary-hover:
+    backgroundColor: "{colors.accent-hover}"
+  button-secondary:
+    backgroundColor: "{colors.bg-chip}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.button}"
+    typography: "{typography.action}"
+    padding: 0 1.25rem
+  button-icon:
+    backgroundColor: "{colors.bg-chip}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.button}"
+    typography: "{typography.action}"
+    padding: "0"
+    size: 2.75rem
+  field:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.button}"
+    typography: "{typography.body}"
+    padding: 0.75rem 0.875rem
+  chip:
+    backgroundColor: "{colors.bg-chip}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.button}"
+    typography: "{typography.label}"
+    padding: 0.375rem 0.75rem
+  chip-active:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.button}"
+    typography: "{typography.label}"
+    padding: 0.375rem 0.75rem
+  navigation:
+    backgroundColor: "{colors.bg}"
+    textColor: "{colors.text-muted}"
+    typography: "{typography.label}"
+    height: 4rem
+  brand:
+    textColor: "{colors.text}"
+  poster:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.card}"
+---
+# Système visuel de GameStackr
+
+## Overview
+
+**La pile de lecture**
+
+Le signe de GameStackr empile trois plans et découpe un triangle de lecture dans le premier. On retrouve cette idée en parcourant le site. Les jaquettes servent à choisir un jeu, le triangle indique où lancer la vidéo et un trait citron montre où reprendre.
+
+Les images gardent leurs propres couleurs. Autour d’elles, le fond encre et les filets mats délimitent les commandes. Sur un écran étroit, le titre peut prendre plusieurs lignes et repousser les actions vers le bas sans masquer le haut du panorama.
+
+**Repères**
+
+- Titres ivoire condensés
+- Jaquettes verticales et scènes panoramiques
+- Commandes et progression citron
+
+## Colors
+
+Le citron ressort sur une échelle de gris bleutés. Les messages ont leurs propres couleurs.
+
+- **Citron** signale l’action principale, la sélection, la progression et le focus. Poser le texte sombre `on-accent` sur les aplats. Pour signaler une ligne en cours de lecture, utiliser le fond translucide `accent-muted`.
+- **Encre** couvre la page et la navigation. Passer à `bg-elevated` pour les panneaux, à `bg-card` pour les cartes et à `bg-chip` pour les commandes secondaires.
+- **Ivoire** porte les titres et le texte courant. Réserver `text-muted` aux informations secondaires, `text-dim` aux précisions et `text-faint` aux contours de champ.
+- **Rose, menthe et ambre** distinguent erreur, succès et avertissement. Employer les variantes `status-*` pour le texte et préciser le résultat en toutes lettres.
+
+## Typography
+
+Barlow Condensed en capitales donne de la place aux titres longs. Le titre du panorama d’accueil est plus serré et plus gras que celui des fiches. Employer `h-display-xl` pour une fiche et `h-display-lg` pour une section.
+
+Geist garde la casse du texte courant, des actions et des noms sous les jaquettes. Pour les métadonnées, les chiffres tabulaires de `text-meta` alignent les durées. Geist Mono distingue les raccourcis clavier et les codes de connexion.
+
+## Layout
+
+La page centrée atteint 1 680 px au maximum. Les marges intérieures passent de 1 rem à 1,5 rem dès 40 rem, puis à 2 rem dès 64 rem. Espacer les commandes proches de 0,5 rem.
+
+La grille du catalogue passe de deux à trois colonnes à 40 rem, puis à quatre à 48 rem. À partir de 64 rem, elle remplit la largeur disponible avec des colonnes de 10,5 rem minimum. Les gouttières horizontales passent de 0,75 à 1,25 rem dès 40 rem et les espacements verticaux de 1,5 à 2 rem dès 64 rem.
+
+## Elevation & Depth
+
+Un filet de 1 px suffit à séparer les surfaces opaques. L’ombre courte de `shadow-card` détache le bouton de retour en haut. L’ombre plus étendue de `shadow-popover` situe les menus et dialogues devant le contenu. Sur le panorama, un dégradé assombrit la zone de lecture et laisse le reste du visuel dégagé.
+
+## Shapes
+
+Les commandes, champs et filtres partagent le rayon `button`. Découper les jaquettes au rayon `card` et les panoramas au rayon `modal`. Garder le contour de focus à l’extérieur du cadre de l’image. Le cercle identifie notamment les avatars et la pause du carrousel.
+
+## Components
+
+- **Navigation.** `Header` reste en haut sur fond opaque. Dès 64 rem, les liens principaux occupent la hauteur de la barre (4 rem) et un trait citron de 3 px souligne la page active. En dessous, le menu regroupe les destinations. `Brand` laisse le choix du lien à son parent.
+- **Panorama.** `HomeHero` présente jusqu’à cinq jeux. Dès 48 rem, aligner le texte à gauche sur 61 % de la largeur, puis 56 % dès 64 rem. Sur mobile, placer les commandes sous le texte. Les flèches du clavier changent la sélection. Le survol, le focus et la pause manuelle suspendent la rotation de 7 secondes. La réduction des animations désactive la rotation.
+- **Jaquette.** `GamePoster` affiche le nom sur deux lignes au plus sous une image au format 2/3. Le survol ajoute un contour citron et agrandit l’image de 4 % si les animations sont autorisées. Le triangle apparaît quand le lien mène à la lecture. `GameImage` essaie les visuels disponibles avant de passer à `PlaceholderImage`.
+- **Actions.** Les trois styles de base ont une hauteur minimale de 2,75 rem. Au survol, le citron s’éclaircit et les commandes secondaires passent à `bg-chip-active`. Le bouton désactivé passe à 50 % d’opacité. `PrimaryButton` occupe toute la largeur, mesure au moins 3 rem de haut et conserve son nom accessible pendant le chargement.
+- **Filtres.** `Chip` devient un lien avec `to` et un bouton à état pressé sans destination. La sélection reprend les couleurs de l’action principale. Garder la taille compacte pour les métadonnées.
+- **Saisie.** `TextField` associe un libellé visible au champ. La bordure s’éclaircit au survol et devient citron au focus. Une erreur ajoute une bordure rose et un message relié au champ. Un champ désactivé conserve 60 % d’opacité.
+
+## Do's and Don'ts
+
+### Do
+
+- **Conserver** le contour citron de 2 px décalé de 3 px pour la navigation au clavier.
+- **Tester** la grille avec des titres longs et des jaquettes manquantes.
+
+### Don't
+
+- **Ne pas** afficher une durée ou une note absente des données.
+- **Ne pas** relancer la rotation automatique quand la réduction des animations est active.

@@ -2,7 +2,7 @@
 
 La découverte consiste à choisir un jeu, puis une série et son créateur. Sur un téléphone ou un grand écran le soir, les illustrations et la vidéo doivent garder les couleurs les plus présentes. La navigation et les contrôles doivent rester visibles autour d’elles.
 
-## Direction contract
+## Direction artistique
 
 **Thèse** — Associer l'empilement des jeux à la lecture par un signe commun, des visuels panoramiques, des jaquettes et des commandes de reprise identifiables.
 
@@ -12,9 +12,9 @@ La découverte consiste à choisir un jeu, puis une série et son créateur. Sur
 
 **Premier écran** — Sous une barre de navigation opaque, une scène panoramique, son titre à gauche, ses actions et une sélection de diapositives utilisable au clavier. Laisser entrevoir la rangée suivante. Sur mobile, libérer l’image au-dessus du titre et conserver les actions à portée de pouce.
 
-**Forme** — Première piste, la pile de lecture. La piste alternative, la collection par jaquettes et notices, rendait les épisodes moins visibles. Le moteur de sélection visuelle local est indisponible (seed: none (unavailable)).
+**Forme** — Première piste, la pile de lecture. La piste alternative, la collection par jaquettes et notices, rendait les épisodes moins visibles. La direction a été choisie manuellement.
 
-**Finition** — Relecture indépendante, documentation des composants et provenance des images. « unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance ».
+**Finition** — Vérifier les écrans sur ordinateur et téléphone, faire relire les changements, corriger les écarts et publier dans le dépôt un guide des composants, les valeurs du thème et la provenance des images.
 
 ## Portée
 
