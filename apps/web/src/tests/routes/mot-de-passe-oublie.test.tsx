@@ -15,9 +15,13 @@ import { mockApiError, renderRoute } from "../utils";
 vi.mock("@/styles/globals.css", () => ({}));
 
 function renderPage(initialEntries: string[] = ["/mot-de-passe-oublie"]) {
-  return renderRoute([{ path: "/mot-de-passe-oublie", Component: MotDePasseOublieRoute }], {
-    initialEntries,
-  });
+  return renderRoute(
+    [
+      { path: "/mot-de-passe-oublie", Component: MotDePasseOublieRoute },
+      { path: "/login", element: <h1>Connexion</h1> },
+    ],
+    { initialEntries },
+  );
 }
 
 describe("MotDePasseOublieRoute", () => {
@@ -59,8 +63,6 @@ describe("MotDePasseOublieRoute", () => {
   });
 
   it("envoie { email, code, new_password } à la confirmation (happy path)", async () => {
-    // La redirection post-succès touche le bug rr7+jsdom AbortSignal — on
-    // assert sur le payload reçu par l'API, pas sur le rendu de la destination.
     const user = userEvent.setup();
     let payload: { email?: string; code?: string; new_password?: string } | null = null;
     server.use(
@@ -83,13 +85,12 @@ describe("MotDePasseOublieRoute", () => {
     await user.type(screen.getByPlaceholderText("••••••••"), "Sup3rStr0ng!Pwd");
     await user.click(screen.getByRole("button", { name: /^réinitialiser$/i }));
 
-    await waitFor(() =>
-      expect(payload).toEqual({
-        email: "toi@exemple.fr",
-        code: "123456",
-        new_password: "Sup3rStr0ng!Pwd",
-      }),
-    );
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+    expect(payload).toEqual({
+      email: "toi@exemple.fr",
+      code: "123456",
+      new_password: "Sup3rStr0ng!Pwd",
+    });
   });
 
   it("affiche une erreur quand le code est invalide", async () => {

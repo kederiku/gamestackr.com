@@ -5,13 +5,9 @@
  * rejetée non gérée sur échec (réseau / 5xx), navigate() jamais appelé, aucun
  * feedback. Le fix enveloppe dans try/catch : toast d'erreur sur échec +
  * navigation home dans tous les cas.
- *
- * NB : on n'asserte PAS la navigation résultante (bug connu rr7 + jsdom +
- * AbortSignal au sein des mutations TanStack — cf. note dans auth-flows.test).
- * On vérifie les effets de bord déterministes : appel logout + toast d'erreur.
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +49,8 @@ describe("ProfileRoute — déconnexion", () => {
     const logoutBtn = await screen.findByRole("button", { name: /se déconnecter/i });
     await user.click(logoutBtn);
 
-    await waitFor(() => expect(logoutCalled).toBe(true), { timeout: 3000 });
+    expect(await screen.findByText("Accueil")).toBeInTheDocument();
+    expect(logoutCalled).toBe(true);
     expect(notify.error).not.toHaveBeenCalled();
   });
 
@@ -69,7 +66,7 @@ describe("ProfileRoute — déconnexion", () => {
     const logoutBtn = await screen.findByRole("button", { name: /se déconnecter/i });
     await user.click(logoutBtn);
 
-    // Feedback utilisateur sur échec (le try/catch a capturé le reject).
-    await waitFor(() => expect(notify.error).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(await screen.findByText("Accueil")).toBeInTheDocument();
+    expect(notify.error).toHaveBeenCalledTimes(1);
   });
 });

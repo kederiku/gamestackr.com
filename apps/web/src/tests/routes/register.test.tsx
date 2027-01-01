@@ -9,6 +9,7 @@ import { HttpResponse, http } from "msw";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RegisterRoute from "@/routes/register";
+import VerifierEmailRoute from "@/routes/verifier-email";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
@@ -80,9 +81,6 @@ describe("RegisterRoute", () => {
   });
 
   it("crée le compte sans ouvrir de session (double opt-in par code)", async () => {
-    // La redirection post-succès vers /verifier-email touche le bug rr7+jsdom
-    // AbortSignal — on assert sur l'effet observable : l'API register est
-    // appelée et AUCUNE session n'est ouverte (cache ["me"] vide).
     const user = userEvent.setup();
     let registered = false;
     server.use(
@@ -92,14 +90,20 @@ describe("RegisterRoute", () => {
         return HttpResponse.json({ detail: "Si ces informations sont valides…" }, { status: 200 });
       }),
     );
-    const { queryClient } = renderRoute([{ path: "/register", Component: RegisterRoute }], {
-      initialEntries: ["/register"],
-    });
+    const { queryClient } = renderRoute(
+      [
+        { path: "/register", Component: RegisterRoute },
+        { path: "/verifier-email", Component: VerifierEmailRoute },
+      ],
+      { initialEntries: ["/register"] },
+    );
     await fillForm(user);
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
 
-    await waitFor(() => expect(registered).toBe(true));
+    expect(await screen.findByRole("heading", { name: "Vérifie ton e-mail" })).toBeInTheDocument();
+    expect(screen.getByDisplayValue("new@example.com")).toBeInTheDocument();
+    expect(registered).toBe(true);
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 

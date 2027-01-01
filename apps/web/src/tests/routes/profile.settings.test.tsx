@@ -86,11 +86,9 @@ describe("ProfileSettingsRoute — droits RGPD", () => {
     await user.type(within(dialog).getByLabelText(/mot de passe/i), "pw");
     await user.click(screen.getByRole("button", { name: /supprimer définitivement/i }));
 
-    // L'API DELETE est appelée (le teardown cache + navigation post-succès sont
-    // garantis par le hook/react-router mais flaky à asserter en jsdom —
-    // cf. note bug rr7+AbortSignal dans auth-flows.test.tsx).
-    await waitFor(() => expect(deleteCalled).toBe(true), { timeout: 3000 });
-    await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.recentSearches)).toBeNull());
+    expect(await screen.findByText("Accueil")).toBeInTheDocument();
+    expect(deleteCalled).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEYS.recentSearches)).toBeNull();
     expect(result.current.items).toEqual([]);
     act(() => result.current.add("Mario"));
     expect(result.current.items.map((item) => item.query)).toEqual(["Mario"]);
