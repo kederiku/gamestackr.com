@@ -286,6 +286,20 @@ describe("Genre hub page", () => {
     expect(screen.queryByText(/erreur de chargement/i)).not.toBeInTheDocument();
   });
 
+  it("distingue la panne de la catégorie supprimée et permet de reprendre", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/v1/genres/rpg/", () => new HttpResponse(null, { status: 503 }), { once: true }),
+    );
+    renderRoute([{ path: "/genres/:slug", Component: GenreHubRoute }], {
+      initialEntries: ["/genres/rpg"],
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/chargement/i);
+    expect(screen.queryByText("Page introuvable")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Metroidvania" })).toBeVisible();
+  });
+
   it("affiche EmptyState quand le genre n'existe pas (404)", async () => {
     server.use(http.get("*/v1/genres/inconnu/", () => HttpResponse.json(null, { status: 404 })));
 
@@ -295,6 +309,7 @@ describe("Genre hub page", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Page introuvable/i)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Genres/ })).toHaveAttribute("href", "/genres");
     });
   });
 

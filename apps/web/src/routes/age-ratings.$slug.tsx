@@ -3,6 +3,7 @@ import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
@@ -34,7 +35,14 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function AgeRatingHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: rating, isLoading: isRatingLoading, isError } = api.useAgeRating(slug);
+  const {
+    data: rating,
+    isLoading: isRatingLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useAgeRating(slug);
   const gamesQuery = api.useGamesByAgeRating(rating?.id);
 
   const subtitleParts: string[] = [];
@@ -53,7 +61,8 @@ function AgeRatingHubContent() {
       gamesCount={rating?.games_count}
       gamesQuery={gamesQuery}
       isLoading={isRatingLoading}
-      isError={isError}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

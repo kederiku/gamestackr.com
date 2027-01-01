@@ -3,8 +3,9 @@ import { PackageX, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { RetryNotice } from "@/components/LoadMore";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
+import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
 import { KIND_INDEX_LABELS } from "@/lib/taxonomyHub";
 import type { useIndexSearch } from "@/lib/useIndexSearch";
 import { CatalogHeading } from "./CatalogHeading";
@@ -64,8 +65,8 @@ export function FilterableIndex({
   isError,
   onRetry,
 }: FilterableIndexProps) {
-  if (isLoading) return <LoadingSpinner size="lg" fullHeight />;
-  if (isError) return <IndexLoadError kind={kind} onRetry={onRetry} />;
+  if (isLoading) return <CatalogSkeleton compact={kind === "tags" || kind === "genres"} />;
+  if (isError && search.total === 0) return <IndexLoadError kind={kind} onRetry={onRetry} />;
 
   const title = KIND_INDEX_LABELS[kind];
   const label = labels[kind];
@@ -98,6 +99,9 @@ export function FilterableIndex({
         )}
       </CatalogHeading>
       <section className="page-shell">
+        {isError && onRetry && (
+          <RetryNotice message="Impossible d’actualiser la liste." onRetry={onRetry} />
+        )}
         {search.total === 0 ? (
           <EmptyState
             icon={PackageX}

@@ -3,7 +3,7 @@ import { Layers } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { FranchisesIndexListCard } from "@/components/franchise/FranchisesIndexListCard";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
 import { DirectoryIndex } from "@/components/taxonomy/DirectoryIndex";
 import { HeroStat } from "@/components/taxonomy/HeroStat";
 import { IndexLoadError } from "@/components/taxonomy/IndexLoadError";
@@ -30,8 +30,8 @@ export function FranchisesIndexPage({
   onRetry,
 }: FranchisesIndexPageProps) {
   const index = useTaxonomyIndexFilter<Franchise>(items, TOP_COUNT, matchFranchise);
-  if (isLoading) return <LoadingSpinner size="lg" fullHeight />;
-  if (isError) return <IndexLoadError kind="franchises" onRetry={onRetry} />;
+  if (isLoading) return <CatalogSkeleton />;
+  if (isError && !items?.length) return <IndexLoadError kind="franchises" onRetry={onRetry} />;
 
   const { sorted } = index;
   const totalGames = sorted.reduce((a, f) => a + (f.games_count ?? 0), 0);
@@ -44,6 +44,7 @@ export function FranchisesIndexPage({
   return (
     <DirectoryIndex
       index={index}
+      onRetry={isError ? onRetry : undefined}
       title="Franchises"
       sectionTitle="Toutes les franchises"
       breadcrumb="Franchises"

@@ -2,6 +2,7 @@ import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
@@ -32,7 +33,14 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function TagHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: tag, isLoading: isTagLoading, isError } = api.useTag(slug);
+  const {
+    data: tag,
+    isLoading: isTagLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useTag(slug);
   const gamesQuery = api.useGamesByTag(tag?.id);
 
   return (
@@ -44,7 +52,8 @@ function TagHubContent() {
       gamesCount={tag?.games_count}
       gamesQuery={gamesQuery}
       isLoading={isTagLoading}
-      isError={isError}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

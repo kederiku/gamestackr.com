@@ -83,7 +83,7 @@ function renderStudiosPage(props: { items?: Company[]; isLoading?: boolean; isEr
   return render(
     <MemoryRouter>
       <StudiosIndexPage
-        items={props.items ?? defaultStudios}
+        items={"items" in props ? props.items : defaultStudios}
         isLoading={props.isLoading ?? false}
         isError={props.isError ?? false}
       />
@@ -96,10 +96,13 @@ function renderStudiosPage(props: { items?: Company[]; isLoading?: boolean; isEr
 // ---------------------------------------------------------------------------
 
 describe("StudiosIndexPage — états chargement/erreur", () => {
-  it("isLoading=true → spinner affiché, pas de contenu", () => {
+  it("préserve les fiches chargées en cas d’échec de la mise à jour", () => {
+    renderStudiosPage({ isError: true, items: defaultStudios });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Studios");
+  });
+  it("isLoading=true → squelettes sans liste vide", () => {
     renderStudiosPage({ isLoading: true, items: undefined });
-    // LoadingSpinner expose un role="status" ou au minimum un élément SVG animé.
-    // On vérifie l'absence du titre h1.
+    expect(screen.getByRole("status", { name: /Chargement/ })).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 

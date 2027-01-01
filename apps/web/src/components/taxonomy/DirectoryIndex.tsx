@@ -2,6 +2,7 @@ import { SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
+import { RetryNotice } from "@/components/LoadMore";
 import type { TaxonomyIndexFilter, TaxonomyItem } from "@/lib/useTaxonomyIndexFilter";
 import { CatalogHeading } from "./CatalogHeading";
 import { IndexLetterSection } from "./IndexLetterSection";
@@ -11,6 +12,7 @@ import { IndexTopPanel } from "./IndexTopPanel";
 interface DirectoryIndexProps<T extends TaxonomyItem> {
   index: TaxonomyIndexFilter<T>;
   title: string;
+  onRetry?: () => void;
   sectionTitle: string;
   breadcrumb: string;
   singular: string;
@@ -27,6 +29,7 @@ interface DirectoryIndexProps<T extends TaxonomyItem> {
 export function DirectoryIndex<T extends TaxonomyItem>({
   index,
   title,
+  onRetry,
   sectionTitle,
   breadcrumb,
   singular,
@@ -67,6 +70,7 @@ export function DirectoryIndex<T extends TaxonomyItem>({
           <dl className="flex flex-wrap gap-x-5 gap-y-3 sm:gap-x-10">{stats}</dl>
         ) : null}
       </CatalogHeading>
+      {onRetry && <RetryNotice message="Impossible d’actualiser la liste." onRetry={onRetry} />}
       {sorted.length === 0 ? (
         empty
       ) : (

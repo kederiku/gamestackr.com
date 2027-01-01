@@ -1,6 +1,7 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
@@ -31,7 +32,14 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function FranchiseHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: franchise, isLoading: isFranchiseLoading, isError } = api.useFranchise(slug);
+  const {
+    data: franchise,
+    isLoading: isFranchiseLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useFranchise(slug);
   const gamesQuery = api.useGamesByFranchise(franchise?.id);
 
   return (
@@ -40,7 +48,8 @@ function FranchiseHubContent() {
       franchise={franchise}
       gamesQuery={gamesQuery}
       isLoading={isFranchiseLoading}
-      isError={isError}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

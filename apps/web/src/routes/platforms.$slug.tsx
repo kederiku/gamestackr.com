@@ -2,6 +2,7 @@ import { taxonomyHubs } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { platformIcon } from "@/lib/platformIcon";
@@ -34,7 +35,14 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function PlatformHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: platform, isLoading: isPlatformLoading, isError } = api.usePlatform(slug);
+  const {
+    data: platform,
+    isLoading: isPlatformLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.usePlatform(slug);
   const gamesQuery = api.useGamesByPlatform(platform?.id);
 
   // Subtitle riche : constructeur + année. Décrit la plateforme sans dépendre
@@ -55,7 +63,8 @@ function PlatformHubContent() {
       gamesCount={platform?.games_count}
       gamesQuery={gamesQuery}
       isLoading={isPlatformLoading}
-      isError={isError}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

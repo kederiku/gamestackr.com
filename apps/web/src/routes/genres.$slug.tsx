@@ -1,6 +1,7 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { genreIcon } from "@/lib/genreIcon";
@@ -36,7 +37,14 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function GenreHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: genre, isLoading: isGenreLoading, isError } = api.useGenre(slug);
+  const {
+    data: genre,
+    isLoading: isGenreLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useGenre(slug);
   const gamesQuery = api.useGamesByGenre(genre?.id);
 
   return (
@@ -48,7 +56,8 @@ function GenreHubContent() {
       gamesCount={genre?.games_count}
       gamesQuery={gamesQuery}
       isLoading={isGenreLoading}
-      isError={isError}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

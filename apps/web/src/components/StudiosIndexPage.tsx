@@ -1,9 +1,9 @@
 import type { components } from "@gamestackr/api-types";
 import { Building2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StudiosIndexListCard } from "@/components/studio/StudiosIndexListCard";
 import { StudiosIndexTopCard } from "@/components/studio/StudiosIndexTopCard";
+import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
 import { DirectoryIndex } from "@/components/taxonomy/DirectoryIndex";
 import { HeroStat } from "@/components/taxonomy/HeroStat";
 import { IndexLoadError } from "@/components/taxonomy/IndexLoadError";
@@ -25,8 +25,8 @@ const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
 
 export function StudiosIndexPage({ items, isLoading, isError, onRetry }: StudiosIndexPageProps) {
   const index = useTaxonomyIndexFilter<Company>(items, TOP_COUNT, matchStudio);
-  if (isLoading) return <LoadingSpinner size="lg" fullHeight />;
-  if (isError) return <IndexLoadError kind="studios" onRetry={onRetry} />;
+  if (isLoading) return <CatalogSkeleton />;
+  if (isError && !items?.length) return <IndexLoadError kind="studios" onRetry={onRetry} />;
 
   const { sorted } = index;
   const totalGames = sorted.reduce((a, s) => a + (s.games_count ?? 0), 0);
@@ -37,6 +37,7 @@ export function StudiosIndexPage({ items, isLoading, isError, onRetry }: Studios
   return (
     <DirectoryIndex
       index={index}
+      onRetry={isError ? onRetry : undefined}
       title="Studios & éditeurs"
       sectionTitle="Tous les studios"
       breadcrumb="Studios"

@@ -7,12 +7,13 @@ import {
 } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { type UseQueryResult, useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronDown, Loader2, PackageX, ServerCrash } from "lucide-react";
+import { ChevronDown, Loader2, PackageX } from "lucide-react";
 import { useEffect, useId, useMemo, useRef } from "react";
+import { Link } from "react-router";
 import { apiFetch } from "@/api/client";
 import { EmptyState } from "@/components/EmptyState";
-import { GameResults } from "@/components/GameResults";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
+import { QueryError } from "@/components/QueryError";
 
 export type TaxonomyGamesQuery = Pick<
   UseQueryResult<PaginatedGames>,
@@ -26,22 +27,16 @@ interface TaxonomyGamesProps {
 }
 
 export function TaxonomyGames({ query, total, emptyDescription }: TaxonomyGamesProps) {
-  if (query.isLoading)
-    return <LoadingSpinner className="mx-auto my-12" label="Chargement des jeux" />;
-
+  if (query.isLoading) return <GameResultsSkeleton />;
   if (query.isError && !query.data)
     return (
-      <EmptyState
-        icon={ServerCrash}
+      <QueryError
         title="Erreur de chargement"
-        description="Impossible de récupérer les jeux pour l'instant."
-        action={
-          <button type="button" className="action-secondary" onClick={() => void query.refetch()}>
-            Réessayer
-          </button>
-        }
+        description="Impossible de récupérer les jeux pour l’instant."
+        onRetry={query.refetch}
       />
     );
+
   const games = query.data?.results ?? [];
   if (query.data?.next)
     return <PaginatedGamesGrid first={games} next={query.data.next} total={total} />;
@@ -49,7 +44,16 @@ export function TaxonomyGames({ query, total, emptyDescription }: TaxonomyGamesP
   const gamesWithSlug = games.filter(hasSlug);
   if (!gamesWithSlug.length)
     return (
-      <EmptyState icon={PackageX} title="Aucun jeu pour le moment" description={emptyDescription} />
+      <EmptyState
+        icon={PackageX}
+        title="Aucun jeu pour le moment"
+        description={emptyDescription}
+        action={
+          <Link to="/browse" className="action-secondary">
+            Explorer le catalogue
+          </Link>
+        }
+      />
     );
 
   return <GameResults games={gamesWithSlug} />;

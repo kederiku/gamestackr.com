@@ -1,9 +1,11 @@
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
 import { PackageX } from "lucide-react";
+import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { QueryError } from "@/components/QueryError";
+import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
 import { EntityHeader } from "@/components/taxonomy/EntityHeader";
 import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
 
@@ -18,6 +20,7 @@ interface FranchiseHubPageProps {
   /** États du fetch parent (franchise). */
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
 }
 
 export function FranchiseHubPage({
@@ -25,6 +28,7 @@ export function FranchiseHubPage({
   gamesQuery,
   isLoading,
   isError,
+  onRetry,
 }: FranchiseHubPageProps) {
   const name = franchise?.name;
   const description = franchise?.description;
@@ -35,15 +39,30 @@ export function FranchiseHubPage({
   // le `meta` export de la route franchises.$slug (cf. `taxonomyHubMeta`).
 
   if (isLoading) {
-    return <LoadingSpinner size="lg" fullHeight />;
+    return <CatalogSkeleton />;
   }
 
-  if (isError || !name) {
+  if (!name && isError && onRetry) {
+    return (
+      <QueryError
+        title="Erreur de chargement"
+        description="Impossible de charger cette fiche pour le moment."
+        onRetry={onRetry}
+        fullHeight
+      />
+    );
+  }
+  if (!name) {
     return (
       <EmptyState
         icon={PackageX}
         title="Franchise introuvable"
         description="Cette franchise n'existe pas ou a été retirée du catalogue."
+        action={
+          <Link className="action-secondary" to="/franchises">
+            Toutes les franchises
+          </Link>
+        }
         fullHeight
       />
     );

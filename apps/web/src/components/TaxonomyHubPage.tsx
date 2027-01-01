@@ -1,10 +1,12 @@
 import { pluralize } from "@gamestackr/utils";
 import { type LucideIcon, PackageX } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { QueryError } from "@/components/QueryError";
 import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
+import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
 import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
 import { KIND_INDEX_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
 
@@ -24,6 +26,7 @@ interface TaxonomyHubPageProps {
   /** États du fetch parent (entité taxonomy). */
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
   /** Slot pour ajouter un bloc custom (ex: avatar studio, drapeau plateforme). */
   headerExtra?: ReactNode;
 }
@@ -38,6 +41,7 @@ export function TaxonomyHubPage({
   gamesQuery,
   isLoading,
   isError,
+  onRetry,
   headerExtra,
 }: TaxonomyHubPageProps) {
   const indexLabel = KIND_INDEX_LABELS[taxonomyKind];
@@ -45,15 +49,30 @@ export function TaxonomyHubPage({
   // via le `meta` export de chaque route hub (cf. `taxonomyHubMeta`).
 
   if (isLoading) {
-    return <LoadingSpinner size="lg" fullHeight />;
+    return <CatalogSkeleton />;
   }
 
-  if (isError || !name) {
+  if (!name && isError && onRetry) {
+    return (
+      <QueryError
+        title="Erreur de chargement"
+        description="Impossible de charger cette fiche pour le moment."
+        onRetry={onRetry}
+        fullHeight
+      />
+    );
+  }
+  if (!name) {
     return (
       <EmptyState
         icon={PackageX}
         title="Page introuvable"
         description="Cette catégorie n'existe pas ou a été retirée."
+        action={
+          <Link className="action-secondary" to={`/${taxonomyKind}`}>
+            Retour · {indexLabel}
+          </Link>
+        }
         fullHeight
       />
     );
