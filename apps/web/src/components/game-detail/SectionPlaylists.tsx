@@ -1,27 +1,45 @@
 import { Film } from "lucide-react";
+import { Link } from "react-router";
 import { api } from "@/api/queries";
+import { EmptyState } from "@/components/EmptyState";
 import { RetryNotice } from "@/components/LoadMore";
-import { EmptyState } from "../EmptyState";
-import { PlaylistsSection } from "../PlaylistsSection";
+import { PlaylistsSection } from "@/components/PlaylistsSection";
+import { QueryError } from "@/components/QueryError";
+import { Skeleton } from "@/components/Skeleton";
 
-interface SectionPlaylistsProps {
-  gameId: number;
-}
-
-export function SectionPlaylists({ gameId }: SectionPlaylistsProps) {
-  const { data, isLoading, isError, refetch } = api.usePlaylistsByGame(gameId);
-  if (isError && !data)
-    return <RetryNotice message="Impossible de charger les Let's Play." onRetry={refetch} />;
-  const isEmpty = !isLoading && (data?.results?.length ?? 0) === 0;
-
-  if (isEmpty) {
+export function SectionPlaylists({ gameId }: { gameId: number }) {
+  const { data, isError, isPaused, isFetching, refetch } = api.usePlaylistsByGame(gameId);
+  if (!data) {
+    if (isError || isPaused) {
+      return <QueryError title="Impossible de charger les Let's Play" onRetry={refetch} />;
+    }
     return (
-      <EmptyState
-        icon={Film}
-        title="Pas encore de Let's Play"
-        description="Aucun créateur n'a partagé de Let's Play sur ce jeu pour l'instant."
-      />
+      <div role="status" aria-label="Chargement des Let's Play" className="space-y-3">
+        <Skeleton className="h-24 w-full rounded-card" />
+        <Skeleton className="h-24 w-full rounded-card" />
+      </div>
     );
   }
-  return <PlaylistsSection gameId={gameId} />;
+
+  return (
+    <>
+      {isError && !isFetching && (
+        <RetryNotice message="Impossible d’actualiser les Let's Play." onRetry={refetch} />
+      )}
+      {data.results.length > 0 ? (
+        <PlaylistsSection playlists={data.results} />
+      ) : (
+        <EmptyState
+          icon={Film}
+          title="Pas encore de Let's Play"
+          description="Aucun Let's Play n’est référencé pour ce jeu."
+          action={
+            <Link to="/browse" className="action-secondary">
+              Explorer le catalogue
+            </Link>
+          }
+        />
+      )}
+    </>
+  );
 }

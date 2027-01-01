@@ -1,87 +1,40 @@
 import type { components } from "@gamestackr/api-types";
 import { ArrowDownAZ, Clock } from "lucide-react";
 import { useMemo, useState } from "react";
-import { api } from "@/api/queries";
-import { LoadingSpinner } from "./LoadingSpinner";
 import { PlaylistAccordion } from "./PlaylistAccordion";
+import { SegmentedControl } from "./SegmentedControl";
 
 type Playlist = components["schemas"]["Playlist"];
 type SortKey = "recent" | "alpha";
 
-interface PlaylistsSectionProps {
-  gameId: number;
-}
-
-/**
- * Section "Let's Play" de la fiche jeu — stack de PlaylistAccordion + toggle sort.
- *
- * WHY : utilisé par `SectionPlaylists` de la fiche jeu (wrapper qui décide
- *   d'afficher cette section ou un EmptyState selon `data.results.length`).
- *   Le titre h2 "Let's Play (N)" est rendu directement par la route
- *   `games.$slug.tsx`, ce composant fournit uniquement le toggle de sort
- *   à droite + la liste. Sort CÔTÉ CLIENT (vs côté serveur pour la page
- *   créateur où la liste peut faire des centaines d'items) : sur une
- *   fiche jeu individuelle, la liste de playlists est typiquement < 20
- *   items et déjà chargée. Refetch côté serveur = overkill.
- * STRUCTURE :
- *   - `api.usePlaylistsByGame(gameId)` (TanStack Query)
- *   - Local state `sort` ("recent" | "alpha")
- *   - `useMemo` qui trie la liste selon `sort` (created_at desc ou alpha fr)
- *   - Toggle compact en haut-droite (Clock icône / ArrowDownAZ icône)
- *   - Stack vertical de `PlaylistAccordion` (variant default "creator")
- *   - Empty return null (les vraies empty sont gérées par `SectionPlaylists`)
- * VARIANT : `PlaylistAccordion` rendu en `variant="creator"` (default) →
- *   header avatar+nom du créateur. La fiche créateur utilise le variant
- *   "game" pour montrer le jeu à la place.
- * DEPS : `usePlaylistsByGame`, `LoadingSpinner`, `PlaylistAccordion`,
- *   icônes Lucide.
- */
-export function PlaylistsSection({ gameId }: PlaylistsSectionProps) {
+/** Tri local des Let's Play chargés par SectionPlaylists. */
+export function PlaylistsSection({ playlists }: { playlists: readonly Playlist[] }) {
   const [sort, setSort] = useState<SortKey>("recent");
-  const { data, isLoading } = api.usePlaylistsByGame(gameId);
-
-  const playlists: Playlist[] = useMemo(() => {
-    if (!data?.results) return [];
-    const sorted = [...data.results];
-    if (sort === "alpha") {
-      sorted.sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    } else {
-      sorted.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-    }
-    return sorted;
-  }, [data, sort]);
-
-  if (isLoading) {
-    return (
-      <div className="mt-7 flex justify-center">
-        <LoadingSpinner size="sm" />
-      </div>
+  const sorted = useMemo(() => {
+    return [...playlists].sort(
+      sort === "alpha"
+        ? (a, b) => a.name.localeCompare(b.name, "fr")
+        : (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""),
     );
-  }
-
-  if (playlists.length === 0) return null;
+  }, [playlists, sort]);
 
   return (
     <div>
-      {/* Pas de <h2> ici : le titre "Let's Play" est rendu au niveau section
-       * dans la route (cf. games.$slug.tsx). On garde uniquement le toggle de
-       * tri, aligné à droite. */}
-      <div className="mb-4 flex justify-end">
-        <button
-          type="button"
-          onClick={() => setSort((s) => (s === "recent" ? "alpha" : "recent"))}
-          className="action-secondary px-3"
-        >
-          {sort === "recent" ? (
-            <Clock size={16} strokeWidth={2} aria-hidden="true" />
-          ) : (
-            <ArrowDownAZ size={16} strokeWidth={2} aria-hidden="true" />
-          )}
-          {sort === "recent" ? "Récents" : "A → Z"}
-        </button>
-      </div>
+      {sorted.length > 1 && (
+        <div className="mb-4 flex justify-end">
+          <SegmentedControl
+            label="Trier les Let's Play"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "recent", label: "Récents", icon: Clock },
+              { value: "alpha", label: "A → Z", icon: ArrowDownAZ },
+            ]}
+          />
+        </div>
+      )}
       <div className="space-y-3">
-        {playlists.map((playlist) => (
+        {sorted.map((playlist) => (
           <PlaylistAccordion key={playlist.id} playlist={playlist} />
         ))}
       </div>
