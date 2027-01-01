@@ -1,5 +1,6 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { Tag } from "lucide-react";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
@@ -36,7 +37,7 @@ function TagHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={Tag}
       taxonomyKind="tags"
       name={tag?.name}
       description={tag?.description}

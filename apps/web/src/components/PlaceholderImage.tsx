@@ -80,9 +80,15 @@ export function PlaceholderImage({
             <span
               title="Illustration GameStackr"
               aria-hidden="true"
-              className="absolute top-2 left-2 hidden size-6 rounded-md bg-bg/80 p-1 @min-[100px]:block"
+              className="absolute top-2 left-2 hidden size-6 rounded-md bg-bg/60 p-1 @min-[100px]:block"
             >
-              <img src="/favicon.svg" alt="" width={16} height={16} />
+              <img
+                src="/favicon.svg"
+                alt=""
+                width={16}
+                height={16}
+                className="opacity-90 grayscale"
+              />
             </span>
           )}
           <span className="sr-only">{name}</span>

@@ -1,73 +1,11 @@
 import type { Genre } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
-import {
-  Axe,
-  Blocks,
-  BookOpen,
-  Castle,
-  Compass,
-  Crosshair,
-  Crown,
-  Dices,
-  Earth,
-  EyeOff,
-  Footprints,
-  Gamepad2,
-  Gauge,
-  Ghost,
-  Grab,
-  type LucideIcon,
-  Puzzle,
-  Route,
-  ScrollText,
-  Skull,
-  SlidersHorizontal,
-  Spade,
-  Sparkles,
-  Map as StrategyMap,
-  Sword,
-  Target,
-  TentTree,
-  Trophy,
-  UsersRound,
-  Zap,
-} from "lucide-react";
 import { Link } from "react-router";
+import { genreIcon } from "@/lib/genreIcon";
 import { ICON_SIZE } from "@/lib/icons";
 
-const genreIcons = new Map<string, LucideIcon>([
-  ["action", Zap],
-  ["action-adventure", Sword],
-  ["adventure", Compass],
-  ["battle-royale", Crown],
-  ["card-game", Spade],
-  ["fighting", Grab],
-  ["fps", Crosshair],
-  ["hack-and-slash", Axe],
-  ["hero-shooter", Target],
-  ["horror", Ghost],
-  ["indie", Sparkles],
-  ["metroidvania", Castle],
-  ["mmo", UsersRound],
-  ["open-world", Earth],
-  ["platformer", Footprints],
-  ["puzzle", Puzzle],
-  ["racing", Gauge],
-  ["roguelike", Dices],
-  ["rpg", ScrollText],
-  ["sandbox", Blocks],
-  ["simulation", SlidersHorizontal],
-  ["souls-like", Skull],
-  ["sports", Trophy],
-  ["stealth", EyeOff],
-  ["strategy", StrategyMap],
-  ["survival", TentTree],
-  ["tactical", Route],
-  ["visual-novel", BookOpen],
-]);
-
 export function GenreLink({ genre }: { genre: Genre & { slug: string } }) {
-  const Icon = genreIcons.get(genre.slug) ?? Gamepad2;
+  const Icon = genreIcon(genre.slug);
   const count = genre.games_count;
   return (
     <Link

@@ -4,6 +4,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { platformIcon } from "@/lib/platformIcon";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/platforms.$slug";
@@ -47,7 +48,7 @@ function PlatformHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={platformIcon(slug ?? "")}
       taxonomyKind="platforms"
       name={platform?.name}
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}

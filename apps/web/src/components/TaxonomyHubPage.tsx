@@ -1,5 +1,5 @@
 import { pluralize } from "@gamestackr/utils";
-import { PackageX } from "lucide-react";
+import { type LucideIcon, PackageX } from "lucide-react";
 import type { ReactNode } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,8 +9,7 @@ import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/Ta
 import { KIND_INDEX_LABELS, type TaxonomyKind } from "@/lib/taxonomyHub";
 
 interface TaxonomyHubPageProps {
-  /** Slug courant (utilisé pour le rendu ; head/canonical gérés par le `meta` de route). */
-  slug: string;
+  icon: LucideIcon;
   /** Type d'entité — utilisé pour le path de breadcrumb intermédiaire et le label. */
   taxonomyKind: TaxonomyKind;
   /** Le nom affiché en H1 et title. */
@@ -30,6 +29,7 @@ interface TaxonomyHubPageProps {
 }
 
 export function TaxonomyHubPage({
+  icon,
   taxonomyKind,
   name,
   description,
@@ -72,6 +72,7 @@ export function TaxonomyHubPage({
           `meta` export de chaque route hub (cf. `taxonomyHubMeta`). */}
       <Breadcrumbs className="page-shell" items={breadcrumbs} />
       <CatalogHeading
+        icon={icon}
         title={name}
         description={description}
         metadata={

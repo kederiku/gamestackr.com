@@ -3,6 +3,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { genreIcon } from "@/lib/genreIcon";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/genres.$slug";
@@ -40,7 +41,7 @@ function GenreHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={genreIcon(slug ?? "")}
       taxonomyKind="genres"
       name={genre?.name}
       description={genre?.description}

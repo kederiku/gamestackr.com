@@ -1,6 +1,7 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { ShieldCheck } from "lucide-react";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
@@ -44,7 +45,7 @@ function AgeRatingHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={ShieldCheck}
       taxonomyKind="age-ratings"
       name={rating?.label}
       description={rating?.description}

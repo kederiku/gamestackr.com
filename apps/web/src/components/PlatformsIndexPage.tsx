@@ -1,9 +1,9 @@
 import type { Platform } from "@gamestackr/api-client";
-import { Gamepad, Gamepad2, Monitor, Smartphone } from "lucide-react";
 import { FilterableIndex, type IndexPageProps } from "@/components/taxonomy/FilterableIndex";
 import { GroupedIndexSection } from "@/components/taxonomy/GroupedIndexSection";
 import { IndexLinkCard } from "@/components/taxonomy/IndexLinkCard";
 import { ICON_SIZE } from "@/lib/icons";
+import { platformIcon } from "@/lib/platformIcon";
 import { useIndexSearch } from "@/lib/useIndexSearch";
 
 interface ManufacturerGroup {
@@ -88,16 +88,6 @@ export function PlatformsIndexPage({ items, ...state }: IndexPageProps<Platform>
       </div>
     </FilterableIndex>
   );
-}
-
-// L’API ne distingue pas les types de matériel. Les slugs connus servent
-// uniquement à choisir un pictogramme décoratif.
-function platformIcon(slug: string) {
-  if (["pc", "mac", "linux"].includes(slug)) return Monitor;
-  if (["ios", "android"].includes(slug)) return Smartphone;
-  if (["psp", "ps-vita", "switch", "3ds", "ds", "gba", "gbc", "gameboy"].includes(slug))
-    return Gamepad;
-  return Gamepad2;
 }
 
 function PlatformCard({ platform }: { platform: Platform }) {
