@@ -332,13 +332,15 @@ describe("useVideoTracking — polling (fake timers)", () => {
     // attribuée à yt-2 (corruption de l'historique local et serveur).
     expect(onProgress).toHaveBeenCalledWith(30, "yt-1");
 
-    // Après le changement, lastFlushedRef a été mis à jour par le flush du
-    // cleanup (→ 30). En avançant le player à 50 s (delta = 20 ≥ 15), le
-    // prochain tick du polling doit propager la progression.
+    // Le seuil de yt-2 part de zéro, même après le dernier envoi de yt-1.
     onProgress.mockClear();
-    player.getCurrentTime.mockResolvedValue(50); // delta +20 depuis lastFlushed=30
     await act(async () => {
       result.current.onChangeState("playing");
+    });
+    expect(onProgress).toHaveBeenCalledWith(30, "yt-2");
+
+    player.getCurrentTime.mockResolvedValue(50);
+    await act(async () => {
       await jest.advanceTimersByTimeAsync(5000);
     });
     expect(onProgress).toHaveBeenCalledWith(50, "yt-2");

@@ -83,7 +83,9 @@ export function useVideoTracking({
         const duration = await player.getDuration();
         if (!Number.isFinite(current) || !Number.isFinite(duration) || duration <= 0) return;
         if (!shouldFlush(current, lastFlushedRef.current, options)) return;
-        lastFlushedRef.current = current;
+        // Un envoi final de l'épisode quitté peut aboutir après le changement.
+        // Sa position ne doit pas relever le seuil du nouvel épisode.
+        if (videoId === youtubeIdRef.current) lastFlushedRef.current = current;
         // Backend = PositiveIntegerField → refuse les floats (`getCurrentTime`
         // retourne un float, ex. 6.939).
         onProgressRef.current(Math.floor(current), videoId);

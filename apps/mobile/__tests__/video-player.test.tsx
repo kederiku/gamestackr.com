@@ -38,8 +38,9 @@ import { fireEvent, mockRouter } from "./test-utils";
 // Chaque test override les dimensions retournées via mockReturnValue.
 const useWindowDimensionsSpy = jest.spyOn(RN, "useWindowDimensions");
 
+let mockYoutubeId = "abc123";
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ id: "1", youtubeId: "abc123" }),
+  useLocalSearchParams: () => ({ id: "1", youtubeId: mockYoutubeId }),
   // Spies globaux de jest.setup.ts — assertables via mockRouter (test-utils).
   useRouter: () => (globalThis as Record<string, unknown>).__mockRouter,
 }));
@@ -55,6 +56,7 @@ jest.mock("expo-screen-orientation", () => ({
 // react-native-youtube-iframe : mock LOCAL (au lieu du forwardRef inerte de
 // jest.setup.ts) — capture les props du player sur globalThis pour que les
 // tests puissent déclencher onChangeState("ended") (lecture auto).
+const mockSeekTo = jest.fn();
 jest.mock("react-native-youtube-iframe", () => {
   // biome-ignore lint/suspicious/noExplicitAny: jest factory dynamique
   const React = require("react") as any;
@@ -64,7 +66,7 @@ jest.mock("react-native-youtube-iframe", () => {
     React.useImperativeHandle(ref, () => ({
       getCurrentTime: jest.fn().mockResolvedValue(42),
       getDuration: jest.fn().mockResolvedValue(600),
-      seekTo: jest.fn(),
+      seekTo: mockSeekTo,
     }));
     (globalThis as Record<string, unknown>).__ytProps = props;
     return React.createElement(View, { testID: "youtube-iframe" });
@@ -76,6 +78,7 @@ jest.mock("react-native-youtube-iframe", () => {
 function ytProps() {
   return (globalThis as Record<string, unknown>).__ytProps as {
     onChangeState?: (state: string) => void;
+    onReady?: () => void;
   };
 }
 
@@ -150,6 +153,8 @@ function setPortrait() {
 }
 
 beforeEach(() => {
+  mockYoutubeId = "abc123";
+  mockSeekTo.mockClear();
   useWindowDimensionsSpy.mockReset();
   mockUsePlaylist.mockReset();
   mockUseWatchSessionsByPlaylist.mockReset();
@@ -414,6 +419,44 @@ describe("VideoPlayerScreen — indicateurs vu/en cours", () => {
 });
 
 describe("VideoPlayerScreen — tracking de progression (anonyme)", () => {
+  it("reprend une seule fois sans reculer après un envoi de progression", async () => {
+    setPortrait();
+    useLocalContinueWatchingStore.setState({
+      items: [makeLocalEntry({ videoId: 1, youtubeId: "abc123", progressSeconds: 20 })],
+    });
+    render(<VideoPlayerScreen />, { wrapper });
+    await act(async () => {
+      ytProps().onReady?.();
+      ytProps().onChangeState?.("playing");
+    });
+    expect(mockSeekTo.mock.calls).toEqual([[20, true]]);
+    expect(useLocalContinueWatchingStore.getState().items[0]?.progressSeconds).toBe(42);
+  });
+
+  it("attribue le dernier envoi à l'épisode quitté et démarre le suivi du suivant à la même position", async () => {
+    setPortrait();
+    const { rerender } = render(<VideoPlayerScreen />, { wrapper });
+    expect(useLocalContinueWatchingStore.getState().items).toHaveLength(0);
+
+    mockYoutubeId = "def456";
+    await act(async () => {
+      rerender(<VideoPlayerScreen />);
+    });
+    expect(useLocalContinueWatchingStore.getState().items).toMatchObject([
+      { videoId: 1, youtubeId: "abc123", epNum: 1, progressSeconds: 42 },
+    ]);
+
+    // Le premier envoi du second épisode doit être accepté, même si sa
+    // position est identique à la dernière position enregistrée pour le premier.
+    await act(async () => {
+      ytProps().onChangeState?.("playing");
+    });
+    expect(useLocalContinueWatchingStore.getState().items).toMatchObject([
+      { videoId: 2, youtubeId: "def456", epNum: 2, progressSeconds: 42 },
+      { videoId: 1, youtubeId: "abc123", epNum: 1, progressSeconds: 42 },
+    ]);
+  });
+
   it("écrit la progression en local sur la vidéo identifiée par le flush", async () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
