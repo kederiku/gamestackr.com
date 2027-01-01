@@ -21,7 +21,7 @@ export function routeErrorContent(error: unknown) {
     if (error.status === 401) {
       return {
         title: "Accès non autorisé",
-        description: "Vous devez être connecté pour accéder à cette page.",
+        description: "Connecte-toi pour accéder à cette page.",
         noindex: true,
       };
     }

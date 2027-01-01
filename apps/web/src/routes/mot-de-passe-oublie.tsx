@@ -204,7 +204,7 @@ export default function MotDePasseOublieRoute() {
 
               {/* Renvoi de code avec cooldown — même pattern que verifier-email. */}
               <p className="mt-6 text-center text-sm text-text-muted">
-                Vous n'avez pas reçu de code ?{" "}
+                Tu n'as pas reçu de code ?{" "}
                 <button
                   type="button"
                   onClick={handleResend}
@@ -267,7 +267,7 @@ export default function MotDePasseOublieRoute() {
               </div>
 
               <p className="mt-6 text-center text-sm text-text-muted">
-                Vous avez déjà reçu un code ?{" "}
+                Tu as déjà reçu un code ?{" "}
                 <button
                   type="button"
                   onClick={() => setStep("confirm")}

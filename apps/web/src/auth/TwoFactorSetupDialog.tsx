@@ -178,8 +178,8 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
 
             {/* Pré-avertissement discret sur les codes à venir */}
             <div className="mt-4 rounded-card border border-warning/20 bg-warning/[0.04] px-3 py-2 text-sm text-text-muted">
-              Des codes de secours vous seront remis à l'étape suivante — préparez un endroit sûr
-              pour les noter.
+              Tu recevras des codes de secours à l'étape suivante. Prépare un endroit sûr pour les
+              conserver.
             </div>
 
             <form onSubmit={handleConfirm} className="mt-5 space-y-4">

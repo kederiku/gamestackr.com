@@ -218,7 +218,7 @@ export default function LoginRoute() {
 
               {login.isError ? (
                 <p id={loginErrorId} role="alert" className="mt-3 text-sm text-status-error">
-                  Échec de la connexion. Vérifiez vos identifiants.
+                  Échec de la connexion. Vérifie tes identifiants.
                 </p>
               ) : null}
 
@@ -242,7 +242,7 @@ export default function LoginRoute() {
               </p>
 
               <p className="mt-4 text-center text-text-dim text-xs leading-relaxed">
-                En vous connectant, vous acceptez nos{" "}
+                En te connectant, tu acceptes nos{" "}
                 <Link
                   to={LEGAL_PATHS.terms}
                   className="underline underline-offset-2 hover:text-text"
