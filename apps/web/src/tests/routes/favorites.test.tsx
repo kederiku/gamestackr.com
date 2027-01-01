@@ -2,13 +2,17 @@
  * vidéo montrant le NOM DE LA VIDÉO (pas le nom de la playlist), retrait animé. */
 
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { notify } from "@/lib/toast";
 import FavoritesRoute from "@/routes/favorites";
 import { server } from "../msw/server";
 import { renderRoute } from "../utils";
 
 const STORAGE_KEY = "gamestackr.favorites";
+
+vi.mock("@/lib/toast", () => ({ notify: { error: vi.fn() } }));
 
 const seed = [
   {
@@ -42,6 +46,11 @@ const seed = [
       game_slug: "celeste",
     },
   },
+] as const;
+
+const twoGames = [
+  seed[0],
+  { ...seed[0], targetId: 6, game: { ...seed[0].game, id: 6, name: "Hades", slug: "hades" } },
 ];
 
 function renderPage() {
@@ -107,8 +116,73 @@ describe("FavoritesRoute (anonyme)", () => {
     );
   });
 
+  it("au clavier, garde le focus sur la commande suivante puis sur le catalogue", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    renderPage();
+    const first = await screen.findByRole("button", { name: /Retirer Hollow Knight/ });
+    const next = screen.getByRole("button", { name: /Retirer Celeste/ });
+    first.focus();
+    await user.keyboard("{Enter}");
+    expect(next).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(/1 favori$/);
+    await user.keyboard(" ");
+    expect(screen.getByRole("link", { name: "Explorer le catalogue" })).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent(/0 favori/);
+  });
+
+  it("écarte la carte en cours de retrait de la navigation et remonte à la précédente", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(twoGames));
+    renderPage();
+    const last = await screen.findByRole("button", { name: /Retirer Hades/ });
+    last.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: /Retirer Hollow Knight/ })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Retirer Hades/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Hades/ })).toBeNull();
+  });
+
+  it("sans mouvement, retire la carte immédiatement et préserve le focus", async () => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const match = vi.spyOn(window, "matchMedia").mockReturnValue({ ...media, matches: true });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(twoGames));
+      renderPage();
+      const button = await screen.findByRole("button", { name: /Retirer Hollow Knight/ });
+      await userEvent.click(button);
+      expect(button).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Retirer Hades/ })).toHaveFocus();
+    } finally {
+      match.mockRestore();
+    }
+  });
+
   it("état vide quand aucun favori", async () => {
     renderPage();
     expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
   });
+});
+
+it("rétablit la carte et signale l’échec du retrait sur le compte", async () => {
+  const game = { id: 99, type: "game", created_at: seed[0].addedAt, game: seed[0].game };
+  let finish!: () => void;
+  const response = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.get("*/v1/me/", () => HttpResponse.json({ id: 1, username: "testuser" })),
+    http.get("*/v1/me/favorites/", () => HttpResponse.json({ count: 1, results: [game] })),
+    http.delete("*/v1/me/favorites/99/", async () => {
+      await response;
+      return HttpResponse.json({}, { status: 503 });
+    }),
+  );
+  renderPage();
+  await userEvent.click(await screen.findByRole("button", { name: /Retirer Hollow Knight/ }));
+  expect(await screen.findByRole("link", { name: "Explorer le catalogue" })).toHaveFocus();
+  finish();
+  await waitFor(() => expect(notify.error).toHaveBeenCalled());
+  expect(await screen.findByRole("button", { name: /Retirer Hollow Knight/ })).toHaveFocus();
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
 });

@@ -1,7 +1,7 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { type FavoriteEntry, useFavorites } from "@/favorites/useFavorites";
+import { type FavoriteEntry, useFavoriteToggle } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
 
 const LABELS: Record<FavoriteEntry["type"], { add: string; added: string }> = {
   video: { add: "Ajouter à ma file", added: "Dans ma file" },
@@ -16,68 +16,58 @@ interface FavoriteButtonProps {
   className?: string;
 }
 
-/**
- * Bouton favori (toggle) — branché sur `useFavorites` (localStorage anonyme OU
- * API connecté, transparent). Aucun mur de connexion : un visiteur anonyme
- * sauvegarde en local, migré au login. État optimiste local pour un retour
- * instantané même sur le path remote (mutation + invalidation asynchrones).
- */
 export function FavoriteButton({ entry, variant = "pill", className }: FavoriteButtonProps) {
-  const { isFavorite, toggle } = useFavorites();
-  const active = isFavorite(entry.type, entry.targetId);
-  // Override optimiste : reflète le clic immédiatement, puis se réaligne sur la
-  // vérité (cache/localStorage) une fois propagée.
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
-  const shown = optimistic ?? active;
-
-  useEffect(() => {
-    if (optimistic !== null && optimistic === active) setOptimistic(null);
-  }, [optimistic, active]);
-
+  const { active, busy, toggle } = useFavoriteToggle(entry);
   const labels = LABELS[entry.type];
-  const label = shown ? labels.added : labels.add;
-  const Icon = shown ? BookmarkCheck : Bookmark;
-
-  const onClick = () => {
-    setOptimistic(!shown);
-    toggle(entry);
-  };
-
-  if (variant === "icon") {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={shown}
-        aria-label={label}
-        title={label}
-        className={cn(
-          "action-icon border",
-          shown
-            ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
-            : "border-white/30 bg-bg/70 text-text hover:bg-bg-chip",
-          className,
-        )}
-      >
-        <Icon size={18} strokeWidth={2} aria-hidden="true" />
-      </button>
-    );
-  }
+  const label = active ? labels.added : labels.add;
+  const Icon = active ? BookmarkCheck : Bookmark;
+  const iconOnly = variant === "icon";
 
   return (
     <button
       type="button"
-      onClick={onClick}
-      aria-pressed={shown}
+      onClick={(event) => {
+        if (event.detail <= 1) toggle();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
+      }}
+      aria-pressed={active}
+      aria-busy={busy}
+      aria-disabled={busy}
       aria-label={label}
+      aria-description={active ? "Retirer de ma file" : undefined}
+      title={iconOnly ? label : undefined}
       className={cn(
-        "action-secondary border px-4",
-        shown ? "border-accent bg-accent-muted text-accent hover:bg-bg-chip" : "border-bg-divider",
+        "border aria-busy:cursor-progress",
+        iconOnly
+          ? [
+              "action-icon",
+              active
+                ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
+                : "border-white/30 bg-bg/70 text-text hover:bg-bg-chip",
+            ]
+          : [
+              "action-secondary px-4",
+              active ? "border-accent-ring bg-accent-muted text-accent" : "border-bg-divider",
+            ],
         className,
       )}
     >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      <span>{label}</span>
+      <Icon
+        size={iconOnly ? ICON_SIZE.lg : ICON_SIZE.md}
+        className={cn("shrink-0", active && "mark-in")}
+        aria-hidden
+      />
+      {!iconOnly && (
+        // Réserver la largeur du libellé long pour garder les actions voisines en place.
+        <span
+          data-label={labels.add}
+          className="grid after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-label)]"
+        >
+          <span className="col-start-1 row-start-1">{label}</span>
+        </span>
+      )}
     </button>
   );
 }
