@@ -57,6 +57,13 @@ beforeEach(() => {
 });
 
 describe("FavoritesRoute (anonyme)", () => {
+  it("réserve la grille avant de savoir si la file est vide", async () => {
+    renderPage();
+    expect(screen.queryByText(/ta file est vide/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /aller aux let's play/i })).toBeNull();
+  });
+
   it("sépare jeux et Let's Play en deux sections, sans mélange", async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
     renderPage();
@@ -64,6 +71,11 @@ describe("FavoritesRoute (anonyme)", () => {
     // Deux sections distinctes.
     expect(await screen.findByRole("heading", { name: "Jeux" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Let's Play" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /aller aux let's play/i })).toHaveAttribute(
+      "href",
+      "#videos",
+    );
+    expect(screen.getByRole("heading", { name: "Let's Play" })).toHaveAttribute("id", "videos");
 
     // Section Jeux : le jeu favori (le nom peut apparaître 2× : titre + fallback image).
     expect(screen.getAllByText("Hollow Knight").length).toBeGreaterThan(0);

@@ -1,11 +1,12 @@
 import { pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { X } from "lucide-react";
+import { ArrowDown, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { FavoritesEmptyState } from "@/components/favorites/FavoritesEmptyState";
 import { FavoriteVideoCard } from "@/components/favorites/FavoriteVideoCard";
 import { GameCard } from "@/components/GameCard";
+import { coverIndices } from "@/components/PlaceholderImage";
 import { SkeletonCard } from "@/components/Skeleton";
 import { type FavoriteEntry, useFavorites } from "@/favorites/useFavorites";
 import { pageMeta } from "@/lib/routeMeta";
@@ -36,15 +37,32 @@ export default function FavoritesRoute() {
   const reduceMotion = useReducedMotion();
 
   const games = useMemo(() => items.filter((it) => it.type === "game" && it.game), [items]);
+  const covers = useMemo(
+    () => coverIndices(games.map(({ game }) => ({ slug: game?.slug }))),
+    [games],
+  );
   const videos = useMemo(() => items.filter((it) => it.type === "video" && it.video), [items]);
 
   return (
     <div className="page-shell py-8 sm:py-12">
-      <div className="mb-8 flex flex-wrap items-baseline gap-4 border-bg-divider border-b pb-6">
+      <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-bg-divider border-b pb-4 sm:mb-8 sm:pb-6">
         <h1 className="h-display-xl">Ma file</h1>
         <span aria-live="polite" aria-atomic="true" className="text-meta">
-          {items.length > 0 ? `${items.length} ${pluralize(items.length, "favori")}` : ""}
+          {!isLoading && items.length > 0
+            ? `${items.length} ${pluralize(items.length, "favori")}`
+            : ""}
         </span>
+        {!isLoading && games.length > 0 && videos.length > 0 && (
+          <a
+            href="#videos"
+            className="ml-auto inline-flex min-h-11 items-center gap-2 self-center font-medium text-accent text-sm hover:underline"
+          >
+            <span>
+              <span className="max-sm:sr-only">Aller aux </span>Let's Play
+            </span>
+            <ArrowDown size={16} aria-hidden />
+          </a>
+        )}
       </div>
 
       {isLoading ? (
@@ -65,9 +83,10 @@ export default function FavoritesRoute() {
               reduceMotion={reduceMotion}
               onRemove={remove}
               getName={(e) => e.game?.name}
-              renderCard={(e) =>
+              renderCard={(e, i) =>
                 e.game?.slug ? (
                   <GameCard
+                    illustrationIndex={covers[i]}
                     slug={e.game.slug}
                     name={e.game.name}
                     assets={e.game.assets}
@@ -81,6 +100,7 @@ export default function FavoritesRoute() {
 
           {videos.length > 0 ? (
             <FavoritesSection
+              id="videos"
               title="Let's Play"
               items={videos}
               gridClass={VIDEO_GRID}
@@ -97,17 +117,19 @@ export default function FavoritesRoute() {
 }
 
 interface FavoritesSectionProps {
+  id?: string;
   title: string;
   items: FavoriteEntry[];
   gridClass: string;
   reduceMotion: boolean | null;
   onRemove: (type: FavoriteEntry["type"], targetId: number) => void;
   getName: (entry: FavoriteEntry) => string | undefined;
-  renderCard: (entry: FavoriteEntry) => ReactNode;
+  renderCard: (entry: FavoriteEntry, index: number) => ReactNode;
 }
 
 /** Une section de favoris (titre + compteur + grille animée avec retrait). */
 function FavoritesSection({
+  id,
   title,
   items,
   gridClass,
@@ -119,7 +141,9 @@ function FavoritesSection({
   return (
     <section>
       <header className="mb-4 flex items-baseline gap-3">
-        <h2 className="h-display-lg">{title}</h2>
+        <h2 id={id} className="h-display-lg">
+          {title}
+        </h2>
         <span className="text-meta">{items.length}</span>
       </header>
       <ul className={gridClass}>
@@ -143,7 +167,7 @@ function FavoritesSection({
                 }}
                 className="relative min-w-0"
               >
-                {renderCard(entry)}
+                {renderCard(entry, i)}
                 <button
                   type="button"
                   onClick={() => onRemove(entry.type, entry.targetId)}

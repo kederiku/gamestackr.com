@@ -1,6 +1,6 @@
 import type { FavoriteType } from "@gamestackr/api-client";
 import type { LucideIcon } from "lucide-react";
-import { Gamepad2, ListVideo, PackageOpen } from "lucide-react";
+import { Bookmark, Gamepad2, ListVideo } from "lucide-react";
 import { Link } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -11,10 +11,10 @@ export type FavoritesTab = "all" | FavoriteType;
  *  message générique. */
 const CONTENT: Record<FavoritesTab, { icon: LucideIcon; title: string; description: string }> = {
   all: {
-    icon: PackageOpen,
+    icon: Bookmark,
     title: "Ta file est vide",
     description:
-      "Sauvegarde des jeux et des Let's Play avec le bouton « Ajouter à ma file » pour les retrouver ici, sur tous tes appareils une fois connecté.",
+      "Sur la fiche d’un jeu ou dans le lecteur, appuie sur le marque-page pour retrouver tes jeux et tes vidéos ici.",
   },
   game: {
     icon: Gamepad2,

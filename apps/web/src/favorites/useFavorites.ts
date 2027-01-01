@@ -24,8 +24,9 @@ export function useLocalFavorites(): FavoritesApi {
 }
 
 export function useFavorites(): FavoritesApi {
-  const connected = !!api.useMe().data;
+  const { data: user, isLoading } = api.useMe();
+  const connected = !!user;
   const local = useLocalFavorites();
   const remote = useRemoteFavoriteList(api, connected);
-  return connected ? remote : local;
+  return connected ? remote : isLoading ? { ...local, isLoading: true } : local;
 }
