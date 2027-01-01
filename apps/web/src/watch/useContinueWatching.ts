@@ -39,7 +39,7 @@ export function useContinueWatching(): ContinueWatchingApi {
 export function useContinueWatchingRow() {
   const session = api.useMe();
   const guest = isUnauthorized(session.error);
-  const connected = session.isSuccess;
+  const connected = session.isSuccess && !!session.data;
   const local = useLocalContinueWatching();
   const remote = api.useWatchSessionsContinue({ enabled: connected });
   const reset = api.useResetWatchSession();

@@ -77,15 +77,13 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     headers: finalHeaders,
   });
 
-  if (response.status === 401 && !_retried && !path.startsWith("/v1/auth/web/")) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
+  if (response.status === 401 && !path.startsWith("/v1/auth/web/")) {
+    if (!_retried && (await refreshAccessToken())) {
       return apiFetch<T>(path, { ...options, _retried: true });
     }
-    // Refresh définitivement échoué : signale l'expiration de session. Le
-    // listener racine décide quoi faire (toast + refresh `useMe`) et ignore
-    // le cas du visiteur anonyme (pas de session à expirer).
-    emitSessionExpired();
+    // Le renouvellement a été refusé, ou /me/ refuse aussi la session
+    // renouvelée. Un 401 métier isolé ne suffit pas après une rotation réussie.
+    if (!_retried || path === "/v1/me/") emitSessionExpired();
   }
 
   const contentType = response.headers.get("content-type") ?? "";

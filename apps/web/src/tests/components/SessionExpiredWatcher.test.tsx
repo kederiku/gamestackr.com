@@ -6,6 +6,7 @@
  *   les 401 d'endpoints publics).
  */
 
+import { queryKeys } from "@gamestackr/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +31,7 @@ function renderWatcher(seedUser: unknown) {
       <SessionExpiredWatcher />
     </QueryClientProvider>,
   );
-  return { invalidateSpy };
+  return { invalidateSpy, queryClient };
 }
 
 describe("SessionExpiredWatcher (K7)", () => {
@@ -38,11 +39,19 @@ describe("SessionExpiredWatcher (K7)", () => {
     notifyInfo.mockClear();
   });
 
-  it("utilisateur connecté → toast info + invalidation de ['me']", () => {
-    const { invalidateSpy } = renderWatcher({ id: 1, username: "neo" });
+  it("efface une fois les données privées et conserve les queries publiques", () => {
+    const { invalidateSpy, queryClient } = renderWatcher({ id: 1, username: "neo" });
+    queryClient.setQueryData(queryKeys.favorites.list(), { count: 1 });
+    queryClient.setQueryData(queryKeys.watchSessions.history(true), { pages: [] });
+    queryClient.setQueryData(queryKeys.games.recent(), ["Game"]);
+    emitSessionExpired();
     emitSessionExpired();
     expect(notifyInfo).toHaveBeenCalledTimes(1);
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["me"] });
+    expect(invalidateSpy).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(queryKeys.me())).toBeFalsy();
+    expect(queryClient.getQueryData(queryKeys.favorites.list())).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.watchSessions.history(true))).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.games.recent())).toEqual(["Game"]);
   });
 
   it("visiteur anonyme (['me'] vide) → aucun toast ni invalidation", () => {

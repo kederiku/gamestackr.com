@@ -1,6 +1,7 @@
-import { Bookmark, LogOut, Menu, User as UserIcon, X } from "lucide-react";
+import { Bookmark, LoaderCircle, LogOut, Menu, RefreshCw, User as UserIcon, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
+import { isUnauthorized } from "@/api/client";
 import { api } from "@/api/queries";
 import { notify } from "@/lib/toast";
 import { useDismissable } from "@/lib/useDismissable";
@@ -15,10 +16,12 @@ const menuLink =
 
 function AccountLinks({
   signedIn,
+  loggingOut,
   onClose,
   onLogout,
 }: {
   signedIn: boolean;
+  loggingOut: boolean;
   onClose: () => void;
   onLogout: () => void;
 }) {
@@ -34,8 +37,18 @@ function AccountLinks({
             <UserIcon size={18} aria-hidden />
             Profil
           </NavLink>
-          <button type="button" className={menuLink} onClick={onLogout}>
-            <LogOut size={18} aria-hidden />
+          <button
+            type="button"
+            className={menuLink}
+            aria-busy={loggingOut}
+            aria-disabled={loggingOut}
+            onClick={onLogout}
+          >
+            {loggingOut ? (
+              <LoaderCircle size={18} className="animate-spin" aria-hidden />
+            ) : (
+              <LogOut size={18} aria-hidden />
+            )}
             Se déconnecter
           </button>
         </>
@@ -45,7 +58,9 @@ function AccountLinks({
 }
 
 export function Header() {
-  const { data: user, isLoading } = api.useMe();
+  const session = api.useMe();
+  const guest = isUnauthorized(session.error);
+  const user = guest ? undefined : session.data;
   const logout = api.useLogout();
   const navigate = useNavigate();
   const location = useLocation();
@@ -60,13 +75,36 @@ export function Header() {
   useDismissable(mobileRef, menuOpen, closeMenu, menuOptions);
 
   const loginHref = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
-  const handleLogout = async () => {
-    await logout.mutateAsync();
-    closeMenu();
-    closeDropdown();
-    notify.success("Déconnecté");
-    navigate("/", { replace: true });
+  const handleLogout = () => {
+    if (logout.isPending) return;
+    logout.mutate(undefined, {
+      onSuccess: () => {
+        closeMenu();
+        closeDropdown();
+        notify.success("Déconnecté");
+        navigate("/", { replace: true });
+      },
+      onError: () => notify.error("Impossible de te déconnecter. Réessaie."),
+    });
   };
+
+  const checking = (
+    <div role="status" aria-label="Vérification de ta session">
+      <Skeleton className="h-10 w-full lg:size-10 lg:rounded-full" />
+    </div>
+  );
+  const retry = (
+    <button
+      type="button"
+      className="action-secondary px-3 text-status-error max-lg:mt-2 max-lg:w-full"
+      aria-label="Compte indisponible. Réessayer"
+      title="Compte indisponible. Réessayer"
+      onClick={() => void session.refetch()}
+    >
+      <RefreshCw size={18} aria-hidden />
+      Compte indisponible
+    </button>
+  );
 
   return (
     <header className="sticky top-0 z-50 border-bg-divider border-b bg-bg">
@@ -88,8 +126,8 @@ export function Header() {
         </nav>
         <GlobalSearch className="ml-auto min-w-0 sm:w-full sm:max-w-sm lg:flex-1" />
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
-          {isLoading ? (
-            <Skeleton className="size-10 rounded-full" />
+          {session.isLoading ? (
+            checking
           ) : user ? (
             <div ref={dropdownRef} className="relative">
               <button
@@ -107,7 +145,12 @@ export function Header() {
                   id="account-menu"
                   className="popover-in absolute top-full right-0 mt-3 w-56 rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover"
                 >
-                  <AccountLinks signedIn onClose={closeDropdown} onLogout={handleLogout} />
+                  <AccountLinks
+                    signedIn
+                    loggingOut={logout.isPending}
+                    onClose={closeDropdown}
+                    onLogout={handleLogout}
+                  />
                 </div>
               )}
             </div>
@@ -122,9 +165,13 @@ export function Header() {
                 <Bookmark size={19} aria-hidden />
                 <span className="hidden xl:inline">Ma file</span>
               </NavLink>
-              <NavLink to={loginHref} className="action-secondary px-4">
-                Se connecter
-              </NavLink>
+              {guest ? (
+                <NavLink to={loginHref} className="action-secondary px-4">
+                  Se connecter
+                </NavLink>
+              ) : (
+                retry
+              )}
             </>
           )}
         </div>
@@ -151,8 +198,15 @@ export function Header() {
                 </NavLink>
               ))}
               <div className="mt-3 border-bg-divider border-t pt-3">
-                <AccountLinks signedIn={!!user} onClose={closeMenu} onLogout={handleLogout} />
-                {!user && !isLoading && (
+                <AccountLinks
+                  signedIn={!!user}
+                  loggingOut={logout.isPending}
+                  onClose={closeMenu}
+                  onLogout={handleLogout}
+                />
+                {session.isLoading ? (
+                  checking
+                ) : guest ? (
                   <NavLink
                     to={loginHref}
                     onClick={closeMenu}
@@ -160,7 +214,9 @@ export function Header() {
                   >
                     Se connecter
                   </NavLink>
-                )}
+                ) : !user ? (
+                  retry
+                ) : null}
               </div>
             </nav>
           )}
