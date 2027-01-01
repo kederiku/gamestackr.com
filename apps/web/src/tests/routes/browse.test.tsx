@@ -28,13 +28,17 @@ describe("BrowseRoute — pagination", () => {
       };
     }
 
+    let releaseRetry!: () => void;
+    const pendingRetry = new Promise<void>((resolve) => {
+      releaseRetry = resolve;
+    });
     vi.stubGlobal("IntersectionObserver", Observer);
     try {
       let failed = false;
       const first = { id: 1, name: "Celeste", slug: "celeste", assets: [] };
       const second = { id: 2, name: "Hades", slug: "hades", assets: [] };
       server.use(
-        http.get("*/v1/games/", ({ request }) => {
+        http.get("*/v1/games/", async ({ request }) => {
           if (!new URL(request.url).searchParams.has("cursor")) {
             return HttpResponse.json({ results: [first], next: "/v1/games/?cursor=page2" });
           }
@@ -42,6 +46,7 @@ describe("BrowseRoute — pagination", () => {
             failed = true;
             return new HttpResponse(null, { status: 503 });
           }
+          await pendingRetry;
           return HttpResponse.json({ results: [second], next: null });
         }),
       );
@@ -55,10 +60,14 @@ describe("BrowseRoute — pagination", () => {
       const retry = await screen.findByRole("button", { name: /réessayer/i });
       expect(screen.getByRole("link", { name: /celeste/i })).toBeInTheDocument();
       await user.click(retry);
+      await screen.findByRole("status", { name: "Chargement" });
+      expect(screen.queryByRole("button", { name: /réessayer/i })).not.toBeInTheDocument();
+      releaseRetry();
       expect(await screen.findByRole("link", { name: /hades/i })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /celeste/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /réessayer/i })).not.toBeInTheDocument();
     } finally {
+      releaseRetry();
       vi.unstubAllGlobals();
     }
   });

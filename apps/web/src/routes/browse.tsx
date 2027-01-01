@@ -95,7 +95,7 @@ export default function BrowseRoute() {
   );
 
   const handleLoadMore = useCallback(() => {
-    void fetchNextPage();
+    void fetchNextPage({ cancelRefetch: false });
   }, [fetchNextPage]);
   const sentinelRef = useInfiniteScroll(handleLoadMore, {
     enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
@@ -197,8 +197,7 @@ export default function BrowseRoute() {
           <div className="flex justify-center py-8">
             <LoadingSpinner size="sm" />
           </div>
-        ) : null}
-        {isFetchNextPageError ? (
+        ) : isFetchNextPageError ? (
           <div role="alert" className="py-6 text-center text-sm text-text-muted">
             Impossible de charger la suite du catalogue.{" "}
             <button
