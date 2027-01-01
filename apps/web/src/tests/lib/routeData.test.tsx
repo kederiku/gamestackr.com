@@ -52,21 +52,17 @@ describe("prefetchDetail", () => {
     expect(entry?.state.data).toEqual(fakeGame);
   });
 
-  it("erreur API → data:null SANS throw", async () => {
+  it("transmet une fiche absente à la page d'erreur, sans cache partagé", async () => {
     server.use(
       http.get("*/v1/games/inconnu/", () =>
         HttpResponse.json({ detail: "Not found" }, { status: 404 }),
       ),
     );
 
-    const { data, dehydratedState } = await prefetchDetail(
-      queryKeys.games.detail,
-      "games",
-      "inconnu",
-    );
-
-    expect(data).toBeNull();
-    expect(dehydratedState).toBeDefined();
+    await expect(prefetchDetail(queryKeys.games.detail, "games", "inconnu")).rejects.toMatchObject({
+      data: { title: "Jeu introuvable" },
+      init: { status: 404, headers: { "Cache-Control": "private, no-cache" } },
+    });
   });
 
   it("slug avec caractères spéciaux → encodeURIComponent appliqué à l'URL", async () => {
@@ -140,27 +136,25 @@ describe("prefetchTaxonomyHub", () => {
     expect(gamesFetched).toBe(false);
   });
 
-  it("erreur sur le détail → taxonomy:null (le catch englobe les deux)", async () => {
+  it("propage la 404 du genre absent", async () => {
     server.use(
       http.get("*/v1/genres/inexistant/", () =>
         HttpResponse.json({ detail: "Not found" }, { status: 404 }),
       ),
     );
 
-    const { taxonomy, games } = await prefetchTaxonomyHub(
-      queryKeys.genres.detail,
-      queryKeys.games.byGenre,
-      "genres",
-      "genre",
-      "inexistant",
-    );
-
-    expect(taxonomy).toBeNull();
-    // Si le détail échoue, games doit rester vide (le catch englobe tout)
-    expect(games).toEqual([]);
+    await expect(
+      prefetchTaxonomyHub(
+        queryKeys.genres.detail,
+        queryKeys.games.byGenre,
+        "genres",
+        "genre",
+        "inexistant",
+      ),
+    ).rejects.toMatchObject({ init: { status: 404 } });
   });
 
-  it("erreur sur les games seulement → taxonomy:null (le catch englobe les deux)", async () => {
+  it("conserve le genre pour le titre et la page si seuls les jeux sont indisponibles", async () => {
     const fakeGenre = { id: 99, name: "Action-only", slug: "action-only", games_count: 5 };
     server.use(
       http.get("*/v1/genres/action-only/", () => HttpResponse.json(fakeGenre)),
@@ -175,9 +169,7 @@ describe("prefetchTaxonomyHub", () => {
       "action-only",
     );
 
-    // Le catch dans prefetchTaxonomyHub englobe taxonomy ET games
-    // → taxonomy devient null même si le détail avait réussi
-    expect(taxonomy).toBeNull();
+    expect(taxonomy).toEqual(fakeGenre);
     expect(games).toEqual([]);
   });
 });

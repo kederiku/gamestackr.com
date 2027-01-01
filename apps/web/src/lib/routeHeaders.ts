@@ -17,7 +17,12 @@
  * revalidate=300` : un cache PARTAGÉ absorbe les crawls (60 s de fraîcheur, puis
  * jusqu'à 5 min de service « stale » pendant la revalidation en arrière-plan).
  */
-export function publicCacheHeaders(): Record<string, string> {
+export function publicCacheHeaders({
+  errorHeaders,
+}: {
+  errorHeaders?: Headers;
+}): Record<string, string> {
+  if (errorHeaders) return privateNoCacheHeaders();
   return { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" };
 }
 

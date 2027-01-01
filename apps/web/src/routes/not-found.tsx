@@ -1,24 +1,19 @@
 import { Compass } from "lucide-react";
-import { useNavigate } from "react-router";
+import { data, useNavigate } from "react-router";
 import { EmptyState } from "@/components/EmptyState";
 import { GradientButton } from "@/components/GradientButton";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 
-/** Soft-404 (servie en 200) → privée/no-cache pour ne PAS polluer le micro-cache
- *  ni les caches partagés avec une entrée par URL inconnue. */
+/** Conserve la page de retour à l'accueil avec un vrai statut HTTP 404. */
+export const loader = () => data(null, { status: 404 });
 export const headers = privateNoCacheHeaders;
 
-/**
- * Head SSR de la 404 : titre/description explicites rendus côté serveur (un
- * `meta` export, pas `useDocumentMeta` client-only) → un crawler reçoit bien
- * « Page introuvable » dans le HTML. Le vrai statut HTTP 404 reste hors portée
- * (React Router/Passenger sert ces routes en 200), mais le head est cohérent.
- */
 export function meta() {
   return pageMeta({
     title: "Page introuvable",
     description: "Cette page n'existe pas ou a été déplacée.",
+    noindex: true,
   });
 }
 
@@ -28,13 +23,7 @@ export function meta() {
  * WHY : fallback rendu via le pattern `route("*", …)` dans `src/routes.ts`
  *   (dernière entrée). UX simple et pas culpabilisante : empty state + CTA
  *   retour à l'accueil.
- *   Pas de log côté client car le routing est purement client-side : un
- *   404 = typo URL utilisateur, pas une erreur backend à monitorer. Si
- *   le backend renvoyait un 404 pour une fiche jeu/studio/etc., c'est
- *   les routes spécifiques (`games.$slug`, etc.) qui le détectent et
- *   affichent leur propre `EmptyState` produit-spécifique ("Jeu
- *   introuvable", "Studio introuvable", etc.). Cette route 404 est donc
- *   réservée aux URLs qui ne matchent AUCUN pattern du router.
+ *   Les fiches absentes passent par le loader de leur route spécifique.
  * STRUCTURE :
  *   - Wrapper `min-h-[70vh]` centré (visuel calé sur l'esthétique des
  *     autres empty states fullHeight)

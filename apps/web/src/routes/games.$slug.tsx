@@ -37,7 +37,7 @@ type GameDetail = components["schemas"]["GameDetail"];
  * throttle anon 60/min) et bénéficie du cache mémoire SSR (TTL 5 min) — crucial
  * sur la page jeu, la plus crawlée. Le composant hydrate via <HydrationBoundary>
  * → `api.useGame(slug)` lit le cache synchronement, le corps est rendu en HTML
- * (lisible des crawlers IA non-JS). Slug inconnu → game:null → EmptyState.
+ * (lisible des crawlers IA non-JS). Slug inconnu → réponse 404.
  */
 export async function loader({ params }: Route.LoaderArgs) {
   const { data, dehydratedState } = await prefetchDetail<GameDetail>(

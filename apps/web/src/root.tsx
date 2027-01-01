@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import { Toaster } from "sonner";
-import { RouteError } from "@/components/RouteError";
+import { RouteError, routeErrorContent } from "@/components/RouteError";
 import { pageMeta } from "@/lib/routeMeta";
 
 /**
@@ -19,7 +19,8 @@ import { pageMeta } from "@/lib/routeMeta";
  * (title "Gamestackr" + description + image OG par défaut + Twitter). Chaque
  * route publique fournit son propre `meta` (via `pageMeta`) qui REMPLACE ceci.
  */
-export function meta() {
+export function meta({ error }: { error?: unknown }) {
+  if (error) return pageMeta(routeErrorContent(error));
   return pageMeta({
     description:
       "Gamestackr — catalogue de jeux et Let's play. Découvre les sorties récentes, explore par genre/franchise, accède aux playlists des creators.",
