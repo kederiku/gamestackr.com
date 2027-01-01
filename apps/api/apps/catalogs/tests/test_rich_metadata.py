@@ -18,6 +18,7 @@ from catalogs.models import (
     GameRelease,
     Platform,
     RegionGroup,
+    ReleaseAsset,
 )
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
@@ -862,13 +863,19 @@ class TestEditionAndBarcode:
 
 @pytest.mark.django_db
 class TestByBarcodeEndpoint:
-    def test_returns_release_and_game(self, api_client, game_elden_ring, platform_ps5, country_de):
+    def test_returns_release_and_game(
+        self, api_client, game_elden_ring, platform_ps5, country_de, settings
+    ):
         release = GameRelease.objects.create(
             game=game_elden_ring,
             platform=platform_ps5,
             barcode="3391892015676",
         )
         release.countries.add(country_de)
+        settings.ASSETS_PROCESSING_MODE = "async"
+        ReleaseAsset.objects.create(
+            release=release, type=ReleaseAsset.Type.COVER_FRONT, image="covers/elden-ring.webp"
+        )
         response = api_client.get("/v1/releases/by-barcode/3391892015676/")
         assert response.status_code == 200
         body = response.json()
@@ -877,12 +884,19 @@ class TestByBarcodeEndpoint:
         assert body["platform"]["slug"] == "playstation-5"
         assert body["countries"] == ["DE"]
         assert body["is_worldwide"] is False
-        assert body["game"]["slug"] == "elden-ring"
-        assert body["game"]["first_release_year"] == 2022
+        assert body["covers"][0]["image"] == "http://testserver/media/covers/elden-ring.webp"
+        assert body["game"] == {
+            "id": game_elden_ring.id,
+            "name": "Elden Ring",
+            "slug": "elden-ring",
+            "category": "MAIN_GAME",
+            "first_release_year": 2022,
+        }
 
     def test_404_on_unknown_barcode(self, api_client):
         response = api_client.get("/v1/releases/by-barcode/0000000000000/")
         assert response.status_code == 404
+        assert isinstance(response.json()["detail"], str)
 
     def test_cache_control_header(self, api_client, game_elden_ring, platform_ps5):
         GameRelease.objects.create(

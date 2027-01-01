@@ -7,7 +7,12 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core import signing
 from django.db import transaction
-from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -274,6 +279,15 @@ class WebLoginView(APIView):
         return set_auth_cookies(response, user)
 
 
+def _refresh_cookie(*, required: bool) -> OpenApiParameter:
+    return OpenApiParameter(
+        name=REFRESH_COOKIE_NAME,
+        location=OpenApiParameter.COOKIE,
+        required=required,
+        description="Cookie HttpOnly envoyé automatiquement par le navigateur.",
+    )
+
+
 class WebLogoutView(APIView):
     """POST /v1/auth/web/logout/ — blacklist refresh + clear les cookies.
 
@@ -288,6 +302,9 @@ class WebLogoutView(APIView):
     authentication_classes = ()
     throttle_scope = "auth"
 
+    @extend_schema(
+        request=None, parameters=[_refresh_cookie(required=False)], responses={204: None}
+    )
     def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if refresh_token:
@@ -307,6 +324,18 @@ class WebRefreshView(APIView):
     authentication_classes = ()
     throttle_scope = "auth"
 
+    @extend_schema(
+        request=None,
+        parameters=[_refresh_cookie(required=True)],
+        responses={
+            200: inline_serializer(
+                name="WebRefreshResponse", fields={"ok": serializers.BooleanField()}
+            ),
+            401: inline_serializer(
+                name="WebRefreshError", fields={"detail": serializers.CharField()}
+            ),
+        },
+    )
     def post(self, request: Request) -> Response:
         refresh_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
         if not refresh_token:

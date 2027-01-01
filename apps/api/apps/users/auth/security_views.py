@@ -75,7 +75,9 @@ class VerifyEmailRequestView(APIView):
     authentication_classes = ()
     throttle_scope = "register"
 
-    @extend_schema(request=EmailInputSerializer, responses={200: _detail("VerifyEmailRequest")})
+    @extend_schema(
+        request=EmailInputSerializer, responses={200: _detail("VerifyEmailRequestResponse")}
+    )
     def post(self, request: Request) -> Response:
         serializer = EmailInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

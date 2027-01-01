@@ -467,6 +467,9 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "CategoryEnum": "catalogs.models.Game.Category",
         "ReportCategoryEnum": "feedback.models.Report.Category",
+        "CompanyStatusEnum": "catalogs.models.Company.Status",
+        "GameStatusEnum": "catalogs.models.Game.Status",
+        "GameReleaseStatusEnum": "catalogs.models.GameRelease.Status",
     },
 }
 

@@ -171,6 +171,15 @@ class GameMiniSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "slug", "category", "assets")
 
 
+class BarcodeGameSerializer(serializers.ModelSerializer):
+    """Jeu abrégé pour la navigation après un scan."""
+
+    class Meta:
+        model = Game
+        fields = ("id", "name", "slug", "category", "first_release_year")
+        read_only_fields = fields
+
+
 class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
     """Réponse de /v1/releases/by-barcode/{barcode}/.
 
@@ -179,9 +188,9 @@ class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
     """
 
     platform = PlatformMiniSerializer(read_only=True)
-    covers = serializers.SerializerMethodField()
+    covers = ReleaseAssetSerializer(many=True, read_only=True)
     countries = serializers.SerializerMethodField()
-    game = serializers.SerializerMethodField()
+    game = BarcodeGameSerializer(read_only=True)
 
     class Meta:
         model = GameRelease
@@ -202,21 +211,6 @@ class GameReleaseByBarcodeSerializer(serializers.ModelSerializer):
         # Cf. `GameReleaseNestedSerializer.get_countries` — bypass du prefetch
         # à éviter (1 query par appel sinon).
         return [c.code for c in obj.countries.all()]
-
-    def get_covers(self, obj: GameRelease):
-        return ReleaseAssetSerializer(obj.covers.all(), many=True, context=self.context).data
-
-    def get_game(self, obj: GameRelease):
-        # Forme detail abrégée pour la navigation post-scan : pas besoin de
-        # tout l'objet GameDetail (companies, ratings, etc.) ici — le client
-        # peut requêter /v1/games/{slug}/ pour ça.
-        return {
-            "id": obj.game.id,
-            "name": obj.game.name,
-            "slug": obj.game.slug,
-            "category": obj.game.category,
-            "first_release_year": obj.game.first_release_year,
-        }
 
 
 @extend_schema_serializer(component_name="Game")

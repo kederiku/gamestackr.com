@@ -1642,6 +1642,17 @@ export interface components {
          * @enum {string}
          */
         AssetTypeEnum: "HERO" | "LIBRARY" | "ICON" | "SCREENSHOT" | "BANNER" | "KEY_ART" | "LOGO";
+        /** @description Jeu abrégé pour la navigation après un scan. */
+        BarcodeGame: {
+            readonly id: number;
+            readonly name: string;
+            readonly slug: string;
+            readonly category: components["schemas"]["CategoryEnum"];
+            readonly first_release_year: number | null;
+        };
+        BarcodeNotFound: {
+            detail: string;
+        };
         /** @enum {unknown} */
         BlankEnum: "";
         /**
@@ -1667,7 +1678,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            status?: components["schemas"]["Status14bEnum"];
+            status?: components["schemas"]["CompanyStatusEnum"];
             readonly logo_url: string | null;
             readonly country: components["schemas"]["CountryMini"] | null;
             founded_year?: number | null;
@@ -1687,7 +1698,7 @@ export interface components {
             readonly country: components["schemas"]["CountryMini"] | null;
             founded_year?: number | null;
             closed_year?: number | null;
-            status?: components["schemas"]["Status14bEnum"];
+            status?: components["schemas"]["CompanyStatusEnum"];
             readonly parent: components["schemas"]["CompanyMini"] | null;
             parent_relation?: components["schemas"]["ParentRelationEnum"] | components["schemas"]["BlankEnum"];
             readonly children: components["schemas"]["CompanyMini"][];
@@ -1775,7 +1786,7 @@ export interface components {
             readonly id: number;
             name: string;
             slug?: string;
-            status?: components["schemas"]["Status14bEnum"];
+            status?: components["schemas"]["CompanyStatusEnum"];
             readonly logo_url: string | null;
         };
         CompanyNameHistory: {
@@ -1786,6 +1797,15 @@ export interface components {
             valid_to_year?: number | null;
             comment?: string;
         };
+        /**
+         * @description * `ACTIVE` - Actif
+         *     * `CLOSED` - Fermé
+         *     * `ACQUIRED` - Acquis
+         *     * `MERGED` - Fusionné
+         *     * `DEFUNCT` - Disparu
+         * @enum {string}
+         */
+        CompanyStatusEnum: "ACTIVE" | "CLOSED" | "ACQUIRED" | "MERGED" | "DEFUNCT";
         /** @description Message envoyé à l'équipe du site via la page contact. */
         ContactMessage: {
             readonly id: number;
@@ -1980,7 +2000,7 @@ export interface components {
             name: string;
             slug?: string;
             category?: components["schemas"]["CategoryEnum"];
-            status?: components["schemas"]["Status359Enum"];
+            status?: components["schemas"]["GameStatusEnum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
             readonly assets: components["schemas"]["Asset"][];
@@ -2035,7 +2055,7 @@ export interface components {
             slug?: string;
             description?: string;
             category?: components["schemas"]["CategoryEnum"];
-            status?: components["schemas"]["Status359Enum"];
+            status?: components["schemas"]["GameStatusEnum"];
             first_release_year?: number | null;
             readonly genres: components["schemas"]["Genre"][];
             readonly franchises: components["schemas"]["Franchise"][];
@@ -2101,6 +2121,28 @@ export interface components {
             readonly assets: components["schemas"]["Asset"][];
         };
         /**
+         * @description Réponse de /v1/releases/by-barcode/{barcode}/.
+         *
+         *     Embarque la release complète (avec covers) ET le jeu sous forme detail
+         *     abrégée pour permettre à un client mobile de scanner et naviguer directement.
+         */
+        GameReleaseByBarcode: {
+            readonly id: number;
+            readonly platform: components["schemas"]["PlatformMini"];
+            /** @description True = sortie mondiale. Mutuellement exclusif avec `countries`. */
+            is_worldwide?: boolean;
+            readonly countries: string[];
+            /** @description Édition spécifique (Deluxe, Collector, ...). Vide = édition standard. */
+            edition?: string;
+            /** Format: date */
+            release_date?: string | null;
+            status?: components["schemas"]["GameReleaseStatusEnum"];
+            /** @description EAN-13 / UPC-A / JAN. Unique globalement quand renseigné. */
+            barcode?: string | null;
+            readonly covers: components["schemas"]["ReleaseAsset"][];
+            readonly game: components["schemas"]["BarcodeGame"];
+        };
+        /**
          * @description Forme imbriquée d'une GameRelease pour la fiche detail.
          *
          *     Le champ `countries` retourne juste les codes ISO (ex: ["DE", "AT", "CH"])
@@ -2123,7 +2165,7 @@ export interface components {
             edition?: string;
             /** Format: date */
             release_date?: string | null;
-            status?: components["schemas"]["GameReleaseNestedStatusEnum"];
+            status?: components["schemas"]["GameReleaseStatusEnum"];
             /** @description EAN-13 / UPC-A / JAN. Unique globalement quand renseigné. */
             barcode?: string | null;
             readonly covers: components["schemas"]["ReleaseAsset"][];
@@ -2135,7 +2177,17 @@ export interface components {
          *     * `CANCELLED` - Cancelled
          * @enum {string}
          */
-        GameReleaseNestedStatusEnum: "RELEASED" | "EARLY_ACCESS" | "TBA" | "CANCELLED";
+        GameReleaseStatusEnum: "RELEASED" | "EARLY_ACCESS" | "TBA" | "CANCELLED";
+        /**
+         * @description * `RELEASED` - Released
+         *     * `EARLY_ACCESS` - Early access
+         *     * `BETA` - Beta
+         *     * `ALPHA` - Alpha
+         *     * `CANCELLED` - Cancelled
+         *     * `RUMORED` - Rumored
+         * @enum {string}
+         */
+        GameStatusEnum: "RELEASED" | "EARLY_ACCESS" | "BETA" | "ALPHA" | "CANCELLED" | "RUMORED";
         GameYearRange: {
             min: number | null;
             max: number | null;
@@ -2662,25 +2714,6 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "DEVELOPER" | "PUBLISHER" | "PORTER" | "SUPPORTER";
-        /**
-         * @description * `ACTIVE` - Actif
-         *     * `CLOSED` - Fermé
-         *     * `ACQUIRED` - Acquis
-         *     * `MERGED` - Fusionné
-         *     * `DEFUNCT` - Disparu
-         * @enum {string}
-         */
-        Status14bEnum: "ACTIVE" | "CLOSED" | "ACQUIRED" | "MERGED" | "DEFUNCT";
-        /**
-         * @description * `RELEASED` - Released
-         *     * `EARLY_ACCESS` - Early access
-         *     * `BETA` - Beta
-         *     * `ALPHA` - Alpha
-         *     * `CANCELLED` - Cancelled
-         *     * `RUMORED` - Rumored
-         * @enum {string}
-         */
-        Status359Enum: "RELEASED" | "EARLY_ACCESS" | "BETA" | "ALPHA" | "CANCELLED" | "RUMORED";
         Tag: {
             readonly id: number;
             name: string;
@@ -2851,6 +2884,9 @@ export interface components {
         VerifyEmailRequest: {
             token: string;
         };
+        VerifyEmailRequestResponse: {
+            detail: string;
+        };
         Video: {
             readonly id: number;
             youtube_id: string;
@@ -2950,6 +2986,12 @@ export interface components {
             user?: components["schemas"]["User"];
             two_factor_required?: boolean;
             pending_token?: string;
+        };
+        WebRefreshError: {
+            detail: string;
+        };
+        WebRefreshResponse: {
+            ok: boolean;
         };
         /** @description Schéma de réponse de l'export (documentation OpenAPI / gen-types). */
         _UserDataExportResponse: {
@@ -3399,7 +3441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerifyEmailRequest"];
+                    "application/json": components["schemas"]["VerifyEmailRequestResponse"];
                 };
             };
         };
@@ -3441,12 +3483,15 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                /** @description Cookie HttpOnly envoyé automatiquement par le navigateur. */
+                refresh_token?: string;
+            };
         };
         requestBody?: never;
         responses: {
             /** @description No response body */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3459,16 +3504,28 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie: {
+                /** @description Cookie HttpOnly envoyé automatiquement par le navigateur. */
+                refresh_token: string;
+            };
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WebRefreshResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebRefreshError"];
+                };
             };
         };
     };
@@ -4361,6 +4418,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchSession"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -4376,7 +4441,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                /** @description Un(une) valeur entière unique identifiant ce(cette) watch session. */
+                id: number;
             };
             cookie?: never;
         };
@@ -4396,17 +4462,12 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                /** @description Un(une) valeur entière unique identifiant ce(cette) watch session. */
+                id: number;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WatchSessionRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["WatchSessionRequest"];
-                "multipart/form-data": components["schemas"]["WatchSessionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -4420,12 +4481,7 @@ export interface operations {
     };
     me_watch_sessions_bulk_create: {
         parameters: {
-            query?: {
-                /** @description Un numéro de page de l'ensemble des résultats. */
-                page?: number;
-                /** @description Nombre de résultats à retourner par page. */
-                page_size?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -4443,7 +4499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedWatchSessionList"];
+                    "application/json": components["schemas"]["WatchSession"][];
                 };
             };
         };
@@ -4685,12 +4741,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GameReleaseByBarcode"];
+                };
+            };
+            /** @description Code-barres inconnu ou jeu non publié. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeNotFound"];
+                };
             };
         };
     };

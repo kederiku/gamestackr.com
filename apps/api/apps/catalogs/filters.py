@@ -1,5 +1,6 @@
 import django_filters
 from django.db.models import Count, Q
+from drf_spectacular.utils import extend_schema_field
 
 from .models import (
     AgeRating,
@@ -126,6 +127,7 @@ class GameFilter(django_filters.FilterSet):
             "worldwide",
         )
 
+    @extend_schema_field(str)  # Un code ISO par valeur de ?country=DE&country=AT.
     def filter_by_country(self, queryset, name, value):
         # Multi-valeurs OR : matche si une release du jeu cible un des pays demandés
         # OU est mondiale (les releases mondiales sortent partout).

@@ -1,14 +1,12 @@
 import type { components } from "@gamestackr/api-types";
 
 type CategoryEnum = components["schemas"]["CategoryEnum"];
-type StatusEnum = components["schemas"]["Status359Enum"];
-type ReleaseStatusEnum = components["schemas"]["GameReleaseNestedStatusEnum"];
+type GameStatus = components["schemas"]["GameStatusEnum"];
+type GameReleaseStatus = components["schemas"]["GameReleaseStatusEnum"];
 
-/** Union des deux enums de statut générés : `Game.status` (Status359Enum —
- * BETA/ALPHA/RUMORED inclus) et `GameRelease.status`
- * (GameReleaseNestedStatusEnum — TBA inclus). Les mappings labels/couleurs
- * couvrent l'union pour servir les deux surfaces avec une seule source. */
-type GameOrReleaseStatus = StatusEnum | ReleaseStatusEnum;
+/** Les libellés et couleurs couvrent les statuts du jeu (BETA, ALPHA, RUMORED)
+ * et ceux de ses sorties par plateforme (TBA). */
+type GameOrReleaseStatus = GameStatus | GameReleaseStatus;
 
 /**
  * Mapping FR exhaustif de `Game.category` (enum backend).
@@ -132,7 +130,7 @@ export const RELEASE_STATUS_COLORS: Record<GameOrReleaseStatus, string> = {
  * Les clés servent AUSSI de gate d'affichage en mode liste : `RELEASED`
  * est omis volontairement (état par défaut implicite, pas de badge).
  */
-export const STATUS_TEXT_CLASS: Partial<Record<StatusEnum, string>> = {
+export const STATUS_TEXT_CLASS: Partial<Record<GameStatus, string>> = {
   EARLY_ACCESS: "text-accent-to",
   BETA: "text-text-muted",
   ALPHA: "text-text-dim",
