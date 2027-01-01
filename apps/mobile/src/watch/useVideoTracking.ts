@@ -152,7 +152,6 @@ export function useVideoTracking({
   // `youtubeId` : au moment où la Promise `getCurrentTime` se résout, les refs
   // pointent déjà le nouvel épisode — sans cet épinglage, la position de
   // l'ancienne vidéo serait attribuée à la nouvelle (corruption locale + API).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cleanup volontairement lié à youtubeId.
   useEffect(() => {
     return () => {
       // Pas de re-flush après « ended » : la position finale est déjà écrite.

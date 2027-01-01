@@ -1,4 +1,5 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
+import type { Href } from "expo-router";
 import { memo } from "react";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { api } from "@/api/queries";
@@ -60,7 +61,7 @@ interface FilteredRowProps {
   filters: InfiniteFilters;
   title: string;
   /** Chemin du hub canonique (ex: `/genres/rpg`) — rend le titre cliquable. */
-  to: string;
+  to: Href;
 }
 
 function FilteredRow({ filters, title, to }: FilteredRowProps) {
