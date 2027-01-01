@@ -1,7 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
+import { RetryNotice } from "@/components/LoadMore";
 import { TAXONOMY_INDEX_LINKS } from "@/components/navigation";
+import { Skeleton } from "@/components/Skeleton";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { CheckboxListSection } from "./sections/CheckboxListSection";
 import { PlatformCheckboxSection } from "./sections/PlatformCheckboxSection";
@@ -18,9 +20,11 @@ interface FilterSidebarProps {
 }
 
 export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
-  const { data: genres } = api.useGenres();
-  const { data: tags } = api.useTags();
-  const { data: companies } = api.useCompanies();
+  const genres = api.useGenres();
+  const tags = api.useTags();
+  const companies = api.useCompanies();
+  const queries = [genres, tags, companies, api.usePlatforms(), api.useGameYearRange()];
+  const errors = queries.filter((q) => q.isError && !q.data);
 
   return (
     <div className="px-4 py-2">
@@ -38,9 +42,24 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
           ) : null}
         </div>
       ) : null}
+      {errors.length > 0 && (
+        <RetryNotice
+          message="Certains filtres sont indisponibles."
+          onRetry={() => {
+            for (const q of errors) void q.refetch();
+          }}
+        />
+      )}
+      {queries.every((q) => q.isLoading) && (
+        <div aria-label="Chargement des filtres" role="status" className="space-y-3 py-3">
+          {[0, 1, 2, 3, 4].map((key) => (
+            <Skeleton key={key} className="h-10 w-full rounded-button" />
+          ))}
+        </div>
+      )}
       <CheckboxListSection
         title="Genre"
-        items={genres}
+        items={genres.data}
         selectedIds={filters.applied.genreIds}
         onToggle={filters.toggleGenre}
         searchPlaceholder="Chercher un genre"
@@ -51,7 +70,7 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
       />
       <CheckboxListSection
         title="Tag"
-        items={tags}
+        items={tags.data}
         selectedIds={filters.applied.tagIds}
         onToggle={filters.toggleTag}
         searchPlaceholder="Chercher un tag"
@@ -63,7 +82,7 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
       />
       <CheckboxListSection
         title="Studio / Éditeur"
-        items={companies}
+        items={companies.data}
         selectedIds={filters.applied.studioIds}
         onToggle={filters.toggleStudio}
         searchPlaceholder="Chercher un studio ou éditeur"

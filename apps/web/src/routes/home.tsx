@@ -1,6 +1,6 @@
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
-import { PackageOpen, ServerCrash } from "lucide-react";
+import { PackageOpen } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
@@ -10,7 +10,8 @@ import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { HomeHero } from "@/components/home/HomeHero";
 import { RecentGames } from "@/components/home/RecentGames";
 import { TrendingRow } from "@/components/home/TrendingRow";
-import { SkeletonCard } from "@/components/Skeleton";
+import { QueryError } from "@/components/QueryError";
+import { Skeleton, SkeletonCard } from "@/components/Skeleton";
 import { useHomeStore } from "@/home/store";
 import { prefetchHome } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -49,17 +50,14 @@ function HomeContent() {
   // Le store mélange et limite (cf. MAX_*_ROWS) pour éviter de saturer la
   // queue avec un seul type. Les 3 endpoints sont indépendants et cachés
   // longtemps (catalog stale time), donc 3 requêtes parallèles light.
-  const { data: tags, isError: isTagsError } = api.useTags();
-  const { data: genres, isError: isGenresError } = api.useGenres();
-  const { data: franchises, isError: isFranchisesError } = api.useFranchises();
-  // Creators éligibles (≥ 15 playlists visibles) — alimentent les rangs
-  // creator interleavés dans la queue. Si vide (catalogue jeune ou seed
-  // minimal), aucun rang creator n'est inséré, pas de plantage.
-  const { data: creators, isError: isCreatorsError } = api.useEligibleCreators(15);
-  // Si une des 4 sources échoue, sa `data` reste undefined → la queue ne se
-  // génère jamais et la home reste bloquée sur le skeleton à vie. On bascule
-  // donc sur un état d'erreur explicite plutôt qu'un loading infini.
-  const hasSourceError = isTagsError || isGenresError || isFranchisesError || isCreatorsError;
+  const sources = [
+    api.useTags(),
+    api.useGenres(),
+    api.useFranchises(),
+    api.useEligibleCreators(15),
+  ] as const;
+  const [{ data: tags }, { data: genres }, { data: franchises }, { data: creators }] = sources;
+  const failed = sources.filter((source) => !source.data && (source.isError || source.isPaused));
   const rowOrder = useHomeStore((s) => s.rowOrder);
   const visibleCount = useHomeStore((s) => s.visibleCount);
   const generate = useHomeStore((s) => s.generate);
@@ -89,24 +87,13 @@ function HomeContent() {
       <TrendingRow />
       <RecentGames />
       <div>
-        {hasSourceError ? (
-          // Une des sources de taxonomies a échoué (réseau / 5xx). Sans ce
-          // garde-fou, sa `data` resterait undefined et la queue ne se
-          // génèrerait jamais → skeleton infini. On affiche une erreur
-          // explicite avec une action de rechargement.
-          <EmptyState
-            icon={ServerCrash}
+        {failed.length && !rowOrder?.length ? (
+          <QueryError
             title="Erreur de chargement"
-            description="Impossible de charger la page d'accueil pour l'instant. Vérifie ta connexion et réessaie."
-            action={
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="action-primary"
-              >
-                Réessayer
-              </button>
-            }
+            description="Impossible de charger les sélections de jeux pour le moment."
+            onRetry={() => {
+              for (const source of failed) void source.refetch();
+            }}
           />
         ) : rowOrder === null ? (
           <HomeSkeleton />
@@ -116,8 +103,8 @@ function HomeContent() {
           // erreur API silencieuse.
           <EmptyState
             icon={PackageOpen}
-            title="Catalogue en cours de chargement"
-            description="Aucune catégorie à afficher pour l'instant. Reviens dans un instant ou explore le catalogue complet."
+            title="Aucune sélection pour le moment"
+            description="Retrouve les jeux disponibles dans le catalogue."
             action={
               <Link to="/browse" className="action-primary">
                 Explorer le catalogue
@@ -129,16 +116,7 @@ function HomeContent() {
             {visibleRows.map((row, idx) => (
               <HomeRow key={row.key} row={row} featured={idx === 0} />
             ))}
-            {/* role="status" + aria-live : annonce aux screen readers quand
-                le sentinel est visible et déclenche le chargement de plus de
-                rows. Hauteur 1px purement technique (pas de contenu visuel). */}
-            <div
-              ref={sentinelRef}
-              role="status"
-              aria-live="polite"
-              aria-label="Chargement de nouvelles rangées"
-              className="h-1"
-            />
+            <div ref={sentinelRef} aria-hidden className="h-1" />
           </>
         )}
       </div>
@@ -148,11 +126,11 @@ function HomeContent() {
 
 function HomeSkeleton() {
   return (
-    <div>
+    <div role="status" aria-label="Chargement des sélections" aria-busy="true">
       {[0, 1, 2].map((i) => (
         <section key={i} className="mb-7">
           <div className="mb-3 px-4 sm:px-6 lg:px-8">
-            <div className="h-5 w-40 animate-pulse rounded bg-bg-chip" />
+            <Skeleton className="h-5 w-40" />
           </div>
           <div className="flex gap-3 overflow-hidden px-4 sm:gap-4 sm:px-6 lg:px-8">
             {[0, 1, 2, 3, 4, 5].map((j) => (

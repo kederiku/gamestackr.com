@@ -12,6 +12,28 @@ import { server } from "../msw/server";
 import { mockApiError, renderRoute } from "../utils";
 
 describe("BrowseRoute — pagination", () => {
+  it("annonce les jeux en attente sans signaler de résultat vide", async () => {
+    server.use(http.get("*/v1/games/", () => HttpResponse.json({ results: [], next: null })));
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], { initialEntries: ["/browse"] });
+    expect(screen.getByRole("status", { name: "Chargement des jeux" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(screen.queryByText("Aucun jeu trouvé")).toBeNull();
+    expect(await screen.findByText("Aucun jeu trouvé")).toBeVisible();
+  });
+
+  it("relance les filtres manquants sans effacer les résultats", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/v1/genres/", () => new HttpResponse(null, { status: 503 }), { once: true }),
+    );
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], { initialEntries: ["/browse"] });
+    expect(await screen.findByText(/certains filtres/i)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Genre")).toBeVisible();
+    expect(screen.getByRole("link", { name: /hollow knight/i })).toBeVisible();
+  });
   it("conserve la première page quand la suite échoue et permet de la redemander", async () => {
     const user = userEvent.setup();
     let intersect: (() => void) | undefined;

@@ -1,7 +1,7 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 
-import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
+import { SearchX, SlidersHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
@@ -12,11 +12,10 @@ import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
-import { GAME_GRID_CLASSES } from "@/components/GameGrid";
-import { GameResults } from "@/components/GameResults";
+import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
-import { LoadMore } from "@/components/LoadMore";
-import { SkeletonCard } from "@/components/Skeleton";
+import { LoadMore, RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { pageMeta } from "@/lib/routeMeta";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { useDisplayPrefsStore } from "@/prefs/store";
@@ -57,6 +56,8 @@ export default function BrowseRoute() {
     isFetchingNextPage,
     isFetchNextPageError,
     isLoading,
+    isFetching,
+    isPaused,
     isError,
     refetch,
   } = api.useGamesInfinite(filters.filters);
@@ -70,32 +71,17 @@ export default function BrowseRoute() {
     [data],
   );
 
-  const visibleCount = isLoading || (isError && !isFetchNextPageError) ? undefined : games.length;
+  const failed = (isError || isPaused) && !isFetchNextPageError;
+  const visibleCount = data ? games.length : undefined;
 
   function renderResults() {
-    if (isLoading) {
+    if (isLoading) return <GameResultsSkeleton viewMode={viewMode} />;
+    if (failed && !games.length) {
       return (
-        <div className={GAME_GRID_CLASSES}>
-          {Array.from({ length: 12 }).map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
-            <SkeletonCard key={i} />
-          ))}
-        </div>
-      );
-    }
-    // Erreur réseau / 5xx : sans ce check, `games` serait `[]` et on
-    // afficherait à tort le "Aucun jeu trouvé" alors que la requête a échoué.
-    if (isError && !isFetchNextPageError) {
-      return (
-        <EmptyState
-          icon={ServerCrash}
+        <QueryError
           title="Erreur de chargement"
-          description="Impossible de récupérer le catalogue pour l'instant. Vérifie ta connexion et réessaie."
-          action={
-            <button type="button" onClick={() => void refetch()} className="action-secondary">
-              Réessayer
-            </button>
-          }
+          description="Impossible de charger les jeux. Tes filtres sont conservés."
+          onRetry={refetch}
         />
       );
     }
@@ -111,7 +97,14 @@ export default function BrowseRoute() {
           }
           action={
             filters.hasActiveFilters ? (
-              <button type="button" onClick={filters.clearAll} className="action-secondary">
+              <button
+                type="button"
+                onClick={(event) => {
+                  if (event.detail === 0) titleRef.current?.focus();
+                  filters.clearAll();
+                }}
+                className="action-secondary"
+              >
                 Effacer tous les filtres
               </button>
             ) : null
@@ -121,6 +114,9 @@ export default function BrowseRoute() {
     }
     return (
       <>
+        {failed && !isFetching && (
+          <RetryNotice message="Impossible d’actualiser les jeux." onRetry={refetch} />
+        )}
         <GameResults games={games} viewMode={viewMode} />
         {hasNextPage && (
           <LoadMore

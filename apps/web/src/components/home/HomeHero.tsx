@@ -155,7 +155,12 @@ export function HomeHero() {
 
 function HomeHeroSkeleton() {
   return (
-    <div className="spotlight" aria-hidden="true">
+    <div
+      className="spotlight"
+      role="status"
+      aria-label="Chargement des jeux à découvrir"
+      aria-busy="true"
+    >
       <div className="spotlight-panel">
         <div className="spotlight-body">
           <Skeleton className="h-20 w-4/5" />

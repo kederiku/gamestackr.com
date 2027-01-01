@@ -3,11 +3,12 @@
  */
 
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import HomeRoute from "@/routes/home";
 import { server } from "../msw/server";
-import { mockApiError, renderRoute } from "../utils";
+import { renderRoute } from "../utils";
 
 describe("HomeRoute — branches", () => {
   it("rend l'EmptyState quand rowOrder = []", async () => {
@@ -25,8 +26,7 @@ describe("HomeRoute — branches", () => {
     );
     renderRoute([{ path: "/", Component: HomeRoute }]);
     await waitFor(
-      () =>
-        expect(screen.getByText(/catalogue en cours de chargement|aucun jeu/i)).toBeInTheDocument(),
+      () => expect(screen.getByText(/aucune sélection pour le moment/i)).toBeInTheDocument(),
       { timeout: 3000 },
     );
   });
@@ -34,12 +34,16 @@ describe("HomeRoute — branches", () => {
   it("500 sur une source taxonomy → EmptyState d'erreur (pas de skeleton infini)", async () => {
     // Une seule source qui échoue suffit : sans le garde-fou, sa data reste
     // undefined → la queue ne se génère jamais → skeleton à vie.
-    mockApiError("get", "/v1/genres/", 500);
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/v1/genres/", () => new HttpResponse(null, { status: 500 }), { once: true }),
+    );
     renderRoute([{ path: "/", Component: HomeRoute }]);
     await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument(), {
       timeout: 3000,
     });
-    expect(screen.getByRole("button", { name: /réessayer/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /réessayer/i }));
+    await waitFor(() => expect(screen.queryByText(/erreur de chargement/i)).toBeNull());
   });
 });
 
