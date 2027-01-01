@@ -14,40 +14,23 @@ interface FilterSidebarProps {
   showHeader?: boolean;
 }
 
-/**
- * Contenu du panneau de filtres — partagé entre sidebar desktop et sheet mobile.
- *
- * WHY : mêmes contrôles, même UX peu importe le device. 100% live (chaque
- *   toggle pousse vers `applied` et déclenche le re-fetch immédiat de la
- *   grille — pas de bouton Appliquer / Réinitialiser).
- * STRUCTURE : empilement de `FilterSection` collapsible — Genre / Plateforme /
- *   Tag / Année / Studio. La section Plateforme est groupée par constructeur,
- *   la section Année est un slider double-poignée.
- * DEPS :
- *   - Props : `filters` (ReturnType useBrowseFilters)
- *   - Queries : `useGenres`, `useTags`, `useCompanies` (cache long)
- *   - Sous-composants : `CheckboxListSection`, `PlatformCheckboxSection`,
- *     `YearRangeSection`
- */
 export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
   const { data: genres } = api.useGenres();
   const { data: tags } = api.useTags();
   const { data: companies } = api.useCompanies();
 
   return (
-    <div className="h-full overflow-y-auto px-4 py-2">
+    <div className="px-4 py-2">
       {showHeader ? (
-        <div className="mb-2 flex items-baseline justify-between border-white/[0.05] border-b pb-3">
-          <span className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-            Filtres
-          </span>
+        <div className="flex min-h-12 items-center justify-between border-bg-divider border-b">
+          <h2 className="font-semibold">Filtres</h2>
           {filters.hasActiveFilters ? (
             <button
               type="button"
               onClick={filters.clearAll}
-              className="font-mono text-[11px] text-accent-to transition-opacity hover:opacity-80"
+              className="min-h-11 text-accent text-sm hover:underline"
             >
-              Reset
+              Réinitialiser
             </button>
           ) : null}
         </div>

@@ -41,15 +41,17 @@ describe("SortMenu — dropdown interaction (P1)", () => {
     );
   });
 
-  it("Escape ferme le menu", async () => {
+  it("Échap ferme le menu et rend le focus au bouton de tri", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
-    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const trigger = screen.getByRole("button", { name: /récents/i });
+    await user.click(trigger);
     expect(screen.getByRole("listbox", { name: /trier par/i })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("listbox", { name: /trier par/i })).not.toBeInTheDocument(),
     );
+    expect(trigger).toHaveFocus();
   });
 });
 

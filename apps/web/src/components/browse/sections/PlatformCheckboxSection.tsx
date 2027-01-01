@@ -1,9 +1,8 @@
 import type { Platform } from "@gamestackr/api-client";
-import { Check } from "lucide-react";
 import { useMemo } from "react";
 import { api } from "@/api/queries";
-import { cn } from "@/lib/cn";
 import { FilterSection } from "../FilterSection";
+import { CheckboxRow } from "./CheckboxRow";
 
 interface PlatformCheckboxSectionProps {
   selectedIds: number[];
@@ -21,20 +20,6 @@ interface PlatformGroup {
 const OTHER_KEY = "other";
 const OTHER_LABEL = "Autre";
 
-/**
- * Section filtre plateformes — groupée par constructeur, year DESC.
- *
- * WHY : variante spécialisée de `CheckboxListSection`. Layout différent
- *   (groupes par manufacturer, ordre intra-groupe par release_year) → pas
- *   factorisable dans la version générique. Auto-fetch ses propres données
- *   pour rester self-contained (pas de prop `items`).
- * STRUCTURE : `<FilterSection>` + boucle `groups[]` (manufacturer Sony /
- *   Microsoft / Nintendo / …), bucket "Autre" en fin de liste. Tri
- *   intra-groupe : year DESC + tiebreaker name ASC.
- * DEPS :
- *   - `api.usePlatforms()` (TanStack Query, cache long)
- *   - `FilterSection`, `cn`
- */
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
   const { data: platforms } = api.usePlatforms();
 
@@ -57,7 +42,7 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
             <ul className="space-y-0.5">
               {group.items.map((p) => (
                 <li key={p.id}>
-                  <PlatformCheckbox
+                  <CheckboxRow
                     name={p.name}
                     checked={selectedIds.includes(p.id)}
                     onToggle={() => onToggle(p.id)}
@@ -69,36 +54,6 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
         ))}
       </div>
     </FilterSection>
-  );
-}
-
-interface PlatformCheckboxProps {
-  name: string;
-  checked: boolean;
-  onToggle: () => void;
-}
-
-function PlatformCheckbox({ name, checked, onToggle }: PlatformCheckboxProps) {
-  return (
-    <label className="flex w-full cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-2 pl-1.5 transition-colors hover:bg-bg-chip/60">
-      {/* `peer` + `sr-only` : la checkbox native reste accessible clavier
-       *  (Tab focus, Space toggle) mais invisible. Le faux checkbox visuel
-       *  utilise `peer-focus-visible:` pour rendre le focus visible quand
-       *  l'utilisateur navigue au clavier. */}
-      <input type="checkbox" checked={checked} onChange={onToggle} className="peer sr-only" />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent-to/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg",
-          checked
-            ? "border-transparent bg-gradient-to-br from-accent-from to-accent-to"
-            : "border-text-muted/40 bg-transparent",
-        )}
-      >
-        {checked ? <Check size={11} strokeWidth={3} className="text-white" /> : null}
-      </span>
-      <span className="flex-1 text-sm text-text">{name}</span>
-    </label>
   );
 }
 

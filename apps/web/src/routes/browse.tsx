@@ -24,29 +24,6 @@ import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 import { useDisplayPrefsStore } from "@/prefs/store";
 
 /**
- * Page catalogue — grille filtrable de tous les jeux.
- *
- * WHY : point d'entrée principal pour explorer le catalogue avec filtres
- *   (genre, plateforme, franchise, etc.) + tri + recherche. Filtres
- *   persistés dans l'URL (deep-link friendly) via `useBrowseFilters`.
- *   La recherche live a été déplacée dans `GlobalSearch` (Header) ; ici on
- *   se concentre sur les filtres avancés.
- * STRUCTURE :
- *   - Header éditorial (h1 + sous-titre, scroll-away)
- *   - Sticky bar : count + actions (SurpriseMe / ViewToggle / Filtres / Sort)
- *     + pills filtres actifs sur row 2 (si présents)
- *   - Layout 2 cols (desktop) : FilterSidebar permanente + grille
- *   - "Vous regardiez" en tête de grille si historique vide de filtres
- *   - GameCardGrid (mode grid) ou GameCardList (mode list) + sentinel infini
- *   - FilterSheet (bottom sheet mobile) + MobileBottomBar (sticky)
- * DEPS :
- *   - `useBrowseFilters` (état URL + applied filters + setters)
- *   - `api.useGamesInfinite(filters)` (TanStack Query infinite)
- *   - `ContinueWatching` (section partagée avec la home — affiche les épisodes en cours)
- *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
- *   - `useDisplayPrefsStore` (préférence UI grid/list persistée)
- */
-/**
  * Head au build. Canonique figée sur /browse sans query : toutes les variantes
  * filtrées (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
  * duplicate content (le crawl des combinaisons est aussi bloqué via robots.txt).
@@ -121,11 +98,7 @@ export default function BrowseRoute() {
           title="Erreur de chargement"
           description="Impossible de récupérer le catalogue pour l'instant. Vérifie ta connexion et réessaie."
           action={
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
-            >
+            <button type="button" onClick={() => void refetch()} className="action-secondary">
               Réessayer
             </button>
           }
@@ -144,19 +117,9 @@ export default function BrowseRoute() {
           }
           action={
             filters.hasActiveFilters ? (
-              <div className="flex flex-col items-center gap-3">
-                {/* Affiche les filtres actifs en pills cliquables :
-                 *  l'utilisateur peut retirer chirurgicalement le filtre
-                 *  qu'il pense être trop restrictif sans tout effacer. */}
-                <ActiveFiltersBar filters={filters} />
-                <button
-                  type="button"
-                  onClick={filters.clearAll}
-                  className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
-                >
-                  Effacer tous les filtres
-                </button>
-              </div>
+              <button type="button" onClick={filters.clearAll} className="action-secondary">
+                Effacer tous les filtres
+              </button>
             ) : null
           }
         />
@@ -200,11 +163,7 @@ export default function BrowseRoute() {
         ) : isFetchNextPageError ? (
           <div role="alert" className="py-6 text-center text-sm text-text-muted">
             Impossible de charger la suite du catalogue.{" "}
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              className="font-medium text-accent-from underline-offset-4 hover:underline"
-            >
+            <button type="button" onClick={handleLoadMore} className="action-secondary">
               Réessayer
             </button>
           </div>
@@ -214,81 +173,41 @@ export default function BrowseRoute() {
   }
 
   return (
-    <div className="mx-auto max-w-[1680px] pb-12">
-      {/* Header éditorial — refonte design : eyebrow "Bibliothèque" mono
-          uppercase + titre display géant + sous-titre de positionnement.
-          Donne le ton "catalogue éditorialisé" vs "résultats de moteur de
-          recherche". Scroll-away — la sticky bar en dessous prend le relais
-          une fois ce bloc dépassé. */}
-      <header className="px-4 pt-10 pb-6 sm:px-6 lg:px-8 lg:pt-14">
-        <span className="mb-3 inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-          Bibliothèque
-        </span>
-        <h1 className="h-display-xl text-text">Catalogue</h1>
-        <p className="mt-4 max-w-[640px] text-[15px] text-text-muted leading-relaxed sm:text-base">
-          Le catalogue complet de GameStackr — jeux, extensions, remakes et compilations. Filtre par
-          genre, plateforme ou studio ; chaque fiche regroupe les Let's Play de creators YouTube.
-        </p>
+    <div className="page-shell pb-24 md:pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-bg-divider border-b bg-bg py-4 md:sticky md:top-16 md:z-20 md:py-5">
+        <div className="flex min-w-0 flex-col gap-x-4 gap-y-1 min-[370px]:flex-row min-[370px]:items-center">
+          <h1 className="h-display-xl">Catalogue</h1>
+          <p className="text-meta" aria-live="polite">
+            {games.length}
+            {hasNextPage ? "+" : ""} {pluralize(games.length, "jeu", "jeux")}
+          </p>
+        </div>
+        <SurpriseMeButton games={games} className="md:ml-auto" />
+        <div className="flex w-full items-center justify-between gap-2 md:w-auto">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={sheetOpen}
+            className="action-secondary px-3 lg:hidden"
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            Filtres
+          </button>
+          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+          <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+        </div>
       </header>
 
-      {/* Sticky : actions (filtres mobile + tri) + count + pills filtres
-          actifs. La recherche a été déplacée dans le `<Header>` global
-          (GlobalSearch) — accessible depuis n'importe quelle page de l'app,
-          plus juste le browse. Le `?search=` reste dans l'URL et hydrate
-          `filters.search` au mount via useBrowseFilters. */}
-      <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/75 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
-        {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
-        <div className="flex items-center justify-between gap-3">
-          <p className="shrink-0 text-sm text-text-muted tabular-nums">
-            {games.length} {pluralize(games.length, "jeu", "jeux")}
-            {hasNextPage ? "+" : ""}
-          </p>
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* "Surprends-moi" : pick un jeu random parmi les résultats
-                actuels (potentiellement filtrés). Donne envie d'explorer
-                quand on n'a pas d'idée précise en tête. */}
-            <SurpriseMeButton games={games} />
-            {/* Toggle vue grille/liste — préférence persistée. */}
-            <ViewModeToggle mode={viewMode} onChange={setViewMode} />
-            {/* Bouton "Filtres" mobile/tablet (lg:hidden) — desktop a la
-                sidebar permanente, pas besoin du bouton. */}
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              className="flex h-10 items-center gap-1.5 rounded-pill bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
-            >
-              <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="hidden sm:inline">Filtres</span>
-            </button>
-            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
-          </div>
-        </div>
-
-        {/* Row 2 : pills filtres actifs (seulement si applicable). */}
-        {filters.hasActiveFilters ? (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <ActiveFiltersBar filters={filters} />
-          </div>
-        ) : null}
-      </div>
-
-      {/* Layout desktop : sidebar permanente à gauche + grille à droite.
-          Mobile/tablet : grille pleine largeur, sidebar masquée (s'ouvre
-          via FilterSheet).
-          `lg:top-[10.5rem]` (168px) cale la sidebar JUSTE sous le combo
-          [Header global (56px) + sticky browse (~108px)] pour éviter
-          qu'elle soit recouverte au scroll. */}
-      <div className="mt-3 flex gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mt-5 flex gap-7">
         <aside
           aria-label="Filtres"
-          className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-[10.5rem] lg:block"
+          className="sticky top-48 hidden h-fit max-h-[calc(100dvh-13rem)] w-60 shrink-0 overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated lg:block xl:w-64"
         >
-          {/* `showHeader` ajoute l'eyebrow "Filtres" + Reset au-dessus des
-           *  sections — utile uniquement en sidebar desktop. Le sheet mobile
-           *  (`FilterSheet`) a déjà son propre header. */}
           <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
+          {filters.hasActiveFilters ? <ActiveFiltersBar filters={filters} /> : null}
           {showContinueWatching ? <ContinueWatching /> : null}
           {renderResults()}
         </div>

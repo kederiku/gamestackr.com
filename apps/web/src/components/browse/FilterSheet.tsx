@@ -12,24 +12,6 @@ interface FilterSheetProps {
   onClose: () => void;
 }
 
-/**
- * Bottom-sheet plein écran pour les filtres — mobile / tablet (`lg:hidden`).
- *
- * WHY : sur viewport < lg, pas de place pour une sidebar permanente. Sheet
- *   90vh slide-up qui contient le même contenu que la sidebar desktop
- *   (réutilise `<FilterSidebar>` à l'intérieur) — seul le chrome diffère.
- *   100% live : pas de bouton Appliquer / Réinitialiser, fermer = no-op.
- * STRUCTURE :
- *   - Le contenu vit dans `<FilterSheetContent>`, monté/démonté avec `open` :
- *     ce mount/unmount pilote les hooks a11y (focus-trap + scroll-lock).
- *   - Backdrop opaque (button aria-hidden, tabIndex=-1) → click ferme
- *   - Dialog 90vh slide-up depuis le bas, header avec bouton close
- *   - Escape ferme + focus-trap + restauration du focus (via `useFocusTrap`)
- * DEPS :
- *   - Props : `filters` (ReturnType useBrowseFilters), `open`, `onClose`
- *   - Sous-composant : `FilterSidebar` (contenu identique au desktop)
- *   - `useFocusTrap` + `useScrollLock` (lib)
- */
 export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
   if (!open) return null;
   return <FilterSheetContent filters={filters} onClose={onClose} />;
@@ -53,7 +35,7 @@ function FilterSheetContent({ filters, onClose }: FilterSheetContentProps) {
   const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onClose });
 
   return (
-    <div className="fixed inset-0 z-40 lg:hidden">
+    <div className="fixed inset-0 z-[60]">
       {/* Backdrop : click → close. Aria-hidden car ce n'est pas un contenu.
        *  Hors du conteneur du dialog → jamais atteint par le focus-trap. */}
       <button
@@ -61,7 +43,7 @@ function FilterSheetContent({ filters, onClose }: FilterSheetContentProps) {
         aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay-strong"
       />
       {/* Sheet body : 90% viewport height, slide-up depuis le bas. */}
       <div
@@ -69,21 +51,31 @@ function FilterSheetContent({ filters, onClose }: FilterSheetContentProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Filtres"
-        className="absolute inset-x-0 bottom-0 flex h-[90vh] flex-col rounded-t-modal bg-bg shadow-popover"
+        className="absolute inset-x-0 bottom-0 mx-auto flex h-[90dvh] max-w-xl flex-col rounded-t-modal bg-bg-elevated pb-[env(safe-area-inset-bottom)] shadow-popover"
       >
-        <div className="flex shrink-0 items-center justify-between border-bg-divider/40 border-b px-4 py-3">
-          <h2 className="font-semibold text-base text-text">Filtres</h2>
+        <div className="flex shrink-0 items-center justify-between border-bg-divider border-b px-4 py-3">
+          <h2 className="h-display-lg">Filtres</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer les filtres"
-            className="rounded-pill p-2 text-text-muted transition-colors hover:bg-bg-chip"
+            className="action-icon"
           >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <FilterSidebar filters={filters} />
+        </div>
+        <div className="flex items-center gap-3 border-bg-divider border-t p-4">
+          {filters.hasActiveFilters ? (
+            <button type="button" className="action-secondary px-3" onClick={filters.clearAll}>
+              Réinitialiser
+            </button>
+          ) : null}
+          <button type="button" onClick={onClose} className="action-primary flex-1 px-2">
+            Voir les jeux
+          </button>
         </div>
       </div>
     </div>

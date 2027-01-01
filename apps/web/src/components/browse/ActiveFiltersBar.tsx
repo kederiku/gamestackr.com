@@ -109,17 +109,16 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
   if (pills.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="mb-4 flex flex-wrap items-center gap-2">
       {pills.map((p) => (
         <button
           key={p.key}
           type="button"
+          aria-label={`Retirer le filtre ${p.category} ${p.label}`}
           onClick={p.onRemove}
-          className="inline-flex max-w-full items-center gap-2 rounded-pill bg-accent-muted/30 px-3 py-1.5 text-sm transition-opacity hover:opacity-80"
+          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-button bg-accent-muted px-3 text-sm hover:bg-bg-chip-active"
         >
-          <span className="font-semibold text-accent-to text-xs uppercase tracking-wider">
-            {p.category}
-          </span>
+          <span className="font-medium text-accent text-xs">{p.category}</span>
           <span className="truncate font-medium text-text">{p.label}</span>
           <X size={14} strokeWidth={2.5} className="shrink-0 text-text" aria-hidden="true" />
         </button>
@@ -127,7 +126,7 @@ export function ActiveFiltersBar({ filters }: ActiveFiltersBarProps) {
       <button
         type="button"
         onClick={filters.clearAll}
-        className="font-medium text-sm text-text-muted underline-offset-2 transition-colors hover:text-text hover:underline"
+        className="min-h-11 px-2 font-medium text-sm text-text-muted underline-offset-2 transition-colors hover:text-text hover:underline"
       >
         Tout effacer
       </button>

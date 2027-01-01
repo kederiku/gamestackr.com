@@ -4,6 +4,7 @@ import {
   ArrowDownZA,
   ArrowUpNarrowWide,
   Check,
+  ChevronDown,
   Clock,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -32,37 +33,12 @@ const OPTIONS = [
 
 const DEFAULT_OPTION = OPTIONS[0];
 
-/**
- * Dropdown menu de tri — 5 options (Récents, A→Z, Z→A, Année récent/ancien).
- *
- * WHY : alternative compacte au segmented control. Un segmented avec 5
- *   options prendrait toute la largeur de la sticky bar browse, en
- *   compétition avec les autres contrôles (Filtres mobile, ViewModeToggle,
- *   SurpriseMeButton). Le dropdown reste à largeur constante (~120px) et
- *   ouvre un popover de 12rem sur demande. Pattern listbox a11y complet :
- *   `aria-haspopup="listbox"`, `aria-expanded`, `role="option"`,
- *   `aria-selected`, icône Check sur l'option active (signal visuel +
- *   sémantique).
- * STRUCTURE :
- *   - Bouton trigger : icône du tri actuel + label ("Récents", "A → Z", etc.)
- *   - Popover absolu (pas de portail — assez petit, pas clippé par les
- *     parents avec overflow-hidden)
- *   - Liste de 5 options avec icône + label + Check sur l'active
- *   - 5 mappings UI → backend ordering :
- *     - "Récents" → `-created_at` (default)
- *     - "A → Z" → `name`
- *     - "Z → A" → `-name`
- *     - "Année (récent)" → `-first_release_year`
- *     - "Année (ancien)" → `first_release_year`
- *   - Listeners : click outside / Escape ferment, sélection ferme + push
- * USAGE : `<SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />`.
- * DEPS : type `Ordering` (lib/useBrowseFilters), `cn`, icônes Lucide.
- */
 export function SortMenu({ ordering, onChange }: SortMenuProps) {
   const [open, setOpen] = useState(false);
   // Index surligné pour la navigation clavier (WAI-ARIA Listbox). -1 = aucun.
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
   const current = OPTIONS.find((o) => o.value === ordering) ?? DEFAULT_OPTION;
@@ -85,6 +61,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
   useDismissable(containerRef, open, () => setOpen(false));
 
   const select = (value: Ordering) => {
+    triggerRef.current?.focus();
     onChange(value);
     setOpen(false);
   };
@@ -95,6 +72,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
   // l'option active est exposée via aria-activedescendant.
   const onListboxKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
+      triggerRef.current?.focus();
       e.preventDefault();
       setOpen(false);
       return;
@@ -131,18 +109,24 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        ref={triggerRef}
+        aria-controls={open ? listboxId : undefined}
+        aria-label={current.label}
+        title="Trier par"
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+        className="action-secondary px-3"
       >
-        <Icon size={14} strokeWidth={2} aria-hidden="true" />
-        {current.label}
+        <Icon size={18} aria-hidden="true" />
+        <span className="hidden min-[420px]:inline">{current.label}</span>
+        <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open ? (
         // Pattern WAI-ARIA Listbox : le conteneur reçoit le focus clavier et
         // gère ↑↓/Home/End ; les options sont tabIndex=-1, l'option active est
         // exposée via aria-activedescendant.
         <div
+          id={listboxId}
           ref={listboxRef}
           role="listbox"
           aria-label="Trier par"
@@ -151,7 +135,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
             highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
           }
           onKeyDown={onListboxKeyDown}
-          className="absolute right-0 z-10 mt-1 min-w-[12rem] overflow-hidden rounded-md bg-bg-elevated/75 shadow-popover outline-none ring-1 ring-bg-divider backdrop-blur-xl"
+          className="absolute right-0 z-10 mt-2 min-w-52 overflow-hidden rounded-card border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {OPTIONS.map((opt, i) => {
             const OptIcon = opt.icon;
@@ -168,20 +152,15 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
                 onClick={() => select(opt.value)}
                 onMouseEnter={() => setHighlightedIdx(i)}
                 className={cn(
-                  "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
+                  "flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
                   highlighted && "bg-bg-chip",
-                  selected ? "text-text" : "text-text-muted",
+                  selected ? "text-accent" : "text-text-muted",
                 )}
               >
                 <OptIcon size={14} strokeWidth={2} aria-hidden="true" />
                 <span className="flex-1">{opt.label}</span>
                 {selected ? (
-                  <Check
-                    size={14}
-                    strokeWidth={2.5}
-                    className="text-accent-to"
-                    aria-hidden="true"
-                  />
+                  <Check size={14} strokeWidth={2.5} className="text-accent" aria-hidden="true" />
                 ) : null}
               </button>
             );

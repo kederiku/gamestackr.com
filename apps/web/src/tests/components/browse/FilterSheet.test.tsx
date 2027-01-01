@@ -120,6 +120,23 @@ describe("FilterSheet — open/close (P1)", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it("la tabulation entre dans une section ouverte et boucle après la dernière action", async () => {
+    const user = userEvent.setup();
+    render(
+      withQueryClientAndRouter(
+        <FilterSheet filters={noopFilters as never} open={true} onClose={vi.fn()} />,
+      ),
+    );
+    const close = screen.getByRole("button", { name: /fermer les filtres/i });
+    await waitFor(() => expect(close).toHaveFocus());
+    await user.click(await screen.findByText("Genre"));
+    await user.tab();
+    expect(screen.getByRole("textbox", { name: "Chercher un genre" })).toHaveFocus();
+    screen.getByRole("button", { name: /voir les jeux/i }).focus();
+    await user.tab();
+    expect(close).toHaveFocus();
+  });
+
   it("body overflow lock à l'ouverture, restore à la fermeture", () => {
     const originalOverflow = document.body.style.overflow;
     const { rerender } = render(

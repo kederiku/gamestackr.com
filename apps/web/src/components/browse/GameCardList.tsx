@@ -11,30 +11,7 @@ interface GameCardListProps {
   game: Game;
 }
 
-/**
- * Carte landscape pour le mode "liste" de Browse — méta enrichies visibles.
- *
- * WHY : alternative au mode grille (`GameCardGrid`) pour les power-users qui
- *   filtrent finement et veulent voir année + genres + plateformes sans
- *   cliquer sur chaque fiche. Pattern Letterboxd diary / Steam liste / IMDb.
- *   Refonte minimal+ alignée sur les cards poster : pas de hover qui change
- *   la couleur du titre (trop vif sur une row dense), juste border + bg subtle.
- *   Eyebrow catégorie sous le titre (DLC/Extension/etc.) pour distinguer du
- *   jeu principal. Badge status (EARLY_ACCESS/BETA/CANCELLED) visible au hover
- *   à droite du titre — info contextuelle, pas critique au scan.
- *   Utilisé aussi par `StudioGamesDecadeBlock` quand viewMode = "list".
- * STRUCTURE :
- *   - `<Link>` wrapper rounded-card bg-bg-elevated + hover border subtle
- *   - Cover thumbnail 24×36 portrait (h-36 w-24, GameImage portrait 2:3)
- *   - Bloc texte flex-1 :
- *     - Titre semibold + eyebrow catégorie sous (si ≠ MAIN_GAME)
- *     - Badge status (si ≠ RELEASED), visible au hover, à droite du titre
- *     - Meta line : année + 3 premiers genres (séparateurs `·` typo)
- *     - Plateformes en mini-badges (5 max + "+N")
- * PERF : wrappée dans `memo()` (mode liste infinite scroll).
- * DEPS : `GameImage`, `Link` react-router, `memo` React, `CATEGORY_LABELS`,
- *   `RELEASE_STATUS_LABELS`, `STATUS_TEXT_CLASS`.
- */
+/** Mode liste partagé entre le catalogue et les jeux d'un studio. */
 function GameCardListImpl({ game }: GameCardListProps) {
   const genres = game.genres ?? [];
   const platforms = game.platforms ?? [];
@@ -48,9 +25,12 @@ function GameCardListImpl({ game }: GameCardListProps) {
   return (
     <Link
       to={`/games/${game.slug}`}
-      className="group/card flex items-center gap-4 rounded-card border border-white/[0.04] bg-white/[0.02] p-3 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-white/10 hover:bg-white/[0.04]"
+      className="card-interactive group/card flex items-center gap-3 p-3 sm:gap-5"
     >
-      <div className="h-[108px] w-[72px] shrink-0 overflow-hidden rounded-md shadow-sm">
+      <div
+        aria-hidden="true"
+        className="h-[108px] w-[72px] shrink-0 overflow-hidden rounded-md shadow-sm"
+      >
         <GameImage
           slug={game.slug ?? ""}
           name={game.name}
@@ -58,23 +38,17 @@ function GameCardListImpl({ game }: GameCardListProps) {
           aspectRatio="portrait"
         />
       </div>
-      <div className="min-w-0 flex-1">
-        {/* Titre + badge status (hover only) sur la même row. Le badge utilise
-         *  ml-auto + self-start pour s'aligner en haut à droite indépendamment
-         *  de la hauteur du titre (1 ou 2 lignes). */}
-        <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 truncate font-display font-semibold text-[15px] text-text -tracking-[0.01em] transition-colors group-hover/card:text-text">
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <h3 className="font-semibold text-base text-text leading-snug group-hover/card:text-accent sm:text-lg">
             {game.name}
           </h3>
           {statusLabel ? (
             <span
               data-kind="status"
               className={cn(
-                "shrink-0 self-start whitespace-nowrap",
-                "rounded-pill border border-white/[0.06] bg-bg-chip px-2 py-0.5",
-                "font-medium font-mono text-[10px] tracking-[0.04em]",
-                statusTextClass ?? "text-text-muted",
-                "opacity-0 transition-opacity duration-150 group-hover/card:opacity-100",
+                "shrink-0 rounded bg-bg-chip px-2 py-1 font-medium text-xs",
+                statusTextClass,
               )}
             >
               {statusLabel}
@@ -87,7 +61,7 @@ function GameCardListImpl({ game }: GameCardListProps) {
         ) : null}
         {/* Meta line : année + 3 premiers genres. Séparateurs `·` typo en
          *  text-faint pour ne pas voler la vedette au contenu. */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[12px] text-text-muted">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-text-muted">
           {game.first_release_year ? (
             <span className="tabular-nums">{game.first_release_year}</span>
           ) : null}
@@ -111,7 +85,7 @@ function GameCardListImpl({ game }: GameCardListProps) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: platforms is a string[] of abbreviations, no stable id
                 key={`${p}-${i}`}
                 data-kind="platform"
-                className="rounded-[4px] bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted tracking-[0.04em]"
+                className="rounded bg-bg-chip px-2 py-1 text-text-muted text-xs"
               >
                 {p}
               </span>
@@ -119,7 +93,7 @@ function GameCardListImpl({ game }: GameCardListProps) {
             {platforms.length > 5 ? (
               <span
                 data-kind="platform"
-                className="rounded-[4px] bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-dim"
+                className="rounded bg-bg-chip px-2 py-1 text-text-muted text-xs"
               >
                 +{platforms.length - 5}
               </span>
