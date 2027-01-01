@@ -6,7 +6,7 @@ import {
 } from "@gamestackr/api-client";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { usePersistedList } from "@/lib/usePersistedList";
+import { createPersistedList } from "@/lib/usePersistedList";
 
 export type {
   FavoriteEntry,
@@ -16,8 +16,10 @@ export type {
 } from "@gamestackr/api-client";
 export { favoriteKey } from "@gamestackr/api-client";
 
+const useStoredFavorites = createPersistedList(STORAGE_KEYS.favorites, sanitizeLocalFavorites);
+
 export function useLocalFavorites(): FavoritesApi {
-  const [items, setItems] = usePersistedList(STORAGE_KEYS.favorites, sanitizeLocalFavorites);
+  const [items, setItems] = useStoredFavorites();
   return useLocalFavoriteList(items, setItems, false);
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { api } from "@/api/queries";
+import { removePersistedList } from "@/lib/usePersistedList";
 
 /** Une tentative par collection et par montage. Un échec du serveur laisse
  * le lot intact pour la prochaine connexion. Le navigateur peut interdire
@@ -28,14 +29,6 @@ export function useMigrateLocalDataOnLogin<T>(
     const items = toPayload(entries);
     if (!items.length) return;
 
-    mutate(items, {
-      onSuccess: () => {
-        try {
-          window.localStorage.removeItem(storageKey);
-        } catch {
-          // L'import a réussi, même si le navigateur refuse l'effacement.
-        }
-      },
-    });
+    mutate(items, { onSuccess: () => removePersistedList(storageKey) });
   }, [user, storageKey, toPayload, mutate]);
 }

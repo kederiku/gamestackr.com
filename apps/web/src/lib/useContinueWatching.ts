@@ -6,15 +6,16 @@ import {
 } from "@gamestackr/api-client";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { usePersistedList } from "@/lib/usePersistedList";
+import { createPersistedList } from "@/lib/usePersistedList";
 
 export type { ContinueWatchingEntry } from "@gamestackr/api-client";
 
 /** Le lecteur et les indicateurs ont besoin des épisodes terminés, alors
  * que la section de reprise ne montre que ceux en cours. */
-export function useStoredWatchSessions() {
-  return usePersistedList(STORAGE_KEYS.continueWatching, sanitizeLocalWatch);
-}
+export const useStoredWatchSessions = createPersistedList(
+  STORAGE_KEYS.continueWatching,
+  sanitizeLocalWatch,
+);
 
 export function useLocalContinueWatching(): ContinueWatchingApi {
   const [items, setItems] = useStoredWatchSessions();

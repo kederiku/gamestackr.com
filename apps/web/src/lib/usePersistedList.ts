@@ -1,56 +1,68 @@
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-/**
- * Hook générique de liste persistée en localStorage — socle partagé de
- * `useRecentSearches`, `useRecentlyViewed`, `useLocalFavorites` et
- * `useLocalContinueWatching`.
- *
- * WHY : les quatre hooks dupliquaient le même scaffolding (garde
- *   `typeof window`, `JSON.parse` + `Array.isArray` + validation, catch
- *   silencieux — localStorage est user-mutable et peut throw en mode privé
- *   Safari) et la même écoute `StorageEvent` de sync cross-tab. Seule la
- *   logique métier (TTL, caps, dérivations) diverge : elle reste dans chaque
- *   hook, injectée via `sanitize`.
- * STRUCTURE :
- *   - state lazy-init (lu une fois au mount, synchrone)
- *   - `setItemsAndPersist(updater)` — update fonctionnel + write try-catch
- *   - listener `storage` : si un autre onglet écrit la clé, on relit
- * CONTRAT : `sanitize` doit être STABLE (fonction module-level) — elle entre
- *   dans les deps du listener cross-tab. Elle reçoit le tableau parsé brut et
- *   retourne les entrées valides (filter + map éventuels : TTL, champs
- *   dérivés…). Les clés/formats localStorage des hooks consommateurs sont
- *   inchangés (zéro migration de données utilisateur).
- */
-export function usePersistedList<T>(
-  storageKey: string,
-  sanitize: (parsed: unknown[]) => T[],
-): readonly [T[], (updater: (current: T[]) => T[]) => void] {
-  const [items, setItems] = useState<T[]>(() => readPersistedList(storageKey, sanitize));
+/** Une liste par clé, créée au niveau du module consommateur. Les boutons
+ * et écrans du même onglet partagent le dernier état, y compris si deux
+ * actions se suivent avant le prochain rendu. Les autres onglets reçoivent
+ * l'événement natif de stockage. */
+export function createPersistedList<T>(key: string, sanitize: (parsed: unknown[]) => T[]) {
+  const empty: T[] = [];
+  const listeners = new Set<() => void>();
+  let snapshot: T[] | undefined;
 
-  // Cross-tab sync : écouter les changements du localStorage depuis d'autres
-  // onglets. Sans ça, l'onglet B garderait une vue stale jusqu'au reload.
-  useEffect(() => {
-    const handler = (e: StorageEvent) => {
-      if (e.key === storageKey) setItems(readPersistedList(storageKey, sanitize));
+  function getSnapshot() {
+    snapshot ??= readPersistedList(key, sanitize);
+    return snapshot;
+  }
+
+  function publish(next: T[]) {
+    snapshot = next;
+    for (const listener of listeners) listener();
+  }
+
+  function onStorage(event: StorageEvent) {
+    // Une clé nulle indique un clear() du stockage.
+    if (event.key === key || event.key === null) publish(readPersistedList(key, sanitize));
+  }
+
+  function subscribe(listener: () => void) {
+    if (!listeners.size) window.addEventListener("storage", onStorage);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) {
+        window.removeEventListener("storage", onStorage);
+        // Revalider notamment le délai de conservation au prochain montage.
+        snapshot = undefined;
+      }
     };
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, [storageKey, sanitize]);
+  }
 
-  const setItemsAndPersist = useCallback(
-    (updater: (current: T[]) => T[]) => {
-      setItems((current) => {
-        const next = updater(current);
-        // No-op (même référence retournée, ex. cible introuvable) → pas
-        // d'écriture : évite de réécrire le storage sans changement.
-        if (next !== current) writePersistedList(storageKey, next);
-        return next;
-      });
-    },
-    [storageKey],
-  );
+  function update(updater: (items: T[]) => T[]) {
+    // Le lecteur peut envoyer sa dernière position après la désinscription.
+    // Sans abonné, une écriture ne doit pas laisser un cache sans écouteur.
+    const current = snapshot ?? readPersistedList(key, sanitize);
+    const next = updater(current);
+    if (next === current) return;
+    writePersistedList(key, next);
+    if (listeners.size) publish(next);
+    else snapshot = undefined;
+  }
 
-  return [items, setItemsAndPersist] as const;
+  return function usePersistedList() {
+    // Aucune donnée propre au navigateur dans le HTML rendu côté serveur.
+    const items = useSyncExternalStore(subscribe, getSnapshot, () => empty);
+    return [items, update] as const;
+  };
+}
+
+/** L'onglet qui effectue la suppression ne reçoit pas l'événement natif. */
+export function removePersistedList(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  } catch {
+    // Certains navigateurs refusent l'accès au stockage en mode privé.
+  }
 }
 
 /** Lecture défensive : garde SSR + parse + validation. Tolère un payload

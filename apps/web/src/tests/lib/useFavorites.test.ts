@@ -59,6 +59,16 @@ describe("useLocalFavorites", () => {
     expect(result.current.items).toHaveLength(0);
   });
 
+  it("conserve les ajouts faits depuis deux boutons montés dans le même onglet", () => {
+    const first = renderHook(() => useLocalFavorites());
+    const second = renderHook(() => useLocalFavorites());
+    act(() => first.result.current.toggle(gameEntry));
+    act(() => second.result.current.toggle(videoEntry));
+    expect(first.result.current.isFavorite("video", 12)).toBe(true);
+    expect(second.result.current.isFavorite("game", 5)).toBe(true);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")).toHaveLength(2);
+  });
+
   it("distingue jeu et vidéo de même id", () => {
     const { result } = renderHook(() => useLocalFavorites());
     const gameSameId: FavoriteEntry = { ...gameEntry, targetId: 12 };
