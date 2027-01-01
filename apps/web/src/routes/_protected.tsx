@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation } from "react-router";
-import { isUnauthorized } from "@/api/client";
+import { ApiError, isUnauthorized } from "@/api/client";
 import { api } from "@/api/queries";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { RetryNotice } from "@/components/LoadMore";
 import { QueryError } from "@/components/QueryError";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 
@@ -21,7 +22,9 @@ export default function ProtectedRoute() {
     return <LoadingSpinner size="lg" label="Vérification de ta session" fullHeight />;
   }
 
-  if (session.isError || !session.data) {
+  const status = session.error instanceof ApiError ? session.error.status : undefined;
+  const temporary = status === undefined || status === 408 || status === 429 || status >= 500;
+  if (!session.data || (session.isError && !temporary)) {
     return (
       <QueryError
         fullHeight
@@ -32,5 +35,19 @@ export default function ProtectedRoute() {
     );
   }
 
-  return <Outlet />;
+  // Une panne de relecture ne doit pas démonter les formulaires en cours,
+  // notamment le dialogue qui affiche les codes de secours une seule fois.
+  return (
+    <>
+      {session.isRefetchError || session.isPaused ? (
+        <div className="page-shell max-w-5xl">
+          <RetryNotice
+            message="Impossible d’actualiser ton profil. Certaines informations peuvent avoir changé."
+            onRetry={() => session.refetch({ cancelRefetch: false })}
+          />
+        </div>
+      ) : null}
+      <Outlet />
+    </>
+  );
 }

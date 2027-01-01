@@ -71,6 +71,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
   const [regenOpen, setRegenOpen] = useState(false);
   const [regeneratedCodes, setRegeneratedCodes] = useState<string[] | null>(null);
 
+  const session = api.useMe();
   const disable2fa = api.useTotpDisable();
   const regenerate = api.useRegenerateRecoveryCodes();
 
@@ -91,6 +92,17 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
       },
     });
   };
+
+  // Après une mutation réussie, une panne de /me/ laisse l'ancien statut en cache.
+  // Garder les dialogues en cours, sans proposer une seconde activation à la fermeture.
+  const dialogOpen = setupOpen || disableOpen || regenOpen || regeneratedCodes !== null;
+  if (!dialogOpen && (session.isRefetchError || session.isPaused)) {
+    return (
+      <p className="mt-4 text-sm text-text-muted">
+        Actualise ton profil pour gérer la double authentification.
+      </p>
+    );
+  }
 
   // La confirmation recharge le profil avant d'afficher les codes à usage unique.
   // Garder le dialogue monté jusqu'à sa fermeture, même si la 2FA est déjà active.
