@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { api } from "@/api/queries";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { TextField } from "@/components/TextField";
+import { PasswordField } from "@/components/TextField";
 import { notify } from "@/lib/toast";
 
 /**
@@ -44,20 +44,20 @@ export function ChangePasswordForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-      <TextField
+      <PasswordField
         label="Mot de passe actuel"
+        visibilityTarget="le mot de passe actuel"
         id="current-password"
-        type="password"
         autoComplete="current-password"
         value={currentPassword}
         onChange={(e) => setCurrentPassword(e.target.value)}
       />
 
       <div>
-        <TextField
+        <PasswordField
           label="Nouveau mot de passe"
+          visibilityTarget="le nouveau mot de passe"
           id="new-password"
-          type="password"
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
@@ -65,10 +65,10 @@ export function ChangePasswordForm() {
         <PasswordStrengthMeter password={newPassword} />
       </div>
 
-      <TextField
+      <PasswordField
         label="Confirmer le nouveau mot de passe"
+        visibilityTarget="la confirmation"
         id="confirm-password"
-        type="password"
         autoComplete="new-password"
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}

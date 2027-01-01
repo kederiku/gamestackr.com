@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
-import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
+import { AuthCodeActions, AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { TextField } from "@/components/TextField";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
@@ -89,7 +89,8 @@ export default function VerifierEmailRoute() {
       <form onSubmit={handleSubmit}>
         <AuthHeading
           title="Vérifie ton e-mail"
-          subtitle="Saisis le code à 6 chiffres reçu par e-mail pour activer ton compte."
+          subtitle="Saisis le code reçu par e-mail pour activer ton compte."
+          step={2}
         />
 
         <div className="mb-4">
@@ -106,6 +107,7 @@ export default function VerifierEmailRoute() {
         </div>
 
         <AuthCodeField
+          autoFocus={Boolean(email.trim())}
           value={code}
           hasError={verify.isError}
           aria-describedby={verify.isError ? codeErrorId : undefined}
@@ -130,28 +132,12 @@ export default function VerifierEmailRoute() {
           />
         </div>
 
-        <p className="mt-6 text-center text-sm text-text-muted">
-          Pas reçu de code ?{" "}
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={!email.trim() || cooldown > 0 || requestCode.isPending}
-            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
-          >
-            Renvoyer un code
-            {cooldown > 0 ? (
-              <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
-                {cooldown}s
-              </span>
-            ) : null}
-          </button>
-        </p>
-
-        <p className="mt-4 text-center text-sm text-text-muted">
-          <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">
-            Retour à la connexion
-          </Link>
-        </p>
+        <AuthCodeActions
+          label="Renvoyer un code"
+          onClick={handleResend}
+          disabled={!email.trim() || requestCode.isPending}
+          cooldown={cooldown}
+        />
       </form>
     </AuthFrame>
   );

@@ -2,6 +2,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { type InputHTMLAttributes, useId } from "react";
 import { cn } from "@/lib/cn";
 
+const CODE_LENGTH = 6;
+
 interface AuthOtpInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   value: string;
@@ -36,7 +38,7 @@ export function AuthOtpInput({
   value,
   onChange,
   className,
-  maxLength = 6,
+  maxLength = CODE_LENGTH,
   hasError = false,
   ...props
 }: AuthOtpInputProps) {
@@ -61,9 +63,8 @@ export function AuthOtpInput({
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, maxLength))}
         maxLength={maxLength}
-        placeholder="123456"
         className={cn(
-          "field-control text-center font-mono text-2xl tracking-[0.4em] placeholder:tracking-normal",
+          "field-control text-center font-mono text-2xl tracking-[0.4em]",
           hasError && "border-danger/60",
           className,
         )}
@@ -74,13 +75,23 @@ export function AuthOtpInput({
 }
 
 export function AuthCodeField(props: AuthOtpInputProps) {
-  const id = useId();
+  const fieldId = useId();
+  const id = props.id ?? fieldId;
   return (
     <div>
-      <label htmlFor={id} className="field-label">
-        Code de vérification
-      </label>
-      <AuthOtpInput id={id} {...props} />
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="field-label">
+          Code de vérification
+        </label>
+        <span id={`${id}-hint`} className="shrink-0 text-text-dim text-xs">
+          {props.maxLength ?? CODE_LENGTH} chiffres
+        </span>
+      </div>
+      <AuthOtpInput
+        {...props}
+        id={id}
+        aria-describedby={props["aria-describedby"] ?? `${id}-hint`}
+      />
     </div>
   );
 }

@@ -4,9 +4,6 @@
  * Corrections par rapport à la version précédente :
  * - État d'erreur testé via `aria-invalid` (sémantique a11y) et non plus via
  *   les classes CSS Tailwind (détail d'implémentation).
- * - Requête par `getByRole("textbox")` + aria-label, avec fallback
- *   `getByPlaceholderText` uniquement là où aucun label n'est présent
- *   (le composant expose `placeholder="123456"` mais pas d'aria-label propre).
  * - Test filtre : assertion sur la valeur exacte attendue ('123') et non sur
  *   une regex sur le dernier appel.
  */
@@ -15,9 +12,16 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { AuthOtpInput } from "@/auth/AuthOtpInput";
+import { AuthCodeField, AuthOtpInput } from "@/auth/AuthOtpInput";
 
 describe("AuthOtpInput", () => {
+  it("signale la longueur du code hors du champ sans simuler un code déjà saisi", () => {
+    render(<AuthCodeField value="" onChange={() => {}} />);
+    const code = screen.getByRole("textbox", { name: "Code de vérification" });
+    expect(code).not.toHaveAttribute("placeholder");
+    expect(code).toHaveAccessibleDescription("6 chiffres");
+  });
+
   it("rend un input avec inputMode=numeric et autoComplete=one-time-code", () => {
     render(<AuthOtpInput value="" onChange={() => {}} />);
     const input = screen.getByRole("textbox");

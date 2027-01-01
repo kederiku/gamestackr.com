@@ -40,7 +40,7 @@ describe("ProfileSettingsRoute — sécurité", () => {
     await user.click(await screen.findByRole("button", { name: "Activer la 2FA" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.click(await dialog.findByRole("button", { name: /j'ai scanné/i }));
-    await user.type(dialog.getByPlaceholderText("123456"), "123456");
+    await user.type(dialog.getByLabelText("Code de vérification"), "123456");
     await user.type(dialog.getByLabelText(/mot de passe/i), "mot-de-passe-test");
     await user.click(dialog.getByRole("button", { name: "Activer la 2FA" }));
 

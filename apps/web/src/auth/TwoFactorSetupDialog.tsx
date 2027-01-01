@@ -5,7 +5,7 @@ import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { TextField } from "@/components/TextField";
+import { PasswordField } from "@/components/TextField";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -185,14 +185,12 @@ export function TwoFactorSetupDialog({ onClose }: TwoFactorSetupDialogProps) {
             <form onSubmit={handleConfirm} className="mt-5 space-y-4">
               <AuthCodeField value={code} onChange={setCode} autoFocus />
 
-              <TextField
+              <PasswordField
                 label="Mot de passe"
                 id="totp-confirm-password"
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
               />
 
               {confirm.isError ? (

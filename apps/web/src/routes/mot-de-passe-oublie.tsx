@@ -1,12 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
-import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
+import { AuthCodeActions, AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { TextField } from "@/components/TextField";
+import { PasswordField, TextField } from "@/components/TextField";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
@@ -173,11 +173,11 @@ export default function MotDePasseOublieRoute() {
                 />
               </div>
 
-              <TextField
+              <PasswordField
                 label="Nouveau mot de passe"
-                type="password"
-                placeholder="••••••••"
+                visibilityTarget="le nouveau mot de passe"
                 value={newPassword}
+                aria-invalid={Boolean(fieldError)}
                 aria-describedby={fieldError ? fieldErrorId : undefined}
                 onChange={(e) => {
                   setNewPassword(e.target.value);
@@ -202,32 +202,12 @@ export default function MotDePasseOublieRoute() {
                 />
               </div>
 
-              {/* Renvoi de code avec cooldown — même pattern que verifier-email. */}
-              <p className="mt-6 text-center text-sm text-text-muted">
-                Tu n'as pas reçu de code ?{" "}
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={!email.trim() || cooldown > 0 || requestReset.isPending}
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline disabled:cursor-default disabled:text-text-dim disabled:no-underline"
-                >
-                  Renvoyer un code
-                  {cooldown > 0 ? (
-                    <span className="text-meta ml-1.5 rounded-pill bg-bg-chip px-2 py-0.5">
-                      {cooldown}s
-                    </span>
-                  ) : null}
-                </button>
-              </p>
-
-              <p className="mt-4 text-center text-sm text-text-muted">
-                <Link
-                  to="/login"
-                  className="font-medium text-accent underline-offset-4 hover:underline"
-                >
-                  Retour à la connexion
-                </Link>
-              </p>
+              <AuthCodeActions
+                label="Renvoyer un code"
+                onClick={handleResend}
+                disabled={!email.trim() || requestReset.isPending}
+                cooldown={cooldown}
+              />
             </form>
           </motion.div>
         ) : (
@@ -242,7 +222,7 @@ export default function MotDePasseOublieRoute() {
             <form onSubmit={handleRequest}>
               <AuthHeading
                 title="Mot de passe oublié"
-                subtitle="Indique ton adresse e-mail : si un compte existe, on t'envoie un code pour réinitialiser ton mot de passe."
+                subtitle="Indique ton adresse e-mail. Si un compte y est associé, tu recevras un code de vérification."
                 step={1}
               />
 
@@ -266,25 +246,7 @@ export default function MotDePasseOublieRoute() {
                 />
               </div>
 
-              <p className="mt-6 text-center text-sm text-text-muted">
-                Tu as déjà reçu un code ?{" "}
-                <button
-                  type="button"
-                  onClick={() => setStep("confirm")}
-                  className="font-medium text-accent underline-offset-4 hover:underline"
-                >
-                  Passer à l'étape suivante
-                </button>
-              </p>
-
-              <p className="mt-4 text-center text-sm text-text-muted">
-                <Link
-                  to="/login"
-                  className="font-medium text-accent underline-offset-4 hover:underline"
-                >
-                  Retour à la connexion
-                </Link>
-              </p>
+              <AuthCodeActions label="J’ai déjà un code" onClick={() => setStep("confirm")} />
             </form>
           </motion.div>
         )}

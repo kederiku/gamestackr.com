@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { TextField } from "@/components/TextField";
+import { PasswordField, TextField } from "@/components/TextField";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
@@ -99,14 +99,12 @@ export function TwoFactorReauthDialog({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <TextField
+          <PasswordField
             label="Mot de passe"
             id="reauth-password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
           />
 
           {useRecovery ? (

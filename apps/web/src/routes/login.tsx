@@ -7,7 +7,7 @@ import { api } from "@/api/queries";
 import { AuthCodeField } from "@/auth/AuthOtpInput";
 import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { TextField } from "@/components/TextField";
+import { PasswordField, TextField } from "@/components/TextField";
 import { ICON_SIZE } from "@/lib/icons";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
@@ -172,7 +172,10 @@ export default function LoginRoute() {
             transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <form onSubmit={handleSubmit}>
-              <AuthHeading title="Connexion" subtitle="Tes jeux, tes créateurs, tes let’s plays." />
+              <AuthHeading
+                title="Connexion"
+                subtitle="Retrouve tes favoris et reprends tes vidéos."
+              />
 
               <div className="mb-4">
                 <TextField
@@ -193,10 +196,8 @@ export default function LoginRoute() {
                 />
               </div>
 
-              <TextField
+              <PasswordField
                 label="Mot de passe"
-                type="password"
-                placeholder="••••••••"
                 value={password}
                 aria-invalid={login.isError}
                 aria-describedby={login.isError ? loginErrorId : undefined}
@@ -222,7 +223,7 @@ export default function LoginRoute() {
                 </p>
               ) : null}
 
-              <div className="mt-6">
+              <div className="mt-3">
                 <PrimaryButton
                   type="submit"
                   label="Se connecter"
@@ -231,17 +232,17 @@ export default function LoginRoute() {
                 />
               </div>
 
-              <p className="mt-6 text-center text-sm text-text-muted">
+              <p className="mt-2 text-center text-sm text-text-muted">
                 Pas de compte ?{" "}
                 <Link
                   to="/register"
-                  className="font-medium text-accent underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
                 >
                   S'inscrire
                 </Link>
               </p>
 
-              <p className="mt-4 text-center text-text-dim text-xs leading-relaxed">
+              <p className="mt-2 text-balance text-center text-text-dim text-xs leading-relaxed">
                 En te connectant, tu acceptes nos{" "}
                 <Link
                   to={LEGAL_PATHS.terms}
@@ -322,7 +323,11 @@ function TwoFactorStep({
 
       <AuthHeading
         title="Vérification en deux étapes"
-        subtitle={useRecovery ? "Saisis l'un de tes codes de secours." : `Code pour @${username}`}
+        subtitle={
+          useRecovery
+            ? "Saisis l'un de tes codes de secours."
+            : `Saisis le code de ton application pour @${username}.`
+        }
         step={2}
       />
 
@@ -339,7 +344,9 @@ function TwoFactorStep({
             setRecoveryCode(e.target.value);
             onChange();
           }}
-          placeholder="xxxx-xxxx"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
           className="text-center font-mono tracking-widest"
         />
       ) : (

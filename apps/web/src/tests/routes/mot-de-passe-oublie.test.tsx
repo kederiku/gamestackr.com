@@ -48,9 +48,23 @@ describe("MotDePasseOublieRoute", () => {
     expect(screen.getByRole("button", { name: /envoyer un code/i })).toBeInTheDocument();
   });
 
+  it("permet de saisir un code déjà reçu sans demander de nouvel envoi", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "J’ai déjà un code" }));
+    await screen.findByRole("heading", { name: /nouveau mot de passe/i });
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Renvoyer un code" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Retour à la connexion" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+  });
+
   it("passe à l'étape de confirmation après l'envoi du code", async () => {
     const user = userEvent.setup();
     renderPage();
+    expect(screen.getByText("Étape 1 sur 2")).toBeVisible();
 
     await user.type(screen.getByPlaceholderText("toi@exemple.fr"), "toi@exemple.fr");
     await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
@@ -60,6 +74,13 @@ describe("MotDePasseOublieRoute", () => {
     );
     // L'e-mail est conservé d'une étape à l'autre.
     expect(screen.getByDisplayValue("toi@exemple.fr")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Étape 2 sur 2")).toBeVisible());
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
+    expect(screen.getByLabelText("Nouveau mot de passe")).toHaveAttribute(
+      "autocomplete",
+      "new-password",
+    );
+    expect(screen.getByRole("button", { name: "Afficher le nouveau mot de passe" })).toBeVisible();
   });
 
   it("envoie { email, code, new_password } à la confirmation (happy path)", async () => {
@@ -81,8 +102,8 @@ describe("MotDePasseOublieRoute", () => {
     await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
     await screen.findByRole("heading", { name: /nouveau mot de passe/i });
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
-    await user.type(screen.getByPlaceholderText("••••••••"), "Sup3rStr0ng!Pwd");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "Sup3rStr0ng!Pwd");
     await user.click(screen.getByRole("button", { name: /^réinitialiser$/i }));
 
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
@@ -101,8 +122,8 @@ describe("MotDePasseOublieRoute", () => {
     await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
     await screen.findByRole("heading", { name: /nouveau mot de passe/i });
 
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
-    await user.type(screen.getByPlaceholderText("••••••••"), "Sup3rStr0ng!Pwd");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "Sup3rStr0ng!Pwd");
     await user.click(screen.getByRole("button", { name: /^réinitialiser$/i }));
 
     await waitFor(() =>
@@ -118,7 +139,7 @@ describe("MotDePasseOublieRoute", () => {
     await user.click(screen.getByRole("button", { name: /envoyer un code/i }));
     await screen.findByRole("heading", { name: /nouveau mot de passe/i });
 
-    await user.type(screen.getByPlaceholderText("••••••••"), "Sup3rStr0ng!Pwd");
+    await user.type(screen.getByLabelText("Nouveau mot de passe"), "Sup3rStr0ng!Pwd");
     expect(screen.getByText(/robustesse\s*:/i)).toBeInTheDocument();
   });
 });

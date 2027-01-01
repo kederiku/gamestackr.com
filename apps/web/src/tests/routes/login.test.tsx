@@ -52,6 +52,26 @@ describe("LoginRoute — consentement", () => {
     );
   });
 
+  it("révèle et masque le mot de passe au clavier sans soumettre ni perdre la saisie", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    await fillLoginForm(user, { username: "admin", password: "secret" });
+    const password = screen.getByLabelText("Mot de passe");
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).not.toHaveAttribute("placeholder");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Afficher le mot de passe" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(password).toHaveValue("secret");
+    expect(screen.getByRole("button", { name: "Masquer le mot de passe" })).toHaveFocus();
+    await user.keyboard(" ");
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveValue("secret");
+    expect(screen.getByRole("button", { name: "Se connecter" })).toBeEnabled();
+  });
+
   it("enregistre l'acceptation des documents au login réussi (repli legacy)", async () => {
     const user = userEvent.setup();
     const acceptedDocs: string[] = [];
@@ -92,14 +112,14 @@ describe("LoginRoute — second facteur (2FA)", () => {
 
   it("bascule sur l'écran de code après des identifiants valides (aucune session posée)", async () => {
     const { queryClient } = await submitCredentials();
-    expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code de vérification")).toBeInTheDocument();
     // 2FA requise → le cache `me` n'est PAS peuplé tant que le code n'est pas validé.
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });
 
   it("complète le login avec un code TOTP valide (happy path)", async () => {
     const { user, queryClient } = await submitCredentials();
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
     expect(queryClient.getQueryData(["me"])).toMatchObject({ username: "admin" });
@@ -107,7 +127,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
 
   it("affiche une erreur sur code TOTP invalide", async () => {
     const { user, queryClient } = await submitCredentials();
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     await waitFor(() => expect(screen.getByText(/code invalide/i)).toBeInTheDocument());
     expect(screen.getByLabelText("Code de vérification")).toHaveAccessibleDescription(
@@ -135,7 +155,7 @@ describe("LoginRoute — second facteur (2FA)", () => {
   it("permet de se connecter avec un code de secours", async () => {
     const { user, queryClient } = await submitCredentials();
     await user.click(screen.getByRole("button", { name: /utiliser un code de secours/i }));
-    await user.type(screen.getByPlaceholderText("xxxx-xxxx"), "recovery-1");
+    await user.type(screen.getByLabelText("Code de secours"), "recovery-1");
     await user.click(screen.getByRole("button", { name: /confirmer la connexion/i }));
     expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
     expect(queryClient.getQueryData(["me"])).toMatchObject({ username: "admin" });

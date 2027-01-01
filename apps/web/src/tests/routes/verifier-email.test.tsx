@@ -37,7 +37,7 @@ describe("VerifierEmailRoute — vérification par code", () => {
     );
     renderPage(["/verifier-email?email=toi%40exemple.fr"]);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     await user.click(screen.getByRole("button", { name: /^vérifier$/i }));
 
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("VerifierEmailRoute — vérification par code", () => {
     const user = userEvent.setup();
     renderPage(["/verifier-email?email=toi%40exemple.fr"]);
 
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
     await user.click(screen.getByRole("button", { name: /^vérifier$/i }));
 
     await waitFor(() => expect(screen.getByText(/code invalide ou expiré/i)).toBeInTheDocument());

@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { AuthFrame, AuthHeading } from "@/components/auth/AuthFrame";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { TextField } from "@/components/TextField";
+import { PasswordField, TextField } from "@/components/TextField";
 import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 import { pageMeta } from "@/lib/routeMeta";
 import { notify } from "@/lib/toast";
@@ -112,9 +112,9 @@ export default function RegisterRoute() {
   return (
     <AuthFrame>
       <form onSubmit={handleSubmit}>
-        <AuthHeading title="Créer un compte" subtitle="Tes jeux, tes créateurs, tes let’s plays." />
+        <AuthHeading title="Créer un compte" step={1} />
 
-        <div className="space-y-4">
+        <div className="space-y-3 [@media(min-height:50rem)]:space-y-4">
           <TextField
             label="Nom d'utilisateur"
             type="text"
@@ -135,19 +135,16 @@ export default function RegisterRoute() {
             onChange={onField(setEmail)}
             error={fieldErrors.email}
           />
-          <TextField
+          <PasswordField
             label="Mot de passe"
-            type="password"
-            placeholder="••••••••"
             autoComplete="new-password"
             value={password}
             onChange={onField(setPassword)}
             error={fieldErrors.password}
           />
-          <TextField
+          <PasswordField
             label="Confirmer le mot de passe"
-            type="password"
-            placeholder="••••••••"
+            visibilityTarget="la confirmation"
             autoComplete="new-password"
             value={confirm}
             onChange={onField(setConfirm)}
@@ -207,9 +204,12 @@ export default function RegisterRoute() {
           />
         </div>
 
-        <p className="mt-6 text-center text-sm text-text-muted">
+        <p className="mt-2 text-center text-sm text-text-muted">
           Déjà un compte ?{" "}
-          <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link
+            to="/login"
+            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+          >
             Se connecter
           </Link>
         </p>

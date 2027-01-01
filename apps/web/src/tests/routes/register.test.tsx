@@ -51,6 +51,23 @@ describe("RegisterRoute", () => {
     return user;
   }
 
+  it("révèle uniquement la confirmation et conserve son erreur de saisie", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/register", Component: RegisterRoute }], {
+      initialEntries: ["/register"],
+    });
+    const password = screen.getByLabelText("Mot de passe");
+    const confirm = screen.getByLabelText("Confirmer le mot de passe");
+    await user.type(password, "Password1!");
+    await user.type(confirm, "Password2!");
+    await user.click(screen.getByRole("button", { name: "Afficher la confirmation" }));
+    expect(password).toHaveAttribute("type", "password");
+    expect(confirm).toHaveAttribute("type", "text");
+    expect(confirm).toHaveAttribute("autocomplete", "new-password");
+    expect(confirm).toHaveAccessibleDescription("Les mots de passe ne correspondent pas.");
+    expect(confirm).toHaveFocus();
+  });
+
   it("affiche role=alert sur l'erreur mismatch de mot de passe", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/register", Component: RegisterRoute }], {
@@ -97,12 +114,15 @@ describe("RegisterRoute", () => {
       ],
       { initialEntries: ["/register"] },
     );
+    expect(screen.getByText("Étape 1 sur 2")).toBeVisible();
     await fillForm(user);
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /créer mon compte/i }));
 
     expect(await screen.findByRole("heading", { name: "Vérifie ton e-mail" })).toBeInTheDocument();
+    expect(screen.getByText("Étape 2 sur 2")).toBeVisible();
     expect(screen.getByDisplayValue("new@example.com")).toBeInTheDocument();
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
     expect(registered).toBe(true);
     expect(queryClient.getQueryData(["me"])).toBeFalsy();
   });

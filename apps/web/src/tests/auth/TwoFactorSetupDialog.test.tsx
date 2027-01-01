@@ -30,7 +30,7 @@ async function advanceToPhase2(user: ReturnType<typeof userEvent.setup>) {
   await waitForPhase1();
   await user.click(screen.getByRole("button", { name: /j'ai scanné, continuer/i }));
   // Phase 2 : le champ code TOTP doit être visible.
-  await screen.findByPlaceholderText("123456");
+  await screen.findByLabelText("Code de vérification");
 }
 
 describe("TwoFactorSetupDialog", () => {
@@ -69,7 +69,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
     expect(screen.getByText(/2 \/ 3/i)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("123456")).toHaveFocus();
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Retour" }));
     expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
   });
@@ -86,7 +86,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     await user.type(screen.getByLabelText(/mot de passe/i), "hunter2");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
 
@@ -107,7 +107,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     // Code valide mais mot de passe vide → activation impossible.
     expect(screen.getByRole("button", { name: /activer la 2fa/i })).toBeDisabled();
   });
@@ -117,7 +117,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     // Le handler MSW renvoie 400 pour le mot de passe `wrong`.
     await user.type(screen.getByLabelText(/mot de passe/i), "wrong");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
@@ -133,7 +133,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
     await user.type(screen.getByLabelText(/mot de passe/i), "hunter2");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
 
