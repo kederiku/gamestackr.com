@@ -1,59 +1,35 @@
+import { useState } from "react";
+
 interface CreatorAvatarProps {
   name: string;
   avatarUrl?: string | null;
   size?: number;
 }
 
-/**
- * Avatar créateur YouTube — photo si `avatarUrl` présent, sinon initiale gradient.
- *
- * WHY : distinct du composant `Avatar` (utilisateur app) car les créateurs
- *   ONT une vraie photo (avatar YouTube scrapé par le backend). Taille
- *   paramétrable en pixels au lieu de preset sm/md/lg parce qu'utilisé à
- *   plus de tailles que `Avatar` : 32px dans `VideoRow`/`VideoStackedList`,
- *   40px dans `PlaylistAccordion` variant creator, 120px dans `CreatorHero`.
- *   Le preset enum aurait été contraignant.
- * STRUCTURE :
- *   - Si `avatarUrl` présent : `<img loading="lazy">` rond, object-cover
- *     (gère bien les avatars non carrés YouTube)
- *   - Sinon : structure identique à `Avatar` (outer gradient + inner bg-bg-
- *     elevated + initiale) mais sizing inline via `style={{ width, height }}`
- *     pour respecter la prop pixel-exacte
- *   - Initiale calculée comme `name.slice(0, 1).toUpperCase()`
- *   - `fontSize` proportionnel : `size * 0.42` (sweet spot visuel testé)
- * USAGE : `<CreatorAvatar name="Squeezie" avatarUrl={creator.avatar_url} size={40} />`.
- * DEPS : aucune lib externe, composant pur self-contained.
- */
-export function CreatorAvatar({ name, avatarUrl, size = 40 }: CreatorAvatarProps) {
-  if (avatarUrl) {
+/** Même empreinte pour une photo absente, indisponible ou en cours de chargement. */
+export function CreatorAvatar({ name, avatarUrl, size: requestedSize = 40 }: CreatorAvatarProps) {
+  const size = Math.max(16, requestedSize);
+  const [unavailable, setUnavailable] = useState<string>();
+  if (avatarUrl && avatarUrl !== unavailable) {
     return (
       <img
         src={avatarUrl}
         alt={name}
         loading="lazy"
         style={{ width: size, height: size }}
-        className="rounded-full object-cover"
+        onError={() => setUnavailable(avatarUrl)}
+        className="shrink-0 rounded-full bg-bg-chip object-cover"
       />
     );
   }
 
-  const initial = name.slice(0, 1).toUpperCase();
-  const innerSize = size - 4;
-  const fontSize = size * 0.42;
-
   return (
-    <div
-      className="flex items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to"
-      style={{ width: size, height: size }}
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-bg-chip-active font-semibold text-text"
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
-      <div
-        className="flex items-center justify-center rounded-full bg-bg-elevated"
-        style={{ width: innerSize, height: innerSize }}
-      >
-        <span className="font-bold text-text" style={{ fontSize }}>
-          {initial}
-        </span>
-      </div>
-    </div>
+      {Array.from(name.trim())[0]?.toUpperCase()}
+    </span>
   );
 }

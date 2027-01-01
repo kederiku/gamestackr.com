@@ -1,11 +1,8 @@
 import { Link } from "react-router";
 import { api } from "@/api/queries";
-import { CarouselArrows } from "@/components/CarouselArrows";
-import { LazyHomeRow } from "@/components/home/LazyHomeRow";
-import { LetsPlayCard } from "@/components/LetsPlayCard";
-import { cn } from "@/lib/cn";
-import { CREATOR_GRADIENTS } from "@/lib/colors";
-import { useEmblaRow } from "@/lib/useEmblaRow";
+import { CreatorAvatar } from "@/components/CreatorAvatar";
+import { LazyHomeRow } from "./LazyHomeRow";
+import { PlaylistCarousel } from "./PlaylistCarousel";
 import { RowHeading } from "./RowHeading";
 
 interface CreatorRowProps {
@@ -26,28 +23,6 @@ interface CreatorRowProps {
  *  des rangs tag/genre/franchise. */
 const MIN_PLAYLISTS_PER_ROW = 10;
 
-/**
- * Rang creator de la home — card creator + carrousel de let's plays.
- *
- * WHY : intègre les creators directement dans le flux éditorial (au lieu de
- *   la section figée « Creators à la une » d'autrefois). Chaque rang met en
- *   avant un creator + un sample random de ses let's plays — clic sur une
- *   card = 1ʳᵉ vidéo du let's play (pas la fiche jeu), pour réduire les
- *   frictions vers le contenu vidéo. Le compteur affiché est le total réel
- *   des let's plays du creator, pas la taille du sample (qui est cappé par
- *   `limit=15` côté API).
- * STRUCTURE :
- *   - Lazy mount via `whileInView` (place réservée jusqu'au scroll-into-view,
- *     même pattern que FilteredRow → pas de fetch agressif au mount initial)
- *   - Header row-style : eyebrow « Creator », titre cliquable, count, arrow
- *   - Track horizontal avec flèches prev/next (mêmes patterns visuels que
- *     `Carousel` mais sans triple-buffer/loop — set fini ≤ 15)
- *   - Collapse si < `MIN_PLAYLISTS_PER_ROW` playlists (qualité éditoriale)
- * DEPS :
- *   - `api.useCreatorRowPlaylists(slug)` (cache long, TanStack Query)
- *   - `LetsPlayCard` (composant frère)
- *   - `CREATOR_GRADIENTS` (avatar fallback), Embla (track horizontal)
- */
 export function CreatorRow({ slug, title, playlistsCount }: CreatorRowProps) {
   return (
     <LazyHomeRow>
@@ -59,21 +34,10 @@ export function CreatorRow({ slug, title, playlistsCount }: CreatorRowProps) {
 /** Contenu du rang creator, exporté pour les tests (skip le lazy mount). */
 export function CreatorRowContent({ slug, title, playlistsCount }: CreatorRowProps) {
   const { data, isLoading } = api.useCreatorRowPlaylists(slug);
-  const playlists = data ?? [];
+  const playlists = (data ?? []).filter((p) => p.first_video_youtube_id && p.game.slug);
 
-  // Collapse : on s'appuie sur `playlistsCount` (compteur réel du creator) si
-  // disponible — sinon fallback sur la taille du sample. Les creators sont
-  // déjà filtrés côté backend (`?min_playlists=15`), donc en pratique on est
-  // au-dessus du seuil ; ce garde-fou couvre le cas où l'API renvoie moins
-  // de données que prévu (ex: visibility cascade côté playlists).
-  const effectiveCount = playlistsCount ?? playlists.length;
-  if (!isLoading && effectiveCount < MIN_PLAYLISTS_PER_ROW) {
-    return null;
-  }
-
-  const gradient = pickGradient(slug);
-  const initials = title.slice(0, 1).toUpperCase();
   const displayCount = playlistsCount ?? playlists.length;
+  if (!isLoading && (displayCount < MIN_PLAYLISTS_PER_ROW || !playlists.length)) return null;
 
   return (
     <section className="mb-9">
@@ -84,126 +48,20 @@ export function CreatorRowContent({ slug, title, playlistsCount }: CreatorRowPro
         linkLabel="Voir le créateur"
       />
 
-      <CreatorRowTrack
-        slug={slug}
-        title={title}
-        gradient={gradient}
-        initials={initials}
-        displayCount={displayCount}
-        playlists={playlists}
-      />
+      <div className="page-shell flex items-stretch gap-3 sm:gap-4">
+        <Link
+          to={`/creators/${slug}`}
+          className="card-interactive my-3 hidden w-[160px] shrink-0 flex-col items-center justify-center gap-3 p-3 text-center sm:flex"
+          aria-label={`Voir la fiche du créateur ${title}`}
+        >
+          <CreatorAvatar name={title} size={64} />
+          <div className="w-full min-w-0">
+            <p className="truncate font-semibold text-sm text-text">{title}</p>
+            <p className="mt-1 text-text-dim text-xs">{displayCount} Let&apos;s Plays</p>
+          </div>
+        </Link>
+        <PlaylistCarousel playlists={playlists} />
+      </div>
     </section>
   );
-}
-
-interface CreatorRowTrackProps {
-  slug: string;
-  title: string;
-  gradient: string;
-  initials: string;
-  displayCount: number;
-  playlists: ReturnType<typeof api.useCreatorRowPlaylists>["data"] extends infer T
-    ? Exclude<T, undefined>
-    : never;
-}
-
-/** Track horizontal (Embla) avec flèches prev/next — mêmes patterns visuels
- *  que `Carousel` (group/carousel, mask gradient, flèches au hover) mais
- *  simplifié : pas de loop (set fini ≤ 15 cards) ni de pré-fetch (données en un
- *  seul payload). Le plugin wheel-gestures conserve le scroll trackpad/molette.
- *  La card creator est rendue à GAUCHE du carrousel, en dehors du track → elle
- *  reste fixe pendant que les let's plays défilent. */
-function CreatorRowTrack({
-  slug,
-  title,
-  gradient,
-  initials,
-  displayCount,
-  playlists,
-}: CreatorRowTrackProps) {
-  const { emblaRef, ...arrows } = useEmblaRow({
-    slideCount: playlists.length,
-  });
-
-  return (
-    <div className="flex items-stretch gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
-      {/* Card creator FIXE à gauche — hors du scroll track, reste visible
-       *  pendant que les let's plays défilent. Hauteur alignée sur la card
-       *  jeu pour un rendu cohérent. */}
-      <Link
-        to={`/creators/${slug}`}
-        className="card-interactive group/creator flex w-[108px] shrink-0 flex-col items-center justify-center gap-3 p-3 text-center sm:w-[160px]"
-        aria-label={`Voir la fiche du creator ${title}`}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-[64px] items-center justify-center rounded-full",
-            "font-display font-semibold text-[26px] text-white",
-            "ring-1 ring-white/10 transition-[transform,box-shadow] duration-300 ease-[var(--ease-out)]",
-            "group-hover/creator:scale-[1.04] group-hover/creator:shadow-[0_0_0_3px_var(--color-accent-ring)]",
-          )}
-          style={{ background: gradient }}
-        >
-          {initials}
-        </span>
-        <div className="w-full min-w-0">
-          <p className="truncate font-medium text-[13px] text-text">{title}</p>
-          <p className="mt-0.5 font-mono text-[10px] text-text-dim uppercase tracking-[0.06em]">
-            {displayCount} let&apos;s plays
-          </p>
-        </div>
-      </Link>
-
-      {/* Wrapper carousel : flex-1/min-w-0 pour que overflow-x marche dans
-       *  un parent flex. `group/carousel` ancre les flèches sur ce sous-bloc
-       *  (et pas sur la card creator à gauche). */}
-      <div className="group/carousel relative min-w-0 flex-1">
-        <div
-          ref={emblaRef}
-          className="overflow-hidden py-3 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)]"
-        >
-          <div className="flex gap-3 sm:gap-4">
-            {playlists.map((p) => {
-              if (!p.first_video_youtube_id || !p.game.slug) return null;
-              return (
-                <div
-                  key={p.id}
-                  className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
-                >
-                  <LetsPlayCard
-                    slug={p.game.slug}
-                    name={p.game.name}
-                    assets={p.game.assets}
-                    year={p.game.first_release_year}
-                    category={p.game.category ?? null}
-                    playlistId={p.id}
-                    firstVideoYoutubeId={p.first_video_youtube_id}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <CarouselArrows {...arrows} />
-      </div>
-    </div>
-  );
-}
-
-/** Tirage déterministe d'un gradient à partir du slug. Garde le même
- *  avatar entre les visites pour un creator donné — petit ancrage visuel. */
-function pickGradient(slug: string): string {
-  const gradients = Object.values(CREATOR_GRADIENTS);
-  // Fallback gris défensif inatteignable en pratique (CREATOR_GRADIENTS n'est
-  // jamais vide) — garde-fou TS pour `gradients[idx]`. Pas de token dédié : la
-  // couleur n'est jamais rendue.
-  const fallback = "linear-gradient(135deg, #555, #888)";
-  if (gradients.length === 0) return fallback;
-  let hash = 0;
-  for (let i = 0; i < slug.length; i++) {
-    hash = (hash * 31 + slug.charCodeAt(i)) | 0;
-  }
-  return gradients[Math.abs(hash) % gradients.length] ?? fallback;
 }

@@ -70,11 +70,7 @@ export function HistoryRow({ session }: HistoryRowProps) {
           </p>
           <div className="mt-2 flex items-center gap-2 text-text-muted text-xs sm:text-sm">
             <span className="flex min-w-0 items-center gap-1.5 [&>span:last-child]:truncate [&>*:first-child]:shrink-0">
-              <CreatorChip
-                name={session.creator_name}
-                slug={session.creator_slug}
-                avatarUrl={session.creator_avatar_url}
-              />
+              <CreatorChip name={session.creator_name} avatarUrl={session.creator_avatar_url} />
             </span>
             <span className="shrink-0 text-accent tabular-nums">
               {session.completed ? "Vue" : `${percent}%`}

@@ -54,7 +54,7 @@ describe("CreatorRow", () => {
     });
     // Card creator → lien vers la fiche
     expect(
-      screen.getByRole("link", { name: /voir la fiche du creator alice/i }),
+      screen.getByRole("link", { name: /voir la fiche du créateur alice/i }),
     ).toBeInTheDocument();
     // 1ère card pointe vers le bon let's play
     const lpLinks = screen.getAllByRole("link", { name: /regarder le let's play/i });

@@ -11,24 +11,7 @@ import { type ContinueWatchingEntry, useContinueWatching } from "@/watch/useCont
 import { VideoThumbnail } from "../VideoThumbnail";
 import { RowHeading } from "./RowHeading";
 
-/**
- * Section "Continue à regarder" de la home — désormais branchée sur le
- * tracker localStorage `useContinueWatching` (épisodes vraiment ouverts).
- *
- * WHY : signature Netflix/YouTube — reprendre ce que l'utilisateur a laissé
- *   en cours. Persistance côté client (pas de backend / pas de compte requis).
- *   Le snapshot stocké contient creator + thumbnail + EP + durée + progress,
- *   ce qui permet un rendu immédiat sans re-fetch côté API.
- * STRUCTURE :
- *   - Header row-style (titre + count)
- *   - Track horizontal Embla (`useEmblaRow`) + flèches prev/next (au hover)
- *   - ContinueCard : thumb 16/9 + EP badge + time-left + play hover +
- *     progress bar + creator chip + bouton remove top-right au hover
- *   - 10 cards max (cap du store), section cachée si vide
- * DEPS : `useContinueWatching` (lib), `useEmblaRow` (carousel partagé),
- *   `CreatorChip`, `WatchActionsMenu`, `computeWatchProgress`,
- *   `formatDurationLong`.
- */
+/** La reprise utilise le suivi local hors connexion et les sessions du compte connecté. */
 export function ContinueWatching() {
   const { items, isLoading, remove, reset } = useContinueWatching();
   const navigate = useNavigate();
@@ -93,7 +76,6 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
     progressSeconds,
     gameName,
     creatorName,
-    creatorSlug,
     creatorAvatarUrl,
   } = entry;
 
@@ -136,7 +118,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
         {/* Body : creator chip + title + meta */}
         <div className="pt-3 pr-1 pl-1">
           <div className="mb-1 inline-flex items-center gap-1.5 text-sm text-text-muted">
-            <CreatorChip name={creatorName} slug={creatorSlug} avatarUrl={creatorAvatarUrl} />
+            <CreatorChip name={creatorName} avatarUrl={creatorAvatarUrl} />
           </div>
           <p className="mb-1 truncate font-semibold text-sm text-text leading-[1.3]">{gameName}</p>
           <p className="text-sm text-accent">{percent}% · Reprendre</p>

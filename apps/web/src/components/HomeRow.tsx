@@ -8,27 +8,10 @@ import { RowHeading } from "./home/RowHeading";
 
 interface HomeRowProps {
   row: HomeRowType;
-  /** Row "featured" (typiquement la 1ère de la home) : titre plus gros +
-   *  petit eyebrow "À la une" pour créer une hiérarchie éditoriale. Le
-   *  carousel sous-jacent reste identique — c'est juste le header qui
-   *  signale l'importance. */
+  /** Monte la première rangée immédiatement et indique la sélection éditoriale. */
   featured?: boolean;
 }
 
-/**
- * Row éditoriale de la home — dispatch tag / genre / franchise vers `FilteredRow`.
- *
- * WHY : chaque row de la home est un "carousel filtré" (tous les jeux d'un
- *   tag, genre ou franchise). Le dispatcher construit les bons filtres
- *   selon le `kind` de la row. Les jeux récents ne sont plus une row ici —
- *   ils alimentent le HomeHero (carousel auto-slide en haut).
- * STRUCTURE : 3 branches (tag/genre/franchise) → `FilteredRow` avec les
- *   filtres adéquats. `FilteredRow` lazy-mount (vue viewport) puis fetch.
- * DEPS :
- *   - `useHomeRowQuery` (TanStack Query infinite)
- *   - `Carousel` (sous-composant)
- *   - Type `HomeRow` partagé dans @gamestackr/utils
- */
 export function HomeRow({ row, featured = false }: HomeRowProps) {
   if (row.kind === "creator") {
     return <CreatorRow slug={row.slug} title={row.title} playlistsCount={row.playlistsCount} />;
