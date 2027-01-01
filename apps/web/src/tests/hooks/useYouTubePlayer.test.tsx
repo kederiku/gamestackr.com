@@ -18,6 +18,7 @@ interface MockYTPlayer {
   seekTo: ReturnType<typeof vi.fn>;
   /** Forcé par le test pour piloter onReady / state changes. */
   fireOnReady: () => void;
+  fireError: () => void;
   firePlaying: () => void;
   firePaused: () => void;
   fireEnded: () => void;
@@ -34,6 +35,7 @@ function setupYouTubeMock() {
 
   type PlayerConfig = {
     events?: {
+      onError?: () => void;
       onReady?: (event: { target: MockYTPlayer }) => void;
       onStateChange?: (event: { data: number; target: MockYTPlayer }) => void;
     };
@@ -52,6 +54,7 @@ function setupYouTubeMock() {
       seekTo: vi.fn((s: number) => {
         currentTime = s;
       }),
+      fireError: () => config.events?.onError?.(),
       fireOnReady: () => config.events?.onReady?.({ target: player }),
       firePlaying: () => config.events?.onStateChange?.({ data: 1, target: player }),
       firePaused: () => config.events?.onStateChange?.({ data: 2, target: player }),
@@ -402,4 +405,26 @@ describe("useYouTubePlayer", () => {
     });
     expect(lastIframeTarget).toBe(iframe);
   });
+});
+
+it("efface une erreur vidéo dès la reprise ou au changement d'épisode", async () => {
+  setupYouTubeMock();
+  mountIframe("test-player");
+  const onEnded = vi.fn();
+  const { result, rerender } = renderHook(
+    (youtubeId: string) => useYouTubePlayer({ iframeId: "test-player", youtubeId, onEnded }),
+    { initialProps: "first" },
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  act(() => lastPlayerInstance?.fireError());
+  expect(result.current).toBe(true);
+  expect(onEnded).not.toHaveBeenCalled();
+  act(() => lastPlayerInstance?.firePlaying());
+  expect(result.current).toBe(false);
+  act(() => lastPlayerInstance?.fireError());
+  expect(result.current).toBe(true);
+  rerender("next");
+  expect(result.current).toBe(false);
 });

@@ -1,5 +1,5 @@
 import { PROGRESS_POLL_MS, shouldFlush, TRACKING_THRESHOLD_SECONDS } from "@gamestackr/api-client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** États du `YT.Player` exposés par l'API IFrame (sous-ensemble utilisé). */
 const YT_PLAYING = 1;
@@ -29,6 +29,7 @@ interface YTPlayerConstructor {
     element: HTMLElement | string,
     config: {
       events?: {
+        onError?: () => void;
         onReady?: (event: { target: YTPlayer }) => void;
         onStateChange?: (event: YTPlayerEvent) => void;
       };
@@ -122,7 +123,8 @@ export function useYouTubePlayer({
   beaconUrl,
   beaconVideoId,
   onEnded,
-}: UseYouTubePlayerOptions): void {
+}: UseYouTubePlayerOptions): boolean {
+  const [unavailable, setUnavailable] = useState(false);
   // Refs sur les callbacks / props variables : évite de devoir reconstruire
   // le player à chaque changement (les closures de l'init sont longues à
   // vivre et lisent toujours la dernière valeur via `.current`).
@@ -144,6 +146,7 @@ export function useYouTubePlayer({
   // Reset au changement de vidéo.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `youtubeId` est le trigger volontaire — body ne lit que des refs.
   useEffect(() => {
+    setUnavailable(false);
     hasSeekedRef.current = false;
     lastFlushedRef.current = 0;
   }, [youtubeId]);
@@ -252,11 +255,17 @@ export function useYouTubePlayer({
       if (!target) return;
       playerRef.current = new window.YT.Player(target, {
         events: {
+          onError: () => {
+            if (destroyed) return;
+            stopPolling();
+            setUnavailable(true);
+          },
           onReady: (event) => {
             applySeek(event.target);
           },
           onStateChange: (event) => {
             if (event.data === YT_PLAYING) {
+              setUnavailable(false);
               // Filet anti-race autoplay : YT lance parfois `PLAYING` à la
               // position 0 même après un `seekTo(onReady)`. On retente.
               applySeek(event.target);
@@ -304,4 +313,6 @@ export function useYouTubePlayer({
       // Player pas (encore) prêt — onReady prendra le relais.
     }
   }, [startSeconds]);
+
+  return unavailable;
 }
