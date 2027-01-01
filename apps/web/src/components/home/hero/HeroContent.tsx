@@ -1,6 +1,6 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { ArrowUpRight, Clock3, Layers, Play } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3 } from "lucide-react";
 import { Link } from "react-router";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import type { FavoriteEntry } from "@/favorites/useFavorites";
@@ -63,10 +63,10 @@ export function HeroContent({
         {hasSlug(current) && (
           <Link
             to={`/games/${current.slug}`}
-            className="action-primary min-h-11 px-3 min-[360px]:px-5 sm:min-h-12 sm:px-6 sm:text-[15px]"
+            className="action-primary min-h-11 px-3 min-[410px]:px-5 sm:min-h-12 sm:px-6 sm:text-base"
           >
-            <Play size={18} strokeWidth={0} fill="currentColor" aria-hidden />
             Voir la fiche
+            <ArrowRight size={18} aria-hidden />
           </Link>
         )}
         <FavoriteButton entry={gameFavorite} variant="icon" className="size-11 sm:size-12" />
@@ -77,18 +77,18 @@ export function HeroContent({
               ? `Découvrir la franchise ${primaryFranchise.name}`
               : "Explorer le catalogue"
           }
-          className="action-icon border border-white/30 bg-bg/70 hover:text-accent min-[440px]:w-auto min-[440px]:gap-1.5 min-[440px]:border-transparent min-[440px]:bg-transparent min-[440px]:px-2 min-[440px]:hover:bg-transparent"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-button px-1 font-semibold text-sm text-text hover:text-accent sm:px-2"
           title={
             primaryFranchise
               ? `Découvrir la franchise ${primaryFranchise.name}`
               : "Explorer le catalogue"
           }
         >
-          <Layers size={18} aria-hidden className="min-[440px]:hidden" />
-          <span className="hidden min-[440px]:inline">
+          <span className="min-[480px]:hidden">{primaryFranchise ? "Franchise" : "Catalogue"}</span>
+          <span className="hidden min-[480px]:inline">
             {primaryFranchise ? "Découvrir la franchise" : "Explorer le catalogue"}
           </span>
-          <ArrowUpRight size={17} aria-hidden className="hidden min-[440px]:block" />
+          <ArrowUpRight size={17} aria-hidden className="hidden min-[410px]:block" />
         </Link>
       </div>
     </>
@@ -118,11 +118,14 @@ function HeroMetaLine({
       {totalHours || totalMinutes ? (
         <span className="inline-flex items-center gap-1.5">
           <Clock3 size={15} aria-hidden />
-          {totalHours ? `${totalHours}h` : `${totalMinutes} min`} de Let's Play
+          {totalHours
+            ? `${totalHours}h${totalMinutes ? ` ${totalMinutes}min` : ""}`
+            : `${totalMinutes} min`}{" "}
+          de Let's Play
         </span>
       ) : null}
       {ageRatingLabel && (
-        <span className="rounded border border-white/40 px-1 py-0.5 text-[11px] sm:px-1.5 sm:text-xs">
+        <span className="rounded border border-white/40 px-1 py-0.5 text-xs sm:px-1.5">
           {ageRatingLabel}
         </span>
       )}

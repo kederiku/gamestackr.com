@@ -93,11 +93,11 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
             className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.8),transparent_40%)]"
           />
           {/* EP badge top-left */}
-          <span className="absolute top-2 left-2 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-mono font-semibold text-[10px] text-white tracking-[0.06em] backdrop-blur-md">
+          <span className="absolute top-2 left-2 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-mono font-semibold text-xs text-white tracking-[0.06em] backdrop-blur-md">
             {formatEpisodeLabel(epNum)}
           </span>
           {/* Time left bottom-right */}
-          <span className="absolute right-2 bottom-3 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-medium font-mono text-[11px] text-white backdrop-blur-md">
+          <span className="absolute right-2 bottom-3 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-medium font-mono text-xs text-white backdrop-blur-md">
             {formatDurationLong(remainingSeconds)} restantes
           </span>
           {/* Play overlay center — hover only, blanc 95% opaque */}

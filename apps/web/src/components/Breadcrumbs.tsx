@@ -26,37 +26,55 @@ interface BreadcrumbsProps {
 export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
   if (items.length === 0) return null;
   return (
-    <nav aria-label="Fil d'Ariane" className={cn("mx-auto max-w-[1680px] py-3", className)}>
-      <ol className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-text-muted">
+    <nav
+      aria-label="Fil d'Ariane"
+      className={cn("mx-auto max-w-[1680px] py-1.5 sm:py-3", className)}
+    >
+      <ol className="flex max-w-full items-center gap-x-1.5 text-sm text-text-muted">
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           const isHomeLink = i === 0 && item.path === "/";
           return (
             <Fragment key={`${item.name}-${item.path ?? "no-path"}`}>
-              <li className="flex min-w-0 items-center">
+              <li
+                className={cn(
+                  "flex min-w-0 items-center",
+                  isLast && items.length > 2 && "max-sm:sr-only",
+                )}
+              >
                 {isLast || !item.path ? (
                   <span
                     aria-current={isLast ? "page" : undefined}
-                    className="block max-w-[220px] truncate px-1 py-0.5 font-medium text-text"
+                    className="block max-w-[34rem] truncate px-1 py-0.5 font-medium text-text"
                   >
                     {item.name}
                   </span>
                 ) : (
                   <Link
                     to={item.path}
-                    className="flex min-h-9 max-w-[220px] items-center gap-1.5 rounded text-text-muted transition-colors hover:text-accent"
+                    className="flex min-h-11 min-w-0 max-w-[220px] sm:min-h-9 items-center gap-1.5 rounded text-text-muted transition-colors hover:text-accent"
                   >
                     {isHomeLink ? (
-                      <House size={14} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                      <House
+                        size={14}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className="shrink-0 max-sm:size-4"
+                      />
                     ) : null}
-                    <span className="truncate">{item.name}</span>
+                    <span className={cn("truncate", isHomeLink && "max-sm:sr-only")}>
+                      {item.name}
+                    </span>
                   </Link>
                 )}
               </li>
               {!isLast ? (
                 <li
                   aria-hidden="true"
-                  className="flex shrink-0 items-center px-0.5 text-text-dim/50"
+                  className={cn(
+                    "flex shrink-0 items-center px-0.5 text-text-dim/70",
+                    items.length > 2 && i === items.length - 2 && "max-sm:hidden",
+                  )}
                 >
                   <ChevronRight size={14} strokeWidth={1.5} />
                 </li>

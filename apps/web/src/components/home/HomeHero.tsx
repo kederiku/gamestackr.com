@@ -43,11 +43,11 @@ export function HomeHero() {
     currentDetail?.companies?.find((c) => c.role === "DEVELOPER")?.company.name ??
     currentDetail?.companies?.[0]?.company.name;
 
-  // Durée totale des walkthroughs en heures (arrondi). Affiché si > 0.
+  // Même précision à la minute que sur la fiche du jeu.
   const totalDurationSeconds = currentDetail?.total_playlists_duration_seconds ?? null;
   const totalHours =
     totalDurationSeconds && totalDurationSeconds >= 3600
-      ? Math.round(totalDurationSeconds / 3600)
+      ? Math.floor(totalDurationSeconds / 3600)
       : null;
 
   // Age rating : 1er rating exposé, ex "PEGI 18" (organization.code + code).
@@ -107,8 +107,10 @@ export function HomeHero() {
             developer={developer}
             totalHours={totalHours}
             totalMinutes={
-              totalDurationSeconds && totalDurationSeconds > 0 && !totalHours
-                ? Math.max(1, Math.round(totalDurationSeconds / 60))
+              totalDurationSeconds && totalDurationSeconds > 0
+                ? totalHours
+                  ? Math.floor((totalDurationSeconds % 3600) / 60)
+                  : Math.max(1, Math.floor(totalDurationSeconds / 60))
                 : undefined
             }
             ageRatingLabel={ageRatingLabel}

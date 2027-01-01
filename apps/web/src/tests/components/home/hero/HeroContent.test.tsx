@@ -139,6 +139,15 @@ describe("HeroContent — HeroMetaLine", () => {
     expect(screen.queryByText(/de Let's Play/)).not.toBeInTheDocument();
   });
 
+  it("affiche aussi les minutes d’une série de plus d’une heure", () => {
+    render(
+      withQueryClientAndRouter(
+        <HeroContent current={makeGame()} totalHours={7} totalMinutes={47} />,
+      ),
+    );
+    expect(screen.getByText("7h 47min de Let's Play")).toBeInTheDocument();
+  });
+
   it("affiche 'Xh de Let's Play' si totalHours > 0", () => {
     const game = makeGame({ first_release_year: 2019 });
     render(withQueryClientAndRouter(<HeroContent current={game} totalHours={42} />));

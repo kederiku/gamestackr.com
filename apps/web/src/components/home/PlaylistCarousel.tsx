@@ -30,6 +30,7 @@ export function PlaylistCarousel({ playlists }: { playlists: PlaylistRow[] }) {
                   category={p.game.category}
                   illustrationIndex={covers[i]}
                   playlistId={p.id}
+                  playlistName={p.name}
                   firstVideoYoutubeId={p.first_video_youtube_id}
                 />
               </div>

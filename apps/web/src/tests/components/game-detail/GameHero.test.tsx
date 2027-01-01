@@ -25,6 +25,13 @@ const buildGame = (overrides: Record<string, unknown> = {}): any => ({
 });
 
 describe("GameHero", () => {
+  it("permet de rejoindre le catalogue en arrivant directement sur la fiche", () => {
+    render(withQueryClientAndRouter(<GameHero game={buildGame()} />));
+    expect(screen.getByRole("link", { name: "Retour au catalogue" })).toHaveAttribute(
+      "href",
+      "/browse",
+    );
+  });
   it("affiche le titre du jeu en h1", () => {
     render(withQueryClientAndRouter(<GameHero game={buildGame({ name: "Cyberpunk 2077" })} />));
     expect(screen.getByRole("heading", { level: 1, name: "Cyberpunk 2077" })).toBeInTheDocument();
@@ -128,9 +135,9 @@ describe("GameHero", () => {
     expect(screen.getByRole("button", { name: /signaler une erreur/i })).toBeInTheDocument();
   });
 
-  // ---------------- Sous-titre "aka <nom original>" ----------------
+  // ---------------- Sous-titre "Titre original <nom original>" ----------------
 
-  it("affiche le sous-titre 'aka <original>' quand un alias kind=ORIGINAL différent existe", () => {
+  it("affiche le sous-titre 'Titre original <original>' quand un alias kind=ORIGINAL différent existe", () => {
     const game = buildGame({
       name: "Le Vaillant Petit Page",
       alternative_names: [
@@ -147,8 +154,8 @@ describe("GameHero", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Le Vaillant Petit Page" }),
     ).toBeInTheDocument();
-    // Le sous-titre "aka The Plucky Squire" est rendu dessous
-    expect(screen.getByText(/aka/i)).toBeInTheDocument();
+    // Le sous-titre "Titre original The Plucky Squire" est rendu dessous
+    expect(screen.getByText(/Titre original/i)).toBeInTheDocument();
     expect(screen.getByText("The Plucky Squire")).toBeInTheDocument();
   });
 
@@ -158,7 +165,7 @@ describe("GameHero", () => {
       alternative_names: [{ name: "HZ", kind: "ALIAS", language: "", comment: "" }],
     });
     render(withQueryClientAndRouter(<GameHero game={game} />));
-    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Titre original/i)).not.toBeInTheDocument();
   });
 
   it("ne rend PAS de sous-titre si l'ORIGINAL est identique au name principal", () => {
@@ -167,13 +174,13 @@ describe("GameHero", () => {
       alternative_names: [{ name: "Hades", kind: "ORIGINAL", language: "en", comment: "" }],
     });
     render(withQueryClientAndRouter(<GameHero game={game} />));
-    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Titre original/i)).not.toBeInTheDocument();
   });
 
   it("ne rend PAS de sous-titre quand alternative_names est absent (legacy API)", () => {
     // Régression : avant l'ajout d'alternative_names sur le serializer, le
     // champ pouvait être absent du payload. Le composant ne doit pas crasher.
     render(withQueryClientAndRouter(<GameHero game={buildGame({ name: "Cyberpunk 2077" })} />));
-    expect(screen.queryByText(/aka/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Titre original/i)).not.toBeInTheDocument();
   });
 });

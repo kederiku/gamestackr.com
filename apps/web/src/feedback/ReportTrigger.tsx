@@ -31,7 +31,7 @@ export function ReportTrigger({ target, className }: ReportTriggerProps) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "inline-flex items-center gap-1.5 text-[13px] text-text-muted transition-colors hover:text-text",
+          "inline-flex items-center min-h-11 gap-1.5 text-sm text-text-muted transition-colors hover:text-text",
           className,
         )}
       >

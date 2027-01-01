@@ -64,7 +64,7 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
         onClick={() => triggerAction(primary.action)}
         className="action-primary max-w-full px-3 sm:min-h-12 sm:px-5"
       >
-        <PrimaryIcon size={18} aria-hidden />
+        <PrimaryIcon size={18} aria-hidden className="max-[430px]:hidden" />
         <span>{primary.label}</span>
       </button>
       <FavoriteButton entry={favoriteEntry} variant="icon" className="sm:size-12" />
@@ -72,10 +72,12 @@ export function HeroPrimaryCTA({ game }: HeroPrimaryCTAProps) {
         <button
           type="button"
           onClick={() => triggerAction(secondary.action)}
-          className="action-secondary max-w-full px-3 sm:min-h-12 sm:px-5"
+          aria-label={secondary.label}
+          className="action-secondary max-w-full px-2.5 sm:min-h-12 sm:px-5"
         >
-          <SecondaryIcon size={18} aria-hidden />
-          <span>{secondary.label}</span>
+          <SecondaryIcon size={18} aria-hidden className="max-[480px]:hidden" />
+          <span className="sm:hidden">Franchise</span>
+          <span className="hidden sm:inline">{secondary.label}</span>
         </button>
       ) : null}
     </div>

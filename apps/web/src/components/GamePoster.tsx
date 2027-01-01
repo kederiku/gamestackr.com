@@ -26,12 +26,21 @@ export function GamePoster({
   className,
   onIntent,
   playHref,
-}: GamePosterProps & { onIntent?: () => void; playHref?: string }) {
+  playlistName,
+}: GamePosterProps & { onIntent?: () => void; playHref?: string; playlistName?: string }) {
   const categoryLabel = category && CATEGORY_LABELS[category];
+  const series = playlistName?.startsWith(`${name} — `)
+    ? playlistName.slice(name.length + 3)
+    : playlistName;
+  const subtitle = series && series !== name ? series : null;
   return (
     <Link
       to={playHref ?? `/games/${slug}`}
-      aria-label={playHref ? `Regarder le let's play de ${name}` : undefined}
+      aria-label={
+        playHref
+          ? `Regarder le let's play de ${name}${subtitle ? ` — ${subtitle}` : ""}`
+          : undefined
+      }
       onMouseEnter={onIntent}
       onFocus={onIntent}
       className={cn("group/card block min-w-0 rounded-card", className)}
@@ -57,7 +66,9 @@ export function GamePoster({
       <p className="mt-2.5 line-clamp-2 font-semibold text-sm text-text leading-snug transition-colors group-hover/card:text-accent">
         {name}
       </p>
-      {year || categoryLabel ? (
+      {subtitle ? (
+        <p className="mt-1 line-clamp-2 wrap-anywhere text-sm text-text-muted">{subtitle}</p>
+      ) : year || categoryLabel ? (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-text-dim text-xs tabular-nums">
           {year ? <span>{year}</span> : null}
           {categoryLabel ? (
