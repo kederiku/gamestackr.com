@@ -60,7 +60,7 @@ export function CreatorPlaylistsSection({
 
   return (
     <section>
-      <header className="mb-4">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="h-display-lg">
           Playlists{" "}
           {!isLoading && (
@@ -69,20 +69,17 @@ export function CreatorPlaylistsSection({
             </span>
           )}
         </h2>
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:w-auto">
+          <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
+          {uniqueGames.length > 1 ? (
+            <GameFilterAutocomplete
+              games={uniqueGames}
+              value={gameFilter}
+              onChange={onGameFilterChange}
+            />
+          ) : null}
+        </div>
       </header>
-
-      {/* Toolbar : sort + search autocomplete (empilés mobile, alignés desktop). */}
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
-        {uniqueGames.length > 1 ? (
-          <GameFilterAutocomplete
-            games={uniqueGames}
-            value={gameFilter}
-            onChange={onGameFilterChange}
-          />
-        ) : null}
-      </div>
-
       {/* Banner "Filtré actif". */}
       {activeGame ? (
         <div className="mb-3 flex items-center justify-between gap-2 rounded-button border border-accent-ring bg-accent-muted px-3 py-2">

@@ -57,9 +57,7 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
                       {KIND_LABELS[event.kind] ?? event.kind}
                     </span>
                   </p>
-                  <h3 className="font-semibold text-[15px] text-text leading-snug">
-                    {event.title}
-                  </h3>
+                  <h3 className="font-semibold text-base text-text leading-snug">{event.title}</h3>
                   {event.description ? (
                     <p className="text-sm text-text-muted leading-relaxed">{event.description}</p>
                   ) : null}

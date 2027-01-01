@@ -88,7 +88,7 @@ function StudioContent() {
       {/* Head + JSON-LD (Organization + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
 
-      <div className="space-y-8 wrap-anywhere pt-3 sm:pt-5">
+      <div className="space-y-5 wrap-anywhere pt-2 sm:space-y-8 sm:pt-5">
         <StudioHero company={company} />
         <StudioStatBanner company={company} />
         {/* Jeux développés — groupage par décennie + toolbar (sort,

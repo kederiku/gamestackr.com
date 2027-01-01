@@ -1,6 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong } from "@gamestackr/utils";
-import { HeroStat } from "@/components/taxonomy/HeroStat";
+import { StatBanner } from "@/components/taxonomy/HeroStat";
 
 type Creator = components["schemas"]["Creator"];
 
@@ -26,13 +26,5 @@ export function CreatorStatBanner({ creator }: CreatorStatBannerProps) {
     { label: "Jeux", value: uniqueGamesCount > 0 ? String(uniqueGamesCount) : null },
   ].filter((s): s is { label: string; value: string } => s.value !== null);
 
-  if (stats.length === 0) return null;
-
-  return (
-    <dl className="grid grid-cols-2 gap-5 border-y border-bg-divider py-5 sm:flex sm:gap-12">
-      {stats.map((s) => (
-        <HeroStat key={s.label} value={s.value} label={s.label} />
-      ))}
-    </dl>
-  );
+  return <StatBanner stats={stats} />;
 }

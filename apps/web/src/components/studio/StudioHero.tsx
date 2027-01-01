@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ExternalLink } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
+import { EntityHeader } from "@/components/taxonomy/EntityHeader";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
@@ -53,102 +53,96 @@ export function StudioHero({ company }: StudioHeroProps) {
   }, [company.description, isExpanded]);
 
   return (
-    <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-7">
-      <TaxonomyMark name={company.name} logo={company.logo_url} hero />
-      <div className="w-full min-w-0 flex-1">
-        <h1 className="h-display-xl">{company.name}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-meta">
-          {company.country ? (
-            <span className="inline-flex items-center gap-1.5">
-              {company.country.flag_url ? (
-                <img
-                  src={company.country.flag_url}
-                  onError={(event) => {
-                    event.currentTarget.hidden = true;
-                  }}
-                  alt=""
-                  width={20}
-                  height={14}
-                  className="h-3.5 w-5 rounded-sm object-cover"
-                />
-              ) : null}
-              <span>{company.country.name}</span>
+    <EntityHeader name={company.name} logo={company.logo_url}>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-meta">
+        {company.country ? (
+          <span className="inline-flex items-center gap-1.5">
+            {company.country.flag_url ? (
+              <img
+                src={company.country.flag_url}
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+                alt=""
+                width={20}
+                height={14}
+                className="h-3.5 w-5 rounded-sm object-cover"
+              />
+            ) : null}
+            <span>{company.country.name}</span>
+          </span>
+        ) : null}
+        {dateRange ? (
+          <>
+            {company.country ? <Dot /> : null}
+            <span className="tabular-nums">{dateRange}</span>
+          </>
+        ) : null}
+        {showStatusBadge && company.status ? (
+          <>
+            {company.country || dateRange ? <Dot /> : null}
+            <StudioStatusBadge status={company.status} />
+          </>
+        ) : null}
+        {company.parent ? (
+          <>
+            {company.country || dateRange || (showStatusBadge && company.status) ? <Dot /> : null}
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span className="text-text-dim">{parentRelationLabel(company.parent_relation)}</span>
+              <Link
+                to={`/studios/${company.parent.slug}`}
+                className="font-medium text-text underline decoration-text-faint hover:text-accent"
+              >
+                {company.parent.name}
+              </Link>
             </span>
-          ) : null}
-          {dateRange ? (
-            <>
-              {company.country ? <Dot /> : null}
-              <span className="tabular-nums">{dateRange}</span>
-            </>
-          ) : null}
-          {showStatusBadge && company.status ? (
-            <>
-              {company.country || dateRange ? <Dot /> : null}
-              <StudioStatusBadge status={company.status} />
-            </>
-          ) : null}
-          {company.parent ? (
-            <>
-              {company.country || dateRange || (showStatusBadge && company.status) ? <Dot /> : null}
-              <span className="inline-flex flex-wrap items-baseline gap-1.5">
-                <span className="text-text-dim">
-                  {parentRelationLabel(company.parent_relation)}
-                </span>
-                <Link
-                  to={`/studios/${company.parent.slug}`}
-                  className="font-medium text-text underline decoration-text-faint hover:text-accent"
-                >
-                  {company.parent.name}
-                </Link>
-              </span>
-            </>
+          </>
+        ) : null}
+      </div>
+
+      {company.description ? (
+        <div className="mt-4 max-w-prose">
+          <p
+            ref={descriptionRef}
+            className={cn(
+              "text-sm text-text-muted leading-relaxed sm:text-base",
+              !isExpanded && "line-clamp-3",
+            )}
+          >
+            {company.description}
+          </p>
+          {isOverflowing ? (
+            <button
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              aria-expanded={isExpanded}
+              className="min-h-11 font-medium text-accent text-sm hover:underline"
+            >
+              {isExpanded ? "Réduire" : "Lire plus"}
+            </button>
           ) : null}
         </div>
+      ) : null}
 
-        {company.description ? (
-          <div className="mt-4 max-w-prose">
-            <p
-              ref={descriptionRef}
-              className={cn(
-                "text-[15px] text-text-muted leading-relaxed sm:text-base",
-                !isExpanded && "line-clamp-3",
-              )}
-            >
-              {company.description}
-            </p>
-            {isOverflowing ? (
-              <button
-                type="button"
-                onClick={() => setIsExpanded((v) => !v)}
-                aria-expanded={isExpanded}
-                className="min-h-11 font-medium text-accent text-sm hover:underline"
-              >
-                {isExpanded ? "Réduire" : "Lire plus"}
-              </button>
-            ) : null}
-          </div>
+      {/* Signalement — dans le hero, visible sans scroll. Action secondaire
+       *  (style discret) mais placée dans la zone d'identité principale
+       *  pour une découvrabilité immédiate (objectif produit). */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {officialLink ? (
+          <a
+            href={officialLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="action-secondary"
+          >
+            <ExternalLink size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
+            Site officiel
+          </a>
         ) : null}
 
-        {/* Signalement — dans le hero, visible sans scroll. Action secondaire
-         *  (style discret) mais placée dans la zone d'identité principale
-         *  pour une découvrabilité immédiate (objectif produit). */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {officialLink ? (
-            <a
-              href={officialLink.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="action-secondary"
-            >
-              <ExternalLink size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
-              Site officiel
-            </a>
-          ) : null}
-
-          <ReportTrigger target={{ kind: "company", id: company.id, label: company.name }} />
-        </div>
+        <ReportTrigger target={{ kind: "company", id: company.id, label: company.name }} />
       </div>
-    </header>
+    </EntityHeader>
   );
 }
 

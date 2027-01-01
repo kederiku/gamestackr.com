@@ -4,8 +4,8 @@ import { PackageX } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { EntityHeader } from "@/components/taxonomy/EntityHeader";
 import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
-import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
@@ -70,10 +70,8 @@ export function FranchiseHubPage({
           `meta` export de la route franchises.$slug. */}
       <Breadcrumbs items={breadcrumbs} />
 
-      <header className="flex flex-col items-start gap-4 pt-3 pb-7 sm:flex-row sm:gap-7 sm:pt-5 sm:pb-9">
-        <TaxonomyMark name={name} hero />
-        <div className="w-full min-w-0 flex-1 wrap-anywhere">
-          <h1 className="h-display-xl">{name}</h1>
+      <div className="pt-2 pb-5 sm:pt-5 sm:pb-7">
+        <EntityHeader name={name}>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
             {gamesCount > 0 ? (
               <span className="tabular-nums">
@@ -99,8 +97,8 @@ export function FranchiseHubPage({
           {description && description.trim().length > 0 ? (
             <p className="mt-4 max-w-prose text-text-muted leading-relaxed">{description}</p>
           ) : null}
-        </div>
-      </header>
+        </EntityHeader>
+      </div>
       <section className="border-bg-divider border-t pt-6">
         <h2 className="h-display-lg mb-5">
           Jeux de la franchise

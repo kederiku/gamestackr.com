@@ -171,7 +171,7 @@ function CreatorContent() {
       <CreatorHero creator={creator} />
       <CreatorStatBanner creator={creator} />
       {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
-      <div className="mt-10">
+      <div className="mt-6 sm:mt-8">
         {isPlaylistsError && !playlistsData ? (
           <EmptyState
             icon={PackageX}
