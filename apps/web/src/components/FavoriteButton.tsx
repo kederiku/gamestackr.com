@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import { Bookmark, BookmarkCheck, LoaderCircle, RefreshCw } from "lucide-react";
 import { type FavoriteEntry, useFavoriteToggle } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
@@ -17,10 +17,11 @@ interface FavoriteButtonProps {
 }
 
 export function FavoriteButton({ entry, variant = "pill", className }: FavoriteButtonProps) {
-  const { active, busy, toggle } = useFavoriteToggle(entry);
+  const { active, busy, toggle, failure, isLoading } = useFavoriteToggle(entry);
   const labels = LABELS[entry.type];
-  const label = active ? labels.added : labels.add;
-  const Icon = active ? BookmarkCheck : Bookmark;
+  const label = failure ? "Réessayer" : active ? labels.added : labels.add;
+  const name = failure ? "Réessayer de charger ma file" : label;
+  const Icon = failure ? RefreshCw : isLoading ? LoaderCircle : active ? BookmarkCheck : Bookmark;
   const iconOnly = variant === "icon";
 
   return (
@@ -32,12 +33,14 @@ export function FavoriteButton({ entry, variant = "pill", className }: FavoriteB
       onKeyDown={(event) => {
         if (event.key === "Enter" && event.repeat) event.preventDefault();
       }}
-      aria-pressed={active}
+      aria-pressed={failure ? undefined : active}
       aria-busy={busy}
       aria-disabled={busy}
-      aria-label={label}
-      aria-description={active ? "Retirer de ma file" : undefined}
-      title={iconOnly ? label : undefined}
+      aria-label={name}
+      aria-description={
+        failure ? "Ma file est indisponible" : active ? "Retirer de ma file" : undefined
+      }
+      title={iconOnly ? name : undefined}
       className={cn(
         "border aria-busy:cursor-progress",
         iconOnly
@@ -51,12 +54,13 @@ export function FavoriteButton({ entry, variant = "pill", className }: FavoriteB
               "action-secondary px-4",
               active ? "border-accent-ring bg-accent-muted text-accent" : "border-bg-divider",
             ],
+        failure && "border-status-error/50 bg-bg text-status-error hover:bg-bg-chip",
         className,
       )}
     >
       <Icon
         size={iconOnly ? ICON_SIZE.lg : ICON_SIZE.md}
-        className={cn("shrink-0", active && "mark-in")}
+        className={cn("shrink-0", isLoading ? "animate-spin" : active && !failure && "mark-in")}
         aria-hidden
       />
       {!iconOnly && (

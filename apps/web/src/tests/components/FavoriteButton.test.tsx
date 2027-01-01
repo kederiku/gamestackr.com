@@ -224,6 +224,41 @@ describe("FavoriteButton — connecté (API)", () => {
     );
   });
 
+  it("réessaie la lecture sans inverser un favori dont l’état est inconnu", async () => {
+    const write = vi.fn();
+    server.use(
+      http.get("*/v1/me/favorites/", () => HttpResponse.error()),
+      http.post("*/v1/me/favorites/toggle/", () => {
+        write();
+        return HttpResponse.json({ favorited: false });
+      }),
+    );
+    render(withQueryClient(<FavoriteButton entry={gameEntry} />));
+    const button = await screen.findByRole("button", { name: /réessayer.*file/i });
+    expect(button).not.toHaveAttribute("aria-pressed");
+    server.use(http.get("*/v1/me/favorites/", () => HttpResponse.json(fakeFavoritesListWithGame)));
+    await userEvent.click(button);
+    await screen.findByRole("button", { name: "Sauvegardé", busy: false });
+    expect(button).toHaveFocus();
+    expect(write).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("n’utilise pas le stockage visiteur pour une session en échec", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    server.use(http.get("*/v1/me/", () => HttpResponse.error()));
+    render(
+      <QueryClientProvider client={client}>
+        <FavoriteButton entry={gameEntry} variant="icon" />
+      </QueryClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: /réessayer.*file/i });
+    server.use(http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })));
+    await userEvent.click(button);
+    expect(await screen.findByRole("button", { name: "Sauvegarder", busy: false })).toHaveFocus();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
   it("état optimiste : aria-pressed flip immédiat avant résolution réseau", async () => {
     // Handler toggle qui résout après un délai artificiel (pour observer l'état optimiste).
     // `!` (definite assignment) : l'executor de Promise s'exécute de façon synchrone.

@@ -1,7 +1,8 @@
 /** Tests page /favorites — deux sections séparées (Jeux / Let's Play), card
  * vidéo montrant le NOM DE LA VIDÉO (pas le nom de la playlist), retrait animé. */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { queryKeys } from "@gamestackr/api-client";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +69,7 @@ beforeEach(() => {
 describe("FavoritesRoute (anonyme)", () => {
   it("réserve la grille avant de savoir si la file est vide", async () => {
     renderPage();
+    expect(screen.getByRole("status")).toHaveTextContent(/chargement de ta file/i);
     expect(screen.queryByText(/ta file est vide/i)).not.toBeInTheDocument();
     expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /aller aux let's play/i })).toBeNull();
@@ -128,7 +130,7 @@ describe("FavoritesRoute (anonyme)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/1 favori$/);
     await user.keyboard(" ");
     expect(screen.getByRole("link", { name: "Explorer le catalogue" })).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent(/0 favori/);
+    expect(screen.getByRole("status")).toHaveTextContent("Ta file est vide");
   });
 
   it("écarte la carte en cours de retrait de la navigation et remonte à la précédente", async () => {
@@ -162,6 +164,51 @@ describe("FavoritesRoute (anonyme)", () => {
     renderPage();
     expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
   });
+});
+
+it("distingue une session indisponible du mode visiteur puis réessaie sans quitter la file", async () => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+  server.use(http.get("*/v1/me/", () => HttpResponse.error()));
+  renderPage();
+  const retry = await screen.findByRole("button", { name: "Réessayer" }, { timeout: 4500 });
+  expect(screen.getByRole("heading", { name: /vérifier ta session/i })).toBeVisible();
+  expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
+  expect(screen.queryByText(/ta file est vide/i)).not.toBeInTheDocument();
+  server.use(http.get("*/v1/me/", () => HttpResponse.json({ id: 8 })));
+  await userEvent.click(retry);
+  expect(await screen.findByText(/ta file est vide/i)).toBeVisible();
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(seed));
+});
+
+it("permet de relire la file du compte sans afficher de faux compteur à zéro", async () => {
+  server.use(
+    http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })),
+    http.get("*/v1/me/favorites/", () => HttpResponse.json({}, { status: 503 })),
+  );
+  renderPage();
+  const retry = await screen.findByRole("button", { name: "Réessayer" });
+  expect(screen.getByRole("heading", { name: /charger ta file/i })).toBeVisible();
+  expect(screen.queryByText(/0 favori|ta file est vide/i)).not.toBeInTheDocument();
+  server.use(http.get("*/v1/me/favorites/", () => HttpResponse.json({ count: 0, results: [] })));
+  await userEvent.click(retry);
+  expect(await screen.findByText(/ta file est vide/i)).toBeVisible();
+});
+
+it("garde les favoris lisibles pendant une panne d’actualisation", async () => {
+  const game = { id: 99, type: "game", created_at: seed[0].addedAt, game: seed[0].game };
+  server.use(
+    http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })),
+    http.get("*/v1/me/favorites/", () => HttpResponse.json({ count: 1, results: [game] })),
+  );
+  const { queryClient } = renderPage();
+  const card = await screen.findByRole("link", { name: /Hollow Knight/ });
+  server.use(http.get("*/v1/me/favorites/", () => HttpResponse.error()));
+  await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.favorites.all() }));
+  const retry = await screen.findByRole("button", { name: "Réessayer" });
+  expect(card).toBeVisible();
+  server.use(http.get("*/v1/me/favorites/", () => HttpResponse.json({ count: 0, results: [] })));
+  await userEvent.click(retry);
+  expect(await screen.findByText(/ta file est vide/i)).toBeVisible();
 });
 
 it("rétablit la carte et signale l’échec du retrait sur le compte", async () => {

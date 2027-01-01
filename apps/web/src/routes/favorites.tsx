@@ -6,7 +6,9 @@ import { FavoritesEmptyState } from "@/components/favorites/FavoritesEmptyState"
 import { FavoriteVideoCard } from "@/components/favorites/FavoriteVideoCard";
 import { GameCard } from "@/components/GameCard";
 import { GAME_GRID_CLASSES } from "@/components/GameGrid";
+import { RetryNotice } from "@/components/LoadMore";
 import { coverIndices } from "@/components/PlaceholderImage";
+import { QueryError } from "@/components/QueryError";
 import { SkeletonCard } from "@/components/Skeleton";
 import { type FavoriteEntry, favoriteKey, useFavorites } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
@@ -37,7 +39,7 @@ const VIDEO_GRID =
  * cartes voisines sont animés si la préférence du navigateur le permet.
  */
 export default function FavoritesRoute() {
-  const { items, isLoading, remove } = useFavorites();
+  const { items, isLoading, remove, failure, retry } = useFavorites();
   const reduceMotion = useReducedMotion();
   const page = useRef<HTMLDivElement>(null);
   const focusAfterRemoval = useRef<{ from: HTMLElement; index: number } | null>(null);
@@ -78,9 +80,13 @@ export default function FavoritesRoute() {
     <div ref={page} className="page-shell py-8 sm:py-12">
       <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-bg-divider border-b pb-4 sm:mb-8 sm:pb-6">
         <h1 className="h-display-xl">Ma file</h1>
-        <span role="status" aria-atomic="true" className={items.length ? "text-meta" : "sr-only"}>
-          {!isLoading && `${items.length} ${pluralize(items.length, "favori")}`}
-        </span>
+        {isLoading || items.length > 0 ? (
+          <span role="status" aria-atomic="true" className={isLoading ? "sr-only" : "text-meta"}>
+            {isLoading
+              ? "Chargement de ta file…"
+              : `${items.length} ${pluralize(items.length, "favori")}`}
+          </span>
+        ) : null}
         {!isLoading && games.length > 0 && videos.length > 0 && (
           <a
             href="#videos"
@@ -100,10 +106,21 @@ export default function FavoritesRoute() {
             <SkeletonCard key={i} />
           ))}
         </div>
+      ) : failure && !items.length ? (
+        <QueryError
+          title={
+            failure === "session"
+              ? "Impossible de vérifier ta session"
+              : "Impossible de charger ta file"
+          }
+          description="Vérifie ta connexion et réessaie pour retrouver tes jeux et tes vidéos."
+          onRetry={retry}
+        />
       ) : items.length === 0 ? (
         <FavoritesEmptyState tab="all" />
       ) : (
         <div className="space-y-12">
+          {failure && <RetryNotice message="Impossible d’actualiser ta file." onRetry={retry} />}
           {games.length > 0 ? (
             <FavoritesSection
               title="Jeux"

@@ -7,6 +7,7 @@ import {
   useLocalFavoriteList,
 } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
+import { isUnauthorized } from "@/api/client";
 import { api } from "@/api/queries";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 import { notify } from "@/lib/toast";
@@ -28,25 +29,42 @@ export function useLocalFavorites(): FavoritesApi {
 }
 
 function useFavoriteSource() {
-  const { data: user, isLoading } = api.useMe();
+  const session = api.useMe();
+  const guest = isUnauthorized(session.error);
+  const user = session.isSuccess ? session.data : undefined;
   const local = useLocalFavorites();
   const remote = api.useFavoritesList({ enabled: !!user });
-  return { user, local, remote, isLoading: isLoading || (!!user && remote.isLoading) };
+  // Ne jamais basculer sur la file du navigateur pendant une panne de session.
+  const failure =
+    !guest && (session.isError || session.isPaused)
+      ? "session"
+      : user && (remote.isError || remote.isPaused)
+        ? "favorites"
+        : null;
+  return {
+    user,
+    guest,
+    local,
+    remote,
+    failure,
+    isLoading: session.isLoading || (!!user && remote.isLoading),
+    retry: failure === "session" ? session.refetch : remote.refetch,
+  };
 }
 
 /** Le marque-page du lecteur et du panorama peut changer de cible en plein envoi. */
 export function useFavoriteToggle(entry: FavoriteEntry) {
-  const { user, local, remote, isLoading } = useFavoriteSource();
+  const { user, guest, local, remote, isLoading, failure, retry } = useFavoriteSource();
   const { mutateAsync, isError, isSuccess } = api.useToggleFavorite();
   const { type, targetId } = entry;
   const key = `${user?.id}:${favoriteKey(type, targetId)}`;
   const [pending, setPending] = useState<{ key: string; active: boolean }>();
   const updating = pending?.key === key;
   const busy = isLoading || updating;
-  const saved = user
-    ? (remote.data?.results.some((item) => item.type === type && item[type]?.id === targetId) ??
-      false)
-    : local.isFavorite(type, targetId);
+  const saved = guest
+    ? local.isFavorite(type, targetId)
+    : !!user &&
+      !!remote.data?.results.some((item) => item.type === type && item[type]?.id === targetId);
   const active = updating ? pending.active : saved;
 
   // La mutation invalide la liste sans attendre sa réponse. Garder le retour
@@ -57,7 +75,11 @@ export function useFavoriteToggle(entry: FavoriteEntry) {
 
   function toggle() {
     if (busy) return;
-    if (!user) return local.toggle(entry);
+    // Le serveur inverse la valeur actuelle. Relire d’abord un état inconnu
+    // pour ne pas retirer par inadvertance un favori déjà enregistré.
+    if (failure) return void retry();
+    if (guest) return local.toggle(entry);
+    if (!user) return;
     setPending({ key, active: !active });
     // Le panorama peut démonter le bouton avant la réponse. Le rappel passé
     // à mutate ne serait alors plus appelé, contrairement au rejet de la promesse.
@@ -66,21 +88,22 @@ export function useFavoriteToggle(entry: FavoriteEntry) {
     });
   }
 
-  return { active, busy, toggle };
+  return { active, busy, toggle, failure, isLoading };
 }
 
 export function useFavorites() {
-  const { user, local, remote, isLoading } = useFavoriteSource();
+  const { user, guest, local, remote, isLoading, failure, retry } = useFavoriteSource();
   const { mutateAsync } = api.useDeleteFavorite();
   const items = useMemo(
-    () => (user ? (remote.data?.results ?? []).map(remoteToFavoriteEntry) : local.items),
-    [user, remote.data, local.items],
+    () =>
+      guest ? local.items : user ? (remote.data?.results ?? []).map(remoteToFavoriteEntry) : [],
+    [user, guest, remote.data, local.items],
   );
 
   async function remove(entry: FavoriteEntry) {
     if (isLoading) return;
-    if (!user) return local.remove(entry.type, entry.targetId);
-    if (entry.serverId == null) return;
+    if (guest) return local.remove(entry.type, entry.targetId);
+    if (!user || entry.serverId == null) return;
     try {
       await mutateAsync(entry.serverId);
     } catch {
@@ -89,5 +112,5 @@ export function useFavorites() {
     }
   }
 
-  return { items, isLoading, remove };
+  return { items, isLoading, remove, failure, retry };
 }
