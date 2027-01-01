@@ -7,14 +7,13 @@ import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
-import { GameCardList } from "@/components/browse/GameCardList";
 import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
-import { GameCardGrid } from "@/components/GameCardGrid";
-import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
+import { GAME_GRID_CLASSES } from "@/components/GameGrid";
+import { GameResults } from "@/components/GameResults";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -127,28 +126,7 @@ export default function BrowseRoute() {
     }
     return (
       <>
-        {viewMode === "grid" ? (
-          <GameGrid>
-            {games.map((game) => (
-              <GameCardGrid
-                key={game.id}
-                slug={game.slug}
-                name={game.name}
-                assets={game.assets}
-                year={game.first_release_year}
-                category={game.category}
-              />
-            ))}
-          </GameGrid>
-        ) : (
-          // Mode liste : 1 colonne, cards horizontales avec plus de méta
-          // visible (année, genres, plateformes). Adapté au scan rapide.
-          <div className="flex flex-col gap-2">
-            {games.map((game) => (
-              <GameCardList key={game.id} game={game} />
-            ))}
-          </div>
-        )}
+        <GameResults games={games} viewMode={viewMode} />
         <div
           ref={sentinelRef}
           role="status"

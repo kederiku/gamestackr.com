@@ -3,10 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { api } from "@/api/queries";
-import { GameCardList } from "@/components/browse/GameCardList";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
-import { GameCardGrid } from "@/components/GameCardGrid";
-import { GameGrid } from "@/components/GameGrid";
+import { GameResults } from "@/components/GameResults";
 import { cn } from "@/lib/cn";
 
 type Role = "DEVELOPER" | "PUBLISHER";
@@ -45,7 +43,7 @@ interface StudioGamesDecadeBlockProps {
  *   - Props : `slug`, `role`, `decade`, `count`, `ordering`, `search`,
  *     `isOpen`, `onToggle`, `viewMode`
  *   - `useCompanyDevelopedGames` / `useCompanyPublishedGames` (TanStack)
- *   - Sous-composants : `GameCardGrid`, `GameCardList` (depuis browse/)
+ *   - Sous-composants : `GameResults`
  */
 export function StudioGamesDecadeBlock({
   slug,
@@ -159,25 +157,8 @@ export function StudioGamesDecadeBlock({
                     ? `Aucun jeu ne correspond à « ${search} » dans cette décennie.`
                     : "Aucun jeu dans cette décennie."}
                 </p>
-              ) : viewMode === "grid" ? (
-                <GameGrid>
-                  {games.map((g) => (
-                    <GameCardGrid
-                      key={g.id}
-                      slug={g.slug}
-                      name={g.name}
-                      assets={g.assets}
-                      year={g.first_release_year}
-                      category={g.category}
-                    />
-                  ))}
-                </GameGrid>
               ) : (
-                <div className="space-y-2">
-                  {games.map((g) => (
-                    <GameCardList key={g.id} game={g} />
-                  ))}
-                </div>
+                <GameResults games={games} viewMode={viewMode} />
               )}
 
               {/* Sentinel scroll infini interne. Affiche un loader pendant

@@ -195,3 +195,21 @@ it("retire les commandes inutilisables du parcours clavier", () => {
   expect(screen.getByRole("button", { name: "Précédent" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Suivant" })).toBeEnabled();
 });
+
+it("différencie les couvertures voisines et conserve la première page au chargement de la suite", () => {
+  const games = makeGames(24);
+  const { container, unmount } = renderCarousel({ games });
+  const covers = (root: HTMLElement) =>
+    Array.from(
+      root.querySelectorAll<HTMLImageElement>('img[src^="/art/cover-"]'),
+      (img) => img.src,
+    );
+  const first = covers(container);
+  expect(first).toHaveLength(24);
+  expect(new Set(first).size).toBe(24);
+  unmount();
+  const next = renderCarousel({ games: makeGames(40) });
+  const following = covers(next.container);
+  expect(following.slice(0, 24)).toEqual(first);
+  expect(new Set(following.slice(12, 36)).size).toBe(24);
+});

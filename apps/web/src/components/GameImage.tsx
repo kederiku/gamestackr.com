@@ -29,8 +29,8 @@ interface GameImageProps {
    *  Pose `fetchpriority="high"` + `loading="eager"` au lieu de la valeur
    *  lazy par défaut → le navigateur priorise le téléchargement. */
   priority?: boolean;
-  /** Permet de varier les panoramas de substitution dans une sélection. */
-  sceneIndex?: number;
+  /** Permet de varier les illustrations de substitution dans une sélection. */
+  illustrationIndex?: number;
 }
 
 /** Dimensions intrinsèques par ratio, posées en attributs `width`/`height` sur
@@ -71,7 +71,7 @@ export function GameImage({
   sizes,
   className,
   priority = false,
-  sceneIndex,
+  illustrationIndex,
 }: GameImageProps) {
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [loadedImage, setLoadedImage] = useState<string>();
@@ -90,7 +90,7 @@ export function GameImage({
         className={className}
         variant={placeholderVariant}
         priority={priority}
-        sceneIndex={sceneIndex}
+        illustrationIndex={illustrationIndex}
       />
     );
   }

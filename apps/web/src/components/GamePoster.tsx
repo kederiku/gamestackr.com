@@ -7,6 +7,7 @@ import { GameImage } from "./GameImage";
 
 export interface GamePosterProps {
   slug: string;
+  illustrationIndex?: number;
   name: string;
   assets?: components["schemas"]["Asset"][];
   year?: number | null;
@@ -17,6 +18,7 @@ export interface GamePosterProps {
 /** Aucun accès aux données ici. Seuls les carrousels amorcent les fiches au survol. */
 export function GamePoster({
   slug,
+  illustrationIndex,
   name,
   assets,
   year,
@@ -40,6 +42,7 @@ export function GamePoster({
       >
         <GameImage
           slug={slug}
+          illustrationIndex={illustrationIndex}
           name={name}
           assets={assets}
           fallbackTypes={["KEY_ART", "HERO", "BANNER"]}

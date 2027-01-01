@@ -90,9 +90,9 @@ export function HomeHero() {
               name={current.name}
               assets={current.assets}
               preferredType="HERO"
-              fallbackTypes={["BANNER", "LIBRARY"]}
+              fallbackTypes={["BANNER", "KEY_ART", "LIBRARY"]}
               aspectRatio="landscape"
-              sceneIndex={index}
+              illustrationIndex={index}
               className="size-full rounded-none"
               priority
             />

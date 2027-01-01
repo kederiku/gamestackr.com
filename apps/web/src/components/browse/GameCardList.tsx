@@ -9,10 +9,11 @@ type Game = components["schemas"]["Game"];
 
 interface GameCardListProps {
   game: Game;
+  illustrationIndex?: number;
 }
 
 /** Mode liste partagé entre le catalogue et les jeux d'un studio. */
-function GameCardListImpl({ game }: GameCardListProps) {
+function GameCardListImpl({ game, illustrationIndex }: GameCardListProps) {
   const genres = game.genres ?? [];
   const platforms = game.platforms ?? [];
   const categoryLabel = game.category ? CATEGORY_LABELS[game.category] : undefined;
@@ -35,6 +36,8 @@ function GameCardListImpl({ game }: GameCardListProps) {
           slug={game.slug ?? ""}
           name={game.name}
           assets={game.assets}
+          illustrationIndex={illustrationIndex}
+          fallbackTypes={["KEY_ART", "HERO", "BANNER"]}
           aspectRatio="portrait"
         />
       </div>

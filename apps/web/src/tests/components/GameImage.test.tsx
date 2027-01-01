@@ -133,7 +133,7 @@ it("varie les illustrations pour les cinq positions du panorama", () => {
         slug="x"
         name="Jeu"
         aspectRatio="landscape"
-        sceneIndex={i}
+        illustrationIndex={i}
       />
     )),
   );

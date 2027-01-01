@@ -1,8 +1,7 @@
 import { type Game, hasSlug } from "@gamestackr/api-client";
 import { PackageX, ServerCrash } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
-import { GameCardGrid } from "@/components/GameCardGrid";
-import { GameGrid } from "@/components/GameGrid";
+import { GameResults } from "@/components/GameResults";
 
 interface TaxonomyGamesProps {
   games: Game[];
@@ -25,18 +24,5 @@ export function TaxonomyGames({ games, isError, emptyDescription }: TaxonomyGame
       <EmptyState icon={PackageX} title="Aucun jeu pour le moment" description={emptyDescription} />
     );
 
-  return (
-    <GameGrid>
-      {gamesWithSlug.map((game) => (
-        <GameCardGrid
-          key={game.id}
-          slug={game.slug}
-          name={game.name}
-          assets={game.assets}
-          year={game.first_release_year}
-          category={game.category}
-        />
-      ))}
-    </GameGrid>
-  );
+  return <GameResults games={gamesWithSlug} />;
 }

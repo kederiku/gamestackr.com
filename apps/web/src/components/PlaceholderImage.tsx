@@ -10,11 +10,25 @@ export const ASPECT_CLASSES: Record<AspectRatio, string> = {
 const SCENES = ["vista", "frost", "orbit", "maple", "station"] as const;
 const COVER_COUNT = 24;
 
-/** Un même slug garde son illustration dans la recherche, la grille et sa fiche. */
+/** Le slug définit le premier choix, y compris au rendu serveur. */
 function artIndex(slug: string) {
   let index = 0;
   for (const char of slug) index = (index * 31 + char.charCodeAt(0)) >>> 0;
   return index;
+}
+
+/** Résoudre les collisions dans l’ordre de lecture. Ajouter une page ne modifie
+ * jamais les visuels des pages précédentes. Les images du catalogue restent prioritaires. */
+export function coverIndices(games: readonly { slug?: string | null }[]) {
+  const recent: number[] = [];
+  return games.map(({ slug }) => {
+    let candidate = artIndex(slug ?? "") % COVER_COUNT;
+    while (recent.includes(candidate)) candidate = (candidate + 1) % COVER_COUNT;
+    recent.push(candidate);
+    // Garder les 12 plus récentes pour éviter les répétitions en bord de page.
+    if (recent.length === COVER_COUNT) recent.splice(0, COVER_COUNT / 2);
+    return candidate;
+  });
 }
 
 interface PlaceholderImageProps {
@@ -24,7 +38,7 @@ interface PlaceholderImageProps {
   className?: string;
   variant?: "name" | "initial";
   priority?: boolean;
-  sceneIndex?: number;
+  illustrationIndex?: number;
 }
 
 export function PlaceholderImage({
@@ -34,13 +48,11 @@ export function PlaceholderImage({
   className,
   variant = "name",
   priority,
-  sceneIndex,
+  illustrationIndex,
 }: PlaceholderImageProps) {
-  const index = artIndex(slug);
+  const index = illustrationIndex ?? artIndex(slug);
   const landscape = aspectRatio === "landscape";
-  const illustration = landscape
-    ? SCENES[(sceneIndex ?? index) % SCENES.length]
-    : `cover-${index % COVER_COUNT}`;
+  const illustration = landscape ? SCENES[index % SCENES.length] : `cover-${index % COVER_COUNT}`;
 
   return (
     <div

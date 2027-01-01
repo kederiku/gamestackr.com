@@ -5,6 +5,7 @@ import { CarouselArrows } from "@/components/CarouselArrows";
 
 import { useEmblaRow } from "@/lib/useEmblaRow";
 import { GameCard } from "./GameCard";
+import { coverIndices } from "./PlaceholderImage";
 import { SkeletonCard } from "./Skeleton";
 
 type Game = components["schemas"]["Game"];
@@ -55,6 +56,7 @@ export function Carousel({
   // que de throw au rendu (le slug est read-only DRF, donc présent en pratique).
   const slides = useMemo(() => games.filter(hasSlug), [games]);
 
+  const covers = useMemo(() => coverIndices(slides), [slides]);
   const { emblaRef, ...arrows } = useEmblaRow({
     loop: isLooping,
     slideCount: slides.length,
@@ -85,13 +87,14 @@ export function Carousel({
       >
         {/* Container Embla */}
         <div className="flex gap-3 sm:gap-4">
-          {slides.map((game) => (
+          {slides.map((game, i) => (
             <div
               key={game.id}
               className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
             >
               <GameCard
                 slug={game.slug}
+                illustrationIndex={covers[i]}
                 name={game.name}
                 assets={game.assets}
                 year={game.first_release_year}
