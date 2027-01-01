@@ -21,7 +21,7 @@ describe("BrowseRoute — pagination", () => {
       }
 
       override observe = (target: Element) => {
-        if (target.getAttribute("aria-label") === "Chargement de plus de jeux") {
+        if (target.getAttribute("data-load-more") === "jeux") {
           intersect = () =>
             this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
         }

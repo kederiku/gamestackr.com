@@ -13,12 +13,11 @@ describe("PrimaryButton", () => {
     expect(screen.getByRole("button")).not.toHaveAttribute("aria-busy");
   });
 
-  it("loading : garde le nom accessible (label sr-only + aria-busy)", () => {
+  it("conserve le libellé visible et accessible pendant l’envoi", () => {
     render(<PrimaryButton label="Se connecter" loading />);
     const button = screen.getByRole("button", { name: "Se connecter" });
     expect(button).toHaveAttribute("aria-busy", "true");
-    // Label visuellement masqué mais présent pour les lecteurs d'écran.
-    expect(screen.getByText("Se connecter")).toHaveClass("sr-only");
+    expect(screen.getByText("Se connecter")).not.toHaveClass("sr-only");
   });
 
   it("loading : le spinner est décoratif (aria-hidden)", () => {
@@ -26,6 +25,11 @@ describe("PrimaryButton", () => {
     const spinner = container.querySelector(".animate-spin");
     expect(spinner).not.toBeNull();
     expect(spinner).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("affiche l’action en cours sans changer son nom accessible", () => {
+    render(<PrimaryButton label="Envoyer" loading loadingLabel="Envoi en cours…" />);
+    expect(screen.getByRole("button", { name: "Envoyer" })).toHaveTextContent("Envoi en cours…");
   });
 
   it("est désactivé en loading", () => {

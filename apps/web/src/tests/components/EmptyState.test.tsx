@@ -15,6 +15,18 @@ describe("EmptyState", () => {
     expect(screen.getByText("Essayez autre chose")).toBeInTheDocument();
   });
 
+  it("annonce un état vide sans alerte et donne un titre aux pages autonomes", () => {
+    render(<EmptyState icon={SearchX} title="Rien à voir" fullHeight />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Rien à voir");
+    expect(screen.getByRole("status")).toHaveTextContent("Rien à voir");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("distingue une erreur du résultat vide", () => {
+    render(<EmptyState tone="error" icon={SearchX} title="Indisponible" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Indisponible");
+  });
+
   it("ajoute la classe min-h en mode fullHeight", () => {
     const { container } = render(<EmptyState icon={SearchX} title="Vide" fullHeight />);
     // Le wrapper extérieur du composant doit porter min-h-[60vh].

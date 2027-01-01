@@ -4,11 +4,13 @@ import { cn } from "@/lib/cn";
 interface PrimaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   loading?: boolean;
+  loadingLabel?: string;
 }
 
 export function PrimaryButton({
   label,
   loading,
+  loadingLabel,
   disabled,
   className,
   ...rest
@@ -20,16 +22,21 @@ export function PrimaryButton({
       type="button"
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={cn("action-primary min-h-12 w-full", className)}
+      aria-label={loading && loadingLabel ? label : undefined}
+      className={cn(
+        "action-primary min-h-12 w-full",
+        loading && "disabled:cursor-wait disabled:opacity-90",
+        className,
+      )}
       {...rest}
     >
       {loading ? (
         <span
           aria-hidden="true"
-          className="inline-block size-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          className="inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
         />
       ) : null}
-      <span className={loading ? "sr-only" : undefined}>{label}</span>
+      <span>{loading && loadingLabel ? loadingLabel : label}</span>
     </button>
   );
 }

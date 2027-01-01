@@ -1,28 +1,66 @@
+import { LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
 import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
-import { LoadingSpinner } from "./LoadingSpinner";
 
-export function RetryNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+interface RetryNoticeProps {
+  message: string;
+  onRetry: () => void;
+}
+
+export function RetryNotice({ message, onRetry }: RetryNoticeProps) {
+  return <MoreAction message={message} onClick={onRetry} />;
+}
+
+/** Conserver le même bouton et son focus pendant les trois états de pagination. */
+function MoreAction({
+  message,
+  onClick,
+  loading,
+  label,
+}: {
+  message?: string;
+  onClick: () => void;
+  loading?: boolean;
+  label?: string;
+}) {
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-center gap-3 py-6 text-center text-sm text-text-muted"
-    >
-      {message}
-      <button type="button" className="action-secondary" onClick={() => onRetry()}>
-        Réessayer
+    <div className="flex flex-wrap items-center justify-center gap-3 py-5 text-center text-sm">
+      {message && (
+        <p role="alert" className="flex items-center gap-2 text-status-error">
+          <TriangleAlert size={16} aria-hidden className="shrink-0" /> {message}
+        </p>
+      )}
+      <button
+        type="button"
+        className="action-secondary aria-disabled:cursor-wait"
+        onClick={() => {
+          if (!loading) onClick();
+        }}
+        aria-disabled={loading || undefined}
+        aria-busy={loading || undefined}
+      >
+        {loading ? (
+          <LoaderCircle aria-hidden size={16} className="animate-spin" />
+        ) : message ? (
+          <RefreshCw aria-hidden size={16} />
+        ) : null}
+        {loading ? "Chargement…" : message ? "Réessayer" : label}
       </button>
+      {loading && (
+        <span className="sr-only" role="status" aria-label="Chargement">
+          Chargement en cours
+        </span>
+      )}
     </div>
   );
 }
 
 interface LoadMoreProps {
-  items: "jeux" | "playlists";
+  items: "jeux" | "playlists" | "sessions";
   loading: boolean;
   failed: boolean;
   onLoadMore: () => void;
 }
 
-/** Le bouton garde la pagination accessible sans défilement. Une erreur exige une relance manuelle. */
 export function LoadMore({ items, loading, failed, onLoadMore }: LoadMoreProps) {
   const sentinelRef = useInfiniteScroll(onLoadMore, {
     enabled: !loading && !failed,
@@ -30,25 +68,13 @@ export function LoadMore({ items, loading, failed, onLoadMore }: LoadMoreProps) 
   });
   return (
     <>
-      <div
-        ref={sentinelRef}
-        role="status"
-        aria-label={`Chargement de plus de ${items}`}
-        className="h-1"
+      <div ref={sentinelRef} data-load-more={items} aria-hidden className="h-1" />
+      <MoreAction
+        onClick={onLoadMore}
+        label={`Charger plus de ${items}`}
+        loading={loading}
+        message={failed && !loading ? "Impossible de charger la suite." : undefined}
       />
-      {failed && !loading ? (
-        <RetryNotice message="Impossible de charger la suite." onRetry={onLoadMore} />
-      ) : (
-        <div className="flex justify-center py-6">
-          {loading ? (
-            <LoadingSpinner size="sm" />
-          ) : (
-            <button type="button" className="action-secondary" onClick={() => onLoadMore()}>
-              Charger plus de {items}
-            </button>
-          )}
-        </div>
-      )}
     </>
   );
 }
