@@ -48,34 +48,7 @@ function chipClass(active: boolean | undefined, size: ChipSize, extra?: string):
   );
 }
 
-/**
- * Chip polymorphe — rendu `<button>` ou `<Link>` selon les props.
- *
- * WHY : pattern omniprésent (filtres browse, méta sidebar fiche jeu, hubs
- *   taxonomies, breadcrumbs). Discriminé par la présence de `to` : c'est
- *   un type union safe sans `as` ni type assertion :
- *     - `to` présent → render `<Link>` (vraie ancre HTML)
- *     - `to` absent → render `<button>` (action click pure)
- *   Le rendu `<Link>` permet le middle-click "ouvrir dans nouvel onglet",
- *   le copier-coller d'URL, et le crawl SEO (chip lien indexable). Le rendu
- *   `<button>` permet l'action onClick (toggle filter, etc.).
- * STRUCTURE :
- *   - `BaseChipProps` (label, active, trailing, className, size)
- *   - `ChipButtonProps extends BaseChipProps & ButtonHTMLAttributes` (mode button)
- *   - `ChipLinkProps extends BaseChipProps` avec `to: string` obligatoire
- *   - `ChipProps = ChipButtonProps | ChipLinkProps` (union discriminé)
- *   - Helper `chipClass()` : combinatoire size + active + className
- *   - 2 tailles preset :
- *     - `md` (default) : 32px h, px-3, gap-1.5 — standard browse/home/fiche
- *     - `sm` : 24px h, px-2, gap-1 — sidebar méta fiche jeu (économise width)
- *   - 2 états visuels :
- *     - `active=true` : gradient brand (from-accent-from to-accent-to)
- *     - `active=false` : bg-bg-chip + hover:bg-bg-chip-active
- *   - `trailing` slot : icône X pour les filtres actifs, badge count, etc.
- * USAGE : `<Chip label="RPG" to="/genres/rpg" />` (link), `<Chip label="Action"
- *   active onClick={toggle} trailing={<X size={14} />} />` (button toggle).
- * DEPS : `cn`, `react-router` Link, type `ButtonHTMLAttributes` natif.
- */
+/** Le mode lien conserve une vraie destination, le mode bouton transmet les événements. */
 export function Chip(props: ChipProps) {
   const { label, active = false, trailing, className, size = "md" } = props;
 

@@ -24,8 +24,6 @@
   --color-on-accent: #151c09;
   --color-accent-muted: rgb(211 250 84 / 11%);
   --color-accent-ring: rgb(211 250 84 / 52%);
-  --color-accent-from: var(--color-accent);
-  --color-accent-to: var(--color-accent);
 
   --color-success: #40d6af;
   --color-success-bg: rgb(64 214 175 / 13%);
@@ -34,9 +32,6 @@
   --color-status-error: #ff929c;
   --color-status-success: #6aebc8;
   --color-status-warning: #ffd58a;
-  --color-studio-mark-from: #314857;
-  --color-studio-mark-via: #234048;
-  --color-studio-mark-to: #1a303d;
 
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
@@ -51,7 +46,6 @@
   --shadow-card: 0 6px 16px -6px rgb(0 0 0 / 48%);
   --shadow-popover: 0 16px 48px -12px rgb(0 0 0 / 72%);
   --shadow-hero: 0 20px 56px -16px rgb(0 0 0 / 66%);
-  --shadow-glow: var(--shadow-card);
 }
 
 @layer base {
@@ -158,7 +152,7 @@
   }
   @media (min-width: 48rem) {
     .spotlight-art::after {
-      background: linear-gradient(90deg, rgb(6 10 16 / 93%) 0%, rgb(6 10 16 / 75%) 32%, rgb(6 10 16 / 46%) 50%, transparent 72%),
+      background: linear-gradient(90deg, rgb(6 10 16 / 93%) 0%, rgb(6 10 16 / 75%) 32%, rgb(6 10 16 / 60%) 50%, transparent 73%),
         linear-gradient(0deg, rgb(6 10 16 / 42%), transparent 48%);
     }
   }

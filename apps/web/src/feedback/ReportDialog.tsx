@@ -147,15 +147,15 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
       <div
         aria-hidden="true"
         onClick={requestClose}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-overlay-strong"
       />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-6 shadow-2xl">
+      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-modal border border-bg-divider bg-bg-elevated p-5 shadow-popover sm:p-6">
         {submitted ? (
           <div role="status" className="text-center">
-            <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-accent-to/15 text-accent-to">
+            <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
               <CheckCircle2 size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
             </div>
-            <h2 id={titleId} className="font-display font-semibold text-[18px] text-text">
+            <h2 id={titleId} className="h-display-lg">
               Merci pour ton signalement !
             </h2>
             <p className="mt-2 text-sm text-text-muted">
@@ -165,14 +165,14 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
               ref={successCloseRef}
               type="button"
               onClick={onClose}
-              className="mt-6 inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
+              className="mt-6 action-secondary"
             >
               Fermer
             </button>
           </div>
         ) : (
           <>
-            <h2 id={titleId} className="font-display font-semibold text-[18px] text-text">
+            <h2 id={titleId} className="h-display-lg">
               {REPORT_TARGET_TITLES[target.kind]}
             </h2>
             <p className="mt-1 truncate text-sm text-text-muted">{target.label}</p>
@@ -190,7 +190,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                       className={cn(
                         "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors",
                         category === cat
-                          ? "border-accent-to/40 bg-accent-to/10 text-text"
+                          ? "border-accent/40 bg-accent/10 text-text"
                           : "border-bg-divider bg-bg-card text-text-muted hover:bg-bg-chip",
                       )}
                     >
@@ -200,7 +200,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                         value={cat}
                         checked={category === cat}
                         onChange={() => setCategory(cat)}
-                        className="accent-accent-to"
+                        className="accent-accent"
                       />
                       <span>{REPORT_CATEGORY_LABELS[cat]}</span>
                     </label>
@@ -218,7 +218,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                   maxLength={2000}
                   rows={3}
                   placeholder="Détaille ce qui ne va pas…"
-                  className="w-full resize-y rounded-xl bg-bg-card px-4 py-3 text-sm text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
+                  className="field-control resize-y"
                 />
               </label>
 
@@ -232,14 +232,14 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   placeholder="toi@exemple.fr"
-                  className="h-11 w-full rounded-xl bg-bg-card px-4 text-sm text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
+                  className="field-control"
                 />
               </label>
 
               <HoneypotField value={website} onChange={setWebsite} />
 
               {displayedError ? (
-                <p role="alert" className="mt-3 text-red-400 text-sm">
+                <p role="alert" className="mt-3 text-status-error text-sm">
                   {displayedError}
                 </p>
               ) : null}
@@ -249,15 +249,11 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
                   type="button"
                   onClick={onClose}
                   disabled={isSubmitting}
-                  className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
+                  className="action-secondary"
                 >
                   Annuler
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-colors hover:opacity-90 disabled:opacity-50"
-                >
+                <button type="submit" disabled={isSubmitting} className="action-primary">
                   {isSubmitting ? <LoadingSpinner size="sm" /> : null}
                   <span>Envoyer</span>
                 </button>

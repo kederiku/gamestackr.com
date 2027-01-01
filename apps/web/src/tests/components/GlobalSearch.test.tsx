@@ -45,7 +45,10 @@ describe("GlobalSearch — interaction modal", () => {
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
     const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
     await user.click(trigger);
-    expect(await screen.findByRole("dialog", { name: /recherche globale/i })).toBeInTheDocument();
+    // La première ouverture attend aussi l'import dynamique du panneau.
+    expect(
+      await screen.findByRole("dialog", { name: /recherche globale/i }, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   it("affiche l'empty state au mount (pas de query, pas d'historique)", async () => {

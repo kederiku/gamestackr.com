@@ -296,9 +296,6 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            // Keyboard handler géré au niveau window (cf. useEffect plus
-            // haut) pour rester fonctionnel même si le focus quitte
-            // l'input (hover sur un item de résultat, etc.).
             placeholder="Rechercher un jeu, studio, créateur, franchise…"
             aria-label="Recherche globale"
             aria-autocomplete="list"
@@ -306,16 +303,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             aria-activedescendant={
               highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
             }
-            // Inline `style outline: none` pour battre la règle globale
-            // `input:focus-visible { outline: 2px solid var(--color-accent-to) }`
-            // de globals.css (Tailwind `focus-visible:outline-none` ne suffit
-            // pas — l'ordre de cascade joue contre nous). L'input EST focused
-            // au mount → l'outline accent avec offset 2px était partiellement
-            // clippé par `overflow-hidden` du modal, créant le visuel "haut
-            // du ring violet qui manque". Suppression complète : l'input est
-            // entouré de la border-b grise du header de modal qui suffit.
-            style={{ outline: "none", outlineOffset: 0 }}
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-text placeholder:text-text-dim"
+            className="h-10 min-w-0 flex-1 rounded bg-transparent text-base text-text placeholder:text-text-dim"
           />
           {query.length > 0 ? (
             <button
@@ -377,7 +365,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <button
               type="button"
               onClick={submitGlobalSearch}
-              className="ml-auto inline-flex items-center gap-1 font-medium text-accent-to text-xs transition-colors hover:text-accent-from"
+              className="ml-auto inline-flex items-center gap-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover"
             >
               Voir tous les résultats
               <ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />

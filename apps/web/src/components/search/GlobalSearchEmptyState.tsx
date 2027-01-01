@@ -1,25 +1,3 @@
-/**
- * Empty state du modal `GlobalSearch` — affiché quand pas de query (< 2 chars).
- *
- * WHY : transformer l'instant "modal ouverte, rien à chercher encore" en
- *   un moment utile. Au lieu d'un écran vide, on propose des raccourcis :
- *   - Recherches récentes (localStorage) — reprend une session précédente
- *   - Vus récemment (localStorage) — accès rapide aux jeux explorés
- *   Pattern Linear / Vercel command palette. Si rien à afficher (utilisateur
- *   neuf), on affiche un hint encourageant "Que cherches-tu ?".
- * STRUCTURE :
- *   - Si pas de recents ni viewed : illustration centrée + hint
- *   - Sinon : section "Recherches récentes" + section "Vus récemment"
- *   - Recent : button pick (re-remplit l'input) + button remove (X)
- *   - Viewed : button mousedown → navigate vers la fiche (preventDefault
- *     pour éviter que le focus quitte l'input et casse la nav clavier)
- *   - Sections wrapped dans `SectionWrapper` partagé avec Results
- * DEPS :
- *   - Props : `recentSearches`, `recentlyViewed`, callbacks
- *   - Sous-composants : `SectionWrapper` (internals), `GameImage` (composant racine)
- *   - Icônes Lucide : Clock, Eye, X, Search, ChevronRight
- */
-
 import type { components } from "@gamestackr/api-types";
 import { ChevronRight, Clock, Eye, Search, X } from "lucide-react";
 import { GameImage } from "../GameImage";
@@ -45,7 +23,7 @@ export function GlobalSearchEmptyState({
     return (
       <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
         <div className="flex size-12 items-center justify-center rounded-full bg-accent-muted">
-          <Search size={20} className="text-accent-to" strokeWidth={2} aria-hidden="true" />
+          <Search size={20} className="text-accent" strokeWidth={2} aria-hidden="true" />
         </div>
         <div className="space-y-1">
           <p className="font-medium text-sm text-text">Que cherches-tu ?</p>
@@ -98,7 +76,10 @@ export function GlobalSearchEmptyState({
               onClick={() => onNavigateGame(g.slug)}
               className="group/recent-viewed flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-bg-chip/80"
             >
-              <div className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40">
+              <div
+                aria-hidden="true"
+                className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40"
+              >
                 <GameImage
                   slug={g.slug}
                   name={g.name}

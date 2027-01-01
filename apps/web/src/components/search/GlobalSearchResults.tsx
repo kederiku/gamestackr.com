@@ -87,7 +87,7 @@ export function GlobalSearchResults({
                 className={cn(
                   "shrink-0 transition-opacity",
                   isHighlighted
-                    ? "text-accent-to opacity-100"
+                    ? "text-accent opacity-100"
                     : "text-text-dim opacity-0 group-hover/item:opacity-100",
                 )}
               />
@@ -109,7 +109,10 @@ export function GlobalSearchResults({
         // Plus grand que l'ancienne version 36×48 → meilleure lecture
         // de la cover quand on scanne les résultats.
         (game) => (
-          <div className="h-24 w-16 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40">
+          <div
+            aria-hidden="true"
+            className="h-[72px] w-12 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40"
+          >
             <GameImage
               slug={game.slug ?? ""}
               name={game.name}

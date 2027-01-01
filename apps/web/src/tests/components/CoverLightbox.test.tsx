@@ -150,32 +150,31 @@ describe("CoverLightbox — interactions étendues", () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
     const img = screen.getByAltText(/recto/i);
-    // Premier click → zoom in
+    const zoom = screen.getByRole("button", { name: /agrandir la jaquette/i });
     await user.click(img);
-    // Second click → zoom out
-    await user.click(img);
-    // Pas d'assertion fortes possibles sur scale (style inline difficile à
-    // tester précisément), mais on confirme pas de crash.
-    expect(img).toBeInTheDocument();
+    expect(zoom).toHaveAttribute("aria-pressed", "true");
+    zoom.focus();
+    await user.keyboard("{Enter}");
+    expect(zoom).toHaveAttribute("aria-pressed", "false");
   });
 
   it("boutons prev/next visibles avec multiple covers", () => {
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /cover précédente/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cover suivante/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /jaquette précédente/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /jaquette suivante/i })).toBeInTheDocument();
   });
 
   it("click sur next bouton avance le cover", async () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /cover suivante/i }));
+    await user.click(screen.getByRole("button", { name: /jaquette suivante/i }));
     await waitFor(() => expect(screen.getByText(/verso/i)).toBeInTheDocument());
   });
 
   it("click sur prev bouton recule le cover", async () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} initialIndex={1} open={true} onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /cover précédente/i }));
+    await user.click(screen.getByRole("button", { name: /jaquette précédente/i }));
     await waitFor(() => expect(screen.getByText(/recto/i)).toBeInTheDocument());
   });
 
@@ -183,7 +182,7 @@ describe("CoverLightbox — interactions étendues", () => {
     render(
       <CoverLightbox covers={[extCovers[0] as LightboxCover]} open={true} onClose={vi.fn()} />,
     );
-    expect(screen.queryByRole("button", { name: /cover précédente/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /cover suivante/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /jaquette précédente/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /jaquette suivante/i })).not.toBeInTheDocument();
   });
 });
