@@ -9,10 +9,8 @@ import {
   type RemovableKind,
   removeFromBrowseState as removeFromState,
   toggleId,
-  useDebounced,
 } from "@gamestackr/api-client";
-import { SEARCH_DEBOUNCE_MS } from "@gamestackr/constants";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 import { notify } from "@/lib/toast";
 
@@ -38,7 +36,7 @@ interface UseBrowseFiltersReturn {
     year_max: number | undefined;
   };
   hasActiveFilters: boolean;
-  /** SearchBar — debouncé (`SEARCH_DEBOUNCE_MS`) avant push dans `filters.search`. */
+  /** Recherche validée depuis la barre de recherche globale. */
   search: string;
   setSearch: (v: string) => void;
   /** SortMenu — push live vers l'URL. */
@@ -87,8 +85,9 @@ function readApplied(searchParams: URLSearchParams): FilterState {
   };
 }
 
-function writeApplied(state: FilterState): URLSearchParams {
+function writeApplied(state: FilterState, search: string): URLSearchParams {
   const out = new URLSearchParams();
+  if (search) out.set("search", search);
   if (state.ordering !== DEFAULT_ORDERING) out.set("ordering", state.ordering);
   if (state.genreIds.length > 0) out.set("genre", state.genreIds.join(","));
   if (state.tagIds.length > 0) out.set("tag", state.tagIds.join(","));
@@ -104,63 +103,26 @@ function writeApplied(state: FilterState): URLSearchParams {
 // Hook
 // --------------------------------------------------------------------------
 
-/** Centralise la logique de filtrage du browse :
- *  - L'URL est la source de vérité (refresh-safe, deep-link).
- *  - Toutes les mutations sont live : chaque toggle pousse vers l'URL et
- *    déclenche le re-fetch de la grille via React Query.
- *  - Search reste en local state (pas de push URL — la combinaison
- *    react-router v7 + jsdom + msw casse Request à chaque navigation, et
- *    les keystrokes pollueraient l'historique). Hydraté depuis ?search= au
- *    mount uniquement pour deep-link "/browse?search=foo". */
+/** GlobalSearch gère la saisie. Le catalogue lit les filtres et la recherche
+ * validée directement depuis l'URL, y compris au retour arrière. */
 export function useBrowseFilters(): UseBrowseFiltersReturn {
   const [searchParams, setSearchParams] = useSearchParams();
+  const applied = useMemo(() => readApplied(searchParams), [searchParams]);
+  const search = searchParams.get("search") ?? "";
 
-  const applied = useMemo<FilterState>(() => readApplied(searchParams), [searchParams]);
-
-  const [searchInput, setSearchInput] = useState(() => searchParams.get("search") ?? "");
-  const debouncedSearch = useDebounced(searchInput, SEARCH_DEBOUNCE_MS);
-
-  // Ref qui mémorise la dernière URL qu'on a poussée nous-mêmes
-  // (via toggle filtre, sort, etc.). Sert au useEffect ci-dessous à
-  // distinguer une nav INTERNE (notre mutation) d'une nav EXTERNE
-  // (Explorer link, GlobalSearch Enter, deep-link onglet voisin).
-  // Si on ne distinguait pas, toggler un filtre pendant qu'on tape
-  // dans le SearchBar clobberait le typing.
-  const lastInternalParamsRef = useRef<string | null>(null);
-
-  // Helper interne : lit l'état courant de l'URL, applique le mutator,
-  // re-écrit l'URL. Marque la mutation comme "interne" via la ref pour
-  // que le useEffect de sync l'ignore.
-  const mutateApplied = useCallback(
-    (mutator: (s: FilterState) => FilterState) => {
-      setSearchParams(
-        (current) => {
-          const next = writeApplied(mutator(readApplied(current)));
-          lastInternalParamsRef.current = next.toString();
-          return next;
-        },
-        // Filter toggles : on reste sur /browse, on ne veut pas que
-        // ScrollRestoration remette le scroll à 0 à chaque check de
-        // checkbox — l'utilisateur scrutait peut-être la liste.
-        { preventScrollReset: true },
-      );
+  const setSearch = useCallback(
+    (value: string) => {
+      setSearchParams(writeApplied(applied, value), { preventScrollReset: true });
     },
-    [setSearchParams],
+    [applied, setSearchParams],
   );
 
-  // Sync depuis l'URL quand on détecte une nav EXTERNE :
-  // - GlobalSearch Enter → /browse?search=witcher (besoin : adopter search)
-  // - Click "Explorer" → /browse (besoin : clear search)
-  // - Deep-link / back-forward → adopter ce que l'URL dit
-  // On compare l'URL courante à `lastInternalParamsRef` : si ça matche,
-  // c'est nous (filter toggle/sort) → skip pour ne pas tuer le typing.
-  // Sinon → sync searchInput sur ce que l'URL dit (potentiellement "").
-  const urlParamsString = searchParams.toString();
-  useEffect(() => {
-    if (urlParamsString === lastInternalParamsRef.current) return;
-    setSearchInput(searchParams.get("search") ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlParamsString, searchParams.get]);
+  const mutateApplied = useCallback(
+    (mutator: (s: FilterState) => FilterState) => {
+      setSearchParams(writeApplied(mutator(applied), search), { preventScrollReset: true });
+    },
+    [applied, search, setSearchParams],
+  );
 
   const toggleGenre = useCallback(
     (id: number) => {
@@ -212,27 +174,19 @@ export function useBrowseFilters(): UseBrowseFiltersReturn {
   );
 
   const clearAll = useCallback(() => {
-    setSearchInput("");
     setSearchParams(new URLSearchParams(), { replace: false, preventScrollReset: true });
     notify.success("Filtres effacés");
   }, [setSearchParams]);
 
   // filters → useGamesInfinite (mémoïsé pour éviter les re-fetch redondants).
-  const filters = useMemo(
-    () => appliedToInfiniteFilters(applied, debouncedSearch),
-    [applied, debouncedSearch],
-  );
-
-  // hasActiveFilters s'appuie sur `searchInput` (immédiat) et non le debounced
-  // pour que la barre de filtres réagisse sans latence à la frappe.
-  const hasActiveFilters = computeHasActiveFilters(applied, searchInput);
+  const filters = useMemo(() => appliedToInfiniteFilters(applied, search), [applied, search]);
 
   return {
     applied,
     filters,
-    hasActiveFilters,
-    search: searchInput,
-    setSearch: setSearchInput,
+    hasActiveFilters: computeHasActiveFilters(applied, search),
+    search,
+    setSearch,
     setOrdering,
     toggleGenre,
     toggleTag,
