@@ -163,7 +163,7 @@ function LogoCell({ item, onOpenLightbox }: LogoCellProps) {
           width={112}
           height={112}
           loading="lazy"
-          className="size-full bg-text object-contain p-2 transition-transform duration-300 motion-safe:group-hover/logo-cell:scale-[1.04]"
+          className="size-full bg-text object-contain p-2 transition-transform duration-(--duration-slow) motion-safe:group-hover/logo-cell:scale-[1.04]"
         />
       ) : (
         // Placeholder gris pour les entrées text-only (cf. démo seed

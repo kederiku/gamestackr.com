@@ -12,7 +12,7 @@ export function CarouselArrows({
   scrollNext,
 }: ArrowProps) {
   const button =
-    "absolute top-[40%] hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated text-text shadow-popover transition-colors hover:bg-accent hover:text-on-accent disabled:invisible md:flex";
+    "pressable absolute top-[40%] hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-bg-elevated text-text shadow-popover hover:bg-accent hover:text-on-accent disabled:invisible md:flex";
   return (
     <>
       <button

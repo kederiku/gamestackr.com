@@ -34,8 +34,7 @@ const SIZE_CLASSES: Record<ChipSize, string> = {
   sm: "px-2 py-0.5 text-xs gap-1",
 };
 
-const CHIP_BASE =
-  "inline-flex items-center whitespace-nowrap rounded-button font-medium transition-colors";
+const CHIP_BASE = "pressable inline-flex items-center whitespace-nowrap rounded-button font-medium";
 
 function chipClass(active: boolean | undefined, size: ChipSize, extra?: string): string {
   return cn(

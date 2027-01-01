@@ -55,15 +55,15 @@ export function GamePoster({
           name={name}
           assets={assets}
           fallbackTypes={["KEY_ART", "HERO", "BANNER"]}
-          className="size-full rounded-none transition-transform duration-300 motion-safe:group-hover/card:scale-[1.04]"
+          className="size-full rounded-none transition-transform duration-(--duration-slow) motion-safe:group-hover/card:scale-[1.04] motion-safe:group-focus-visible/card:scale-[1.04] motion-safe:group-active/card:scale-100"
         />
         {playHref && (
-          <span className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-full bg-bg/90 text-accent transition-colors group-hover/card:bg-accent group-hover/card:text-on-accent">
+          <span className="absolute bottom-3 left-3 grid size-9 place-items-center rounded-full bg-bg/90 text-accent transition-colors group-hover/card:bg-accent group-hover/card:text-on-accent group-focus-visible/card:bg-accent group-focus-visible/card:text-on-accent">
             <Play size={16} fill="currentColor" />
           </span>
         )}
       </div>
-      <p className="mt-2.5 line-clamp-2 font-semibold text-sm text-text leading-snug transition-colors group-hover/card:text-accent">
+      <p className="mt-2.5 line-clamp-2 font-semibold text-sm text-text leading-snug transition-colors group-hover/card:text-accent group-focus-visible/card:text-accent group-active/card:text-accent">
         {name}
       </p>
       {subtitle ? (

@@ -93,17 +93,17 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
             className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.8),transparent_40%)]"
           />
           {/* EP badge top-left */}
-          <span className="absolute top-2 left-2 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-mono font-semibold text-xs text-white tracking-[0.06em] backdrop-blur-md">
+          <span className="absolute top-2 left-2 rounded-[4px] bg-overlay-strong px-1.5 py-0.5 font-mono font-semibold text-xs text-text tracking-[0.06em]">
             {formatEpisodeLabel(epNum)}
           </span>
           {/* Time left bottom-right */}
-          <span className="absolute right-2 bottom-3 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-medium font-mono text-xs text-white backdrop-blur-md">
+          <span className="absolute right-2 bottom-3 rounded-[4px] bg-overlay-strong px-1.5 py-0.5 font-medium font-mono text-xs text-text">
             {formatDurationLong(remainingSeconds)} restantes
           </span>
           {/* Play overlay center — hover only, blanc 95% opaque */}
           <span
             aria-hidden="true"
-            className="-translate-x-1/2 -translate-y-1/2 pointer-events-none absolute top-1/2 left-1/2 flex size-[52px] scale-[0.85] items-center justify-center rounded-full bg-white/95 text-bg opacity-0 transition-[transform,opacity] duration-200 ease-[var(--ease-spring)] group-hover/continue:scale-100 group-hover/continue:opacity-100"
+            className="-translate-x-1/2 -translate-y-1/2 pointer-events-none absolute top-1/2 left-1/2 flex size-[52px] motion-safe:scale-[0.9] items-center justify-center rounded-full bg-accent text-on-accent opacity-0 transition-[scale,opacity] duration-(--duration-normal) motion-safe:group-hover/continue:scale-100 group-hover/continue:opacity-100 group-focus-visible/continue:opacity-100 motion-safe:group-focus-visible/continue:scale-100"
           >
             <Play size={22} strokeWidth={0} fill="currentColor" />
           </span>
@@ -127,7 +127,7 @@ function ContinueCard({ entry, onRemove, onResetAndPlay }: ContinueCardProps) {
       <WatchActionsMenu
         triggerLabel={`Plus d'actions pour ${gameName}`}
         menuLabel={`Actions pour ${gameName}`}
-        triggerClassName="grid size-11 place-items-center rounded-full bg-black/70 text-white backdrop-blur-md transition-opacity duration-150 hover:bg-black/90 focus-visible:opacity-100"
+        triggerClassName="grid size-11 place-items-center rounded-full bg-overlay-strong text-text transition-colors hover:bg-bg-chip focus-visible:opacity-100"
         triggerIdleClassName="opacity-100"
         iconStrokeWidth={2.5}
         onReset={() => onResetAndPlay(youtubeId)}
