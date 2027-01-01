@@ -11,7 +11,7 @@
 
 import { createApiHooks, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -198,6 +198,26 @@ function setupWithMockableFetcher() {
 // ---------------------------------------------------------------------------
 
 describe("useDeleteWatchSession — cache des mutations", () => {
+  it.each([
+    false,
+    true,
+  ])("ne restaure pas les anciennes reprises après expiration (nouveau compte : %s)", async (reconnected) => {
+    const { queryClient, hooks, wrapper, fetcher } = setupWithMockableFetcher();
+    const key = queryKeys.watchSessions.continue();
+    const next = reconnected ? [makeSession({ id: 8 })] : undefined;
+    queryClient.setQueryData(key, [makeSession({ id: 1 })]);
+    fetcher.mockImplementationOnce(async () => {
+      queryClient.removeQueries({ queryKey: queryKeys.watchSessions.all() });
+      if (next) queryClient.setQueryData(key, next);
+      throw new Error("Session expirée");
+    });
+    const { result } = renderHook(() => hooks.useDeleteWatchSession(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync(1)).rejects.toThrow("Session expirée");
+    });
+    expect(queryClient.getQueryData(key)).toEqual(next);
+  });
+
   it("retrait optimiste du cache continue en onMutate", async () => {
     const { queryClient, hooks, wrapper } = setup(makeSession({ id: 5 }));
 
@@ -278,6 +298,30 @@ describe("useDeleteWatchSession — cache des mutations", () => {
 // ---------------------------------------------------------------------------
 
 describe("useClearAllWatchSessions — cache des mutations", () => {
+  it("signale immédiatement la panne hors ligne sans rejouer l’effacement à la reconnexion", async () => {
+    const { queryClient, hooks, wrapper, fetcher } = setupWithMockableFetcher();
+    const key = queryKeys.watchSessions.continue();
+    const initial = [makeSession()];
+    queryClient.setQueryData(key, initial);
+    fetcher.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const online = onlineManager.isOnline();
+    try {
+      onlineManager.setOnline(false);
+      const { result } = renderHook(() => hooks.useClearAllWatchSessions(), { wrapper });
+      act(() => result.current.mutate());
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(result.current.isPaused).toBe(false);
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await queryClient.resumePausedMutations();
+      });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(queryClient.getQueryData(key)).toEqual(initial);
+    } finally {
+      onlineManager.setOnline(online);
+    }
+  });
+
   it("removeQueries sur watchSessions.all() au succès — le cache disparaît", async () => {
     const { queryClient, hooks, wrapper } = setupWithMockableFetcher();
 
