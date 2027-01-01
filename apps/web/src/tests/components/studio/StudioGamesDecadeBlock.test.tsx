@@ -81,4 +81,16 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
       expect(screen.getByText(/aucun jeu dans cette décennie/i)).toBeInTheDocument(),
     );
   });
+
+  it("permet de relancer le chargement de la décennie après une erreur", async () => {
+    const user = userEvent.setup();
+    const url = "*/v1/companies/team-cherry/developed-games/";
+    server.use(
+      http.get(url, () => new HttpResponse(null, { status: 500 }), { once: true }),
+      http.get(url, () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    );
+    renderRoute([{ path: "/", element: <Harness initialOpen /> }]);
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText(/aucun jeu dans cette décennie/i)).toBeInTheDocument();
+  });
 });

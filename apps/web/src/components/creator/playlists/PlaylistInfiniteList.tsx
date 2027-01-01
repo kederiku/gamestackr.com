@@ -1,8 +1,7 @@
 import type { components } from "@gamestackr/api-types";
-import { Loader2, SearchX, X } from "lucide-react";
-import { useCallback } from "react";
+import { SearchX, X } from "lucide-react";
+import { LoadMore } from "@/components/LoadMore";
 import { PlaylistAccordion } from "@/components/PlaylistAccordion";
-import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 
 type Playlist = components["schemas"]["Playlist"];
 
@@ -13,6 +12,7 @@ interface PlaylistInfiniteListProps {
   onClearFilter: () => void;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  isFetchNextPageError?: boolean;
   onLoadMore: () => void;
 }
 
@@ -27,17 +27,9 @@ export function PlaylistInfiniteList({
   onClearFilter,
   hasNextPage,
   isFetchingNextPage,
+  isFetchNextPageError = false,
   onLoadMore,
 }: PlaylistInfiniteListProps) {
-  // Observer stable (refs internes au hook) : `enabled` gate le déclenchement
-  // sans recréer l'observer quand `isFetchingNextPage` repasse à false, évitant
-  // la cascade de chargements (page courte = sentinel resté visible).
-  const handleLoadMore = useCallback(() => onLoadMore(), [onLoadMore]);
-  const sentinelRef = useInfiniteScroll(handleLoadMore, {
-    rootMargin: "200px",
-    enabled: hasNextPage && !isFetchingNextPage,
-  });
-
   if (playlists.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-card border border-bg-divider bg-bg-elevated px-6 py-10 text-center">
@@ -70,25 +62,14 @@ export function PlaylistInfiniteList({
         ))}
       </div>
 
-      {/* La pagination reste accessible au clavier sans attendre l’observateur. */}
-      {hasNextPage ? (
-        <div
-          ref={sentinelRef}
-          className="mt-6 flex items-center justify-center py-4"
-          aria-live="polite"
-        >
-          {isFetchingNextPage ? (
-            <span className="inline-flex items-center gap-2 text-text-muted text-sm">
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              Chargement…
-            </span>
-          ) : (
-            <button type="button" className="action-secondary" onClick={handleLoadMore}>
-              Charger plus de playlists
-            </button>
-          )}
-        </div>
-      ) : null}
+      {hasNextPage && (
+        <LoadMore
+          items="playlists"
+          loading={isFetchingNextPage}
+          failed={isFetchNextPageError}
+          onLoadMore={onLoadMore}
+        />
+      )}
     </>
   );
 }

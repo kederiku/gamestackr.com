@@ -2,7 +2,7 @@ import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 import { pluralize } from "@gamestackr/utils";
 import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -15,11 +15,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { GAME_GRID_CLASSES } from "@/components/GameGrid";
 import { GameResults } from "@/components/GameResults";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { LoadMore } from "@/components/LoadMore";
 import { SkeletonCard } from "@/components/Skeleton";
 import { pageMeta } from "@/lib/routeMeta";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
-import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 import { useDisplayPrefsStore } from "@/prefs/store";
 
 /**
@@ -30,7 +29,7 @@ import { useDisplayPrefsStore } from "@/prefs/store";
 export function meta() {
   return pageMeta({
     title: "Catalogue",
-    description: "Parcourez tout le catalogue : recherche, genres, franchises.",
+    description: "Explore le catalogue par genre, studio ou franchise.",
     canonical: canonicalUrl("/browse"),
   });
 }
@@ -70,13 +69,6 @@ export default function BrowseRoute() {
     [data],
   );
 
-  const handleLoadMore = useCallback(() => {
-    void fetchNextPage({ cancelRefetch: false });
-  }, [fetchNextPage]);
-  const sentinelRef = useInfiniteScroll(handleLoadMore, {
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
-  });
-
   function renderResults() {
     if (isLoading) {
       return (
@@ -111,7 +103,7 @@ export default function BrowseRoute() {
           title="Aucun jeu trouvé"
           description={
             filters.hasActiveFilters
-              ? "Aucun jeu ne correspond à vos critères. Essayez de retirer un ou plusieurs filtres pour élargir les résultats."
+              ? "Aucun jeu ne correspond à tes critères. Retire un ou plusieurs filtres pour élargir les résultats."
               : "Le catalogue est vide pour l'instant."
           }
           action={
@@ -127,25 +119,14 @@ export default function BrowseRoute() {
     return (
       <>
         <GameResults games={games} viewMode={viewMode} />
-        <div
-          ref={sentinelRef}
-          role="status"
-          aria-live="polite"
-          aria-label="Chargement de plus de jeux"
-          className="h-1"
-        />
-        {isFetchingNextPage ? (
-          <div className="flex justify-center py-8">
-            <LoadingSpinner size="sm" />
-          </div>
-        ) : isFetchNextPageError ? (
-          <div role="alert" className="py-6 text-center text-sm text-text-muted">
-            Impossible de charger la suite du catalogue.{" "}
-            <button type="button" onClick={handleLoadMore} className="action-secondary">
-              Réessayer
-            </button>
-          </div>
-        ) : null}
+        {hasNextPage && (
+          <LoadMore
+            items="jeux"
+            loading={isFetchingNextPage}
+            failed={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}
+          />
+        )}
       </>
     );
   }

@@ -106,6 +106,8 @@ function CreatorContent() {
   const {
     data: playlistsData,
     isError: isPlaylistsError,
+    isFetchNextPageError,
+    refetch: refetchPlaylists,
     isLoading: isPlaylistsLoading,
     hasNextPage,
     fetchNextPage,
@@ -170,11 +172,20 @@ function CreatorContent() {
       <CreatorStatBanner creator={creator} />
       {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
       <div className="mt-10">
-        {isPlaylistsError ? (
+        {isPlaylistsError && !playlistsData ? (
           <EmptyState
             icon={PackageX}
             title="Erreur de chargement"
             description="Impossible de récupérer les playlists du créateur."
+            action={
+              <button
+                type="button"
+                className="action-secondary"
+                onClick={() => void refetchPlaylists()}
+              >
+                Réessayer
+              </button>
+            }
           />
         ) : !hasAnyPlaylist ? (
           <EmptyState
@@ -199,7 +210,8 @@ function CreatorContent() {
             onGameFilterChange={setGameFilter}
             hasNextPage={Boolean(hasNextPage)}
             isFetchingNextPage={isFetchingNextPage}
-            onLoadMore={fetchNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}
           />
         )}
       </div>

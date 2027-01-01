@@ -30,6 +30,7 @@ interface CreatorPlaylistsSectionProps {
   /** Pagination infinie. */
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  isFetchNextPageError?: boolean;
   onLoadMore: () => void;
 }
 
@@ -49,6 +50,7 @@ export function CreatorPlaylistsSection({
   onGameFilterChange,
   hasNextPage,
   isFetchingNextPage,
+  isFetchNextPageError = false,
   onLoadMore,
 }: CreatorPlaylistsSectionProps) {
   const activeGame = useMemo(
@@ -115,6 +117,7 @@ export function CreatorPlaylistsSection({
           onClearFilter={() => onGameFilterChange(null)}
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
           onLoadMore={onLoadMore}
         />
       )}

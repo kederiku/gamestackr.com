@@ -1,10 +1,11 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameResults } from "@/components/GameResults";
+import { LoadMore, RetryNotice } from "@/components/LoadMore";
 import { cn } from "@/lib/cn";
 
 type Role = "DEVELOPER" | "PUBLISHER";
@@ -37,8 +38,7 @@ interface StudioGamesDecadeBlockProps {
  *   - Header button (aria-expanded, aria-controls) avec chevron rotatif
  *   - AnimatePresence sur le content (height auto + opacity)
  *   - Grille ou liste selon `viewMode` parent
- *   - Sentinel IntersectionObserver interne pour la pagination DRF
- *   - Loader pendant fetchNextPage + message "Faire défiler pour charger plus"
+ *   - Pagination par LoadMore avec relance manuelle après erreur
  * DEPS :
  *   - Props : `slug`, `role`, `decade`, `count`, `ordering`, `search`,
  *     `isOpen`, `onToggle`, `viewMode`
@@ -57,7 +57,6 @@ export function StudioGamesDecadeBlock({
   viewMode,
 }: StudioGamesDecadeBlockProps) {
   const reduceMotion = useReducedMotion();
-  const sentinelRef = useRef<HTMLDivElement>(null);
 
   // Le hook fetch dès qu'il est `enabled`. On ne le veut actif que si la
   // section est ouverte (sinon on déclencherait N requêtes au mount pour
@@ -85,23 +84,6 @@ export function StudioGamesDecadeBlock({
     () => query.data?.pages.flatMap((p) => p.results).filter(hasSlug) ?? [],
     [query.data],
   );
-
-  // Sentinel IntersectionObserver → fetchNextPage automatique. Ne s'active
-  // que si la section est ouverte ET qu'il y a une next page ET qu'on
-  // n'est pas déjà en train de fetcher.
-  useEffect(() => {
-    if (!isOpen || !query.hasNextPage || query.isFetchingNextPage) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) query.fetchNextPage();
-      },
-      { rootMargin: "200px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isOpen, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
 
   return (
     <section className="group/decade rounded-card border border-bg-divider bg-bg-elevated">
@@ -151,6 +133,11 @@ export function StudioGamesDecadeBlock({
                   <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" />
                   Chargement…
                 </div>
+              ) : query.isError && !query.data ? (
+                <RetryNotice
+                  message="Impossible de charger les jeux de cette décennie."
+                  onRetry={query.refetch}
+                />
               ) : games.length === 0 ? (
                 <p className="py-4 text-center text-sm text-text-muted">
                   {search
@@ -161,26 +148,14 @@ export function StudioGamesDecadeBlock({
                 <GameResults games={games} viewMode={viewMode} />
               )}
 
-              {/* Sentinel scroll infini interne. Affiche un loader pendant
-               *  fetchNextPage. */}
-              {query.hasNextPage ? (
-                <div
-                  ref={sentinelRef}
-                  className={cn(
-                    "mt-4 flex items-center justify-center py-3 text-text-muted text-sm",
-                  )}
-                  aria-live="polite"
-                >
-                  {query.isFetchingNextPage ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                      Chargement…
-                    </span>
-                  ) : (
-                    <span className="text-text-dim text-xs">Faire défiler pour charger plus</span>
-                  )}
-                </div>
-              ) : null}
+              {isOpen && query.hasNextPage && (
+                <LoadMore
+                  items="jeux"
+                  loading={query.isFetchingNextPage}
+                  failed={query.isFetchNextPageError}
+                  onLoadMore={() => void query.fetchNextPage({ cancelRefetch: false })}
+                />
+              )}
             </div>
           </motion.div>
         ) : null}
