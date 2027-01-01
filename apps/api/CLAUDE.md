@@ -28,6 +28,10 @@ Pour les commandes Django ad-hoc : `make api-bash` puis `python manage.py <cmd>`
 - **Historique** : `django-simple-history` actif sur certains modèles, vérifier avant d'en ajouter.
 - **Sentry** : SDK chargé en prod uniquement. `SENTRY_RELEASE` injecté via `apps/api/.release` (fichier généré par `deploy/o2switch/deploy.sh`).
 
+## Catalogue
+
+Les modèles et l’administration se répartissent par domaine dans `apps/catalogs/models/` et `apps/catalogs/admin/`. Les imports publics restent `catalogs.models` et `catalogs.admin`. Les fonctions de chemin de fichier citées dans les migrations restent définies dans `models/__init__.py`. Les préchargements des cartes de jeu sont dans `queries/game_cards.py`. Le modèle et la commande de reprise fabriquent leurs variantes via `image_processing.py`.
+
 ## Tests
 
 - pytest + pytest-django + factory-boy + respx (mock httpx).

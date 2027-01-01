@@ -45,11 +45,15 @@ Tests ciblés : `pnpm --filter web test path/to/file.test.tsx`. Watch : `pnpm --
 
 ```
 src/
-├── api/                 # apiFetch + AuthAdapter + hooks de api-client (re-export)
+├── api/                 # apiFetch, AuthAdapter et instance api de createApiHooks
+├── auth/                # session et migration des données locales
+├── favorites/           # adaptateurs des favoris
 ├── routes/              # React Router 7 (file-based)
 ├── components/          # Carousel, Chip, GameImage, *FilterChips…
-├── home/store.ts        # Zustand
-├── lib/                 # hooks utilitaires (useDocumentMeta…)
+├── home/store.ts        # Zustand, rangées calculées dans @gamestackr/utils
+├── lib/                 # utilitaires communs, stockage et loaders routeData
+├── ssr/                 # transport et cache des réponses publiques
+├── watch/               # écran vidéo, progression, autoplay et lecteur YouTube
 └── tests/               # Vitest + handlers MSW
 ```
 

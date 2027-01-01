@@ -17,7 +17,7 @@ make api-up && make gen-types
 ```ts
 import { createApiHooks } from "@gamestackr/api-client";
 
-const { useGame, useMe, useLogin, useGamesInfinite, … } = createApiHooks({
+export const api = createApiHooks({
   fetcher: apiFetch,   // implémentation spécifique à la plateforme
   auth: authAdapter,   // login / logout / fetchCurrentUser / deleteAccount
 });
@@ -34,27 +34,19 @@ Le package ne fait aucune hypothèse sur le transport. Il ne lit ni `document.co
 
 ## Structure
 
-```
-packages/api-client/src/
-├── index.ts              # surface publique du package
-├── types.ts              # ApiFetch, AuthAdapter + types métier (alias depuis @gamestackr/api-types)
-├── browseFilters.ts      # état + helpers pour les filtres browse (BrowseFilterState, toggleId…)
-├── useDebounced.ts
-├── useGroupedReleases.ts
-├── useTripleBuffer.ts
-├── utils.ts              # extractRelativePath, fetchAllPages, useTabs, countryFlagEmoji…
-└── hooks/
-    ├── deps.ts           # interface ApiHooksDeps { fetcher, auth }
-    ├── index.ts          # createApiHooks — agrège les sous-factories
-    ├── auth.ts           # useMe, useLogin, useLogout, useRegister, useVerifyEmail, useResendVerification
-    ├── account.ts        # useUpdateProfile, useExportData, useDeleteAccount, useAcceptTerms
-    ├── legal.ts          # useLegalDocument
-    ├── catalogs.ts       # useGame, useRecentGames, useGamesInfinite, useGamesByGenre/Franchise/Tag/Company/Platform/AgeRating, useGameYearRange
-    ├── taxonomies.ts     # useGenres, useGenre, useFranchises, useFranchise, useTags, useTag, usePlatforms, usePlatform, useAgeRatings, useAgeRating, useCountries
-    ├── companies.ts      # useCompanies, useStudios, useCompany, useCompanyDevelopedGames, useCompanyPublishedGames, useCompanyGamesDecades
-    ├── streaming.ts      # usePlaylistsByGame, usePlaylistsByCreator, usePlaylistsByCreatorInfinite, useCreator, useCreatorGames, useEligibleCreators, useCreatorRowPlaylists, usePlaylist, useHomeRowQuery
-    └── watchSessions.ts  # useWatchSessionsContinue, useWatchSessionsHistory, useWatchSessionsByPlaylist, useUpsertWatchSession, useResetWatchSession, useDeleteWatchSession, useBulkUpsertWatchSessions, useClearAllWatchSessions
-```
+Les applications importent les symboles publics de [src/index.ts](src/index.ts) via `@gamestackr/api-client`. Chaque application exporte directement `api` depuis son module `src/api/queries.ts`. Un composant appelle par exemple `api.useGame(slug)`.
+
+| Module | Responsabilité |
+|---|---|
+| [hooks/](src/hooks/) | Construction des hooks TanStack Query par domaine et assemblage dans `createApiHooks` |
+| [catalog/](src/catalog/) | Construction des URL, clés et options de requête communes aux hooks et aux loaders SSR |
+| [queryKeys.ts](src/queryKeys.ts) | Clés et préfixes d’invalidation |
+| [favorites/](src/favorites/) | Validation des favoris locaux, conversion des réponses et actions sur les deux sources |
+| [watch/](src/watch/) | Reprise, progression par épisode et indicateurs de playlist |
+| [localMigration.ts](src/localMigration.ts) | Conversion des collections anonymes vers les lots acceptés par l’API |
+| [types.ts](src/types.ts) | Contrats des adaptateurs et types extraits de `@gamestackr/api-types` |
+
+Les hooks des applications choisissent la source en fonction de la session et gèrent la persistance. Les hooks communs reçoivent les opérations dont ils ont besoin. Le client partagé reste indépendant du DOM, de React Native et des routeurs.
 
 ## Conventions de queryKeys
 
@@ -77,13 +69,12 @@ Le `queryString` des infinites est sérialisé via `URLSearchParams` dans `build
 2. Ajouter la fonction dans la sous-factory `createXxxHooks(deps)`.
 3. L'exposer dans le `return {}` de cette sous-factory.
 4. Si c'est un nouveau fichier, l'importer et le spread dans `createApiHooks` (`hooks/index.ts`).
-5. Côté `apps/web`, ajouter le hook dans le destructuring de `src/api/queries.ts` — sinon il ne sera pas exposé à l'app (TypeScript ne râle pas sur un oubli de destructuring).
-6. Mettre à jour `apiHooksContract.test.ts` si le hook est lié aux droits utilisateur (`useDeleteAccount`, `useExportData`…).
+5. Pour une requête publique utilisée en SSR, partager ses options dans `src/catalog/` et les exporter via l’index. Conserver le transport et la stratégie de cache serveur dans le web.
+6. Vérifier les tests `apiHooksContract` des deux applications et couvrir les résultats du hook. Pour un ajout aux listes, tester le parcours anonyme et le parcours connecté.
 
 ## Pièges connus
 
-- **Hook ajouté dans la factory mais absent du destructuring `queries.ts`** : le hook est accessible via TypeScript mais jamais appelé dans l'app. Aucune erreur de compilation.
-- **`queryKey` avec un objet `filters`** : le cache ne se réconcilie pas entre renders. Toujours sérialiser en string ou en tableau de scalaires.
+- Pour la pagination du catalogue, réutiliser la sérialisation des filtres de [catalog/games.ts](src/catalog/games.ts). Des paramètres ordonnés différemment créent deux entrées de cache.
 - **`Module not found: @gamestackr/api-client`** : `pnpm install` à la racine pour relier le workspace.
 - **Types périmés après `make gen-types`** : redémarrer le TS server de l'IDE.
 
@@ -91,4 +82,5 @@ Le `queryString` des infinites est sérialisé via `URLSearchParams` dans `build
 
 - [`packages/api-types/README.md`](../api-types/README.md) — types générés dont ce package dépend
 - [`apps/web/src/api/queries.ts`](../../apps/web/src/api/queries.ts) — instanciation web de `createApiHooks`
+- [`apps/mobile/src/api/queries.ts`](../../apps/mobile/src/api/queries.ts) — instanciation mobile
 - [`CLAUDE.md`](../../CLAUDE.md) — gate CI `api-types-drift` + workflow `make gen-types`
