@@ -6,12 +6,14 @@ import { headers } from "@/routes/_layout";
 import { loader as game } from "@/routes/games.$slug";
 import { loader as genre } from "@/routes/genres.$slug";
 import { loader as notFound } from "@/routes/not-found";
+import { loader as video } from "@/routes/playlists.$id.videos.$youtubeId";
 import { server } from "../msw/server";
 
 // Exercer la résolution HTTP de React Router, y compris les réponses de loaders.
 const handler = createStaticHandler([
   { id: "game", path: "games/:slug", loader: game as LoaderFunction },
   { path: "genres/:slug", loader: genre as LoaderFunction },
+  { path: "playlists/:id/videos/:youtubeId", loader: video as LoaderFunction },
   { path: "*", loader: notFound },
 ]);
 
@@ -31,7 +33,13 @@ describe("Statuts HTTP du catalogue", () => {
     );
   });
 
-  it.each(["/url-inconnue", "/games/disparu"])("renvoie 404 pour %s", async (path) => {
+  it.each([
+    "/url-inconnue",
+    "/games/disparu",
+    "/playlists/99/videos/abc123",
+    "/playlists/1/videos/autre",
+    "/playlists/1xyz/videos/abc123",
+  ])("renvoie 404 pour %s", async (path) => {
     expect(await status(path)).toBe(404);
   });
 
@@ -50,7 +58,7 @@ describe("Statuts HTTP du catalogue", () => {
     expect(await status("/genres/action")).toBe(200);
   });
 
-  it.each(["/games/celeste"])("sert %s en 200", async (path) => {
+  it.each(["/games/celeste", "/playlists/1/videos/abc123"])("sert %s en 200", async (path) => {
     expect(await status(path)).toBe(200);
   });
 });
