@@ -244,7 +244,7 @@ describe("useWatchedVideos — anonyme (401)", () => {
     expect(result.current.completed.has("other")).toBe(false);
   });
 
-  it("applique le même délai de conservation et la même complétion que la reprise", () => {
+  it("attend le mode visiteur puis applique le même délai de conservation que la reprise", async () => {
     writeLocalEntries([
       { youtubeId: "ancien", playlistId: 10, completed: true, progressSeconds: 600 },
       { youtubeId: "récent", playlistId: 10, completed: false, progressSeconds: 580 },
@@ -257,7 +257,8 @@ describe("useWatchedVideos — anonyme (401)", () => {
 
     const { wrapper } = makeWrapper();
     const { result } = renderHook(() => useWatchedVideos(10), { wrapper });
-    expect([...result.current.completed]).toEqual(["récent"]);
+    expect(result.current.completed.size).toBe(0);
+    await waitFor(() => expect([...result.current.completed]).toEqual(["récent"]));
     expect([...result.current.progressByYoutubeId]).toEqual([["récent", 580]]);
   });
 

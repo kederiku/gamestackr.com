@@ -28,18 +28,26 @@ export function useLocalContinueWatching(): ContinueWatchingApi {
   return useLocalWatchList(items, setItems, false);
 }
 
-export function useContinueWatching(): ContinueWatchingApi {
-  const connected = !!api.useMe().data;
+export function useWatchSource() {
+  const session = api.useMe();
+  if (isUnauthorized(session.error)) return "guest";
+  if (session.data) return "account";
+  return session.isFetching ? "loading" : "unavailable";
+}
+
+export function useContinueWatching() {
+  const source = useWatchSource();
   const local = useLocalContinueWatching();
-  return useContinueWatchingList(api, connected, local);
+  const history = useContinueWatchingList(api, source === "account", local);
+  return { source, history };
 }
 
 /** Sur l’accueil, la reprise doit pouvoir relancer la lecture de la liste et
  * attendre la confirmation d’une remise à zéro avant d’ouvrir le lecteur. */
 export function useContinueWatchingRow() {
-  const session = api.useMe();
-  const guest = isUnauthorized(session.error);
-  const connected = session.isSuccess && !!session.data;
+  const source = useWatchSource();
+  const guest = source === "guest";
+  const connected = source === "account";
   const local = useLocalContinueWatching();
   const remote = api.useWatchSessionsContinue({ enabled: connected });
   const reset = api.useResetWatchSession();
