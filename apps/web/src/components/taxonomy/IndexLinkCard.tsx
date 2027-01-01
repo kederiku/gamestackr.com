@@ -22,16 +22,13 @@ interface IndexLinkCardProps {
 
 export function IndexLinkCard({ to, icon, title, subtitle }: IndexLinkCardProps) {
   return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-xl bg-bg-elevated/50 p-3.5 ring-1 ring-bg-divider/40 transition-all hover:-translate-y-0.5 hover:bg-bg-elevated hover:ring-accent-to/40"
-    >
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-bg-chip text-text-muted transition-colors group-hover:bg-bg-chip-active group-hover:text-accent-to">
+    <Link to={to} className="card-interactive group flex h-full items-center gap-3 p-3">
+      <div className="grid size-11 shrink-0 place-items-center rounded-button bg-bg-elevated text-text-muted group-hover:text-accent">
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-sm text-text">{title}</p>
-        <p className="text-text-dim text-xs">{subtitle}</p>
+        <p className="wrap-anywhere font-medium text-sm text-text">{title}</p>
+        <p className="mt-1 wrap-anywhere text-text-dim text-xs">{subtitle}</p>
       </div>
     </Link>
   );

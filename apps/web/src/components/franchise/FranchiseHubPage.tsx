@@ -1,12 +1,12 @@
-import { type Game, hasSlug } from "@gamestackr/api-client";
+import type { Game } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
-import { PackageX, ServerCrash } from "lucide-react";
+import { PackageX } from "lucide-react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
-import { GameCardGrid } from "@/components/GameCardGrid";
-import { GameGrid } from "@/components/GameGrid";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { TaxonomyGames } from "@/components/taxonomy/TaxonomyGames";
+import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
@@ -25,24 +25,6 @@ interface FranchiseHubPageProps {
   gamesError?: boolean;
 }
 
-/**
- * Page hub franchise — fiche éditoriale dédiée vs `TaxonomyHubPage` générique.
- *
- * WHY : la franchise a une signature visuelle propre (badge initiale gradient
- *   brand + frise temporelle "1987 → 2024" + N années d'histoire) qui mérite
- *   un layout dédié plutôt que le rendu générique partagé avec les genres/
- *   tags. Pattern Letterboxd "Director page" — l'identité de l'entité est
- *   mise en avant en hero, la grille de jeux suit en dessous.
- * STRUCTURE :
- *   - Head SEO (CollectionPage + BreadcrumbList JSON-LD) émis côté serveur via
- *     le `meta` export de la route franchises.$slug (cf. `taxonomyHubMeta`)
- *   - Breadcrumbs (Home → Catalogue → Franchises → nom)
- *   - Hero éditorial 2-col : badge gradient brand 140×140 + bloc texte
- *     (eyebrow "Franchise" + h-display + meta enrichie + description)
- *   - Section "Jeux de la franchise" : eyebrow + count + grille
- * DEPS : Props uniquement (route fait le fetch). Sous-composants partagés
- *   `Breadcrumbs`, `EmptyState`, `GameCardGrid`.
- */
 export function FranchiseHubPage({
   franchise,
   games,
@@ -86,118 +68,57 @@ export function FranchiseHubPage({
   const yearsSpan =
     firstYear != null && lastYear != null && lastYear > firstYear ? lastYear - firstYear : null;
 
-  // Jeux exploitables (slug présent) — filtre défensif pour ne jamais throw au
-  // rendu du JSON-LD / de la grille si un slug manque (invariant backend).
-  const gamesWithSlug = games.filter(hasSlug);
-  const initial = name.charAt(0).toUpperCase();
   const yearRangeLabel = formatYearRange(firstYear, lastYear);
 
   return (
-    <div className="pb-12">
+    <div className="page-shell pb-12">
       {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
           `meta` export de la route franchises.$slug. */}
       <Breadcrumbs items={breadcrumbs} />
 
-      {/* Hero éditorial 2-col : badge gradient brand à gauche (signature
-       *  cohérente avec les TopCard/ListCard de l'index) + bloc texte à
-       *  droite. Mobile : badge centré, texte centré (single col). */}
-      <header className="mx-auto max-w-[1680px] px-4 pt-8 pb-10 sm:px-6 lg:px-8 lg:pt-12">
-        <div className="flex flex-col items-center gap-7 text-center sm:flex-row sm:items-start sm:gap-8 sm:text-left">
-          {/* Badge initiale 140×140 gradient brand + inset shadow + ring blanc
-           *  + drop-shadow opaque. Pattern signature cohérent avec le logo
-           *  mark Header / FranchisesIndexTopCard. */}
-          <div
-            aria-hidden="true"
-            className="flex size-[120px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-accent-from to-accent-to font-display font-semibold text-[56px] text-white shadow-[0_24px_48px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white/10 sm:size-[140px] sm:text-[64px]"
-          >
-            {initial}
-          </div>
-
-          <div className="flex min-w-0 max-w-3xl flex-1 flex-col items-center gap-3 sm:items-start">
-            <span className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-              Franchise
-            </span>
-            <h1 className="font-display font-semibold text-text text-[clamp(2rem,4.5vw,3.5rem)] leading-[1] -tracking-[0.03em]">
-              {name}
-            </h1>
-
-            {/* Meta line enrichie : X jeux · Y années d'histoire · From → To.
-             *  Dividers `·` text-faint. Skip gracieux des parts vides. */}
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-medium font-mono text-[12px] text-text-muted tracking-[0.04em] sm:justify-start">
-              {gamesCount > 0 ? (
-                <span className="tabular-nums">
-                  {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
-                </span>
-              ) : null}
-              {yearsSpan ? (
-                <>
-                  {gamesCount > 0 ? <Dot /> : null}
-                  <span className="tabular-nums">
-                    {yearsSpan} {pluralize(yearsSpan, "année")} d'histoire
-                  </span>
-                </>
-              ) : null}
-              {yearRangeLabel ? (
-                <>
-                  {gamesCount > 0 || yearsSpan ? <Dot /> : null}
-                  <span className="tabular-nums text-accent-to">{yearRangeLabel}</span>
-                </>
-              ) : null}
-            </div>
-
-            {description && description.trim().length > 0 ? (
-              <p className="mt-3 max-w-prose text-[15px] text-text-muted leading-relaxed sm:text-base">
-                {description}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </header>
-
-      {/* Section "Jeux de la franchise" — eyebrow + titre + count + grille. */}
-      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
-        <header className="mb-6">
-          <span className="mb-1.5 inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-            Catalogue
-          </span>
-          <h2 className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]">
-            Jeux de la franchise
+      <header className="flex flex-col items-start gap-4 pt-3 pb-7 sm:flex-row sm:gap-7 sm:pt-5 sm:pb-9">
+        <TaxonomyMark name={name} hero />
+        <div className="w-full min-w-0 flex-1 wrap-anywhere">
+          <h1 className="h-display-xl">{name}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
             {gamesCount > 0 ? (
-              <span className="ml-1.5 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
-                ({gamesCount})
+              <span className="tabular-nums">
+                {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
               </span>
             ) : null}
-          </h2>
-        </header>
+            {yearsSpan ? (
+              <>
+                {gamesCount > 0 ? <Dot /> : null}
+                <span className="tabular-nums">
+                  {yearsSpan} {pluralize(yearsSpan, "année")} d'histoire
+                </span>
+              </>
+            ) : null}
+            {yearRangeLabel ? (
+              <>
+                {gamesCount > 0 || yearsSpan ? <Dot /> : null}
+                <span className="tabular-nums text-accent">{yearRangeLabel}</span>
+              </>
+            ) : null}
+          </div>
 
-        {gamesError ? (
-          // Le fetch des jeux a échoué (réseau / 5xx) — distinct du "aucun jeu
-          // rattaché" qui serait trompeur quand la requête a planté.
-          <EmptyState
-            icon={ServerCrash}
-            title="Erreur de chargement"
-            description="Impossible de récupérer les jeux pour l'instant. Réessaie dans un instant."
-          />
-        ) : gamesWithSlug.length === 0 ? (
-          <EmptyState
-            icon={PackageX}
-            title="Aucun jeu pour le moment"
-            description="Pas encore de jeu rattaché à cette franchise."
-          />
-        ) : (
-          <GameGrid>
-            {gamesWithSlug.map((g) => (
-              <GameCardGrid
-                key={g.id}
-                slug={g.slug}
-                name={g.name}
-                assets={g.assets}
-                year={g.first_release_year}
-                category={g.category}
-              />
-            ))}
-          </GameGrid>
-        )}
+          {description && description.trim().length > 0 ? (
+            <p className="mt-4 max-w-prose text-text-muted leading-relaxed">{description}</p>
+          ) : null}
+        </div>
+      </header>
+      <section className="border-bg-divider border-t pt-6">
+        <h2 className="h-display-lg mb-5">
+          Jeux de la franchise
+          {gamesCount > 0 ? (
+            <span className="ml-2 font-sans text-meta font-normal">({gamesCount})</span>
+          ) : null}
+        </h2>
+        <TaxonomyGames
+          games={games}
+          isError={gamesError}
+          emptyDescription="Pas encore de jeu rattaché à cette franchise."
+        />
       </section>
     </div>
   );

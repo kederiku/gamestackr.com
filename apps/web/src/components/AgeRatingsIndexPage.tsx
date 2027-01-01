@@ -1,10 +1,11 @@
 import type { AgeRating } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { PackageX, ShieldAlert } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
 import { GroupedIndexSection } from "@/components/taxonomy/GroupedIndexSection";
 import { IndexLinkCard } from "@/components/taxonomy/IndexLinkCard";
 
@@ -71,8 +72,6 @@ export function AgeRatingsIndexPage({ items, isLoading, isError }: AgeRatingsInd
   }, [items]);
 
   const total = items?.length ?? 0;
-  const description = "Toutes les classifications d'âge des jeux, regroupées par organisme.";
-
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
     { name: "Classifications" },
@@ -95,18 +94,18 @@ export function AgeRatingsIndexPage({ items, isLoading, isError }: AgeRatingsInd
 
   return (
     <div className="pb-12">
-      <Breadcrumbs items={breadcrumbs} />
+      <Breadcrumbs className="page-shell" items={breadcrumbs} />
 
-      <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
-        <h1 className="font-bold text-3xl text-text sm:text-4xl">Classifications</h1>
-        <p className="mt-2 text-sm text-text-muted">{description}</p>
-        <p className="mt-1 text-text-dim text-xs">
-          {total} {pluralize(total, "classification")} · {groups.length}{" "}
-          {pluralize(groups.length, "organisme")}
-        </p>
-      </header>
-
-      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
+      <CatalogHeading
+        title="Classifications"
+        metadata={
+          <>
+            {total} {pluralize(total, "classification")} · {groups.length}{" "}
+            {pluralize(groups.length, "organisme")}
+          </>
+        }
+      />
+      <section className="page-shell">
         {groups.length === 0 ? (
           <EmptyState
             icon={PackageX}
@@ -121,7 +120,7 @@ export function AgeRatingsIndexPage({ items, isLoading, isError }: AgeRatingsInd
                 headingId={`organization-${group.organization}`}
                 title={group.organization}
                 count={group.ratings.length}
-                countLabel="rating"
+                countLabel="niveau"
               >
                 {group.ratings.map((r) => (
                   <li key={r.id}>
@@ -138,12 +137,18 @@ export function AgeRatingsIndexPage({ items, isLoading, isError }: AgeRatingsInd
 }
 
 function RatingCard({ rating }: { rating: AgeRating }) {
+  const [failed, setFailed] = useState(false);
   return (
     <IndexLinkCard
       to={`/age-ratings/${rating.slug}`}
       icon={
-        rating.image ? (
-          <img src={rating.image} alt="" className="size-7 rounded-sm" />
+        rating.image && !failed ? (
+          <img
+            src={rating.image}
+            alt=""
+            className="size-8 rounded-sm object-contain"
+            onError={() => setFailed(true)}
+          />
         ) : (
           <ShieldAlert size={20} strokeWidth={2} />
         )

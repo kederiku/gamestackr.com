@@ -1,11 +1,13 @@
+import { hasSlug } from "@gamestackr/api-client";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { api } from "@/api/queries";
 import { GameCardList } from "@/components/browse/GameCardList";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
+import { GameCardGrid } from "@/components/GameCardGrid";
+import { GameGrid } from "@/components/GameGrid";
 import { cn } from "@/lib/cn";
-import { StudioGameCardGrid } from "./StudioGameCardGrid";
 
 type Role = "DEVELOPER" | "PUBLISHER";
 
@@ -43,7 +45,7 @@ interface StudioGamesDecadeBlockProps {
  *   - Props : `slug`, `role`, `decade`, `count`, `ordering`, `search`,
  *     `isOpen`, `onToggle`, `viewMode`
  *   - `useCompanyDevelopedGames` / `useCompanyPublishedGames` (TanStack)
- *   - Sous-composants : `StudioGameCardGrid`, `GameCardList` (depuis browse/)
+ *   - Sous-composants : `GameCardGrid`, `GameCardList` (depuis browse/)
  */
 export function StudioGamesDecadeBlock({
   slug,
@@ -81,7 +83,10 @@ export function StudioGamesDecadeBlock({
   );
   const query = role === "DEVELOPER" ? developed : published;
 
-  const games = useMemo(() => query.data?.pages.flatMap((p) => p.results) ?? [], [query.data]);
+  const games = useMemo(
+    () => query.data?.pages.flatMap((p) => p.results).filter(hasSlug) ?? [],
+    [query.data],
+  );
 
   // Sentinel IntersectionObserver → fetchNextPage automatique. Ne s'active
   // que si la section est ouverte ET qu'il y a une next page ET qu'on
@@ -101,45 +106,32 @@ export function StudioGamesDecadeBlock({
   }, [isOpen, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
 
   return (
-    <section
-      className={cn(
-        "group/decade rounded-card border transition-[border-color,background-color] duration-200",
-        isOpen
-          ? "border-accent-to/20 bg-bg-card"
-          : "border-white/[0.05] bg-bg-card/70 hover:border-white/10 hover:bg-bg-card",
-      )}
-    >
-      {/* Header collapsible. Chevron rotate 0→90° à l'ouverture. Le bouton
-       *  prend toute la largeur pour augmenter la cible click. */}
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={`decade-${decade}-${role}`}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-card px-4 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40 sm:px-5"
-      >
-        <motion.span
-          animate={{ rotate: isOpen ? 90 : 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
-          className={cn(
-            "shrink-0 transition-colors",
-            isOpen ? "text-accent-to" : "text-text-muted group-hover/decade:text-text",
-          )}
+    <section className="group/decade rounded-card border border-bg-divider bg-bg-elevated">
+      <h3>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          aria-controls={`decade-${decade}-${role}`}
+          className="flex w-full flex-wrap items-center gap-2 rounded-card p-3 text-left hover:bg-bg-chip sm:gap-3 sm:p-4"
         >
-          <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
-        </motion.span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-display font-semibold text-[16px] text-text -tracking-[0.015em]">
-            Années {decade}{" "}
-            <span className="ml-1.5 font-mono font-normal text-[12px] text-text-dim tabular-nums tracking-normal">
-              ({count})
-            </span>
-          </h3>
-          <p className="mt-0.5 font-mono text-[11px] text-text-dim tabular-nums tracking-[0.04em]">
+          <motion.span
+            animate={{ rotate: isOpen ? 90 : 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+            className={cn(
+              "shrink-0 transition-colors",
+              isOpen ? "text-accent" : "text-text-muted group-hover/decade:text-text",
+            )}
+          >
+            <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
+          </motion.span>
+          <span className="font-semibold">Années {decade}</span>
+          <span className="text-meta">({count})</span>
+          <span className="text-meta ml-auto">
             {decade}–{decade + 9}
-          </p>
-        </div>
-      </button>
+          </span>
+        </button>
+      </h3>
 
       <AnimatePresence initial={false}>
         {isOpen ? (
@@ -155,7 +147,7 @@ export function StudioGamesDecadeBlock({
             }}
             className="overflow-hidden"
           >
-            <div className="border-white/[0.04] border-t p-4 sm:p-5">
+            <div className="border-bg-divider border-t p-3 sm:p-5">
               {query.isLoading ? (
                 <div className="flex items-center justify-center py-6 text-text-muted">
                   <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" />
@@ -168,18 +160,18 @@ export function StudioGamesDecadeBlock({
                     : "Aucun jeu dans cette décennie."}
                 </p>
               ) : viewMode === "grid" ? (
-                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+                <GameGrid>
                   {games.map((g) => (
-                    <StudioGameCardGrid
+                    <GameCardGrid
                       key={g.id}
-                      slug={g.slug ?? ""}
+                      slug={g.slug}
                       name={g.name}
                       assets={g.assets}
                       year={g.first_release_year}
                       category={g.category}
                     />
                   ))}
-                </div>
+                </GameGrid>
               ) : (
                 <div className="space-y-2">
                   {games.map((g) => (

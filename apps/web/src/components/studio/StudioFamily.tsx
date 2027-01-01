@@ -3,6 +3,7 @@ import { pluralize } from "@gamestackr/utils";
 import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
+import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 import { StudioStatusBadge } from "./StudioStatusBadge";
 
 type CompanyDetail = components["schemas"]["CompanyDetail"];
@@ -51,10 +52,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
   return (
     <section aria-labelledby="studio-family-heading">
       <header className="mb-4">
-        <h2
-          id="studio-family-heading"
-          className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]"
-        >
+        <h2 id="studio-family-heading" className="h-display-lg">
           Famille de studios
         </h2>
       </header>
@@ -62,16 +60,14 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
       <div className="flex flex-col gap-6">
         {hasParent ? (
           <div>
-            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-              Maison mère
-            </p>
+            <p className="mb-2 font-medium text-sm text-text-muted">Maison mère</p>
             <StudioFamilyCard company={parent} reduceMotion={reduceMotion} index={0} />
           </div>
         ) : null}
 
         {hasChildren ? (
           <div>
-            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
+            <p className="mb-2 font-medium text-sm text-text-muted">
               Filiales{" "}
               <span className="ml-1 font-normal text-text-dim tabular-nums">
                 ({children.length})
@@ -91,7 +87,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-4 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+                className="action-secondary mt-3"
               >
                 Afficher les {remaining} {pluralize(remaining, "restante")}
               </button>
@@ -127,27 +123,11 @@ function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProp
     >
       <Link
         to={`/studios/${company.slug}`}
-        className="card-interactive group/family-card flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
+        className="card-interactive flex h-full items-center gap-3 p-3"
       >
-        {/* Logo : petit, ICON-style avec ring subtil. Placeholder initial si null. */}
-        <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-white/[0.06] transition-shadow group-hover/family-card:ring-white/15">
-          {company.logo_url ? (
-            <img
-              src={company.logo_url}
-              alt=""
-              width={40}
-              height={40}
-              className="size-10 bg-bg-elevated object-contain"
-              loading="lazy"
-            />
-          ) : (
-            <FamilyLogoPlaceholder name={company.name} />
-          )}
-        </div>
+        <TaxonomyMark name={company.name} logo={company.logo_url} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.01em]">
-            {company.name}
-          </p>
+          <p className="wrap-anywhere font-semibold text-sm">{company.name}</p>
           {company.status ? (
             <p className="mt-1">
               <StudioStatusBadge status={company.status} />
@@ -156,14 +136,5 @@ function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProp
         </div>
       </Link>
     </motion.div>
-  );
-}
-
-function FamilyLogoPlaceholder({ name }: { name: string }) {
-  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-  return (
-    <div className="flex size-10 items-center justify-center bg-gradient-to-br from-accent-from to-accent-to">
-      <span className="text-shadow-card font-bold text-base text-white">{initial}</span>
-    </div>
   );
 }

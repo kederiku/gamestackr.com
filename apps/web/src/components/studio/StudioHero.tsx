@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { ExternalLink } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
@@ -13,27 +14,6 @@ interface StudioHeroProps {
   company: CompanyDetail;
 }
 
-/**
- * Hero éditorial de la fiche studio — logo + nom + meta + CTA + description.
- *
- * WHY : pattern Letterboxd Director / Wikipedia infobox sobre. Identité du
- *   studio en premier (gros logo + nom display géant), métadonnées factuelles
- *   (pays + dates + statut), CTA Site officiel, description courte intégrée
- *   au hero. Les sections riches (stats, timeline, jeux) viennent après.
- * STRUCTURE :
- *   - Logo carré 200×200 desktop (160 mobile) avec ring + shadow profonde
- *   - Eyebrow "Studio" + h1 nom display géant
- *   - Meta-line : pays drapeau + dates + status + parent inline
- *     - Si `status=ACQUIRED` ET parent existe : le badge est masqué pour
- *       éviter la redondance avec "Racheté par X" (le label parent porte
- *       déjà l'info de manière plus informative).
- *   - CTA Site officiel (external_link `OFFICIAL`)
- *   - Description courte sous le CTA, tronquée à 3 lignes + toggle
- *     "Lire plus / Réduire" si la prose déborde (mesure via ref).
- * DEPS :
- *   - Props : `company` (CompanyDetail)
- *   - `StudioStatusBadge` (composant frère), `ICON_SIZE` (lib)
- */
 export function StudioHero({ company }: StudioHeroProps) {
   const founded = company.founded_year;
   const closed = company.closed_year;
@@ -64,63 +44,32 @@ export function StudioHero({ company }: StudioHeroProps) {
     if (!el || !company.description) return;
     // Mesure uniquement quand le clamp est actif (état non-expanded).
     // +1 pour rounding subpixel : line-height float / device pixel ratio.
-    if (!isExpanded) {
-      setIsOverflowing(el.scrollHeight > el.clientHeight + 1);
-    }
+    if (isExpanded) return;
+    const measure = () => setIsOverflowing(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [company.description, isExpanded]);
 
   return (
-    <header className="flex flex-col items-center gap-7 text-center sm:flex-row sm:items-start sm:gap-10 sm:text-left">
-      {/* Logo carré dominant — 200×200 desktop. Pose le ton "studio mark"
-       *  immédiatement reconnaissable (signature visuelle première). Ring
-       *  subtle + shadow profonde pour le décoller du fond. Placeholder
-       *  gradient si pas de logo. */}
-      <div
-        className={cn(
-          "shrink-0 overflow-hidden rounded-2xl ring-1 ring-white/[0.06]",
-          "shadow-[0_24px_48px_-12px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.04)]",
-        )}
-      >
-        {company.logo_url ? (
-          <img
-            src={company.logo_url}
-            alt={`Logo ${company.name}`}
-            width={200}
-            height={200}
-            className="size-[160px] rounded-2xl bg-bg-elevated object-contain p-2 sm:size-[180px] lg:size-[200px]"
-            loading="eager"
-            fetchPriority="high"
-          />
-        ) : (
-          <StudioLogoPlaceholder name={company.name} />
-        )}
-      </div>
-
-      <div className="flex min-w-0 max-w-3xl flex-1 flex-col items-center sm:items-start">
-        {/* Groupe 1 : identité (eyebrow → h1 → meta-line + parent inline).
-         *  Espacements serrés à l'intérieur (gap-2/3) pour qu'ils forment
-         *  un bloc cohérent. */}
-        <p className="font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-          Studio
-        </p>
-        <h1 className="mt-2 font-display font-semibold text-text text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[1] -tracking-[0.035em]">
-          {company.name}
-        </h1>
-
-        {/* Meta-line étendue : pays + drapeau · dates · status · "Division
-         *  de X" (le parent est intégré ici comme une 4e info plutôt que
-         *  d'avoir sa propre ligne isolée). Tout sur la même ligne logique
-         *  pour un rythme visuel compact. Wrap si trop long. */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 font-medium font-mono text-[12px] text-text-muted tracking-[0.04em] sm:justify-start">
+    <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-7">
+      <TaxonomyMark name={company.name} logo={company.logo_url} hero />
+      <div className="w-full min-w-0 flex-1">
+        <h1 className="h-display-xl">{company.name}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-meta">
           {company.country ? (
             <span className="inline-flex items-center gap-1.5">
               {company.country.flag_url ? (
                 <img
                   src={company.country.flag_url}
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }}
                   alt=""
                   width={20}
                   height={14}
-                  className="h-[14px] w-[20px] rounded-[2px] object-cover ring-1 ring-white/[0.06]"
+                  className="h-3.5 w-5 rounded-sm object-cover"
                 />
               ) : null}
               <span>{company.country.name}</span>
@@ -141,13 +90,13 @@ export function StudioHero({ company }: StudioHeroProps) {
           {company.parent ? (
             <>
               {company.country || dateRange || (showStatusBadge && company.status) ? <Dot /> : null}
-              <span className="inline-flex items-baseline gap-1.5">
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
                 <span className="text-text-dim">
                   {parentRelationLabel(company.parent_relation)}
                 </span>
                 <Link
                   to={`/studios/${company.parent.slug}`}
-                  className="font-medium text-text decoration-text-dim/40 underline-offset-4 transition-colors hover:text-accent-to hover:decoration-accent-to/60 hover:underline"
+                  className="font-medium text-text underline decoration-text-faint hover:text-accent"
                 >
                   {company.parent.name}
                 </Link>
@@ -156,25 +105,8 @@ export function StudioHero({ company }: StudioHeroProps) {
           ) : null}
         </div>
 
-        {/* Groupe 2 : action + description. Espacement plus généreux du
-         *  groupe identité (mt-6) pour respiration claire. */}
-        {officialLink ? (
-          <a
-            href={officialLink.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-pill bg-bg-card px-4 font-medium text-[13px] text-text-muted ring-1 ring-white/[0.06] transition-[background-color,color,box-shadow] hover:bg-bg-elevated hover:text-text hover:ring-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-          >
-            <ExternalLink size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
-            Site officiel
-          </a>
-        ) : null}
-
-        {/* Description : ~60ch pour la lisibilité prose. Tronquée à 3
-         *  lignes par défaut + bouton "Lire plus" si overflow. Skip
-         *  gracieux si description vide backend. */}
         {company.description ? (
-          <div className="mt-6 max-w-[60ch]">
+          <div className="mt-4 max-w-prose">
             <p
               ref={descriptionRef}
               className={cn(
@@ -189,7 +121,7 @@ export function StudioHero({ company }: StudioHeroProps) {
                 type="button"
                 onClick={() => setIsExpanded((v) => !v)}
                 aria-expanded={isExpanded}
-                className="mt-2 inline-flex items-center font-medium font-mono text-[11px] text-accent-to uppercase tracking-[0.12em] transition-colors hover:text-accent-from focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                className="min-h-11 font-medium text-accent text-sm hover:underline"
               >
                 {isExpanded ? "Réduire" : "Lire plus"}
               </button>
@@ -200,7 +132,19 @@ export function StudioHero({ company }: StudioHeroProps) {
         {/* Signalement — dans le hero, visible sans scroll. Action secondaire
          *  (style discret) mais placée dans la zone d'identité principale
          *  pour une découvrabilité immédiate (objectif produit). */}
-        <div className="mt-6">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {officialLink ? (
+            <a
+              href={officialLink.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="action-secondary"
+            >
+              <ExternalLink size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
+              Site officiel
+            </a>
+          ) : null}
+
           <ReportTrigger target={{ kind: "company", id: company.id, label: company.name }} />
         </div>
       </div>
@@ -232,22 +176,4 @@ function parentRelationLabel(relation: string | null | undefined): string {
     default:
       return "Rattaché à";
   }
-}
-
-interface StudioLogoPlaceholderProps {
-  name: string;
-}
-
-/** Placeholder logo : initiale du nom dans un dégradé chaud
- *  (orange→rouge) pour matcher la signature "studio mark" du design.
- *  Responsive sizing aligné sur l'<img> ci-dessus (160 mobile → 200 lg). */
-function StudioLogoPlaceholder({ name }: StudioLogoPlaceholderProps) {
-  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-  return (
-    <div className="flex size-[160px] items-center justify-center rounded-2xl bg-gradient-to-br from-studio-mark-from via-studio-mark-via to-studio-mark-to sm:size-[180px] lg:size-[200px]">
-      <span className="text-shadow-card font-bold text-[68px] text-white sm:text-[78px] lg:text-[84px]">
-        {initial}
-      </span>
-    </div>
-  );
 }

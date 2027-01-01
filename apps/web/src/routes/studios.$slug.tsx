@@ -2,12 +2,12 @@ import { queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useParams } from "react-router";
 import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
+import { GameGrid } from "@/components/GameGrid";
 import { Skeleton } from "@/components/Skeleton";
 import { StudioExternalLinks } from "@/components/studio/StudioExternalLinks";
 import { StudioFamily } from "@/components/studio/StudioFamily";
@@ -56,31 +56,9 @@ export function meta({ data }: Route.MetaArgs) {
   });
 }
 
-/**
- * Page studio (hub par slug) — fiche éditoriale d'un développeur/éditeur.
- *
- * WHY : `/studios/<slug>` est l'URL publique. Backend l'appelle `Company`
- *   (modèle unique dev + publisher), mais "studio" parle plus aux users.
- *   Page éditoriale Wikipedia / Letterboxd-Director — graceful empty :
- *   pour les studios non-enrichis, les sections vides se retirent et la
- *   page tombe sur "hero minimal + liste de jeux".
- * STRUCTURE :
- *   - Head SEO (Organization + BreadcrumbList JSON-LD) émis côté serveur via
- *     le `meta` export de la route
- *   - StudioHero (logo + pays + dates + statut)
- *   - StudioStatBanner (signal de richesse compact)
- *   - Description courte (si présente)
- *   - StudioLogoEvolution (frise des versions de logo)
- *   - StudioTimeline (events, si présents)
- *   - StudioFamily (parent + filiales, si présents)
- *   - StudioGamesSection x2 (DEVELOPER + PUBLISHER, sections distinctes)
- *   - StudioExternalLinks (si présents)
- * DEPS : `api.useCompany(slug)` + `useReducedMotion`.
- */
 function StudioContent() {
   const { slug } = useParams<{ slug: string }>();
   const { data: company, isLoading, isError } = api.useCompany(slug);
-  const reduceMotion = useReducedMotion();
 
   if (isLoading) {
     return <StudioSkeleton />;
@@ -106,93 +84,53 @@ function StudioContent() {
   ];
 
   return (
-    <main className="pb-12">
+    <div className="page-shell pb-12">
       {/* Head + JSON-LD (Organization + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
 
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-        transition={reduceMotion ? undefined : { duration: 0.3, ease: "easeOut" }}
-        className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
-      >
+      <div className="space-y-8 wrap-anywhere pt-3 sm:pt-5">
         <StudioHero company={company} />
-
-        {/* Stats inline (4 chiffres + labels) sous le hero, séparées par
-         *  un border-t. Signal de richesse immédiat. Rendu uniquement si
-         *  au moins une stat est > 0 (graceful empty). Note : description
-         *  est désormais intégrée au StudioHero — plus de section séparée. */}
-        <section className="mt-10">
-          <StudioStatBanner company={company} />
-        </section>
-
-        {/* Frise visuelle des versions de logo. Rendu uniquement si
-         *  logo_history non vide OU logo_url courant existe (composant
-         *  gère le graceful empty). */}
-        <section className="mt-10">
-          <StudioLogoEvolution company={company} />
-        </section>
-
-        {/* Timeline éditoriale (si events). */}
-        {company.events.length > 0 ? (
-          <section className="mt-10">
-            <StudioTimeline events={company.events} />
-          </section>
-        ) : null}
-
-        {/* Famille de studios (si parent OU children). */}
-        <section className="mt-10">
-          {/* biome-ignore lint/correctness/noChildrenProp: `children` est un prop nommé custom de StudioFamily (liste d'enfants studios), pas le slot JSX */}
-          <StudioFamily parent={company.parent} children={company.children} />
-        </section>
-
+        <StudioStatBanner company={company} />
         {/* Jeux développés — groupage par décennie + toolbar (sort,
          *  recherche, view-mode, chips). Le composant fetch lui-même
          *  ses jeux via slug+role (lazy par décennie ouverte). */}
         {company.developed_count > 0 ? (
-          <section className="mt-10">
-            {/* biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML */}
-            <StudioGamesSection
-              slug={company.slug ?? ""}
-              role="DEVELOPER"
-              title={`Développés par ${company.name}`}
-              totalCount={company.developed_count}
-            />
-          </section>
+          // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
+          <StudioGamesSection
+            slug={company.slug ?? ""}
+            role="DEVELOPER"
+            title={`Développés par ${company.name}`}
+            totalCount={company.developed_count}
+          />
         ) : null}
 
         {/* Jeux édités — même UX que développés. */}
         {company.published_count > 0 ? (
-          <section className="mt-10">
-            {/* biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML */}
-            <StudioGamesSection
-              slug={company.slug ?? ""}
-              role="PUBLISHER"
-              title={`Édités par ${company.name}`}
-              totalCount={company.published_count}
-            />
-          </section>
+          // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
+          <StudioGamesSection
+            slug={company.slug ?? ""}
+            role="PUBLISHER"
+            title={`Édités par ${company.name}`}
+            totalCount={company.published_count}
+          />
         ) : null}
 
         {/* Empty state global : aucun jeu lié au studio. */}
         {company.developed_count === 0 && company.published_count === 0 ? (
-          <section className="mt-10">
-            <EmptyState
-              icon={PackageX}
-              title="Aucun jeu rattaché"
-              description="Ce studio n'a pas encore de jeu référencé dans le catalogue."
-            />
-          </section>
+          <EmptyState
+            icon={PackageX}
+            title="Aucun jeu rattaché"
+            description="Ce studio n'a pas encore de jeu référencé dans le catalogue."
+          />
         ) : null}
 
-        {/* Liens externes. */}
-        {company.external_links.length > 0 ? (
-          <section className="mt-10">
-            <StudioExternalLinks links={company.external_links} />
-          </section>
-        ) : null}
-      </motion.div>
-    </main>
+        <StudioLogoEvolution company={company} />
+        <StudioTimeline events={company.events} />
+        {/* biome-ignore lint/correctness/noChildrenProp: liste des filiales du studio */}
+        <StudioFamily parent={company.parent} children={company.children} />
+        <StudioExternalLinks links={company.external_links} />
+      </div>
+    </div>
   );
 }
 
@@ -207,14 +145,14 @@ export default function StudioHubRoute({ loaderData }: Route.ComponentProps) {
 
 function StudioSkeleton() {
   return (
-    <div className="mx-auto max-w-[1680px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
+    <div className="page-shell pt-6 pb-12">
       {/* Hero skeleton : logo carré + bloc texte. Anti-CLS. */}
       <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start">
         <Skeleton className="size-[120px] shrink-0 rounded-2xl" />
-        <div className="flex-1 space-y-3">
+        <div className="min-w-0 max-w-full flex-1 space-y-3">
           <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-10 w-72" />
-          <Skeleton className="h-4 w-80" />
+          <Skeleton className="h-10 w-72 max-w-full" />
+          <Skeleton className="h-4 w-80 max-w-full" />
           <Skeleton className="h-10 w-44 rounded-button" />
         </div>
       </div>
@@ -230,12 +168,12 @@ function StudioSkeleton() {
       {/* Games grid skeleton. */}
       <div className="mt-10">
         <Skeleton className="mb-3 h-7 w-48" />
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+        <GameGrid>
           {Array.from({ length: 6 }).map((_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholders
             <Skeleton key={i} className="aspect-[2/3] w-full" />
           ))}
-        </div>
+        </GameGrid>
       </div>
     </div>
   );

@@ -121,11 +121,8 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
   return (
     <section>
       <header className="mb-4">
-        <h2 className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]">
-          {title}{" "}
-          <span className="ml-1.5 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
-            ({totalCount})
-          </span>
+        <h2 className="h-display-lg">
+          {title} <span className="text-meta ml-1.5 font-sans font-normal">({totalCount})</span>
         </h2>
       </header>
 

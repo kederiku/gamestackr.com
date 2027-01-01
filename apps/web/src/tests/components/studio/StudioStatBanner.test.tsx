@@ -22,9 +22,11 @@ describe("StudioStatBanner — branches", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("1 seule stat → 2 dd (sr-only + visible)", () => {
+  it("une statistique associe un seul libellé à sa valeur", () => {
     const { container } = render(<StudioStatBanner company={buildDetail({ games_count: 5 })} />);
-    expect(container.querySelectorAll("dd").length).toBe(2);
+    expect(container.querySelectorAll("dd")).toHaveLength(1);
+    expect(screen.getByRole("term")).toHaveTextContent("Jeux");
+    expect(screen.getByRole("definition")).toHaveTextContent("5");
   });
 
   it("tous les counts > 0 → 4 stats rendues", () => {
@@ -46,6 +48,6 @@ describe("StudioStatBanner — branches", () => {
 
   it("events undefined → events count = 0 (filtré)", () => {
     render(<StudioStatBanner company={buildDetail({ games_count: 5, events: undefined })} />);
-    expect(screen.queryByText(/events/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/événements/i)).not.toBeInTheDocument();
   });
 });

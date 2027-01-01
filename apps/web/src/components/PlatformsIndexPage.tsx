@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
 import { GroupedIndexSection } from "@/components/taxonomy/GroupedIndexSection";
 import { IndexLinkCard } from "@/components/taxonomy/IndexLinkCard";
 
@@ -82,8 +83,6 @@ export function PlatformsIndexPage({ items, isLoading, isError }: PlatformsIndex
   }, [items]);
 
   const total = items?.length ?? 0;
-  const description = "Toutes les plateformes de jeu, regroupées par constructeur.";
-
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: "Plateformes" }];
 
   if (isLoading) {
@@ -103,18 +102,18 @@ export function PlatformsIndexPage({ items, isLoading, isError }: PlatformsIndex
 
   return (
     <div className="pb-12">
-      <Breadcrumbs items={breadcrumbs} />
+      <Breadcrumbs className="page-shell" items={breadcrumbs} />
 
-      <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
-        <h1 className="font-bold text-3xl text-text sm:text-4xl">Plateformes</h1>
-        <p className="mt-2 text-sm text-text-muted">{description}</p>
-        <p className="mt-1 text-text-dim text-xs">
-          {total} {pluralize(total, "plateforme")} · {groups.length}{" "}
-          {pluralize(groups.length, "constructeur")}
-        </p>
-      </header>
-
-      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
+      <CatalogHeading
+        title="Plateformes"
+        metadata={
+          <>
+            {total} {pluralize(total, "plateforme")} · {groups.length}{" "}
+            {pluralize(groups.length, "constructeur")}
+          </>
+        }
+      />
+      <section className="page-shell">
         {groups.length === 0 ? (
           <EmptyState
             icon={PackageX}

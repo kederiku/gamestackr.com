@@ -3,7 +3,7 @@
  * logo placeholder, external link).
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StudioHero } from "@/components/studio/StudioHero";
 import { buildFakeStudio, withQueryClientAndRouter } from "../../utils";
@@ -144,6 +144,17 @@ describe("StudioHero — variants complets", () => {
     const company = buildFakeStudio({ name: "...", logo_url: null });
     render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText("?")).toBeInTheDocument();
+  });
+
+  it("remplace le logo indisponible par une initiale et conserve le nom complet", () => {
+    const company = buildFakeStudio({ name: "Étoile", logo_url: "https://cdn/logo.png" });
+    const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
+    const logo = container.querySelector("img");
+    if (!logo) throw new Error("Logo manquant");
+    fireEvent.error(logo);
+    expect(logo).not.toBeInTheDocument();
+    expect(screen.getByText("É")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Étoile", level: 1 })).toBeInTheDocument();
   });
 
   it("logo_url présent → img tag avec eager loading", () => {

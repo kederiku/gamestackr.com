@@ -1,10 +1,11 @@
 import { pluralize } from "@gamestackr/utils";
-import { PackageX } from "lucide-react";
+import { ArrowUpRight, PackageX } from "lucide-react";
 import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { KIND_INDEX_DESCRIPTIONS, KIND_INDEX_LABELS } from "@/lib/taxonomyHub";
+import { CatalogHeading } from "@/components/taxonomy/CatalogHeading";
+import { KIND_INDEX_LABELS } from "@/lib/taxonomyHub";
 
 interface TaxonomyEntry {
   id: number;
@@ -21,35 +22,6 @@ interface TaxonomyIndexPageProps {
   isError: boolean;
 }
 
-/**
- * Page d'index générique pour une taxonomie — wrapper pills alpha plat.
- *
- * WHY : composant partagé par les routes `/genres`, `/franchises`, `/tags`.
- *   Ces 3 taxonomies ont la même UX (alphabétique plat) car elles ont peu
- *   de méta visuelle (pas de logo comme un studio, pas de hiérarchie comme
- *   les plateformes). Couvre 2 objectifs distincts :
- *   1. **UX power user** : découverte directe d'un genre/franchise/tag sans
- *      passer par une fiche jeu (raccourci pour les utilisateurs qui savent
- *      déjà ce qu'ils cherchent).
- *   2. **Maillage SEO** : 1 page indexable qui linke vers ~50-500 hub pages
- *      (`/genres/rpg`, `/franchises/the-witcher`, etc.). Google découvre
- *      toute la taxonomy en 1 click depuis l'index.
- *   3 taxonomies ont leur propre layout custom car alpha plat ne suffit pas :
- *     - `/studios` → `StudiosIndexPage` (top + A-Z avec logos)
- *     - `/platforms` → layout par constructeur (Sony, MS, Nintendo)
- *     - `/age-ratings` → layout par organisme (PEGI, ESRB, USK)
- * STRUCTURE :
- *   - Breadcrumbs (Home → index)
- *   - Header h1 + description (libellés mappés par `KIND_*` constants)
- *   - Grille de pills cliquables (`<Link>` vers `/{kind}/{slug}`)
- *   - States : `LoadingSpinner` pendant load, `EmptyState` si erreur ou vide
- * DEPS :
- *   - Props : `taxonomyKind` ("genres" | "franchises" | "tags" | "studios"),
- *     `items`, `isLoading`, `isError`
- *   - Sous-composants : Breadcrumbs, EmptyState, LoadingSpinner
- *   - Head SEO (title + description + CollectionPage/ItemList JSON-LD) émis
- *     côté serveur via le `meta` export de la route (cf. `taxonomyIndexMeta`)
- */
 export function TaxonomyIndexPage({
   taxonomyKind,
   items,
@@ -57,7 +29,7 @@ export function TaxonomyIndexPage({
   isError,
 }: TaxonomyIndexPageProps) {
   const pluralLabel = KIND_INDEX_LABELS[taxonomyKind];
-  const description = KIND_INDEX_DESCRIPTIONS[taxonomyKind];
+
   // Head/canonical + JSON-LD (CollectionPage + BreadcrumbList) émis AU BUILD via
   // le `meta` export de chaque route index (cf. `taxonomyIndexMeta`).
 
@@ -89,17 +61,17 @@ export function TaxonomyIndexPage({
     <div className="pb-12">
       {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
           `meta` export de chaque route index (cf. `taxonomyIndexMeta`). */}
-      <Breadcrumbs items={breadcrumbs} />
+      <Breadcrumbs className="page-shell" items={breadcrumbs} />
 
-      <header className="mx-auto max-w-[1680px] px-4 pt-6 pb-8 sm:px-6 lg:px-8">
-        <h1 className="font-bold text-3xl text-text sm:text-4xl">{pluralLabel}</h1>
-        <p className="mt-2 text-sm text-text-muted">{description}</p>
-        <p className="mt-1 text-text-dim text-xs">
-          {sorted.length} {pluralize(sorted.length, "entrée")}
-        </p>
-      </header>
-
-      <section className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-8">
+      <CatalogHeading
+        title={pluralLabel}
+        metadata={
+          <>
+            {sorted.length} {pluralize(sorted.length, "entrée")}
+          </>
+        }
+      />
+      <section className="page-shell">
         {sorted.length === 0 ? (
           <EmptyState
             icon={PackageX}
@@ -107,14 +79,19 @@ export function TaxonomyIndexPage({
             description={`Pas encore de ${pluralLabel.toLowerCase()} référencé.`}
           />
         ) : (
-          <ul className="flex flex-wrap gap-2">
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {sorted.map((it) => (
               <li key={it.id}>
                 <Link
                   to={`/${taxonomyKind}/${it.slug}`}
-                  className="inline-block rounded-pill bg-bg-chip px-3 py-1.5 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
+                  className="card-interactive group flex h-full min-h-14 items-center justify-between gap-3 px-4 py-3 wrap-anywhere font-medium text-sm hover:text-accent sm:text-base"
                 >
                   {it.name}
+                  <ArrowUpRight
+                    size={17}
+                    aria-hidden="true"
+                    className="shrink-0 text-text-dim group-hover:text-accent"
+                  />
                 </Link>
               </li>
             ))}
