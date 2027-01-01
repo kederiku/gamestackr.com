@@ -31,6 +31,7 @@ export {
   submitWithFormToken,
   waitForFormTokenAge,
 } from "./hooks/feedback";
+export { favoriteMigrationPayload, watchMigrationPayload } from "./localMigration";
 export { queryKeys } from "./queryKeys";
 export type {
   AcceptTermsInput,
