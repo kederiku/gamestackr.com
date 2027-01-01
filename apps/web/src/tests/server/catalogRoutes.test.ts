@@ -1,9 +1,14 @@
 import { HttpResponse, http } from "msw";
-import { createStaticHandler, type LoaderFunction } from "react-router";
+import {
+  createRequestHandler,
+  createStaticHandler,
+  type LoaderFunction,
+  type ServerBuild,
+} from "react-router";
 import { describe, expect, it } from "vitest";
 import { meta } from "@/root";
-import { headers } from "@/routes/_layout";
-import { loader as game } from "@/routes/games.$slug";
+import * as layout from "@/routes/_layout";
+import * as game from "@/routes/games.$slug";
 import { loader as genre } from "@/routes/genres.$slug";
 import { loader as notFound } from "@/routes/not-found";
 import { loader as video } from "@/routes/playlists.$id.videos.$youtubeId";
@@ -11,7 +16,7 @@ import { server } from "../msw/server";
 
 // Exercer la résolution HTTP de React Router, y compris les réponses de loaders.
 const handler = createStaticHandler([
-  { id: "game", path: "games/:slug", loader: game as LoaderFunction },
+  { id: "game", path: "games/:slug", loader: game.loader as LoaderFunction },
   { path: "genres/:slug", loader: genre as LoaderFunction },
   { path: "playlists/:id/videos/:youtubeId", loader: video as LoaderFunction },
   { path: "*", loader: notFound },
@@ -23,14 +28,52 @@ async function status(path: string) {
 }
 
 describe("Statuts HTTP du catalogue", () => {
-  it("affiche le titre de la fiche absente et exclut la réponse du cache partagé", async () => {
+  it("affiche le titre de la fiche absente", async () => {
     const result = await handler.query(new Request("https://gamestackr.com/games/disparu"));
     if (result instanceof Response) throw new Error("Redirection inattendue");
     const error = result.errors?.game;
     expect(meta({ error })).toContainEqual({ title: "Jeu introuvable — Gamestackr" });
-    expect(headers({ errorHeaders: result.loaderHeaders.game })["Cache-Control"]).toContain(
-      "private",
-    );
+  });
+
+  // React Router distribue les en-têtes différemment selon que le navigateur
+  // charge la page HTML ou navigue dans l'application via une requête .data.
+  const respond = createRequestHandler(
+    {
+      ssr: true,
+      future: {},
+      assets: { routes: {} },
+      routeDiscovery: { mode: "initial" },
+      entry: {
+        module: {
+          default: (_req: Request, status: number, headers: Headers) =>
+            new Response(null, { status, headers }),
+        },
+      },
+      routes: {
+        root: { id: "root", path: "/", module: { default: () => null } },
+        layout: { id: "layout", parentId: "root", module: layout },
+        game: { id: "game", parentId: "layout", path: "games/:slug", module: game },
+      },
+    } as unknown as ServerBuild,
+    "production",
+  );
+
+  it.each([
+    "",
+    ".data",
+  ])("réserve le cache partagé aux réponses valides de /games/:slug%s", async (suffix) => {
+    server.use(http.get("*/v1/games/panne/", () => new HttpResponse(null, { status: 500 })));
+    for (const [slug, status] of [
+      ["celeste", 200],
+      ["disparu", 404],
+      ["panne", 503],
+    ] as const) {
+      const response = await respond(new Request(`https://gamestackr.com/games/${slug}${suffix}`));
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Cache-Control")).toContain(
+        status === 200 ? "public" : "private",
+      );
+    }
   });
 
   it.each([

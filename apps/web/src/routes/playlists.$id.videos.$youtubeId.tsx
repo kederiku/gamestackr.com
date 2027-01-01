@@ -26,6 +26,8 @@ import type { FavoriteEntry } from "@/lib/useFavorites";
 import { useWatchedVideos } from "@/lib/useWatchedVideos";
 import type { Route } from "./+types/playlists.$id.videos.$youtubeId";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type Video = components["schemas"]["Video"];
 type Playlist = components["schemas"]["Playlist"];
 

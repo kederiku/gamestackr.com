@@ -9,6 +9,9 @@
  * HÉRITAGE : posé sur `_layout` (public) → hérité par toutes les routes enfants ;
  *   RR envoie les headers de la route la PLUS PROFONDE qui en exporte, donc
  *   `_protected` (perso) et les routes auth surchargent en privé.
+ *   Les fiches qui lèvent une erreur doivent réexporter `publicCacheHeaders`.
+ *   En navigation .data, seule la route de la fiche reçoit `errorHeaders`.
+ *   En HTML, c'est le layout qui les reçoit via son ErrorBoundary.
  */
 
 /**

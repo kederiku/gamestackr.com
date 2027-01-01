@@ -21,6 +21,8 @@ import { pageMeta } from "@/lib/routeMeta";
 import { buildBreadcrumbList, buildOrganizationSchema } from "@/lib/schemas";
 import type { Route } from "./+types/studios.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type CompanyDetail = components["schemas"]["CompanyDetail"];
 
 /** Loader — prefetch le studio au build + déshydrate. */

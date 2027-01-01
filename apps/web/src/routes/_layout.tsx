@@ -12,7 +12,7 @@ import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
 /**
  * Cache-Control public par défaut pour TOUT le shell app (routes indexables) —
  * hérité par les enfants ; les routes perso (`_protected`) et la 404 surchargent
- * en privé. Posé sur le layout pour éviter ~20 exports `headers` redondants.
+ * en privé. Les fiches le réexportent pour les erreurs des requêtes .data.
  */
 export const headers = publicCacheHeaders;
 

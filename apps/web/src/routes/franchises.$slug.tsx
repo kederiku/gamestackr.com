@@ -8,6 +8,8 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/franchises.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
 /** Loader — détail franchise + ses jeux (cascade), déshydratés pour le build. */

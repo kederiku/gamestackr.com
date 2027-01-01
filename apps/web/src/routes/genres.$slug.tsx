@@ -8,6 +8,8 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/genres.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type GenreDetail = components["schemas"]["GenreDetail"];
 
 /** Loader — détail genre + ses jeux (cascade), déshydratés pour le prerender. */

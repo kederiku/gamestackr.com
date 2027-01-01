@@ -28,6 +28,8 @@ import { buildBreadcrumbList, buildFAQPageSchema, buildVideoGameSchema } from "@
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import type { Route } from "./+types/games.$slug";
 
+export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
+
 type GameDetail = components["schemas"]["GameDetail"];
 
 /**
