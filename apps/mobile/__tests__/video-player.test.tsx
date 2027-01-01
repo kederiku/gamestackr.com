@@ -93,8 +93,7 @@ const mockUseWatchSessionsByPlaylist = jest.fn();
 jest.mock("@/api/queries", () => ({
   api: {
     usePlaylist: () => mockUsePlaylist(),
-    // Suivi de lecture : useResumePosition + useWatchedVideos lisent
-    // by-playlist ; le player écrit via le hook unifié useContinueWatching.
+    // Une lecture des sessions alimente la reprise et la liste d'épisodes.
     useWatchSessionsByPlaylist: () => mockUseWatchSessionsByPlaylist(),
     useWatchSessionsContinue: () => ({ data: undefined, isLoading: false }),
     useUpsertWatchSession: () => ({ mutate: jest.fn() }),
@@ -181,7 +180,7 @@ describe("VideoPlayerScreen — orientation responsive", () => {
   it("rend le player + la liste de vidéos (portrait : layout column)", () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });
-    // Le player YouTube est présent.
+    expect(mockUseWatchSessionsByPlaylist).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("youtube-iframe")).toBeTruthy();
     // Meta playlist visible.
     expect(screen.getByText("Test Game")).toBeTruthy();
@@ -353,6 +352,35 @@ describe("VideoPlayerScreen — note RGPD", () => {
 });
 
 describe("VideoPlayerScreen — navigation contextuelle", () => {
+  it("remplace l'épisode courant quand on choisit une vidéo dans la liste", () => {
+    setPortrait();
+    render(<VideoPlayerScreen />, { wrapper });
+    fireEvent.press(screen.getByLabelText("Lire la vidéo : Video 2"));
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: "/playlists/[id]/videos/[youtubeId]",
+      params: { id: "1", youtubeId: "def456" },
+    });
+  });
+
+  it("revient aux onglets après un lien direct vers un épisode introuvable", () => {
+    setPortrait();
+    mockYoutubeId = "inconnu";
+    mockRouter.canGoBack.mockReturnValueOnce(false);
+    render(<VideoPlayerScreen />, { wrapper });
+    expect(screen.getByText("Vidéo introuvable dans cette playlist")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Retour"));
+    expect(mockRouter.replace).toHaveBeenCalledWith("/(app)/(tabs)");
+  });
+
+  it("revient à l'écran précédent si l'historique le permet", () => {
+    setPortrait();
+    mockRouter.canGoBack.mockReturnValueOnce(true);
+    render(<VideoPlayerScreen />, { wrapper });
+    fireEvent.press(screen.getByLabelText("Retour"));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it("tap sur la ligne créateur → router.push('/creators/<slug>')", () => {
     setPortrait();
     render(<VideoPlayerScreen />, { wrapper });

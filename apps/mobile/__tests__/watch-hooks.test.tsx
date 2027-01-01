@@ -127,6 +127,12 @@ beforeEach(async () => {
 // ─── useContinueWatching — path connecté (inchangé) ──────────────────────────
 
 describe("useContinueWatching — connecté", () => {
+  // La source locale reste montée en parallèle. Terminer son hydratation
+  // avant les assertions synchrones sur la réponse distante.
+  beforeEach(async () => {
+    await useLocalContinueWatchingStore.getState().hydrate();
+  });
+
   it("retourne [] quand data est undefined (avant résolution)", () => {
     mockUseWatchSessionsContinue.mockReturnValue({
       data: undefined,
@@ -367,11 +373,11 @@ describe("useResumePosition — connecté", () => {
       data: { results: [], count: 0, next: null, previous: null },
     });
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "inconnu"), {
       wrapper: Wrapper,
     });
 
-    expect(result.current("inconnu")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 
   it("retourne 0 pour une session completed=true (re-visionnage depuis le début)", () => {
@@ -385,12 +391,12 @@ describe("useResumePosition — connecté", () => {
       data: { results: [session], count: 1, next: null, previous: null },
     });
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-done"), {
       wrapper: Wrapper,
     });
 
     // Vidéo terminée → resumeStartSeconds retourne 0.
-    expect(result.current("yt-done")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 
   it("retourne progress_seconds pour une session en cours (completed=false)", () => {
@@ -404,11 +410,11 @@ describe("useResumePosition — connecté", () => {
       data: { results: [session], count: 1, next: null, previous: null },
     });
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-prog"), {
       wrapper: Wrapper,
     });
 
-    expect(result.current("yt-prog")).toBe(242);
+    expect(result.current.startSeconds).toBe(242);
   });
 
   it("retourne 0 quand progress_seconds est null", () => {
@@ -423,17 +429,17 @@ describe("useResumePosition — connecté", () => {
       data: { results: [session], count: 1, next: null, previous: null },
     });
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-null"), {
       wrapper: Wrapper,
     });
 
     // resumeStartSeconds(0, false) → 0 (progress_seconds null → 0 via ?? 0).
-    expect(result.current("yt-null")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 
   it("désactive la query quand playlistId est undefined", () => {
     const { Wrapper } = wrapWithProviders();
-    renderHook(() => useResumePosition(undefined), { wrapper: Wrapper });
+    renderHook(() => useResumePosition(undefined, "yt-unknown"), { wrapper: Wrapper });
 
     const callOpts = mockUseWatchSessionsByPlaylist.mock.calls[0]?.[1];
     expect(callOpts?.enabled).toBe(false);
@@ -442,11 +448,11 @@ describe("useResumePosition — connecté", () => {
   it("retourne toujours 0 pour n'importe quel youtubeId quand playlistId est undefined", () => {
     mockUseWatchSessionsByPlaylist.mockReturnValue({ data: undefined });
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(undefined), {
+    const { result } = renderHook(() => useResumePosition(undefined, "n'importe-quoi"), {
       wrapper: Wrapper,
     });
 
-    expect(result.current("n'importe-quoi")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 });
 
@@ -463,14 +469,14 @@ describe("useResumePosition — anonyme (fallback local)", () => {
       ]),
     );
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-local"), {
       wrapper: Wrapper,
     });
 
     const callOpts = mockUseWatchSessionsByPlaylist.mock.calls[0]?.[1];
     expect(callOpts?.enabled).toBe(false);
 
-    await waitFor(() => expect(result.current("yt-local")).toBe(187));
+    await waitFor(() => expect(result.current.startSeconds).toBe(187));
   });
 
   it("une entrée locale complétée reprend à 0 (re-visionnage)", async () => {
@@ -486,12 +492,12 @@ describe("useResumePosition — anonyme (fallback local)", () => {
       ]),
     );
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-finie"), {
       wrapper: Wrapper,
     });
 
     await waitFor(() => expect(useLocalContinueWatchingStore.getState().hydrated).toBe(true));
-    expect(result.current("yt-finie")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 
   it("ignore les entrées d'une autre playlist", async () => {
@@ -502,11 +508,11 @@ describe("useResumePosition — anonyme (fallback local)", () => {
       ]),
     );
     const { Wrapper } = wrapWithProviders();
-    const { result } = renderHook(() => useResumePosition(5), {
+    const { result } = renderHook(() => useResumePosition(5, "yt-local"), {
       wrapper: Wrapper,
     });
 
     await waitFor(() => expect(useLocalContinueWatchingStore.getState().hydrated).toBe(true));
-    expect(result.current("yt-local")).toBe(0);
+    expect(result.current.startSeconds).toBe(0);
   });
 });

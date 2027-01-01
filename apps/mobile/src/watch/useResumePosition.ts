@@ -1,11 +1,15 @@
 import { resumeStartSeconds } from "@gamestackr/api-client";
-import { useCallback } from "react";
 import { useWatchedVideos } from "./useWatchedVideos";
 
-export function useResumePosition(playlistId: number | undefined): (youtubeId: string) => number {
+/** Le lecteur et les indicateurs de la liste partagent le même abonnement. */
+export function useResumePosition(playlistId: number | undefined, youtubeId: string) {
   const { completed, progressByYoutubeId } = useWatchedVideos(playlistId);
-  return useCallback(
-    (id: string) => resumeStartSeconds(progressByYoutubeId.get(id) ?? 0, completed.has(id)),
-    [completed, progressByYoutubeId],
-  );
+  return {
+    watchedIds: completed,
+    progressByYoutubeId,
+    startSeconds: resumeStartSeconds(
+      progressByYoutubeId.get(youtubeId) ?? 0,
+      completed.has(youtubeId),
+    ),
+  };
 }
