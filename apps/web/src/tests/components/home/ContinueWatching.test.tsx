@@ -5,7 +5,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
-import type { ContinueWatchingEntry } from "@/lib/useContinueWatching";
+import type { ContinueWatchingEntry } from "@/watch/useContinueWatching";
 import { mockApiError, withQueryClientAndRouter } from "../../utils";
 
 const STORAGE_KEY = "gamestackr.continue-watching";

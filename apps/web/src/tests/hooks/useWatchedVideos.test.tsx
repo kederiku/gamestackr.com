@@ -12,7 +12,7 @@ import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { useWatchedVideos } from "@/lib/useWatchedVideos";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { server } from "../msw/server";
 
 // ---------------------------------------------------------------------------

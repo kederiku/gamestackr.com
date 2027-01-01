@@ -1,8 +1,8 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useMigrateLocalFavoritesOnLogin } from "@/favorites/useMigrateLocalFavoritesOnLogin";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
-import { useMigrateLocalFavoritesOnLogin } from "@/lib/useMigrateLocalFavoritesOnLogin";
-import { useMigrateLocalWatchOnLogin } from "@/lib/useMigrateLocalWatchOnLogin";
+import { useMigrateLocalWatchOnLogin } from "@/watch/useMigrateLocalWatchOnLogin";
 
 const { favorites, watch } = vi.hoisted(() => ({ favorites: vi.fn(), watch: vi.fn() }));
 

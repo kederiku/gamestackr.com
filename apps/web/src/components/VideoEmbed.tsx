@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { cn } from "@/lib/cn";
-import { useYouTubePlayer } from "@/lib/useYouTubePlayer";
+import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
 
 interface VideoEmbedProps {
   youtubeId: string;

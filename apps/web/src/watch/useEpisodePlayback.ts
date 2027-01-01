@@ -3,9 +3,9 @@ import type { components } from "@gamestackr/api-types";
 import { useEffect, useRef } from "react";
 import { API_URL } from "@/api/client";
 import { api } from "@/api/queries";
-import { useAutoplayNext } from "@/lib/useAutoplayNext";
-import { useContinueWatching } from "@/lib/useContinueWatching";
-import { useWatchedVideos } from "@/lib/useWatchedVideos";
+import { useAutoplayNext } from "@/watch/useAutoplayNext";
+import { useContinueWatching } from "@/watch/useContinueWatching";
+import { useWatchedVideos } from "@/watch/useWatchedVideos";
 
 type Playlist = components["schemas"]["Playlist"];
 type Video = components["schemas"]["Video"];

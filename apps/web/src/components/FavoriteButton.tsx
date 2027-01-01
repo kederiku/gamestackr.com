@@ -1,7 +1,7 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { type FavoriteEntry, useFavorites } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
-import { type FavoriteEntry, useFavorites } from "@/lib/useFavorites";
 
 const LABELS: Record<FavoriteEntry["type"], { add: string; added: string }> = {
   video: { add: "Ajouter à ma file", added: "Dans ma file" },

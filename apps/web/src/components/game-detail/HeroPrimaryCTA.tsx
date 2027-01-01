@@ -2,7 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { Compass, Disc3, Film, LayoutGrid } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import type { FavoriteEntry } from "@/lib/useFavorites";
+import type { FavoriteEntry } from "@/favorites/useFavorites";
 
 type GameDetail = components["schemas"]["GameDetail"];
 

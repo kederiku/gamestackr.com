@@ -7,8 +7,8 @@ import { FavoritesEmptyState } from "@/components/favorites/FavoritesEmptyState"
 import { FavoriteVideoCard } from "@/components/favorites/FavoriteVideoCard";
 import { GameCard } from "@/components/GameCard";
 import { SkeletonCard } from "@/components/Skeleton";
+import { type FavoriteEntry, useFavorites } from "@/favorites/useFavorites";
 import { pageMeta } from "@/lib/routeMeta";
-import { type FavoriteEntry, useFavorites } from "@/lib/useFavorites";
 
 /** Page perso → noindex (mais liens suivis). */
 export function meta() {

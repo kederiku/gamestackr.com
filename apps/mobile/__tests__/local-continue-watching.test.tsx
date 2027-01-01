@@ -3,7 +3,7 @@
  *   - store AsyncStorage (src/watch/localContinueWatching.ts)
  *   - hook useLocalContinueWatching (src/watch/useContinueWatching.ts)
  *
- * Couvre (mêmes règles que le web, apps/web/src/lib/useContinueWatching.ts) :
+ * Couvre (mêmes règles que le web, apps/web/src/watch/useContinueWatching.ts) :
  *   (1) hydratation : entrées valides exposées, TTL 14 j purgé, shape invalide écartée.
  *   (2) add : snapshot inséré en tête, persisté, dédup par youtubeId, cap 10.
  *   (3) règle « completed ne redescend JAMAIS » (add ET updateProgress).

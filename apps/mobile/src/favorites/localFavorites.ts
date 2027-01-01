@@ -4,7 +4,7 @@ import { createPersistedListStore } from "@/lib/persistedListStore";
 
 /**
  * Store AsyncStorage des favoris ANONYMES — équivalent mobile du path
- * localStorage de `apps/web/src/lib/useFavorites.ts` (useLocalFavorites).
+ * localStorage de `apps/web/src/favorites/useFavorites.ts` (useLocalFavorites).
  *
  * WHY : un visiteur anonyme doit pouvoir sauvegarder des jeux / Let's Play
  *   sans compte (parité web). Les briques métier pures (`FavoriteEntry`,

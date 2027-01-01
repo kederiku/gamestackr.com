@@ -1,7 +1,7 @@
 import { Play } from "lucide-react";
 import { Link } from "react-router";
+import type { FavoriteVideo } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
-import type { FavoriteVideo } from "@/lib/useFavorites";
 
 /**
  * Carte d'un favori VIDÉO (épisode de Let's Play) — miniature YouTube 16:9 +

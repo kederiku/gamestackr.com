@@ -1,6 +1,6 @@
 import { usePlaylistProgress, type WatchedVideosState } from "@gamestackr/api-client";
 import { api } from "@/api/queries";
-import { useStoredWatchSessions } from "@/lib/useContinueWatching";
+import { useStoredWatchSessions } from "@/watch/useContinueWatching";
 
 export type { WatchedVideosState } from "@gamestackr/api-client";
 

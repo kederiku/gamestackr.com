@@ -6,8 +6,8 @@ import { CreatorChip } from "@/components/CreatorChip";
 import { Skeleton } from "@/components/Skeleton";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 import { cn } from "@/lib/cn";
-import { type ContinueWatchingEntry, useContinueWatching } from "@/lib/useContinueWatching";
 import { useEmblaRow } from "@/lib/useEmblaRow";
+import { type ContinueWatchingEntry, useContinueWatching } from "@/watch/useContinueWatching";
 
 /**
  * Section "Continue à regarder" de la home — désormais branchée sur le

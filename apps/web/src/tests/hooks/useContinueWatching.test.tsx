@@ -9,7 +9,7 @@
 import { renderHook } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ContinueWatchingEntry, useLocalContinueWatching } from "@/lib/useContinueWatching";
+import { type ContinueWatchingEntry, useLocalContinueWatching } from "@/watch/useContinueWatching";
 
 const STORAGE_KEY = "gamestackr.continue-watching";
 

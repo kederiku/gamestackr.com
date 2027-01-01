@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import type { FavoriteEntry } from "@/lib/useFavorites";
+import type { FavoriteEntry } from "@/favorites/useFavorites";
 import { server } from "../msw/server";
 import { withQueryClient } from "../utils";
 
