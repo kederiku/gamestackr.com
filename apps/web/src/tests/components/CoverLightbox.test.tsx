@@ -7,7 +7,7 @@
  * attrapée par CI.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -185,4 +185,22 @@ describe("CoverLightbox — interactions étendues", () => {
     expect(screen.queryByRole("button", { name: /jaquette précédente/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /jaquette suivante/i })).not.toBeInTheDocument();
   });
+});
+
+it("garde la navigation disponible quand une image ne se charge pas", async () => {
+  const user = userEvent.setup();
+  render(
+    <CoverLightbox
+      covers={[
+        { url: "/first", type: "COVER_FRONT", alt: "Première" },
+        { url: "/next", type: "COVER_BACK", alt: "Seconde" },
+      ]}
+      open
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.error(screen.getByAltText("Première"));
+  expect(screen.getByRole("status")).toHaveTextContent("Image indisponible");
+  await user.click(screen.getByRole("button", { name: "Jaquette suivante" }));
+  expect(screen.getByAltText("Seconde")).toBeInTheDocument();
 });

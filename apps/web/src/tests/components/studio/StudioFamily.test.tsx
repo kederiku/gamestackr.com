@@ -26,7 +26,7 @@ describe("StudioFamily — variants branches", () => {
         />,
       ),
     );
-    expect(screen.getByText("Mother")).toBeInTheDocument();
+    expect(screen.getByText("Mother")).toBeVisible();
   });
 
   it("children seuls (sans parent) → grille enfants", () => {

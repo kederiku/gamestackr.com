@@ -1,5 +1,4 @@
 import type { components } from "@gamestackr/api-types";
-import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { CoverLightbox, type LightboxCover } from "@/components/CoverLightbox";
 import { cn } from "@/lib/cn";
@@ -22,12 +21,10 @@ interface StudioLogoEvolutionProps {
  *   - `<ol>` horizontal scrollable mobile (snap-x), grid wrap desktop
  *   - Chaque cellule : thumbnail 80×80 + range années (format
  *     "1994–2002" / "Depuis 1994" / "Avant 2002" / "—")
- *   - Anim stagger 50ms cascade (cap 400ms), reduced-motion aware
  *   - Sous-composant interne `LogoCell`
- * DEPS : props `company` (CompanyDetail), framer-motion.
+ * DEPS : props `company` (CompanyDetail).
  */
 export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
-  const reduceMotion = useReducedMotion();
   // `null` = lightbox fermée. Sinon = index de l'image cliquée dans
   // `lightboxImages` (qui exclut les items sans imageUrl pour éviter un
   // décalage d'index entre la frise visible et le set du lightbox).
@@ -105,12 +102,10 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
         // visuel sans casser l'alignement éditorial.
         className="-mx-4 pt-2 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
       >
-        {items.map((item, i) => (
+        {items.map((item) => (
           <LogoCell
             key={item.key}
             item={item}
-            index={i}
-            reduceMotion={reduceMotion}
             onOpenLightbox={
               item.imageUrl
                 ? () => setLightboxIndex(keyToLightboxIndex.get(item.key) ?? 0)
@@ -140,17 +135,13 @@ interface LogoCellItem {
 
 interface LogoCellProps {
   item: LogoCellItem;
-  index: number;
-  reduceMotion: boolean | null;
   /** Si défini, le logo devient un `<button>` cliquable qui ouvre le
    *  lightbox. `undefined` (cas placeholder "sans image") → div statique. */
   onOpenLightbox?: () => void;
 }
 
-function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) {
-  // Cap delay à 400ms — au-delà la cascade perd son sens visuel.
+function LogoCell({ item, onOpenLightbox }: LogoCellProps) {
   const [unavailable, setUnavailable] = useState(false);
-  const delay = Math.min(index * 0.05, 0.4);
 
   const ringClass = item.isCurrent
     ? "ring-2 ring-accent-ring ring-offset-2 ring-offset-bg"
@@ -188,12 +179,7 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
   );
 
   return (
-    <motion.li
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
-      className="flex w-[120px] shrink-0 snap-start flex-col items-center gap-2 sm:w-auto"
-    >
+    <li className="flex w-[120px] shrink-0 snap-start flex-col items-center gap-2 sm:w-auto">
       {onOpenLightbox && !unavailable ? (
         <button
           type="button"
@@ -207,7 +193,7 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
         logoVisual
       )}
       <p className="text-center text-sm text-text-muted tabular-nums">{item.dates}</p>
-    </motion.li>
+    </li>
   );
 }
 

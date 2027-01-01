@@ -20,7 +20,7 @@ describe("StudioLogoEvolution", () => {
     };
     render(<StudioLogoEvolution company={company as never} />);
     expect(screen.getByRole("heading", { name: /évolution du logo/i })).toBeInTheDocument();
-    expect(screen.getByText(/^Actuel$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Actuel$/)).toBeVisible();
   });
 
   it("rend la frise complète avec history + logo courant", () => {

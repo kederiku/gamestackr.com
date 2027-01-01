@@ -1,6 +1,5 @@
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
-import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
 import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
@@ -31,12 +30,10 @@ const CHILDREN_VISIBLE_DEFAULT = 12;
  *   - Header h2 "Famille de studios"
  *   - Block "Maison mère" : 1 card pour le parent (si présent)
  *   - Block "Filiales (N)" : grille 1-2 cols de `StudioFamilyCard`
- *   - Anim stagger 50ms (cap 400ms), reduced-motion aware
  *   - Sous-composants : `StudioFamilyCard`, `FamilyLogoPlaceholder`
- * DEPS : framer-motion, `StudioStatusBadge` (composant frère).
+ * DEPS : `StudioStatusBadge` (composant frère).
  */
 export function StudioFamily({ parent, children }: StudioFamilyProps) {
-  const reduceMotion = useReducedMotion();
   const [showAll, setShowAll] = useState(false);
 
   const hasParent = parent !== null;
@@ -61,7 +58,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
         {hasParent ? (
           <div>
             <p className="mb-2 font-medium text-sm text-text-muted">Maison mère</p>
-            <StudioFamilyCard company={parent} reduceMotion={reduceMotion} index={0} />
+            <StudioFamilyCard company={parent} />
           </div>
         ) : null}
 
@@ -74,13 +71,8 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
               </span>
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {visibleChildren.map((child, i) => (
-                <StudioFamilyCard
-                  key={child.id}
-                  company={child}
-                  reduceMotion={reduceMotion}
-                  index={i}
-                />
+              {visibleChildren.map((child) => (
+                <StudioFamilyCard key={child.id} company={child} />
               ))}
             </div>
             {remaining > 0 ? (
@@ -99,42 +91,21 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
   );
 }
 
-interface StudioFamilyCardProps {
-  company: CompanyMini;
-  reduceMotion: boolean | null;
-  index: number;
-}
-
-/** Card compacte parent/child : logo + nom + status. Link vers la fiche
- *  studio. Hover discret aligné sur le pattern PlaylistAccordion.
- *  Anim entrance stagger (delay = index × 50ms) désactivable en
- *  reduced-motion. */
-function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProps) {
-  // Cap delay à 400ms : au-delà l'utilisateur attend visiblement, la
-  // cascade perd son sens. Studios avec 30+ filiales : seules les 8
-  // premières "cascadent".
-  const delay = Math.min(index * 0.05, 0.4);
-
+function StudioFamilyCard({ company }: { company: CompanyMini }) {
   return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
+    <Link
+      to={`/studios/${company.slug}`}
+      className="card-interactive flex h-full items-center gap-3 p-3"
     >
-      <Link
-        to={`/studios/${company.slug}`}
-        className="card-interactive flex h-full items-center gap-3 p-3"
-      >
-        <TaxonomyMark name={company.name} logo={company.logo_url} />
-        <div className="min-w-0 flex-1">
-          <p className="wrap-anywhere font-semibold text-sm">{company.name}</p>
-          {company.status ? (
-            <p className="mt-1">
-              <StudioStatusBadge status={company.status} />
-            </p>
-          ) : null}
-        </div>
-      </Link>
-    </motion.div>
+      <TaxonomyMark name={company.name} logo={company.logo_url} />
+      <div className="min-w-0 flex-1">
+        <p className="wrap-anywhere font-semibold text-sm">{company.name}</p>
+        {company.status ? (
+          <p className="mt-1">
+            <StudioStatusBadge status={company.status} />
+          </p>
+        ) : null}
+      </div>
+    </Link>
   );
 }

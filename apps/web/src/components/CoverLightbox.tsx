@@ -63,6 +63,7 @@ interface LightboxContentProps {
 function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps) {
   const [index, setIndex] = useState(initialIndex);
   const reduceMotion = useReducedMotion();
+  const [failedUrl, setFailedUrl] = useState<string>();
   const [zoomed, setZoomed] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -155,27 +156,34 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
         </>
       ) : null}
 
-      <button
-        type="button"
-        aria-label="Agrandir la jaquette"
-        aria-pressed={zoomed}
-        className={zoomed ? "cursor-zoom-out" : "cursor-zoom-in"}
-        onClick={(event) => {
-          event.stopPropagation();
-          setZoomed((value) => !value);
-        }}
-      >
-        <motion.img
-          key={cover.url}
-          src={cover.url}
-          alt={cover.alt ?? COVER_TYPE_LABELS[cover.type] ?? "Jaquette"}
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: zoomed ? 1.6 : 1 }}
-          transition={{ duration: reduceMotion ? 0 : 0.2 }}
-          className="max-h-[90dvh] max-w-[90vw] object-contain"
-          draggable={false}
-        />
-      </button>
+      {cover.url === failedUrl ? (
+        <p role="status" className="max-w-[52%] text-center text-text-muted">
+          Image indisponible
+        </p>
+      ) : (
+        <button
+          type="button"
+          aria-label="Agrandir la jaquette"
+          aria-pressed={zoomed}
+          className={zoomed ? "cursor-zoom-out" : "cursor-zoom-in"}
+          onClick={(event) => {
+            event.stopPropagation();
+            setZoomed((value) => !value);
+          }}
+        >
+          <motion.img
+            key={cover.url}
+            src={cover.url}
+            onError={() => setFailedUrl(cover.url)}
+            alt={cover.alt ?? COVER_TYPE_LABELS[cover.type] ?? "Jaquette"}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: zoomed ? 1.6 : 1 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+            className="max-h-[90dvh] max-w-[90vw] object-contain"
+            draggable={false}
+          />
+        </button>
+      )}
     </motion.div>
   );
 }
