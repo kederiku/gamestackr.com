@@ -7,7 +7,8 @@
  * title/ogType/JSON-LD VideoObject avec playlist mock, et fallback "Vidéo introuvable".
  */
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { queryKeys } from "@gamestackr/api-client";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import VideoPlayerRoute, {
@@ -119,7 +120,7 @@ describe("VideoPlayerRoute — branches", () => {
     expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-one", { replace: true });
   });
 
-  it("affiche LoadingSpinner pendant le load", () => {
+  it("annonce le chargement du lecteur", () => {
     server.use(
       http.get("*/v1/playlists/:id/", async () => {
         await new Promise((r) => setTimeout(r, 100));
@@ -127,19 +128,52 @@ describe("VideoPlayerRoute — branches", () => {
       }),
     );
     renderAt("abc123");
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Chargement du lecteur" })).toBeVisible();
   });
 
-  it("erreur API → 'Playlist introuvable'", async () => {
-    server.use(http.get("*/v1/playlists/:id/", () => HttpResponse.json({}, { status: 500 })));
+  it("relance la playlist après une erreur API et reste sur le bon épisode", async () => {
+    mockPlaylist();
+    server.use(
+      http.get("*/v1/playlists/:id/", () => HttpResponse.json({}, { status: 500 }), { once: true }),
+    );
+    renderAt("vid-two");
+    fireEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("heading", { name: "Épisode 2" })).toBeVisible();
+  });
+
+  it("ne démonte pas le lecteur si la mise à jour des épisodes échoue", async () => {
+    mockPlaylist();
+    const { queryClient } = renderAt("vid-one");
+    const player = await screen.findByTestId("video-embed");
+    server.use(http.get("*/v1/playlists/:id/", () => HttpResponse.error()));
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.playlists.detail(1) });
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/actualiser/i);
+    expect(screen.getByTestId("video-embed")).toBe(player);
+  });
+
+  it("404 de la playlist → retour au catalogue", async () => {
+    server.use(http.get("*/v1/playlists/:id/", () => HttpResponse.json({}, { status: 404 })));
     renderAt("vid-one");
     await waitFor(() => expect(screen.getByText(/playlist introuvable/i)).toBeInTheDocument());
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/browse");
   });
 
   it("playlist trouvée mais youtubeId inconnu → 'Vidéo introuvable'", async () => {
     mockPlaylist();
     renderAt("wrong-id");
     await waitFor(() => expect(screen.getByText(/vidéo introuvable/i)).toBeInTheDocument());
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/games/hades");
+  });
+
+  it("indique qu’une playlist ne contient encore aucune vidéo", async () => {
+    server.use(
+      http.get("*/v1/playlists/:id/", () => HttpResponse.json({ ...PLAYLIST, videos: [] })),
+    );
+    renderAt("vid-one");
+    expect(await screen.findByRole("heading", { name: /aucune vidéo/i })).toBeVisible();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/games/hades");
   });
 
   it("rendu nominal : titre, eyebrow épisode, lien YouTube et retour fiche", async () => {

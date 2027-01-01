@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
  * (Garde contre une régression du fix CNIL vers www.youtube.com.)
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // La logique stateful du player (chargement script YT, polling) est hors scope :
@@ -27,11 +27,20 @@ it("annonce l'erreur YouTube à côté du lecteur sans supprimer ses commandes",
   vi.mocked(useYouTubePlayer).mockReturnValueOnce(true);
   const { container } = render(<VideoEmbed youtubeId="first" />);
   expect(screen.getByRole("status")).toHaveTextContent(/lecture indisponible/i);
-  expect(container.querySelector("iframe")).toBeVisible();
+  const firstFrame = container.querySelector("iframe");
+  expect(firstFrame).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Relancer le lecteur" }));
+  const retry = screen.getByTitle("Lecteur vidéo YouTube");
+  expect(retry).not.toBe(firstFrame);
+  expect(retry).toHaveAttribute("src", firstFrame?.getAttribute("src"));
+  expect(screen.getByRole("status", { name: "Chargement du lecteur YouTube" })).toBeVisible();
+  fireEvent.load(retry);
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 it("réserve la place du lecteur au rendu serveur sans démarrer une iframe d'origine inconnue", () => {
   const html = renderToString(<VideoEmbed youtubeId="first" />);
   expect(html).toContain("aspect-video");
+  expect(html).toContain("Chargement du lecteur YouTube");
   expect(html).not.toContain("<iframe");
 });

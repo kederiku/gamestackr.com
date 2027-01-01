@@ -1,4 +1,6 @@
-import { useId, useSyncExternalStore } from "react";
+import { RefreshCw } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { cn } from "@/lib/cn";
 import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
 
@@ -27,6 +29,7 @@ const subscribe = () => () => {};
 /** Le HTML partagé du serveur ne connaît pas l'origine du navigateur.
  * Réserver le format 16:9 et ne démarrer le lecteur qu'une fois, après hydratation. */
 export function VideoEmbed(props: VideoEmbedProps) {
+  const [attempt, setAttempt] = useState(0);
   const origin = useSyncExternalStore(
     subscribe,
     () => window.location.origin,
@@ -35,43 +38,77 @@ export function VideoEmbed(props: VideoEmbedProps) {
   if (!origin)
     return (
       <div
-        aria-hidden="true"
-        className={cn("aspect-video w-full rounded-card bg-black", props.className)}
-      />
+        className={cn(
+          "grid aspect-video w-full place-items-center rounded-card bg-black",
+          props.className,
+        )}
+      >
+        <LoadingSpinner label="Chargement du lecteur YouTube" />
+      </div>
     );
-  return <YouTubeFrame {...props} origin={origin} />;
+  // Seule une relance explicite recrée le lecteur. La progression et les commandes
+  // appartiennent à l’écran, qui reste monté pendant la tentative.
+  return (
+    <YouTubeFrame
+      key={attempt}
+      {...props}
+      origin={origin}
+      retrying={attempt > 0}
+      onRetry={() => setAttempt((n) => n + 1)}
+    />
+  );
 }
 
 function YouTubeFrame({
   origin,
   youtubeId,
   className,
+  retrying,
+  onRetry,
   ...options
-}: VideoEmbedProps & { origin: string }) {
+}: VideoEmbedProps & { origin: string; retrying: boolean; onRetry: () => void }) {
   const iframeId = useId();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loadedId, setLoadedId] = useState<string>();
   const unavailable = useYouTubePlayer({ iframeId, youtubeId, ...options });
   const src = `https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+  useEffect(() => {
+    if (retrying) frame.current?.focus();
+  }, [retrying]);
 
   return (
     <>
-      <div className={cn("aspect-video w-full overflow-hidden rounded-card bg-black", className)}>
+      <div
+        className={cn(
+          "relative aspect-video w-full overflow-hidden rounded-card bg-black",
+          className,
+        )}
+      >
+        {!unavailable && loadedId !== youtubeId && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <LoadingSpinner label="Chargement du lecteur YouTube" />
+          </div>
+        )}
         <iframe
           id={iframeId}
+          ref={frame}
           src={src}
-          title="YouTube video player"
+          onLoad={() => setLoadedId(youtubeId)}
+          title="Lecteur vidéo YouTube"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
           className="size-full border-0"
         />
       </div>
       {unavailable && (
-        <p
-          role="status"
-          className="mt-3 rounded-button bg-bg-chip px-4 py-3 text-sm text-status-warning"
-        >
-          Lecture indisponible sur ce site. Tu peux essayer le lien « Sur YouTube » ou choisir une
-          autre vidéo.
-        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-warning/30 bg-bg-elevated p-3 sm:p-4">
+          <p role="status" className="min-w-0 flex-[1_1_16rem] text-sm text-status-warning">
+            Lecture indisponible sur ce site. Tu peux aussi ouvrir la vidéo sur YouTube.
+          </p>
+          <button type="button" className="action-secondary" onClick={onRetry}>
+            <RefreshCw size={16} aria-hidden /> Relancer le lecteur
+          </button>
+        </div>
       )}
     </>
   );

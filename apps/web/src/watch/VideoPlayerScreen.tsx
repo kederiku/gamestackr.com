@@ -1,4 +1,4 @@
-import { type Video, videoFavoriteEntry } from "@gamestackr/api-client";
+import { ApiError, type Video, videoFavoriteEntry } from "@gamestackr/api-client";
 import { canonicalUrl, LEGAL_PATHS } from "@gamestackr/constants";
 import { formatDuration, formatDurationLong } from "@gamestackr/utils";
 import {
@@ -15,8 +15,10 @@ import { api } from "@/api/queries";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { EmptyState } from "@/components/EmptyState";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { ShareButton } from "@/components/ShareButton";
+import { Skeleton } from "@/components/Skeleton";
 import { VideoEmbed } from "@/components/VideoEmbed";
 import { VideoStackedList } from "@/components/VideoStackedList";
 import { ReportTrigger } from "@/feedback/ReportTrigger";
@@ -33,7 +35,14 @@ interface VideoPlayerScreenProps {
 const actionSpacing = "px-3 max-sm:grow max-sm:shrink max-sm:gap-1 max-sm:px-1.5";
 
 export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlayerScreenProps) {
-  const { data: playlist, isLoading, isError } = api.usePlaylist(playlistId);
+  const {
+    data: playlist,
+    isLoading,
+    error,
+    refetch,
+    isRefetchError,
+    isFetching,
+  } = api.usePlaylist(playlistId);
   const {
     currentVideo,
     videoIndex,
@@ -45,15 +54,63 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
   } = useEpisodePlayback(playlist, youtubeId, onSelect);
 
   if (isLoading) {
-    return <LoadingSpinner size="lg" fullHeight />;
+    return (
+      <div role="status" aria-label="Chargement du lecteur" className="page-shell pb-10">
+        <Skeleton className="my-2 h-11 w-40 rounded-button" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,30%)]">
+          <div className="space-y-4">
+            <Skeleton className="aspect-video w-full rounded-card" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-10 w-1/2" />
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-12 w-2/3" />
+            <Skeleton className="h-24 w-full rounded-card" />
+            <Skeleton className="h-24 w-full rounded-card" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  if (isError || !playlist) {
-    return <EmptyState icon={PackageX} title="Playlist introuvable" fullHeight />;
+  if (!playlist) {
+    if (playlistId && !(error instanceof ApiError && error.status === 404)) {
+      return <QueryError title="Impossible de charger la playlist" onRetry={refetch} fullHeight />;
+    }
+    return (
+      <EmptyState
+        icon={PackageX}
+        title="Playlist introuvable"
+        description="Cette playlist n’existe pas ou a été retirée."
+        action={
+          <Link to="/browse" className="action-secondary">
+            Explorer le catalogue
+          </Link>
+        }
+        fullHeight
+      />
+    );
   }
 
+  const gameUrl = playlist.game.slug ? `/games/${playlist.game.slug}` : "/browse";
   if (!currentVideo) {
-    return <EmptyState icon={PackageX} title="Vidéo introuvable dans cette playlist" fullHeight />;
+    return (
+      <EmptyState
+        icon={PackageX}
+        title={
+          playlist.videos.length
+            ? "Vidéo introuvable dans cette playlist"
+            : "Aucune vidéo dans cette playlist"
+        }
+        description={playlist.name}
+        action={
+          <Link to={gameUrl} className="action-secondary">
+            {playlist.game.slug ? "Retour à la fiche" : "Explorer le catalogue"}
+          </Link>
+        }
+        fullHeight
+      />
+    );
   }
 
   const totalDurationSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
@@ -72,11 +129,11 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
     <div className="page-shell wrap-anywhere pb-10">
       <nav aria-label="Lecture" className="my-2 flex items-center gap-2">
         <Link
-          to={`/games/${playlist.game.slug ?? ""}`}
+          to={gameUrl}
           className="mr-auto inline-flex min-h-11 items-center gap-1 font-medium text-sm text-text-muted hover:text-accent"
         >
           <ChevronLeft size={ICON_SIZE.lg} aria-hidden />
-          <span>Retour à la fiche</span>
+          <span>{playlist.game.slug ? "Retour à la fiche" : "Explorer le catalogue"}</span>
         </Link>
         <button
           type="button"
@@ -118,16 +175,15 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
           <div className="mt-5">
             <h1 className="h-display-lg">{currentVideo.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-              <Link
-                to={`/games/${playlist.game.slug ?? ""}`}
-                className="font-medium text-accent hover:underline"
-              >
+              <Link to={gameUrl} className="font-medium text-accent hover:underline">
                 {playlist.game.name}
               </Link>
               <span>
                 Épisode {videoIndex} sur {playlist.videos.length}
               </span>
-              <span>{formatDuration(currentVideo.duration_seconds)}</span>
+              {currentVideo.duration_seconds > 0 && (
+                <span>{formatDuration(currentVideo.duration_seconds)}</span>
+              )}
             </div>
 
             {currentVideo.subtitle ? (
@@ -213,9 +269,13 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
           <div className="flex items-center justify-between gap-2 border-t border-bg-divider pt-3">
             <h2 className="font-semibold">Épisodes</h2>
             <p className="text-sm text-text-dim tabular-nums">
-              {playlist.videos.length} ép. · {formatDurationLong(totalDurationSeconds)}
+              {playlist.videos.length} ép.
+              {totalDurationSeconds > 0 && ` · ${formatDurationLong(totalDurationSeconds)}`}
             </p>
           </div>
+          {isRefetchError && !isFetching && (
+            <RetryNotice message="Impossible d’actualiser la playlist." onRetry={refetch} />
+          )}
           <div className="min-h-0 overflow-y-auto">
             <VideoStackedList
               videos={playlist.videos}
