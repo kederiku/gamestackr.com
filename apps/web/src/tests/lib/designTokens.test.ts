@@ -6,11 +6,17 @@ function luminance(token: string) {
   const match = theme.match(new RegExp(`--color-${token}:\\s*#([0-9a-f]{6});`, "i"));
   if (!match?.[1]) throw new Error(`Couleur opaque manquante : ${token}`);
   const hex = match[1];
-  const channel = (start: number) => {
-    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return relativeLuminance(
+    [0, 2, 4].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255),
+  );
+}
+
+function relativeLuminance(channels: number[]) {
+  const coefficients = [0.2126, 0.7152, 0.0722];
+  return channels.reduce((sum, c, i) => {
+    const linear = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    return sum + linear * (coefficients[i] ?? 0);
+  }, 0);
 }
 
 function contrast(foreground: string, background: string) {
@@ -27,9 +33,40 @@ describe("Lisibilité des couleurs de l'interface", () => {
     "bg-chip",
     "bg-chip-active",
   ])("conserve un contraste de texte AA sur %s", (surface) => {
-    for (const token of ["text", "text-muted", "text-dim", "accent"]) {
+    for (const token of [
+      "text",
+      "text-muted",
+      "text-dim",
+      "accent",
+      "status-error",
+      "status-success",
+      "status-warning",
+    ]) {
       expect(contrast(token, surface), token).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it.each([
+    "bg",
+    "bg-elevated",
+    "bg-card",
+    "bg-chip",
+    "bg-chip-active",
+  ])("distingue les bordures des champs et le focus sur %s", (surface) => {
+    expect(contrast("text-faint", surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast("accent", surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("garde les légendes du panorama lisibles devant une illustration blanche", () => {
+    const scrim = theme.match(/--color-spotlight-scrim:\s*rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)/);
+    if (!scrim) throw new Error("Voile du panorama absent");
+    const opacity = Number(scrim[4]) / 100;
+    const channels = scrim
+      .slice(1, 4)
+      .map((value) => (Number(value) * opacity + 255 * (1 - opacity)) / 255);
+    const background = relativeLuminance(channels);
+    expect((luminance("text-muted") + 0.05) / (background + 0.05)).toBeGreaterThanOrEqual(4.5);
+    expect(theme.match(/var\(--color-spotlight-scrim\)/g)).toHaveLength(2);
   });
 
   it.each(["accent", "accent-hover"])("garde les actions lisibles sur %s", (surface) => {

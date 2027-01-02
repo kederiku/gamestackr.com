@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 describe("EmptyState", () => {
   it("affiche le titre et la description", () => {
     render(<EmptyState icon={SearchX} title="Aucun résultat" description="Essayez autre chose" />);
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Aucun résultat", level: 2 })).toBeVisible();
     expect(screen.getByText("Essayez autre chose")).toBeInTheDocument();
   });
 

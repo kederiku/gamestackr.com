@@ -21,7 +21,7 @@ export function EmptyState({
   fullHeight = false,
   tone = "neutral",
 }: EmptyStateProps) {
-  const Heading = fullHeight ? "h1" : "h3";
+  const Heading = fullHeight ? "h1" : "h2";
   const failed = tone === "error";
   return (
     <div

@@ -11,11 +11,12 @@ colors:
   bg-glass: rgb(12 15 20 / 94%)
   overlay: rgb(4 7 11 / 60%)
   overlay-strong: rgb(4 7 11 / 90%)
+  spotlight-scrim: rgb(6 10 16 / 74%)
   overlay-vignette: rgb(12 15 20 / 70%)
   text: "#f5f6f1"
   text-muted: "#bdc5d0"
   text-dim: "#a4afbf"
-  text-faint: "#707c8c"
+  text-faint: "#7e8a9b"
   accent: "#d3fa54"
   accent-hover: "#e2ff89"
   on-accent: "#151c09"

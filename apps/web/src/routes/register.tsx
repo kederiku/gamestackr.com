@@ -178,14 +178,14 @@ export default function RegisterRoute() {
             J'accepte les{" "}
             <Link
               to={LEGAL_PATHS.terms}
-              className="font-medium text-accent underline-offset-4 hover:underline"
+              className="font-medium text-accent underline underline-offset-4 hover:text-text"
             >
               CGU
             </Link>{" "}
             et la{" "}
             <Link
               to={LEGAL_PATHS.privacy}
-              className="font-medium text-accent underline-offset-4 hover:underline"
+              className="font-medium text-accent underline underline-offset-4 hover:text-text"
             >
               politique de confidentialité
             </Link>
@@ -214,7 +214,7 @@ export default function RegisterRoute() {
           Déjà un compte ?{" "}
           <Link
             to="/login"
-            className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4 hover:text-text"
           >
             Se connecter
           </Link>

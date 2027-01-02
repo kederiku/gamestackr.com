@@ -24,7 +24,10 @@ export function CookieBanner() {
       <div className="mx-auto flex max-w-3xl items-center justify-center gap-4 px-4 py-2.5 sm:gap-6">
         <p className="text-text-muted text-xs sm:text-sm">
           Seulement des cookies nécessaires au site, sans publicité ni suivi.{" "}
-          <Link to={LEGAL_PATHS.cookies} className="text-accent hover:underline">
+          <Link
+            to={LEGAL_PATHS.cookies}
+            className="text-accent underline underline-offset-2 hover:text-text"
+          >
             En savoir plus
           </Link>
           .

@@ -216,7 +216,7 @@ export default function LoginRoute() {
                 Pas de compte ?{" "}
                 <Link
                   to="/register"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4 hover:text-text"
                 >
                   S'inscrire
                 </Link>
@@ -376,7 +376,7 @@ function TwoFactorStep({
             setUseRecovery((v) => !v);
             onChange();
           }}
-          className="min-h-11 font-medium text-accent underline-offset-4 hover:underline"
+          className="min-h-11 font-medium text-accent underline underline-offset-4 hover:text-text"
         >
           {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
         </button>

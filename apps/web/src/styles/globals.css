@@ -12,12 +12,13 @@
   --color-bg-glass: rgb(12 15 20 / 94%);
   --color-overlay: rgb(4 7 11 / 60%);
   --color-overlay-strong: rgb(4 7 11 / 90%);
+  --color-spotlight-scrim: rgb(6 10 16 / 74%);
   --color-overlay-vignette: rgb(12 15 20 / 70%);
 
   --color-text: #f5f6f1;
   --color-text-muted: #bdc5d0;
   --color-text-dim: #a4afbf;
-  --color-text-faint: #707c8c;
+  --color-text-faint: #7e8a9b;
 
   --color-accent: #d3fa54;
   --color-accent-hover: #e2ff89;
@@ -59,7 +60,7 @@
     color-scheme: dark;
     scroll-behavior: smooth;
     scroll-padding-top: 8rem;
-    scrollbar-color: var(--color-bg-chip-active) var(--color-bg);
+    scrollbar-color: var(--color-text-faint) var(--color-bg);
     scrollbar-width: thin;
     scrollbar-gutter: stable;
     accent-color: var(--color-accent);
@@ -80,8 +81,19 @@
 }
 
 /* Reste visible même dans les composants qui neutralisent le contour au clic. */
-:focus-visible:not([tabindex="-1"]) {
+:focus-visible:not([tabindex="-1"]), :is(a, button, input, summary)[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--color-accent);
+  /* Liseré sombre derrière le citron sur les images et les actions claires. */
+  box-shadow: 0 0 0 6px var(--color-bg);
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight !important; }
+  .action-primary, .action-secondary, .action-icon, .action-danger {
+    border: 1px solid ButtonText;
+  }
+  .nav-indicator:is([aria-current="page"], [aria-selected="true"]) {
+    text-decoration: underline;
+  }
 }
 @layer base {
   :focus-visible { outline-offset: 3px; }
@@ -203,11 +215,11 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, var(--color-bg-elevated), rgb(20 24 31 / 75%) 27%, transparent 58%);
+    background: linear-gradient(0deg, var(--color-bg-elevated), var(--color-spotlight-scrim) 36%, transparent 61%);
   }
   @media (min-width: 48rem) {
     .spotlight-art::after {
-      background: linear-gradient(90deg, rgb(6 10 16 / 93%) 0%, rgb(6 10 16 / 75%) 32%, rgb(6 10 16 / 60%) 50%, transparent 73%),
+      background: linear-gradient(90deg, rgb(6 10 16 / 93%) 0%, rgb(6 10 16 / 82%) 32%, var(--color-spotlight-scrim) 58%, transparent 79%),
         linear-gradient(0deg, rgb(6 10 16 / 42%), transparent 48%);
     }
   }
