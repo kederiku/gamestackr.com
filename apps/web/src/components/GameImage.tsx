@@ -74,6 +74,7 @@ export function GameImage({
   illustrationIndex,
 }: GameImageProps) {
   const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [originalOnly, setOriginalOnly] = useState<string>();
   const [loadedImage, setLoadedImage] = useState<string>();
   const asset = [preferredType, ...(fallbackTypes ?? [])]
     .map((type) =>
@@ -95,11 +96,20 @@ export function GameImage({
     );
   }
 
-  const loaded = loadedImage === asset.image;
-  const avifSrcset = buildVariantSrcset(asset, "avif");
-  const webpSrcset = buildVariantSrcset(asset, "webp");
+  const preview = loadedImage === asset.image ? undefined : asset.blurhash;
+  const avifSrcset = originalOnly !== asset.image && buildVariantSrcset(asset, "avif");
+  const webpSrcset = originalOnly !== asset.image && buildVariantSrcset(asset, "webp");
   const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
   const dimensions = ASPECT_DIMENSIONS[aspectRatio];
+  // <picture> choisit le premier format reconnu mais ne réessaie pas l'original
+  // si la variante sélectionnée est en erreur.
+  const onFailure = (image: HTMLImageElement) => {
+    if ((avifSrcset || webpSrcset) && image.currentSrc !== image.src) {
+      setOriginalOnly(asset.image);
+    } else {
+      setUnavailable((previous) => [...previous, asset.image]);
+    }
+  };
 
   return (
     <div
@@ -109,16 +119,13 @@ export function GameImage({
         className,
       )}
     >
-      {asset.blurhash && !loaded && (
-        <BlurhashBackground
-          hash={asset.blurhash}
-          className="absolute inset-0 size-full object-cover"
-        />
+      {preview && (
+        <BlurhashBackground hash={preview} className="absolute inset-0 size-full object-cover" />
       )}
       {/* Ordre important : le navigateur prend la première <source> qu'il sait
           décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
           pour les très vieux navigateurs (Safari < 14, IE). */}
-      <picture key={asset.image}>
+      <picture key={`${asset.image}:${originalOnly === asset.image}`}>
         {avifSrcset && <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />}
         {webpSrcset && <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />}
         <img
@@ -129,8 +136,14 @@ export function GameImage({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
-          onLoad={() => setLoadedImage(asset.image)}
-          onError={() => setUnavailable((previous) => [...previous, asset.image])}
+          ref={(image) => {
+            // Le chargement peut être terminé avant l’hydratation.
+            if (!image?.complete) return;
+            if (image.naturalWidth === 0) onFailure(image);
+            else if (preview) setLoadedImage(asset.image);
+          }}
+          onLoad={preview ? () => setLoadedImage(asset.image) : undefined}
+          onError={({ currentTarget }) => onFailure(currentTarget)}
           className="relative size-full object-cover"
         />
       </picture>

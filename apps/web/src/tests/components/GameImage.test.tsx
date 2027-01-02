@@ -3,11 +3,94 @@
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { Profiler, type ReactElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { GameImage } from "@/components/GameImage";
 import { withQueryClientAndRouter } from "../utils";
 
+const iceCover = {
+  id: 1,
+  type: "LIBRARY" as const,
+  image: "/ice.jpg",
+  variants: { avif: { 360: "/ice.avif" } },
+};
+
+function hydrateCompleted(view: ReactElement, naturalWidth: number) {
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(view);
+  Object.defineProperties(screen.getByAltText("Ice"), {
+    complete: { value: true },
+    naturalWidth: { value: naturalWidth },
+  });
+  return render(view, { container, hydrate: true });
+}
+
 describe("GameImage — variantes", () => {
+  it("essaie l’original une fois si la variante choisie est indisponible", () => {
+    const { container } = render(<GameImage slug="ice" name="Ice" assets={[iceCover]} />);
+    const poster = screen.getByAltText("Ice");
+    Object.defineProperty(poster, "currentSrc", { value: new URL("/ice.avif", document.URL).href });
+    fireEvent.error(poster);
+    expect(screen.getByAltText("Ice")).toHaveAttribute("src", "/ice.jpg");
+    expect(container.querySelector("source")).toBeNull();
+    fireEvent.error(screen.getByAltText("Ice"));
+    expect(screen.getByText("Ice")).toBeInTheDocument();
+  });
+
+  it("ne redemande pas l’original si le navigateur l’avait déjà sélectionné", () => {
+    render(<GameImage slug="ice" name="Ice" assets={[iceCover]} />);
+    const poster = screen.getByAltText("Ice");
+    Object.defineProperty(poster, "currentSrc", { value: new URL("/ice.jpg", document.URL).href });
+    fireEvent.error(poster);
+    expect(screen.getByText("Ice")).toBeInTheDocument();
+  });
+
+  it("affiche l’illustration si le chargement a échoué avant l’hydratation", () => {
+    hydrateCompleted(
+      <GameImage slug="ice" name="Ice" assets={[{ ...iceCover, variants: {} }]} />,
+      0,
+    );
+    expect(screen.queryByAltText("Ice")).not.toBeInTheDocument();
+    expect(screen.getByText("Ice")).toBeInTheDocument();
+  });
+
+  it("retire l’aperçu quand la jaquette est déjà en cache à l’hydratation", () => {
+    const cover = { ...iceCover, blurhash: "L6Pj0^jE.AyE_3t7t7R**0o#DgR4" };
+    const { container } = hydrateCompleted(
+      <GameImage slug="ice" name="Ice" assets={[cover]} />,
+      360,
+    );
+    expect(container.querySelector("canvas")).toBeNull();
+    expect(screen.getByAltText("Ice")).toHaveAttribute("src", "/ice.jpg");
+  });
+
+  it("ne rend pas à nouveau les images sans aperçu à la fin du chargement", () => {
+    const onRender = vi.fn();
+    const assets = Array.from({ length: 48 }, (_, id) => ({
+      ...iceCover,
+      id,
+      image: `/cover-${id}.jpg`,
+    }));
+    const { container } = render(
+      <Profiler id="covers" onRender={onRender}>
+        {assets.map((asset) => (
+          <GameImage
+            key={asset.id}
+            slug={`game-${asset.id}`}
+            name={`Game ${asset.id}`}
+            assets={[asset]}
+          />
+        ))}
+      </Profiler>,
+    );
+    const covers = container.querySelectorAll("img");
+    expect(covers).toHaveLength(48);
+    onRender.mockClear();
+    for (const cover of covers) fireEvent.load(cover);
+    expect(onRender).toHaveBeenCalledTimes(0);
+  });
+
   it("rend PlaceholderImage si pas d'asset", () => {
     render(withQueryClientAndRouter(<GameImage slug="x" name="Game X" assets={[]} />));
     // PlaceholderImage rend le nom complet quand variant="name" (default).
