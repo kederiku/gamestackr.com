@@ -1,5 +1,6 @@
 import type { InfiniteFilters } from "@gamestackr/api-client";
 import { type HomeRow as HomeRowType, MIN_GAMES_PER_ROW } from "@gamestackr/utils";
+import { memo } from "react";
 import { api } from "@/api/queries";
 import { LazyHomeRow } from "@/components/home/LazyHomeRow";
 import { Carousel } from "./Carousel";
@@ -12,7 +13,7 @@ interface HomeRowProps {
   featured?: boolean;
 }
 
-export function HomeRow({ row, featured = false }: HomeRowProps) {
+export const HomeRow = memo(function HomeRow({ row, featured = false }: HomeRowProps) {
   if (row.kind === "creator") {
     return <CreatorRow slug={row.slug} title={row.title} playlistsCount={row.playlistsCount} />;
   }
@@ -44,7 +45,7 @@ export function HomeRow({ row, featured = false }: HomeRowProps) {
       featured={featured}
     />
   );
-}
+});
 
 interface FilteredRowProps {
   filters: InfiniteFilters;
