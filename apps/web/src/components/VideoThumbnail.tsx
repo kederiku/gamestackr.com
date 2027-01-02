@@ -24,7 +24,7 @@ export function VideoThumbnail({ src, episodeNumber }: VideoThumbnailProps) {
     return (
       <span aria-hidden="true" className="art-vista block size-full">
         {episodeNumber !== undefined && (
-          <span className="h-display text-shadow-card block size-full bg-linear-to-r from-overlay-strong to-transparent px-2 pt-1 text-xl text-text sm:text-2xl">
+          <span className="h-display m-1 inline-block whitespace-nowrap rounded bg-overlay-strong px-1.5 py-0.5 align-top text-lg text-text sm:text-xl">
             {formatEpisodeLabel(episodeNumber)}
           </span>
         )}

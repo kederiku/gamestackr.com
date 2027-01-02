@@ -14,9 +14,7 @@ interface VideoRowProps {
   highlighted?: boolean;
   playlistId: number;
   replace?: boolean;
-  /** Vidéo entièrement vue (`progress_seconds >= duration * 0.95`). Affiche
-   *  un check vert + opacity réduite sur toute la ligne (pattern YouTube
-   *  /Netflix). Source automatique via `useWatchedVideos(playlistId)`. */
+  /** Une coche et un titre secondaire distinguent un épisode déjà vu. */
   isWatched?: boolean;
   /** Ratio de progression (0..1) — affiche une barre proportionnelle sur
    *  la thumbnail (style YouTube). 0 = pas démarré (pas de barre), 1 = vu

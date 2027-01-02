@@ -6,6 +6,11 @@ import { VideoThumbnail } from "@/components/VideoThumbnail";
 const hq = "https://i.ytimg.com/vi/abc123/hqdefault.jpg";
 
 describe("VideoThumbnail", () => {
+  it("maintient un fond sombre derrière tout le numéro sur la miniature de secours", () => {
+    render(<VideoThumbnail episodeNumber={123} />);
+    expect(screen.getByText("EP 123")).toHaveClass("bg-overlay-strong");
+  });
+
   it.each([
     [120, 90],
     [0, 0],
