@@ -33,7 +33,7 @@ describe("GameImage — variantes", () => {
     );
     expect(container.querySelector("source")).toHaveAttribute("sizes", "auto, 56px");
     rerender(<GameImage slug="ice" name="Ice" sizes="56px" />);
-    expect(container.querySelector("img")).toHaveAttribute("sizes", "auto, 56px");
+    expect(container.querySelector("img")).toHaveAttribute("sizes", "56px");
   });
 
   it("essaie l’original une fois si la variante choisie est indisponible", () => {

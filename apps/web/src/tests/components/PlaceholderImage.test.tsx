@@ -14,7 +14,8 @@ describe("PlaceholderImage", () => {
     expect(image).toHaveAttribute("width", "284");
     expect(image).toHaveAttribute("height", "426");
     expect(image).toHaveAttribute("loading", "lazy");
-    expect(image?.sizes).toMatch(/^auto,/);
+    expect(image?.sizes).not.toContain("auto");
+    expect(image?.sizes).toContain("(max-width: 400px) 168px");
     expect(image?.srcset).toContain("/art/cover-4-168.webp 168w");
     expect(image?.srcset).toContain("/art/cover-4-284.webp 284w");
   });

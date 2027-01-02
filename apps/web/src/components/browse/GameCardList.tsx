@@ -33,6 +33,7 @@ function GameCardListImpl({ game, illustrationIndex }: GameCardListProps) {
         className="h-[108px] w-[72px] shrink-0 overflow-hidden rounded-md shadow-sm"
       >
         <GameImage
+          sizes="72px"
           slug={game.slug ?? ""}
           name={game.name}
           assets={game.assets}

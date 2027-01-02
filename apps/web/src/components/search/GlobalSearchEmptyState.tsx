@@ -83,6 +83,7 @@ export function GlobalSearchEmptyState({
                 className="h-10 w-7 shrink-0 overflow-hidden rounded shadow-sm ring-1 ring-bg-divider/40"
               >
                 <GameImage
+                  sizes="28px"
                   illustrationIndex={covers[index]}
                   slug={g.slug}
                   name={g.name}

@@ -13,6 +13,7 @@ export interface GamePosterProps {
   year?: number | null;
   category?: components["schemas"]["CategoryEnum"] | null;
   className?: string;
+  sizes?: string;
 }
 
 /** Aucun accès aux données ici. Seuls les carrousels amorcent les fiches au survol. */
@@ -24,6 +25,7 @@ export function GamePoster({
   year,
   category,
   className,
+  sizes,
   onIntent,
   playHref,
   playlistName,
@@ -50,6 +52,7 @@ export function GamePoster({
         className="relative aspect-[2/3] overflow-hidden rounded-card bg-bg-card transition-shadow group-hover/card:ring-2 group-hover/card:ring-accent"
       >
         <GameImage
+          sizes={sizes}
           slug={slug}
           illustrationIndex={illustrationIndex}
           name={name}

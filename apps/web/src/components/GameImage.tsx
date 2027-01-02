@@ -79,7 +79,7 @@ export function GameImage({
         aspectRatio={aspectRatio}
         className={className}
         variant={placeholderVariant}
-        sizes={resolvedSizes}
+        sizes={sizes}
         priority={priority}
         illustrationIndex={illustrationIndex}
       />

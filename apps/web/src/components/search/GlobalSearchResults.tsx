@@ -112,6 +112,7 @@ export function GlobalSearchResults({
             className="h-[60px] w-10 shrink-0 sm:h-[72px] sm:w-12 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40"
           >
             <GameImage
+              sizes="(min-width: 640px) 48px, 40px"
               illustrationIndex={covers[index]}
               slug={game.slug}
               name={game.name}

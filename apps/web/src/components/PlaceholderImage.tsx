@@ -9,6 +9,9 @@ export const ASPECT_CLASSES: Record<AspectRatio, string> = {
 };
 
 const COVER_COUNT = 24;
+// Indiquer une largeur stable dès le HTML. Avec « auto », le navigateur peut
+// demander la grande jaquette puis la petite après application du CSS.
+const COVER_SIZES = "(max-width: 400px) 168px, (min-width: 640px) 200px, 50vw";
 
 interface CoverGame {
   slug?: string | null;
@@ -138,7 +141,7 @@ export function PlaceholderImage({
             key={base}
             src={`${base}.jpg`}
             srcSet={srcSet}
-            sizes={sizes ?? `${priority ? "" : "auto, "}${DEFAULT_SIZES[aspectRatio]}`}
+            sizes={sizes ?? (aspectRatio === "portrait" ? COVER_SIZES : DEFAULT_SIZES[aspectRatio])}
             width={width}
             height={height}
             onError={({ currentTarget }) => currentTarget.removeAttribute("srcset")}

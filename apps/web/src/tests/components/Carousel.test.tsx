@@ -433,6 +433,10 @@ it("différencie les couvertures voisines et conserve la première page au charg
     );
   const first = covers(container);
   expect(first).toHaveLength(24);
+  expect(container.querySelector('img[src^="/art/cover-"]')).toHaveAttribute(
+    "sizes",
+    "(min-width: 1280px) 184px, (min-width: 640px) 164px, 132px",
+  );
   expect(new Set(first).size).toBe(24);
   unmount();
   const next = renderCarousel({ games: makeGames(40) });

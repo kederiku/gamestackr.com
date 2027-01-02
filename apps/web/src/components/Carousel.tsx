@@ -72,6 +72,7 @@ export function Carousel({
           className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
         >
           <GameCard
+            sizes="(min-width: 1280px) 184px, (min-width: 640px) 164px, 132px"
             slug={game.slug}
             illustrationIndex={covers[i]}
             name={game.name}
