@@ -7,13 +7,10 @@ import { reducedMotionQuery } from "@/lib/motion";
 const LOAD_MORE_THRESHOLD = 0.8;
 
 export interface UseEmblaRowOptions {
-  /** Nombre de slides — déclenche un `reInit` quand il change (Embla ne détecte
-   *  pas seul les changements d'enfants : nouvelle page, remove, etc.). */
-  slideCount: number;
   /** Seamless loop infini (Carousel home). Default false (listes finies). */
   loop?: boolean;
   /** Pré-fetch de la page suivante (mode non-loop uniquement). */
-  onLoadMore?: () => void;
+  onLoadMore?: () => Promise<unknown> | undefined;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
 }
@@ -32,6 +29,17 @@ function pageForSlide(api: NonNullable<ReturnType<typeof useEmblaCarousel>[1]>, 
   return api.internalEngine().slideRegistry.findIndex((group) => group.includes(index));
 }
 
+function updateTabOrder(slide: HTMLElement, selected: boolean) {
+  // La sélection précède la mesure de visibilité de la nouvelle page.
+  if (selected) slide.removeAttribute("inert");
+  for (const control of slide.querySelectorAll<HTMLElement>(
+    'a[href], button[aria-haspopup="menu"]',
+  )) {
+    const tabIndex = selected && control.getAttribute("aria-expanded") !== "true" ? 0 : -1;
+    if (control.tabIndex !== tabIndex) control.tabIndex = tabIndex;
+  }
+}
+
 /**
  * Hook partagé des carrousels horizontaux web (Carousel, CreatorRow,
  * ContinueWatching). Encapsule Embla + le plugin wheel-gestures (scroll
@@ -45,7 +53,6 @@ function pageForSlide(api: NonNullable<ReturnType<typeof useEmblaCarousel>[1]>, 
  * FlatList + `useTripleBuffer`.
  */
 export function useEmblaRow({
-  slideCount,
   loop = false,
   onLoadMore,
   hasNextPage = false,
@@ -72,31 +79,34 @@ export function useEmblaRow({
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
 
-  const onSelect = useCallback(() => {
-    if (!emblaApi) return;
-    setCanScrollPrev(emblaApi.canScrollPrev());
-    setCanScrollNext(emblaApi.canScrollNext());
-
-    // slidesInView inclut les bords qui dépassent et les cartes répétées
-    // sur la dernière page. Les garder cliquables, mais réserver Tab au
-    // groupe choisi, sinon le focus d’Embla ramène à la page précédente.
-    const page = emblaApi.internalEngine().slideRegistry[emblaApi.selectedScrollSnap()];
-    if (!page?.length) return;
-    emblaApi.slideNodes().forEach((slide, index) => {
-      const selected = page.includes(index);
-      // La sélection précède la mesure de visibilité de la nouvelle page.
-      if (selected) slide.removeAttribute("inert");
-      for (const control of slide.querySelectorAll<HTMLElement>(
-        'a[href], button[aria-haspopup="menu"]',
-      )) {
-        control.tabIndex = selected && control.getAttribute("aria-expanded") !== "true" ? 0 : -1;
-      }
-    });
-  }, [emblaApi]);
-
   useEffect(() => {
     if (!emblaApi) return;
+    let previousPage: number[] | undefined;
+    const onSelect = () => {
+      setCanScrollPrev(emblaApi.canScrollPrev());
+      setCanScrollNext(emblaApi.canScrollNext());
+
+      // Les bords des pages voisines restent cliquables. Seules les cartes
+      // qui quittent ou rejoignent la page changent d'ordre de tabulation.
+      const page = emblaApi.internalEngine().slideRegistry[emblaApi.selectedScrollSnap()];
+      if (!page?.length) return;
+      const slides = emblaApi.slideNodes();
+      if (previousPage) {
+        for (const index of [...previousPage, ...page]) {
+          const slide = slides[index];
+          if (slide) updateTabOrder(slide, page.includes(index));
+        }
+      } else {
+        slides.forEach((slide, index) => {
+          updateTabOrder(slide, page.includes(index));
+        });
+      }
+      previousPage = page;
+    };
+
     const onReInit = () => {
+      // Embla observe déjà les ajouts et retraits de cartes (watchSlides).
+      previousPage = undefined;
       // Après un changement de largeur, le même numéro de page peut désigner
       // d’autres cartes. Retrouver la cible avant la mesure de visibilité.
       const active = document.activeElement;
@@ -115,7 +125,7 @@ export function useEmblaRow({
     return () => {
       emblaApi.off("select", onSelect).off("reInit", onReInit);
     };
-  }, [emblaApi, onSelect]);
+  }, [emblaApi]);
 
   // Le viewport masque les cartes, y compris les menus qu'elles contiennent.
   // Ne rien exclure avant la première mesure (SSR et hydratation).
@@ -181,18 +191,18 @@ export function useEmblaRow({
     slide.querySelector("a")?.focus({ preventScroll: true });
   }
 
-  // Re-init au changement du nombre de slides (Embla ne suit pas les enfants).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reInit volontaire au changement du set
-  useEffect(() => {
-    emblaApi?.reInit();
-  }, [emblaApi, slideCount]);
-
   // Pagination : pré-fetch à 80% du scroll. Désactivé en loop (pas de bout).
   useEffect(() => {
-    if (!emblaApi || loop) return;
+    if (!emblaApi || loop || !onLoadMore || !hasNextPage || isFetchingNextPage) return;
+    // select et scroll peuvent se suivre avant le prochain rendu de React Query.
+    let pending = false;
+    const release = () => {
+      pending = false;
+    };
     const onScroll = () => {
-      if (!onLoadMore || !hasNextPage || isFetchingNextPage) return;
-      if (emblaApi.scrollProgress() >= LOAD_MORE_THRESHOLD) onLoadMore();
+      if (pending || emblaApi.scrollProgress() < LOAD_MORE_THRESHOLD) return;
+      pending = true;
+      void Promise.resolve(onLoadMore()).then(release, release);
     };
     // Un saut instantané (clavier ou mouvement réduit) peut ne pas émettre scroll.
     emblaApi.on("scroll", onScroll).on("select", onScroll);

@@ -11,9 +11,10 @@ export function PlaylistCarousel({
   playlists: PlaylistRow[];
   label: string;
 }) {
+  if (!playlists.length) return <div aria-hidden className="min-h-[280px] flex-1" />;
   const covers = coverIndices(playlists.map((p) => p.game));
   return (
-    <CarouselTrack slideCount={playlists.length} label={label} inset>
+    <CarouselTrack label={label} inset>
       {playlists.map((p, i) => {
         if (!p.first_video_youtube_id || !p.game.slug) return null;
         return (

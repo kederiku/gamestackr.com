@@ -150,6 +150,48 @@ describe("Carousel", () => {
     expect(onLoadMore).toHaveBeenCalledOnce();
   });
 
+  it("une seule demande de page pendant un saut et son inertie avant le rendu du fetch", async () => {
+    let resolve: (() => void) | undefined;
+    const request = new Promise<void>((done) => {
+      resolve = done;
+    });
+    const onLoadMore = vi.fn(() => request);
+    renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore });
+    embla.api.progress = 0.9;
+    act(() => {
+      embla.api.emit("select");
+      embla.api.emit("scroll");
+    });
+    await Promise.resolve();
+    act(() => embla.api.emit("scroll"));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+    resolve?.();
+    await request;
+    act(() => embla.api.emit("scroll"));
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+  });
+
+  it("ne surveille pas la progression des rangées sans page suivante", () => {
+    renderCarousel({ games: makeGames(4) });
+    expect(embla.api.on).not.toHaveBeenCalledWith("scroll", expect.any(Function));
+  });
+
+  it("ne recherche les commandes que dans les deux pages concernées lors d’un saut", () => {
+    renderCarousel({ games: makeGames(40) });
+    const queries = vi.spyOn(HTMLLIElement.prototype, "querySelectorAll");
+    try {
+      embla.api.selected = 1;
+      act(() => embla.api.emit("select"));
+      expect(queries.mock.calls.length).toBeLessThanOrEqual(4);
+    } finally {
+      queries.mockRestore();
+    }
+    const links = screen.getAllByRole("link");
+    expect(links[0]?.tabIndex).toBe(-1);
+    expect(links[2]?.tabIndex).toBe(0);
+    expect(links[39]?.tabIndex).toBe(-1);
+  });
+
   it("n'appelle pas onLoadMore sous le seuil", () => {
     const onLoadMore = vi.fn();
     renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore });

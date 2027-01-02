@@ -1,6 +1,7 @@
 import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { useMemo } from "react";
+import type { UseEmblaRowOptions } from "@/lib/useEmblaRow";
 import { CarouselTrack } from "./CarouselTrack";
 import { GameCard } from "./GameCard";
 import { coverIndices } from "./PlaceholderImage";
@@ -8,20 +9,10 @@ import { SkeletonCard } from "./Skeleton";
 
 type Game = components["schemas"]["Game"];
 
-interface CarouselProps {
+interface CarouselProps extends UseEmblaRowOptions {
   games: Game[];
   label?: string;
   isLoading?: boolean;
-  /** Appelée quand l'utilisateur approche du bord droit (~80%) ET qu'il y a une page suivante. */
-  onLoadMore?: () => void;
-  /** True tant qu'il y a une page suivante. */
-  hasNextPage?: boolean;
-  /** Bloque le déclenchement multiple de onLoadMore en parallèle. */
-  isFetchingNextPage?: boolean;
-  /** Active le seamless loop quand la pagination est épuisée ou absente.
-   *  Default false : les listes statiques (ex: jeux d'une franchise sur la
-   *  fiche détail) ne doivent pas boucler. */
-  loop?: boolean;
 }
 
 /**
@@ -70,7 +61,6 @@ export function Carousel({
   return (
     <CarouselTrack
       label={label}
-      slideCount={slides.length}
       loop={isLooping}
       onLoadMore={onLoadMore}
       hasNextPage={hasNextPage}

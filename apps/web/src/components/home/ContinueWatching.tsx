@@ -74,7 +74,7 @@ export function ContinueWatching() {
     <section ref={section} className="mb-9" aria-label="Continue à regarder">
       <RowHeading title="Continue à regarder" count={items.length} />
       {notice}
-      <CarouselTrack slideCount={items.length} label="Continue à regarder">
+      <CarouselTrack label="Continue à regarder">
         {items.map((entry, index) => (
           <ContinueCard
             key={entry.youtubeId}
