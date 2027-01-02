@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/kederiku/gamestackr.com/compare/web-v0.22.2...web-v0.23.0) (2027-01-02)
+
+
+### Features
+
+* **web:** refondre l’identité de GameStackr et la navigation du catalogue ([#92](https://github.com/kederiku/gamestackr.com/issues/92)) ([3409e82](https://github.com/kederiku/gamestackr.com/commit/3409e82a22538c04945beb29f1b4dcfd10d9363c))
+
 ## [0.22.2](https://github.com/kederiku/gamestackr.com/compare/web-v0.22.1...web-v0.22.2) (2027-01-01)
 
 

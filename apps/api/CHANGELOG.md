@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.0](https://github.com/kederiku/gamestackr.com/compare/api-v0.14.1...api-v0.15.0) (2027-01-02)
+
+
+### Features
+
+* **web:** refondre l’identité de GameStackr et la navigation du catalogue ([#92](https://github.com/kederiku/gamestackr.com/issues/92)) ([3409e82](https://github.com/kederiku/gamestackr.com/commit/3409e82a22538c04945beb29f1b4dcfd10d9363c))
+
+
+### Bug Fixes
+
+* **api:** corriger les 36 diagnostics OpenAPI de drf-spectacular ([#90](https://github.com/kederiku/gamestackr.com/issues/90)) ([a941234](https://github.com/kederiku/gamestackr.com/commit/a941234b45b5650dd7bff4bc66c9fdac42342c81))
+
 ## [0.14.1](https://github.com/kederiku/gamestackr.com/compare/api-v0.14.0...api-v0.14.1) (2027-01-01)
 
 
