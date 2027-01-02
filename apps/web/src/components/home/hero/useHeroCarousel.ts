@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { DEFAULT_SIZES, variantSources } from "@/lib/imageVariants";
 
 type GameList = components["schemas"]["Game"];
 
@@ -35,6 +36,34 @@ export interface HeroCarousel {
 function subscribeToVisibility(update: () => void) {
   document.addEventListener("visibilitychange", update);
   return () => document.removeEventListener("visibilitychange", update);
+}
+
+function useHeroPreload(game?: GameList) {
+  const asset = game?.assets?.find((item) => item.type === "HERO" && item.image);
+  const source = asset && variantSources(asset)[0];
+  const href = asset?.image;
+  const type = source?.type;
+  const srcSet = source?.srcSet;
+
+  // Seules les valeurs des attributs comptent si la liste des jeux est recréée.
+  useEffect(() => {
+    if (!href) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.setAttribute("fetchpriority", "low");
+    if (srcSet && type) {
+      // Sans href, les navigateurs qui ignorent imagesrcset ne téléchargeront
+      // pas l'original en plus de la variante choisie dans <picture>.
+      link.type = type;
+      link.setAttribute("imagesrcset", srcSet);
+      link.setAttribute("imagesizes", DEFAULT_SIZES.landscape);
+    } else {
+      link.href = href;
+    }
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [href, srcSet, type]);
 }
 
 /**
@@ -105,40 +134,10 @@ export function useHeroCarousel(all: GameList[], reduceMotion: boolean): HeroCar
     };
   }, [gameId, isPaused, canRotate, slides.length, progress]);
 
-  // Clé stable des URLs des images HERO des 2 prochaines slides. Sérialisée
-  // en string pour fournir une dépendance d'effet STABLE : sans ça, l'effet
-  // de preload se re-déclenchait à chaque render (objet `slides`/`index`
-  // recalculé), retirant puis réinjectant les `<link>` inutilement.
-  const preloadKey = useMemo(() => {
-    if (slides.length <= 1) return "";
-    const hrefs: string[] = [];
-    for (let offset = 1; offset <= Math.min(2, slides.length - 1); offset++) {
-      const nextSlide = slides[(index + offset) % slides.length];
-      const heroAsset = nextSlide?.assets?.find((a) => a.type === "HERO");
-      if (heroAsset?.image) hrefs.push(heroAsset.image);
-    }
-    return hrefs.join("|");
-  }, [slides, index]);
-
-  // Preload des 2 prochaines slides : injecte des `<link rel="preload">` dans
-  // le `<head>` pour démarrer le téléchargement de leurs images HERO avant la
-  // transition. Évite le flash blanc au crossfade sur les connexions lentes.
-  // Ne se re-déclenche que quand la liste d'URLs change réellement (`preloadKey`).
-  useEffect(() => {
-    if (typeof document === "undefined" || preloadKey === "") return;
-    const links: HTMLLinkElement[] = [];
-    for (const href of preloadKey.split("|")) {
-      const link = document.createElement("link");
-      link.rel = "preload";
-      link.as = "image";
-      link.href = href;
-      document.head.appendChild(link);
-      links.push(link);
-    }
-    return () => {
-      for (const l of links) l.remove();
-    };
-  }, [preloadKey]);
+  const upcoming = (offset: number) =>
+    isPaused || slides.length <= offset ? undefined : slides[(index + offset) % slides.length];
+  useHeroPreload(upcoming(1));
+  useHeroPreload(upcoming(2));
 
   return {
     sectionRef,

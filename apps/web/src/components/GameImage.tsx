@@ -1,7 +1,8 @@
 import type { components } from "@gamestackr/api-types";
 import { useState } from "react";
+import { preload } from "react-dom";
 import { cn } from "@/lib/cn";
-import { type AspectRatio, buildVariantSrcset, DEFAULT_SIZES } from "@/lib/imageVariants";
+import { type AspectRatio, imageSizes, variantSources } from "@/lib/imageVariants";
 import { BlurhashBackground } from "./BlurhashBackground";
 import { ASPECT_CLASSES, PlaceholderImage } from "./PlaceholderImage";
 
@@ -44,22 +45,9 @@ const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> 
   square: { width: 400, height: 400 },
 };
 
-/**
- * Image de jeu responsive — `<picture key={asset.image}>` AVIF/WebP + srcset + blurhash.
- *
- * WHY : composant central pour toute image de jeu (cover portrait/landscape/
- *   square, icônes). Gère seul : sélection d'asset par type avec fallback,
- *   placeholder si rien trouvé, blurhash de preview pendant le téléchargement,
- *   AVIF/WebP avec fallback, lazy/eager selon `priority`.
- * STRUCTURE :
- *   - Sélection d'asset : `preferredType` puis chaque `fallbackTypes`
- *   - Si aucun asset : `PlaceholderImage` (illustration ou initiale)
- *   - Sinon : `<picture key={asset.image}>` avec sources AVIF + WebP + `<img>` fallback
- *   - `BlurhashBackground` en absolute fill pendant `!loaded`
- * DEPS :
- *   - `buildVariantSrcset` + `DEFAULT_SIZES` (lib/imageVariants)
- *   - `BlurhashBackground`, `PlaceholderImage` (composants frères)
- */
+/** Affiche le premier visuel disponible, puis une illustration locale si
+ * toutes les sources échouent. Seuls les panoramas prioritaires sont chargés
+ * immédiatement. */
 export function GameImage({
   slug,
   name,
@@ -76,6 +64,7 @@ export function GameImage({
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [originalOnly, setOriginalOnly] = useState<string>();
   const [loadedImage, setLoadedImage] = useState<string>();
+  const resolvedSizes = imageSizes(aspectRatio, priority, sizes);
   const asset = [preferredType, ...(fallbackTypes ?? [])]
     .map((type) =>
       assets?.find((item) => item.type === type && item.image && !unavailable.includes(item.image)),
@@ -90,6 +79,7 @@ export function GameImage({
         aspectRatio={aspectRatio}
         className={className}
         variant={placeholderVariant}
+        sizes={resolvedSizes}
         priority={priority}
         illustrationIndex={illustrationIndex}
       />
@@ -97,19 +87,51 @@ export function GameImage({
   }
 
   const preview = loadedImage === asset.image ? undefined : asset.blurhash;
-  const avifSrcset = originalOnly !== asset.image && buildVariantSrcset(asset, "avif");
-  const webpSrcset = originalOnly !== asset.image && buildVariantSrcset(asset, "webp");
-  const resolvedSizes = sizes ?? DEFAULT_SIZES[aspectRatio];
+  const sources = originalOnly === asset.image ? [] : variantSources(asset);
   const dimensions = ASPECT_DIMENSIONS[aspectRatio];
+  // React omet le préchargement automatique des images placées dans <picture>.
+  // Le serveur peut annoncer la première source, sans charger aussi le JPEG.
+  if (import.meta.env.SSR && priority && sources[0]) {
+    preload(asset.image, {
+      as: "image",
+      fetchPriority: "high",
+      type: sources[0].type,
+      imageSrcSet: sources[0].srcSet,
+      imageSizes: resolvedSizes,
+    });
+  }
+
   // <picture> choisit le premier format reconnu mais ne réessaie pas l'original
   // si la variante sélectionnée est en erreur.
   const onFailure = (image: HTMLImageElement) => {
-    if ((avifSrcset || webpSrcset) && image.currentSrc !== image.src) {
+    if (sources.length && image.currentSrc !== image.src) {
       setOriginalOnly(asset.image);
     } else {
       setUnavailable((previous) => [...previous, asset.image]);
     }
   };
+
+  const image = (
+    <img
+      key={asset.image}
+      src={asset.image}
+      alt={asset.alt_text || name}
+      width={dimensions.width}
+      height={dimensions.height}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      decoding="async"
+      ref={(element) => {
+        // Le chargement peut être terminé avant l’hydratation.
+        if (!element?.complete) return;
+        if (element.naturalWidth === 0) onFailure(element);
+        else if (preview) setLoadedImage(asset.image);
+      }}
+      onLoad={preview ? () => setLoadedImage(asset.image) : undefined}
+      onError={({ currentTarget }) => onFailure(currentTarget)}
+      className="relative size-full object-cover"
+    />
+  );
 
   return (
     <div
@@ -122,31 +144,16 @@ export function GameImage({
       {preview && (
         <BlurhashBackground hash={preview} className="absolute inset-0 size-full object-cover" />
       )}
-      {/* Ordre important : le navigateur prend la première <source> qu'il sait
-          décoder. AVIF en premier (~30% plus léger), WebP en fallback, <img>
-          pour les très vieux navigateurs (Safari < 14, IE). */}
-      <picture key={`${asset.image}:${originalOnly === asset.image}`}>
-        {avifSrcset && <source type="image/avif" srcSet={avifSrcset} sizes={resolvedSizes} />}
-        {webpSrcset && <source type="image/webp" srcSet={webpSrcset} sizes={resolvedSizes} />}
-        <img
-          src={asset.image}
-          alt={asset.alt_text || name}
-          width={dimensions.width}
-          height={dimensions.height}
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
-          decoding="async"
-          ref={(image) => {
-            // Le chargement peut être terminé avant l’hydratation.
-            if (!image?.complete) return;
-            if (image.naturalWidth === 0) onFailure(image);
-            else if (preview) setLoadedImage(asset.image);
-          }}
-          onLoad={preview ? () => setLoadedImage(asset.image) : undefined}
-          onError={({ currentTarget }) => onFailure(currentTarget)}
-          className="relative size-full object-cover"
-        />
-      </picture>
+      {sources.length ? (
+        <picture key={asset.image}>
+          {sources.map(({ type, srcSet }) => (
+            <source key={type} type={type} srcSet={srcSet} sizes={resolvedSizes} />
+          ))}
+          {image}
+        </picture>
+      ) : (
+        image
+      )}
     </div>
   );
 }

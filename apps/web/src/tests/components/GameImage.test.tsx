@@ -27,6 +27,15 @@ function hydrateCompleted(view: ReactElement, naturalWidth: number) {
 }
 
 describe("GameImage — variantes", () => {
+  it("donne la largeur du petit emplacement à la jaquette différée et à son illustration", () => {
+    const { container, rerender } = render(
+      <GameImage slug="ice" name="Ice" sizes="56px" assets={[iceCover]} />,
+    );
+    expect(container.querySelector("source")).toHaveAttribute("sizes", "auto, 56px");
+    rerender(<GameImage slug="ice" name="Ice" sizes="56px" />);
+    expect(container.querySelector("img")).toHaveAttribute("sizes", "auto, 56px");
+  });
+
   it("essaie l’original une fois si la variante choisie est indisponible", () => {
     const { container } = render(<GameImage slug="ice" name="Ice" assets={[iceCover]} />);
     const poster = screen.getByAltText("Ice");
