@@ -7,6 +7,7 @@
 
 import type { Game } from "@gamestackr/api-client";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
@@ -297,5 +298,59 @@ describe("FranchiseHubPage — panorama", () => {
   it("réutilise un décor local si aucun jeu n'a de visuel", () => {
     const { container } = renderHub({ gamesQuery: gamesPage() });
     expect(container.querySelector("header img")?.getAttribute("src")).toMatch(/^\/art\//);
+  });
+});
+
+describe("FranchiseHubPage — exploration", () => {
+  const gamesQuery = gamesPage(
+    buildFakeGame({ name: "Épisode 1", slug: "debut", first_release_year: 1992 }),
+    buildFakeGame({
+      id: 2,
+      name: "Bonus",
+      slug: "bonus",
+      category: "DLC",
+      first_release_year: 2002,
+    }),
+    buildFakeGame({ id: 3, name: "Épisode 2", slug: "suite", first_release_year: 2009 }),
+    buildFakeGame({ id: 4, name: "À venir", slug: "avenir", first_release_year: null }),
+  );
+  const gameLinks = () =>
+    screen
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"))
+      .filter((url) => url?.startsWith("/games/"));
+
+  it("affiche les types présents, combine tri et filtre et conserve les jeux sans date à la fin", async () => {
+    const user = userEvent.setup();
+    renderHub({ gamesQuery });
+    expect(screen.queryByRole("button", { name: /Extensions/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Jeux principaux/ }));
+    await user.click(screen.getByRole("button", { name: "Récents" }));
+    expect(gameLinks()).toEqual(["/games/suite", "/games/debut", "/games/avenir"]);
+    await user.click(screen.getByRole("button", { name: "Affichage en liste" }));
+    expect(screen.getByRole("heading", { level: 3, name: "Épisode 2" })).toBeInTheDocument();
+    expect(gameLinks()).toEqual(["/games/suite", "/games/debut", "/games/avenir"]);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filtrer par type" }), "DLC");
+    expect(gameLinks()).toEqual(["/games/bonus"]);
+  });
+
+  it("cherche sans accents et permet de repartir de zéro au clavier", async () => {
+    const user = userEvent.setup();
+    renderHub({ gamesQuery });
+    const input = screen.getByRole("searchbox", { name: /franchise/ });
+    await user.type(input, "episode");
+    await screen.findByText("2 résultats");
+    expect(gameLinks()).toEqual(["/games/debut", "/games/suite"]);
+    await user.click(screen.getByRole("button", { name: /DLC/ }));
+    await user.click(await screen.findByRole("button", { name: "Effacer les filtres" }));
+    expect(input).toHaveFocus();
+    expect(gameLinks()).toHaveLength(4);
+  });
+
+  it("allège la fiche si elle ne contient qu'un jeu", () => {
+    renderHub({ franchise: { ...baseFranchise, games_count: 1 } });
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Trier les jeux" })).not.toBeInTheDocument();
+    expect(gameLinks()).toEqual(["/games/breath-of-the-wild"]);
   });
 });

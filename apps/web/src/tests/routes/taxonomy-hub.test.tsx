@@ -125,6 +125,55 @@ describe("Pagination des jeux", () => {
     expect(requests).toEqual(["?franchise=42&ordering=first_release_year"]);
   });
 
+  it("cherche au-delà de la première page et suit le curseur filtré en vue liste", async () => {
+    const user = userEvent.setup();
+    const requests: URLSearchParams[] = [];
+    server.use(
+      http.get("*/v1/franchises/serie/", () =>
+        HttpResponse.json({ id: 42, name: "Série", games_count: 40 }),
+      ),
+      http.get("*/v1/games/", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push(params);
+        if (!params.has("category"))
+          return HttpResponse.json({
+            next: "/v1/games/?franchise=42&cursor=page2",
+            results: [fakeGamesByGenre.results[0]],
+          });
+        const more = params.has("cursor");
+        return HttpResponse.json({
+          next: more
+            ? null
+            : "/v1/games/?franchise=42&category=DLC&ordering=name&search=bonus&cursor=suite",
+          results: [
+            buildFakeGame({
+              id: more ? 4 : 3,
+              name: more ? "Bonus B" : "Bonus A",
+              slug: more ? "b" : "a",
+              category: "DLC",
+            }),
+          ],
+        });
+      }),
+    );
+    renderRoute([{ path: "/franchises/:slug", Component: FranchiseHubRoute }], {
+      initialEntries: ["/franchises/serie?category=DLC&sort=alpha&search=bonus&view=list"],
+    });
+    expect(await screen.findByRole("heading", { level: 3, name: "Bonus A" })).toBeInTheDocument();
+    expect(screen.queryByText(/sur 40/)).not.toBeInTheDocument();
+    expect(Object.fromEntries(requests[1] ?? [])).toEqual({
+      franchise: "42",
+      category: "DLC",
+      ordering: "name",
+      search: "bonus",
+    });
+    const more = screen.getByRole("button", { name: /Voir plus de jeux/ });
+    more.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("link", { name: /Bonus B/ })).toHaveFocus();
+    expect(requests[2]?.get("cursor")).toBe("suite");
+  });
+
   it("garde la grille de franchise en cas d'échec et relance uniquement la page manquante", async () => {
     const user = userEvent.setup();
     const cursors: (string | null)[] = [];

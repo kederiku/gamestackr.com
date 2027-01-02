@@ -1,5 +1,6 @@
 import {
   type ApiFetch,
+  type Game,
   type PaginatedGames,
   queryKeys,
   taxonomyHubs,
@@ -10,11 +11,28 @@ import { STALE_TIMES } from "@gamestackr/constants";
  * de la fiche jeu conserve son ordre d'ajout au catalogue. */
 export const franchiseHub = {
   detail: taxonomyHubs.franchises.detail,
-  games(fetcher: ApiFetch, id: number | undefined) {
-    const ordering = "first_release_year";
+  games(
+    fetcher: ApiFetch,
+    id: number | undefined,
+    {
+      ordering = "first_release_year",
+      category,
+      search,
+    }: {
+      ordering?: string;
+      category?: Game["category"];
+      search?: string;
+    } = {},
+  ) {
+    const params = new URLSearchParams({ franchise: String(id), ordering });
+    if (category) params.set("category", category);
+    if (search) params.set("search", search);
     return {
-      queryKey: [...queryKeys.games.byFranchise(id), { ordering }] as const,
-      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?franchise=${id}&ordering=${ordering}`),
+      queryKey: [
+        ...queryKeys.games.byFranchise(id),
+        { ordering, category, search: search || undefined },
+      ] as const,
+      queryFn: () => fetcher<PaginatedGames>(`/v1/games/?${params}`),
       staleTime: STALE_TIMES.catalog,
     };
   },

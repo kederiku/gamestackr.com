@@ -8,8 +8,9 @@ import { GameResultsSkeleton } from "@/components/GameResults";
 import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
 import { EntityDescription, EntityPanorama } from "@/components/taxonomy/EntityHeader";
-import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
+import type { TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
 import { ICON_SIZE } from "@/lib/icons";
+import { FranchiseGamesSection } from "./FranchiseGamesSection";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
@@ -133,19 +134,7 @@ export function FranchiseHubPage({
         </div>
         <EntityPanorama slug={slug} game={artwork} />
       </header>
-      <section>
-        <h2 className="h-display-lg mb-5">
-          Jeux de la franchise
-          {gamesCount > 0 ? (
-            <span className="ml-2 font-sans text-meta font-normal">({gamesCount})</span>
-          ) : null}
-        </h2>
-        <TaxonomyGames
-          query={gamesQuery}
-          total={gamesCount}
-          emptyDescription="Pas encore de jeu rattaché à cette franchise."
-        />
-      </section>
+      <FranchiseGamesSection key={slug} id={franchise.id} total={gamesCount} query={gamesQuery} />
     </div>
   );
 }

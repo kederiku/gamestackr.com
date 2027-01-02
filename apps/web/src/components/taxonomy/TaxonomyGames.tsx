@@ -11,6 +11,7 @@ import { ChevronDown, Loader2, PackageX } from "lucide-react";
 import { useEffect, useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { apiFetch } from "@/api/client";
+import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
 import { QueryError } from "@/components/QueryError";
@@ -24,10 +25,19 @@ interface TaxonomyGamesProps {
   query: TaxonomyGamesQuery;
   total?: number;
   emptyDescription: string;
+  viewMode?: BrowseViewMode;
+  onClearFilters?: () => void;
 }
 
-export function TaxonomyGames({ query, total, emptyDescription }: TaxonomyGamesProps) {
-  if (query.isLoading) return <GameResultsSkeleton />;
+export function TaxonomyGames({
+  query,
+  total,
+  emptyDescription,
+  viewMode,
+  onClearFilters,
+}: TaxonomyGamesProps) {
+  if (query.isLoading)
+    return <GameResultsSkeleton viewMode={viewMode} count={total || undefined} />;
   if (query.isError && !query.data)
     return (
       <QueryError
@@ -39,33 +49,51 @@ export function TaxonomyGames({ query, total, emptyDescription }: TaxonomyGamesP
 
   const games = query.data?.results ?? [];
   if (query.data?.next)
-    return <PaginatedGamesGrid first={games} next={query.data.next} total={total} />;
+    return (
+      <PaginatedGamesGrid
+        key={query.data.next}
+        viewMode={viewMode}
+        first={games}
+        next={query.data.next}
+        total={total}
+      />
+    );
 
   const gamesWithSlug = games.filter(hasSlug);
   if (!gamesWithSlug.length)
     return (
       <EmptyState
         icon={PackageX}
-        title="Aucun jeu pour le moment"
-        description={emptyDescription}
+        title={onClearFilters ? "Aucun jeu trouvé" : "Aucun jeu pour le moment"}
+        description={
+          onClearFilters ? "Modifie ta recherche ou efface les filtres." : emptyDescription
+        }
         action={
-          <Link to="/browse" className="action-secondary">
-            Explorer le catalogue
-          </Link>
+          onClearFilters ? (
+            <button type="button" className="action-secondary" onClick={onClearFilters}>
+              Effacer les filtres
+            </button>
+          ) : (
+            <Link to="/browse" className="action-secondary">
+              Explorer le catalogue
+            </Link>
+          )
         }
       />
     );
 
-  return <GameResults games={gamesWithSlug} />;
+  return <GameResults viewMode={viewMode} games={gamesWithSlug} />;
 }
 
 function PaginatedGamesGrid({
   first,
   next,
   total,
+  viewMode,
 }: {
   first: Game[];
   next: string;
+  viewMode?: BrowseViewMode;
   total?: number;
 }) {
   // La première page reste dans le cache du loader. Le curseur fourni par
@@ -97,7 +125,7 @@ function PaginatedGamesGrid({
   return (
     <>
       <div id={gridId} ref={grid}>
-        <GameResults games={games} />
+        <GameResults viewMode={viewMode} games={games} />
       </div>
       <div className="mt-8 flex flex-col items-center gap-3">
         <p role="status" className="text-meta">
