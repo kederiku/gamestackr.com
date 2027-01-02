@@ -18,6 +18,7 @@ interface CreatorPlaylistsSectionProps {
   /** Playlists déjà triées/filtrées côté serveur. */
   playlists: readonly Playlist[];
   isLoading?: boolean;
+  loadingFilter?: boolean;
   onRetry?: () => void;
   onRetryGames?: () => void;
   /** Liste complète des jeux couverts par le créateur (servie par
@@ -46,6 +47,7 @@ interface CreatorPlaylistsSectionProps {
 export function CreatorPlaylistsSection({
   playlists,
   isLoading = false,
+  loadingFilter = false,
   onRetry,
   onRetryGames,
   uniqueGames,
@@ -78,7 +80,9 @@ export function CreatorPlaylistsSection({
         </h2>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:w-auto">
           <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
-          {uniqueGames.length > 1 ? (
+          {loadingFilter ? (
+            <Skeleton className="h-12 w-full rounded-button md:w-80" />
+          ) : uniqueGames.length > 1 ? (
             <GameFilterAutocomplete
               games={uniqueGames}
               value={gameFilter}

@@ -28,6 +28,16 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     onLoadMore: () => {},
   };
 
+  it("réserve le champ de filtrage annoncé sans offrir de contrôle inactif", () => {
+    const { container } = render(
+      withQueryClientAndRouter(
+        <CreatorPlaylistsSection {...baseProps} uniqueGames={[]} loadingFilter />,
+      ),
+    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(container.querySelector("header [aria-hidden=true].h-12")).toHaveClass("md:w-80");
+  });
+
   it("réserve la hauteur d’une seule carte si le créateur n’a qu’une playlist", () => {
     render(
       withQueryClientAndRouter(<CreatorPlaylistsSection {...baseProps} totalCount={1} isLoading />),

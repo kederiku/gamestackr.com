@@ -20,7 +20,21 @@ const page = {
   ],
 };
 
-function openCreator() {
+function openCreator(games: number | null = 2) {
+  // Les cas de tri et de filtre portent sur un créateur couvrant plusieurs jeux.
+  server.use(
+    http.get("*/v1/creators/squeezie/", () =>
+      HttpResponse.json({
+        id: 1,
+        slug: "squeezie",
+        name: "Squeezie",
+        avatar_url: null,
+        channel_url: "https://youtube.com/@squeezie",
+        playlists_count: games,
+        unique_games_count: games,
+      }),
+    ),
+  );
   renderRoute([{ path: "/creators/:slug", Component: CreatorRoute }], {
     initialEntries: ["/creators/squeezie"],
   });
@@ -84,4 +98,25 @@ it("une liste vide sans filtre renvoie au catalogue", async () => {
     "href",
     "/browse",
   );
+});
+
+it("évite la requête du filtre quand un seul jeu est annoncé", async () => {
+  let requests = 0;
+  server.use(
+    http.get("*/v1/creators/:slug/games/", () => {
+      requests++;
+      return HttpResponse.json([page.results[0]?.game]);
+    }),
+    http.get("*/v1/playlists/", () => HttpResponse.json(page)),
+  );
+  openCreator(1);
+  expect(await screen.findByRole("heading", { name: "Hollow Knight" })).toBeVisible();
+  expect(requests).toBe(0);
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});
+
+it("consulte les jeux si le compteur de la fiche est inconnu", async () => {
+  server.use(http.get("*/v1/playlists/", () => HttpResponse.json(page)));
+  openCreator(null);
+  expect(await screen.findByRole("searchbox")).toBeVisible();
 });

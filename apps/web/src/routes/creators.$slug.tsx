@@ -135,12 +135,17 @@ function CreatorContent() {
   // Index complet des jeux couverts par le créateur — endpoint dédié
   // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
   // les playlists correspondantes ne sont pas encore chargées.
+  // Le compteur et l’index portent sur les mêmes playlists visibles.
+  // Un compteur absent laisse la possibilité de découvrir plusieurs jeux.
+  const gameCount = creator?.unique_games_count;
+  const needsFilter = hasPlaylists && (gameCount == null || gameCount > 1 || gameFilter !== null);
   const {
     data: creatorGames,
+    isLoading: loadingGames,
     isError: gamesError,
     isPaused: gamesPaused,
     refetch: refetchGames,
-  } = api.useCreatorGames(hasPlaylists ? creator?.slug : undefined);
+  } = api.useCreatorGames(needsFilter ? creator?.slug : undefined);
   const uniqueGames = useMemo(
     () =>
       (creatorGames ?? []).map((g) => ({
@@ -240,6 +245,7 @@ function CreatorContent() {
             onRetryGames={(gamesError || gamesPaused) && !creatorGames ? refetchGames : undefined}
             playlists={playlists}
             uniqueGames={uniqueGames}
+            loadingFilter={loadingGames && gameCount != null && gameCount > 1}
             totalCount={totalCount}
             sort={sort}
             onSortChange={setSort}
