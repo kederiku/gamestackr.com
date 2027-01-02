@@ -72,6 +72,22 @@ export function useEmblaRow({
     if (!emblaApi) return;
     setCanScrollPrev(emblaApi.canScrollPrev());
     setCanScrollNext(emblaApi.canScrollNext());
+
+    // slidesInView inclut les bords qui dépassent et les cartes répétées
+    // sur la dernière page. Les garder cliquables, mais réserver Tab au
+    // groupe choisi, sinon le focus d’Embla ramène à la page précédente.
+    const page = emblaApi.internalEngine().slideRegistry[emblaApi.selectedScrollSnap()];
+    if (!page?.length) return;
+    emblaApi.slideNodes().forEach((slide, index) => {
+      const selected = page.includes(index);
+      // La sélection précède la mesure de visibilité de la nouvelle page.
+      if (selected) slide.removeAttribute("inert");
+      for (const control of slide.querySelectorAll<HTMLElement>(
+        'a[href], button[aria-haspopup="menu"]',
+      )) {
+        control.tabIndex = selected && control.getAttribute("aria-expanded") !== "true" ? 0 : -1;
+      }
+    });
   }, [emblaApi]);
 
   useEffect(() => {

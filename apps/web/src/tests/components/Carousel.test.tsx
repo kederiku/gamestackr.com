@@ -15,14 +15,15 @@ const embla = vi.hoisted(() => {
     canPrev: true,
     canNext: true,
     visible: [] as number[],
+    selected: 0,
+    pages: [
+      [0, 1],
+      [2, 3],
+    ],
     slidesInView: () => api.visible,
+    selectedScrollSnap: () => api.selected,
     slideNodes: () => Array.from(document.querySelectorAll("li")),
-    internalEngine: () => ({
-      slideRegistry: [
-        [0, 1],
-        [2, 3],
-      ],
-    }),
+    internalEngine: () => ({ slideRegistry: api.pages }),
     scrollTo: vi.fn(),
     on: vi.fn((evt: string, cb: () => void) => {
       const set = handlers.get(evt) ?? new Set();
@@ -49,6 +50,11 @@ const embla = vi.hoisted(() => {
       api.canPrev = true;
       api.canNext = true;
       api.visible = [];
+      api.selected = 0;
+      api.pages = [
+        [0, 1],
+        [2, 3],
+      ];
       api.scrollTo.mockClear();
       for (const fn of [
         api.on,
@@ -220,6 +226,67 @@ describe("Carousel", () => {
     expect(links[0]).toHaveFocus();
     await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
     expect(links[0]).toHaveFocus();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("après Suivant, Tab ignore les bords des pages adjacentes (boucle %s)", async (loop) => {
+    const user = userEvent.setup();
+    embla.api.pages = [
+      [0, 1],
+      [2, 3],
+      [4, 5],
+    ];
+    embla.api.visible = [0, 1, 2];
+    renderCarousel({ games: makeGames(6), loop });
+    const links = screen.getAllByRole("link");
+    const next = screen.getByRole("button", { name: "Suivant" });
+    await user.click(next);
+    // Embla signale aussi les quelques pixels des deux cartes voisines.
+    embla.api.selected = 1;
+    embla.api.visible = [1, 2, 3, 4];
+    act(() => {
+      embla.api.emit("select");
+      embla.api.emit("slidesInView");
+    });
+    expect(links[1]?.tabIndex).toBe(-1);
+    expect(links[4]?.tabIndex).toBe(-1);
+    await user.tab();
+    expect(links[2]).toHaveFocus();
+    await user.tab();
+    expect(links[3]).toHaveFocus();
+    await user.tab();
+    expect(document.body).toHaveFocus();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("la dernière page incomplète commence au premier nouveau jeu (boucle %s)", async (loop) => {
+    const user = userEvent.setup();
+    embla.api.pages = [[0, 1], [2, 3], [4]];
+    embla.api.selected = 1;
+    embla.api.visible = [2, 3];
+    renderCarousel({ games: makeGames(5), loop });
+    const links = screen.getAllByRole("link");
+    await user.click(screen.getByRole("button", { name: "Suivant" }));
+    // Une carte répétée reste entièrement visible, à gauche en fin de liste
+    // ou à droite quand le début revient dans la boucle.
+    embla.api.selected = 2;
+    embla.api.canNext = loop;
+    embla.api.visible = loop ? [0, 4] : [3, 4];
+    act(() => {
+      embla.api.emit("select");
+      embla.api.emit("slidesInView");
+    });
+    const repeated = links[loop ? 0 : 3];
+    expect(repeated?.closest("li")).not.toHaveAttribute("inert");
+    expect(repeated?.tabIndex).toBe(-1);
+    await user.tab();
+    expect(links[4]).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: loop ? "Suivant" : "Précédent" })).toHaveFocus();
   });
 
   it("garde le focus sur la commande en butée jusqu'à la tabulation vers les cartes", async () => {
