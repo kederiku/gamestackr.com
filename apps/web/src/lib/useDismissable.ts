@@ -68,7 +68,8 @@ export function useDismissable(
     };
     let escaped = false;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) {
+        e.preventDefault();
         escaped = true;
         onDismissRef.current();
       }

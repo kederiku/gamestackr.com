@@ -135,7 +135,10 @@ export function Header() {
                 aria-label="Menu utilisateur"
                 aria-expanded={dropdownOpen}
                 aria-controls={dropdownOpen ? "account-menu" : undefined}
-                onClick={() => setDropdownOpen(!dropdownOpen)}
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  setDropdownOpen(!dropdownOpen);
+                }}
                 className="grid size-11 place-items-center rounded-full"
               >
                 <Avatar username={user.username} size="sm" />
@@ -182,7 +185,10 @@ export function Header() {
             aria-expanded={menuOpen}
             aria-controls={menuOpen ? "mobile-menu" : undefined}
             className="action-icon bg-transparent"
-            onClick={() => setMenuOpen(!menuOpen)}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setMenuOpen(!menuOpen);
+            }}
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>

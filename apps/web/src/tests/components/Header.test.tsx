@@ -1,6 +1,6 @@
 import { queryKeys } from "@gamestackr/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
@@ -245,6 +245,24 @@ it("rend le focus au bouton de menu après Échap sur un lien mobile", async () 
   await user.click(menu);
   await user.tab();
   expect(menu).not.toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+  expect(menu).toHaveFocus();
+});
+
+it.each([
+  "Menu utilisateur",
+  "Menu",
+])("rend le focus à %s même si le navigateur n’a pas focalisé le bouton au clic", async (name) => {
+  const user = userEvent.setup();
+  render(withQueryClientAndRouter(<Header />));
+  const menu = await screen.findByRole("button", { name });
+  screen.getByRole("link", { name: "GameStackr" }).focus();
+  fireEvent.click(menu);
+  await user.tab();
+  expect(document.getElementById(menu.getAttribute("aria-controls") ?? "")).toContainElement(
+    document.activeElement as HTMLElement,
+  );
   await user.keyboard("{Escape}");
   expect(menu).toHaveAttribute("aria-expanded", "false");
   expect(menu).toHaveFocus();

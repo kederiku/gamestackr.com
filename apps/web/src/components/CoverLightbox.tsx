@@ -1,7 +1,7 @@
 import { COVER_TYPE_LABELS } from "@gamestackr/constants";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { easeOut, motionDuration } from "@/lib/motion";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -63,37 +63,26 @@ interface LightboxContentProps {
  * restauration du focus au déclencheur) et `useScrollLock` (verrou body).
  */
 function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps) {
-  const [index, setIndex] = useState(initialIndex);
+  const [selectedIndex, setSelectedIndex] = useState(initialIndex);
+  const index = covers[selectedIndex] ? selectedIndex : 0;
+  const captionId = useId();
   const reduceMotion = useReducedMotion();
   const [failedUrl, setFailedUrl] = useState<string>();
   const [zoomed, setZoomed] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  useScrollLock();
+  const present = useIsPresent();
+  useScrollLock(present);
   const containerRef = useFocusTrap<HTMLDivElement>({
     onEscape: onClose,
     initialFocus: closeBtnRef,
+    active: present,
   });
 
-  const next = useCallback(() => {
-    setIndex((i) => (i + 1) % Math.max(covers.length, 1));
+  function move(direction: 1 | -1) {
+    setSelectedIndex((index + direction + covers.length) % covers.length);
     setZoomed(false);
-  }, [covers.length]);
-
-  const prev = useCallback(() => {
-    setIndex((i) => (i - 1 + covers.length) % Math.max(covers.length, 1));
-    setZoomed(false);
-  }, [covers.length]);
-
-  // Flèches ←/→ : navigation entre covers (Escape est géré par useFocusTrap).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") next();
-      if (e.key === "ArrowLeft") prev();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [next, prev]);
+  }
 
   const cover = covers[index];
   if (!cover) return null;
@@ -101,6 +90,7 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
   return (
     <motion.div
       ref={containerRef}
+      inert={!present}
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={
@@ -111,9 +101,25 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
       transition={{ duration: reduceMotion ? 0 : motionDuration.normal, ease: easeOut }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay-strong"
       onClick={onClose}
+      onKeyDown={(event) => {
+        if (
+          covers.length < 2 ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey
+        )
+          return;
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        move(event.key === "ArrowRight" ? 1 : -1);
+      }}
       role="dialog"
-      aria-modal="true"
+      aria-modal={present}
       aria-label="Visualisation des jaquettes"
+      aria-describedby={captionId}
     >
       {/* Close button — focus initial via `closeBtnRef` (useFocusTrap). */}
       <button
@@ -130,7 +136,12 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
       </button>
 
       {/* Cover label */}
-      <div className="absolute top-4 left-4 z-10 max-w-[65%] rounded-button bg-bg-elevated px-3 py-2 text-sm text-text">
+      <div
+        id={captionId}
+        aria-live="polite"
+        aria-atomic="true"
+        className="absolute top-4 left-4 z-10 max-w-[65%] rounded-button bg-bg-elevated px-3 py-2 text-sm text-text"
+      >
         {COVER_TYPE_LABELS[cover.type] ?? cover.type} ({index + 1}/{covers.length})
       </div>
 
@@ -141,7 +152,7 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              prev();
+              move(-1);
             }}
             className="absolute left-4 z-10 action-icon size-12"
             aria-label="Jaquette précédente"
@@ -152,7 +163,7 @@ function LightboxContent({ covers, initialIndex, onClose }: LightboxContentProps
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              next();
+              move(1);
             }}
             className="absolute right-4 z-10 action-icon size-12"
             aria-label="Jaquette suivante"

@@ -43,6 +43,39 @@ function LightboxHarness({ initialIndex = 0 }: { initialIndex?: number }) {
 }
 
 describe("CoverLightbox — clavier + focus (P1)", () => {
+  it("annonce la jaquette affichée et préserve les raccourcis du navigateur", async () => {
+    const user = userEvent.setup();
+    render(<CoverLightbox covers={covers} open onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAccessibleDescription("Recto (1/3)");
+    expect(screen.getByText("Recto (1/3)")).toHaveAttribute("aria-live", "polite");
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    expect(dialog).toHaveAccessibleDescription("Recto (1/3)");
+    await user.keyboard("{ArrowRight}");
+    expect(dialog).toHaveAccessibleDescription("Verso (2/3)");
+  });
+
+  it("conserve un bouton de fermeture si la liste des jaquettes raccourcit", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <CoverLightbox covers={covers} initialIndex={2} open onClose={onClose} />,
+    );
+    rerender(<CoverLightbox covers={covers.slice(0, 1)} open onClose={onClose} />);
+    expect(screen.getByRole("button", { name: "Fermer" })).toHaveFocus();
+    expect(screen.getByAltText("Recto")).toBeInTheDocument();
+  });
+
+  it("libère le clavier dès la fermeture, y compris pendant l’animation de sortie", async () => {
+    const user = userEvent.setup();
+    render(<LightboxHarness />);
+    const trigger = screen.getByRole("button", { name: /ouvrir lightbox/i });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.queryByText("Verso (2/3)")).not.toBeInTheDocument();
+  });
+
   it("ArrowRight navigue vers le cover suivant (label change)", async () => {
     const user = userEvent.setup();
     render(<LightboxHarness />);

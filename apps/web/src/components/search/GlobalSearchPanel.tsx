@@ -26,7 +26,7 @@
  */
 
 import { useDebounced } from "@gamestackr/api-client";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { ChevronRight, Loader2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -65,7 +65,12 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const [query, setQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useFocusTrap<HTMLDivElement>({ initialFocus: inputRef, onEscape: onClose });
+  const present = useIsPresent();
+  const containerRef = useFocusTrap<HTMLDivElement>({
+    initialFocus: inputRef,
+    onEscape: onClose,
+    active: present,
+  });
   const listboxId = useId();
   const trimmedQuery = query.trim();
   const debouncedQuery = useDebounced(trimmedQuery, 250);
@@ -74,7 +79,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
 
   // Verrou scroll body pendant l'ouverture (le modal monte/démonte avec
   // l'AnimatePresence parent) — évite le double-scroll du contenu derrière.
-  useScrollLock();
+  useScrollLock(present);
 
   const isSearching = trimmedQuery.length >= MIN_QUERY_LENGTH;
   const settled = isSearching && trimmedQuery === debouncedQuery;
@@ -178,8 +183,9 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
       />
       <motion.div
         ref={containerRef}
+        inert={!present}
         role="dialog"
-        aria-modal="true"
+        aria-modal={present}
         aria-label="Recherche globale"
         initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
