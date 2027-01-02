@@ -5,6 +5,7 @@
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { YearRangeSection } from "@/components/browse/sections/YearRangeSection";
@@ -20,6 +21,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={() => {}} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     expect(await screen.findByLabelText("Année minimum")).toBeInTheDocument();
     expect(screen.getByText("Toutes les années")).toBeInTheDocument();
   });
@@ -31,6 +33,19 @@ describe("YearRangeSection", () => {
     expect(screen.getAllByText("2000 — 2010").length).toBeGreaterThan(0);
   });
 
+  it("expose les limites effectives et valide une modification sans événement clavier ni pointeur", async () => {
+    const onChange = vi.fn();
+    render(withQueryClient(<YearRangeSection yearMin={2000} yearMax={2010} onChange={onChange} />));
+    const lower = await screen.findByRole("slider", { name: "Année minimum" });
+    const upper = screen.getByRole("slider", { name: "Année maximum" });
+    expect(lower).toHaveAttribute("max", "2010");
+    expect(upper).toHaveAttribute("min", "2000");
+    fireEvent.change(lower, { target: { value: "2008" } });
+    expect(upper).toHaveAttribute("min", "2008");
+    fireEvent.blur(lower);
+    expect(onChange).toHaveBeenCalledWith({ min: 2008, max: 2010 });
+  });
+
   it("commit le min au mouseUp et émet undefined pour la borne non touchée", async () => {
     const onChange = vi.fn();
     render(
@@ -38,6 +53,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={onChange} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     const minInput = await screen.findByLabelText("Année minimum");
     fireEvent.change(minInput, { target: { value: "2005" } });
     fireEvent.mouseUp(minInput);
@@ -52,6 +68,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={onChange} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     const maxInput = await screen.findByLabelText("Année maximum");
     fireEvent.change(maxInput, { target: { value: "2015" } });
     fireEvent.mouseUp(maxInput);

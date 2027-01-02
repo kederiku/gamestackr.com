@@ -9,7 +9,7 @@
  *  4. Persistance localStorage : toggle d'une décennie → la clé studioGamesDecadesKey
  *     contient le nouvel état
  *  5. loadDecadeState ne crashe pas sur JSON corrompu (branche try/catch → {})
- *  6. Recherche active → toutes les décennies forcées ouvertes (computedOpenMap)
+ *  6. Recherche sur tout le catalogue sans modifier les préférences
  *  7. decadeFilter actif → seule cette décennie est rendue
  *
  * Stratégie : le vrai StudioGamesDecadeBlock est rendu. On l'identifie via les
@@ -17,14 +17,14 @@
  * sous-requêtes fetch en utilisant MSW.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { server } from "../../msw/server";
-import { withQueryClient } from "../../utils";
+import { mockLocalStorageFailure, renderRoute, withQueryClientAndRouter } from "../../utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures MSW
@@ -59,6 +59,53 @@ beforeEach(() => {
   mockEmptyGames();
 });
 
+describe("StudioGamesSection — chargement des décennies", () => {
+  const section = <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />;
+  const endpoint = "*/v1/companies/team-cherry/games-decades/";
+
+  it("annonce le chargement, puis permet de réessayer sans perdre la section", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    server.use(http.get(endpoint, () => HttpResponse.error(), { once: true }));
+    render(withQueryClientAndRouter(section));
+    const title = screen.getByRole("heading", { name: /Jeux développés/i });
+    expect(screen.getByRole("status", { name: /chargement des jeux/i })).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
+    expect(title).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("présente les jeux sans filtre de décennie si aucune année n’est renseignée", async () => {
+    server.use(
+      http.get(endpoint, () => HttpResponse.json([])),
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        expect(new URL(request.url).searchParams.has("decade")).toBe(false);
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: 1, name: "Hades", slug: "hades", assets: [], first_release_year: null }],
+        });
+      }),
+    );
+    render(withQueryClientAndRouter(section));
+    expect(await screen.findByRole("link", { name: /Hades/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Années/ })).toBeNull();
+  });
+
+  it("laisse les décennies consultables quand le stockage est bloqué", async () => {
+    mockDecades();
+    const restore = mockLocalStorageFailure();
+    try {
+      render(withQueryClientAndRouter(section));
+      expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
+    } finally {
+      restore();
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Cas 1 — totalCount===0 → rend null
 // ---------------------------------------------------------------------------
@@ -67,14 +114,8 @@ describe("StudioGamesSection — totalCount===0", () => {
   it("ne rend rien quand totalCount est 0", () => {
     mockDecades();
     const { container } = render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés par Team Cherry"
-          totalCount={0}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={0} />,
       ),
     );
     expect(container.firstChild).toBeNull();
@@ -86,18 +127,34 @@ describe("StudioGamesSection — totalCount===0", () => {
 // ---------------------------------------------------------------------------
 
 describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
+  it("Anciens présente la première décennie puis Récents respecte les replis explicites", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
+      ),
+    );
+    const latest = await screen.findByRole("button", { name: /Années 2020/ });
+    const oldest = screen.getByRole("button", { name: /Années 2010/ });
+    await user.click(screen.getByRole("button", { name: "Anciens" }));
+    expect(screen.getAllByRole("button", { name: /Années / })[0]).toBe(oldest);
+    expect(oldest).toHaveAttribute("aria-expanded", "true");
+    expect(latest).toHaveAttribute("aria-expanded", "false");
+    await user.click(oldest);
+    await user.click(screen.getByRole("button", { name: "Récents" }));
+    expect(screen.getAllByRole("button", { name: /Années / })[0]).toBe(latest);
+    expect(latest).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Anciens" }));
+    expect(oldest).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("seules les décennies DEVELOPER apparaissent, triées 2020 avant 2010", async () => {
     mockDecades();
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -121,9 +178,8 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
     mockDecades();
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection slug="team-cherry" role="PUBLISHER" title="Édités" totalCount={3} />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={3} />,
       ),
     );
 
@@ -146,14 +202,8 @@ describe("StudioGamesSection — ouverture par défaut", () => {
     mockDecades();
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -182,14 +232,8 @@ describe("StudioGamesSection — persistance localStorage", () => {
     mockDecades();
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -220,14 +264,8 @@ describe("StudioGamesSection — persistance localStorage", () => {
     localStorage.setItem(key, JSON.stringify({ 2010: true, 2020: false }));
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -259,14 +297,8 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
     // Le mount ne doit pas lancer d'exception — loadDecadeState retourne {} sur erreur
     expect(() => {
       render(
-        withQueryClient(
-          // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-          <StudioGamesSection
-            slug="team-cherry"
-            role="DEVELOPER"
-            title="Développés"
-            totalCount={8}
-          />,
+        withQueryClientAndRouter(
+          <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
         ),
       );
     }).not.toThrow();
@@ -274,52 +306,51 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Cas 6 — recherche active → toutes les décennies forcées ouvertes
-// ---------------------------------------------------------------------------
+// Cas 6 — une seule requête, même en présence de plusieurs décennies.
 
-describe("StudioGamesSection — search force l'ouverture", () => {
-  it("quand une recherche est saisie, toutes les décennies sont ouvertes", async () => {
+describe("StudioGamesSection — recherche", () => {
+  it("annonce une seule fois les recherches vides et restitue les décennies à l’effacement", async () => {
     const user = userEvent.setup();
     mockDecades();
-
+    const searches: string[] = [];
+    server.use(
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get("q")) searches.push(params.get("decade") ?? "toutes");
+        return HttpResponse.json({ count: 0, results: [], next: null, previous: null });
+      }),
+    );
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
-    });
-
-    // Avant search : 2020 ouverte, 2010 fermée
-    expect(screen.getByRole("button", { name: /années 2010/i }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
-
-    // Saisir dans le champ de recherche
-    const searchInput = screen.getByPlaceholderText(/rechercher un jeu/i);
-    await user.type(searchInput, "hollow");
-
-    // Après debounce (250ms) : les deux décennies doivent être ouvertes
-    await waitFor(
-      () => {
-        expect(
-          screen.getByRole("button", { name: /années 2010/i }).getAttribute("aria-expanded"),
-        ).toBe("true");
-      },
-      { timeout: 2000 },
-    );
-
-    expect(screen.getByRole("button", { name: /années 2020/i }).getAttribute("aria-expanded")).toBe(
+    const decade = await screen.findByRole("button", { name: /Années 2010/ });
+    await user.click(decade);
+    const input = screen.getByRole("searchbox", { name: "Rechercher dans les jeux du studio" });
+    await user.type(input, "hollow");
+    await screen.findByText("Aucun jeu ne correspond à « hollow ».");
+    expect(searches).toEqual(["toutes"]);
+    expect(screen.queryByRole("button", { name: /Années 2010/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    expect(input).toHaveFocus();
+    expect(await screen.findByRole("button", { name: /Années 2010/ })).toHaveAttribute(
+      "aria-expanded",
       "true",
     );
+  });
+
+  it("limite la recherche à la période choisie", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
+      ),
+    );
+    await user.click(await screen.findByRole("button", { name: /^2010/ }));
+    await user.type(screen.getByRole("searchbox"), "silk");
+    expect(await screen.findByText(/« silk » dans cette décennie/)).toBeVisible();
   });
 });
 
@@ -333,14 +364,8 @@ describe("StudioGamesSection — decadeFilter", () => {
     mockDecades();
 
     render(
-      withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -350,24 +375,168 @@ describe("StudioGamesSection — decadeFilter", () => {
       expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
     });
 
-    // Les chips de décennie s'affichent quand >= 2 décennies.
-    // Le chip "2010" est dans le toolbar (rôle button, nom contient "2010")
-    // mais ne commence pas par "Années" (c'est un chip compact).
-    const chipButtons = screen
-      .getAllByRole("button")
-      .filter((b) => b.textContent?.trim() === "2010");
-
-    const firstChip = chipButtons[0];
-    if (firstChip) {
-      await user.click(firstChip);
-
-      // Après filtre : seule la décennie 2010 doit être affichée
-      await waitFor(() => {
-        expect(screen.queryByRole("button", { name: /années 2020/i })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
-      });
-    }
-    // Si le chip n'est pas rendu (implémentation différente), le test est noté
-    // comme non-applicable mais ne fail pas.
+    const filter = screen.getByRole("button", { name: /^2010/ });
+    await user.click(filter);
+    expect(screen.queryByRole("button", { name: /années 2020/i })).not.toBeInTheDocument();
+    const decade = screen.getByRole("button", { name: /années 2010/i });
+    expect(decade).toHaveAttribute("aria-expanded", "true");
+    await user.click(decade);
+    expect(decade).toHaveAttribute("aria-expanded", "false");
+    await user.click(screen.getByRole("button", { name: "Toutes" }));
+    expect(decade).toHaveAttribute("aria-expanded", "false");
+    await user.click(filter);
+    expect(decade).toHaveAttribute("aria-expanded", "true");
   });
+});
+
+describe("Un seul catalogue par studio", () => {
+  it("partage les outils, charge uniquement le rôle actif et sépare les préférences", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    const requests: string[] = [];
+    server.use(
+      http.get("*/v1/companies/team-cherry/published-games/", ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get("decade") ?? "toutes");
+        return HttpResponse.json({ count: 0, results: [], next: null, previous: null });
+      }),
+    );
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={3} />,
+      ),
+    );
+    const developed = screen.getByRole("button", { name: /Développés.*8/i });
+    const published = screen.getByRole("button", { name: /Édités.*3/i });
+    expect(developed).toHaveAttribute("aria-pressed", "true");
+    const newest = await screen.findByRole("button", { name: /années 2020/i });
+    await user.click(newest);
+    expect(requests).toEqual([]);
+    await user.click(published);
+    expect(published).toHaveFocus();
+    expect(published).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(requests).toEqual(["2010"]));
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /années 2020/i })).toBeNull();
+    await user.click(developed);
+    expect(screen.getByRole("button", { name: /années 2020/i })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("un titre unique se consulte directement sans tri, recherche ni décennie", async () => {
+    mockDecades();
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={1} publishedCount={0} />,
+      ),
+    );
+    expect(screen.getByRole("heading", { name: /jeu développé/i })).toBeVisible();
+    expect(await screen.findByText("Aucun jeu à afficher.")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /récents|années/i })).toBeNull();
+  });
+
+  it.each([
+    { count: 9, sort: false },
+    { count: 8, sort: true },
+  ])("inclut les jeux sans année ou trie tout le catalogue (total $count)", async ({
+    count,
+    sort,
+  }) => {
+    const user = userEvent.setup();
+    mockDecades();
+    server.use(
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const global = !params.has("decade") && (!sort || params.get("ordering") === "name");
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: global
+            ? [{ id: 9, name: "Hades", slug: "hades", assets: [], first_release_year: null }]
+            : [],
+        });
+      }),
+    );
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={count} publishedCount={0} />,
+      ),
+    );
+    if (sort) await user.click(await screen.findByRole("button", { name: "A → Z" }));
+    expect(await screen.findByRole("link", { name: /Hades/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /années/i })).toBeNull();
+  });
+});
+
+it("restaure le rôle, la période, le tri et la recherche en revenant d’un jeu", async () => {
+  mockDecades();
+  const user = userEvent.setup();
+  const { router } = renderRoute(
+    [
+      {
+        path: "/studios/:slug",
+        element: <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={3} />,
+      },
+      { path: "/games/:slug", element: <p>Fiche du jeu</p> },
+    ],
+    { initialEntries: ["/studios/team-cherry?source=test"] },
+  );
+  await user.click(screen.getByRole("button", { name: /Édités 3/ }));
+  await user.click(await screen.findByRole("button", { name: /^2000/ }));
+  await user.click(screen.getByRole("button", { name: "Anciens" }));
+  await user.type(screen.getByRole("searchbox"), "hollow");
+  await waitFor(() => expect(router.state.location.search).toContain("search=hollow"));
+  expect(router.state.location.search).toContain("source=test");
+  expect(router.state.historyAction).toBe("REPLACE");
+  await act(async () => {
+    await router.navigate("/games/hollow-knight");
+  });
+  await act(async () => {
+    await router.navigate(-1);
+  });
+  expect(await screen.findByRole("button", { name: /Édités 3/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: /^2000/ })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Anciens" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("searchbox")).toHaveValue("hollow");
+  await user.click(screen.getByRole("button", { name: /Développés 8/ }));
+  expect(router.state.location.search).not.toContain("decade=");
+  expect(screen.getByRole("searchbox")).toHaveValue("hollow");
+});
+
+it("combine deux sélections rapides avant la fin de la navigation", async () => {
+  mockDecades();
+  const { router } = renderRoute([
+    {
+      path: "/",
+      element: <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
+    },
+  ]);
+  const period = await screen.findByRole("combobox", { name: "Filtrer par décennie" });
+  const sort = screen.getByRole("combobox", { name: "Trier les jeux" });
+  act(() => {
+    fireEvent.change(period, { target: { value: "2010" } });
+    fireEvent.change(sort, { target: { value: "oldest" } });
+  });
+  await waitFor(() => expect(router.state.location.search).toContain("sort=oldest"));
+  expect(router.state.location.search).toContain("decade=2010");
+});
+
+it("ignore les filtres inapplicables sur la fiche d’un seul jeu", async () => {
+  renderRoute(
+    [
+      {
+        path: "/",
+        element: <StudioGamesSection slug="team-cherry" developedCount={1} publishedCount={0} />,
+      },
+    ],
+    { initialEntries: ["/?role=publisher&search=inconnu&decade=1990"] },
+  );
+  expect(await screen.findByText("Aucun jeu à afficher.")).toBeVisible();
+  expect(screen.getByRole("heading", { name: /jeu développé/i })).toBeVisible();
 });

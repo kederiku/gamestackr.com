@@ -4,8 +4,9 @@ import {
   useEpisodeSession,
   type Video,
 } from "@gamestackr/api-client";
+import { useRef } from "react";
 import { API_URL } from "@/api/client";
-import { api } from "@/api/queries";
+import { notify } from "@/lib/toast";
 import { useAutoplayNext } from "@/watch/useAutoplayNext";
 import { useContinueWatching } from "@/watch/useContinueWatching";
 import { useWatchedVideos } from "@/watch/useWatchedVideos";
@@ -15,8 +16,8 @@ export function useEpisodePlayback(
   youtubeId: string | undefined,
   onSelect: (video: Video) => void,
 ) {
-  const connected = !!api.useMe().data;
-  const history = useContinueWatching();
+  const { source, history } = useContinueWatching();
+  const warned = useRef(false);
   const { currentVideo, videoIndex, nextVideo, recordProgress } = useEpisodeSession(
     playlist,
     youtubeId,
@@ -45,9 +46,20 @@ export function useEpisodePlayback(
         : 0,
       // La persistance anonyme est synchrone. Seul le POST connecté risque
       // d'être interrompu à la fermeture de l'onglet.
-      beaconUrl: connected ? `${API_URL}/v1/me/watch-sessions/` : undefined,
-      // Le deuxième argument de VideoEmbed correspond à la durée.
-      onProgress: (seconds: number) => recordProgress(seconds),
+      beaconUrl: source === "account" ? `${API_URL}/v1/me/watch-sessions/` : undefined,
+      onProgress: (seconds: number) => {
+        // Tant que la source est inconnue, ne pas créer une session locale
+        // qui sera ensuite migrée. Un seul avertissement par interruption.
+        if (source === "loading") return;
+        if (source === "unavailable") {
+          if (!warned.current)
+            notify.error("Session indisponible. Ta progression n’est pas enregistrée.");
+          warned.current = true;
+          return;
+        }
+        warned.current = false;
+        recordProgress(seconds);
+      },
       onEnded,
     },
   };

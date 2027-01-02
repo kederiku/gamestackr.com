@@ -1,7 +1,7 @@
-import { Bookmark, BookmarkCheck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { type FavoriteEntry, useFavorites } from "@/favorites/useFavorites";
+import { Bookmark, BookmarkCheck, LoaderCircle, RefreshCw } from "lucide-react";
+import { type FavoriteEntry, useFavoriteToggle } from "@/favorites/useFavorites";
 import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
 
 const LABELS: Record<FavoriteEntry["type"], { add: string; added: string }> = {
   video: { add: "Ajouter à ma file", added: "Dans ma file" },
@@ -16,70 +16,62 @@ interface FavoriteButtonProps {
   className?: string;
 }
 
-/**
- * Bouton favori (toggle) — branché sur `useFavorites` (localStorage anonyme OU
- * API connecté, transparent). Aucun mur de connexion : un visiteur anonyme
- * sauvegarde en local, migré au login. État optimiste local pour un retour
- * instantané même sur le path remote (mutation + invalidation asynchrones).
- */
 export function FavoriteButton({ entry, variant = "pill", className }: FavoriteButtonProps) {
-  const { isFavorite, toggle } = useFavorites();
-  const active = isFavorite(entry.type, entry.targetId);
-  // Override optimiste : reflète le clic immédiatement, puis se réaligne sur la
-  // vérité (cache/localStorage) une fois propagée.
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
-  const shown = optimistic ?? active;
-
-  useEffect(() => {
-    if (optimistic !== null && optimistic === active) setOptimistic(null);
-  }, [optimistic, active]);
-
+  const { active, busy, toggle, failure, isLoading } = useFavoriteToggle(entry);
   const labels = LABELS[entry.type];
-  const label = shown ? labels.added : labels.add;
-  const Icon = shown ? BookmarkCheck : Bookmark;
-
-  const onClick = () => {
-    setOptimistic(!shown);
-    toggle(entry);
-  };
-
-  if (variant === "icon") {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={shown}
-        aria-label={label}
-        title={label}
-        className={cn(
-          "flex size-11 items-center justify-center rounded-button border backdrop-blur-md transition-colors",
-          shown
-            ? "border-accent-to/40 bg-accent-to/15 text-text hover:bg-accent-to/25"
-            : "border-white/10 bg-white/[0.08] text-text hover:bg-white/15",
-          className,
-        )}
-      >
-        <Icon size={18} strokeWidth={2} aria-hidden="true" />
-      </button>
-    );
-  }
+  const label = failure ? "Réessayer" : active ? labels.added : labels.add;
+  const name = failure ? "Réessayer de charger ma file" : label;
+  const Icon = failure ? RefreshCw : isLoading ? LoaderCircle : active ? BookmarkCheck : Bookmark;
+  const iconOnly = variant === "icon";
 
   return (
     <button
       type="button"
-      onClick={onClick}
-      aria-pressed={shown}
-      aria-label={label}
+      onClick={(event) => {
+        if (event.detail <= 1) toggle();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.repeat) event.preventDefault();
+      }}
+      aria-pressed={failure ? undefined : active}
+      aria-busy={busy}
+      aria-disabled={busy}
+      aria-label={name}
+      aria-description={
+        failure ? "Ma file est indisponible" : active ? "Retirer de ma file" : undefined
+      }
+      title={iconOnly ? name : undefined}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-pill border px-3.5 font-medium text-[13px] transition-[border-color,background-color,color]",
-        shown
-          ? "border-accent-to/40 bg-accent-to/10 text-text hover:border-accent-to/60"
-          : "border-white/[0.06] bg-white/[0.03] text-text-muted hover:border-white/10 hover:bg-white/[0.06] hover:text-text",
+        "border aria-busy:cursor-progress",
+        iconOnly
+          ? [
+              "action-icon",
+              active
+                ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
+                : "border-white/30 bg-bg/70 text-text hover:bg-bg-chip",
+            ]
+          : [
+              "action-secondary px-4",
+              active ? "border-accent-ring bg-accent-muted text-accent" : "border-bg-divider",
+            ],
+        failure && "border-status-error/50 bg-bg text-status-error hover:bg-bg-chip",
         className,
       )}
     >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      <span>{label}</span>
+      <Icon
+        size={iconOnly ? ICON_SIZE.lg : ICON_SIZE.md}
+        className={cn("shrink-0", isLoading ? "animate-spin" : active && !failure && "mark-in")}
+        aria-hidden
+      />
+      {!iconOnly && (
+        // Réserver la largeur du libellé long pour garder les actions voisines en place.
+        <span
+          data-label={labels.add}
+          className="grid after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-label)]"
+        >
+          <span className="col-start-1 row-start-1">{label}</span>
+        </span>
+      )}
     </button>
   );
 }

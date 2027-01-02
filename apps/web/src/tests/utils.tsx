@@ -239,7 +239,7 @@ export function buildFakeGameDetail(overrides: Partial<GameDetail> = {}): GameDe
  * Factory studio — retourne un objet compatible Company ET CompanyDetail (la
  * variante riche). Le retour est cast en CompanyDetail (super-type de Company)
  * pour que les tests qui passent à des composants `CompanyDetail` (StudioHero,
- * StudioStatBanner, …) compilent sans `as never`. Override accepte tout champ
+ * StudioFamily, …) compilent sans `as never`. Override accepte tout champ
  * via `Record<string, unknown>` (les deux shapes coexistent dans les tests).
  */
 export function buildFakeStudio(overrides: Record<string, unknown> = {}): CompanyDetail {

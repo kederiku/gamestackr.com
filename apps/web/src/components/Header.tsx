@@ -1,319 +1,233 @@
-import { Bookmark, Gamepad2, LogOut, Menu, User as UserIcon, X } from "lucide-react";
+import { Bookmark, LoaderCircle, LogOut, Menu, RefreshCw, User as UserIcon, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
+import { isUnauthorized } from "@/api/client";
 import { api } from "@/api/queries";
-import { cn } from "@/lib/cn";
-import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
 import { useDismissable } from "@/lib/useDismissable";
 import { Avatar } from "./Avatar";
+import { Brand } from "./Brand";
 import { GlobalSearch } from "./GlobalSearch";
+import { NAV_LINKS } from "./navigation";
 import { Skeleton } from "./Skeleton";
 
-const NAV_LINKS = [
-  { to: "/", label: "Accueil", end: true },
-  { to: "/browse", label: "Catalogue" },
-  // Studios + Franchises promus dans la nav top : les hubs taxonomiques
-  // sont des entrées d'exploration de premier niveau dans le design, pas
-  // juste des liens noyés dans le footer. Cohérent avec l'eyebrow
-  // "Du studio · CD Projekt Red" qu'on met en avant dans le hero.
-  { to: "/studios", label: "Studios" },
-  { to: "/franchises", label: "Franchises" },
-];
+const menuLink =
+  "flex min-h-11 w-full items-center gap-3 rounded-button px-3 text-left text-sm font-medium text-text-muted transition-colors hover:bg-bg-chip hover:text-text aria-[current=page]:bg-accent-muted aria-[current=page]:text-accent";
 
-/**
- * Header global du site — sticky top, présent sur toutes les routes (sauf /login).
- *
- * WHY : navigation principale + recherche globale + auth (avatar dropdown ou
- *   CTA "Se connecter"). Sticky avec backdrop-blur pour rester visible au
- *   scroll sans dominer le contenu (glassmorphism subtil).
- * STRUCTURE :
- *   - Logo (gauche)
- *   - NavLinks principaux (Accueil, Catalogue)
- *   - `GlobalSearch` (centre, push à droite via ml-auto)
- *   - Right : avatar dropdown (si user) OU CTA "Se connecter" (si anonyme)
- *   - Mobile burger + sheet (md:hidden)
- * DEPS :
- *   - `api.useMe()` + `api.useLogout()` (TanStack Query)
- *   - `useNavigate` + `useLocation` (react-router)
- *   - Sous-composants : `Avatar`, `GlobalSearch`, `Skeleton`
- */
+function AccountLinks({
+  signedIn,
+  loggingOut,
+  onClose,
+  onLogout,
+}: {
+  signedIn: boolean;
+  loggingOut: boolean;
+  onClose: () => void;
+  onLogout: () => void;
+}) {
+  return (
+    <>
+      <NavLink to="/favorites" onClick={onClose} className={menuLink}>
+        <Bookmark size={18} aria-hidden />
+        Ma file
+      </NavLink>
+      {signedIn && (
+        <>
+          <NavLink to="/profile" onClick={onClose} className={menuLink}>
+            <UserIcon size={18} aria-hidden />
+            Profil
+          </NavLink>
+          <button
+            type="button"
+            className={menuLink}
+            aria-busy={loggingOut}
+            aria-disabled={loggingOut}
+            onClick={onLogout}
+          >
+            {loggingOut ? (
+              <LoaderCircle size={18} className="animate-spin" aria-hidden />
+            ) : (
+              <LogOut size={18} aria-hidden />
+            )}
+            Se déconnecter
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
 export function Header() {
-  const { data: user, isLoading: isUserLoading } = api.useMe();
+  const session = api.useMe();
+  const guest = isUnauthorized(session.error);
+  const user = guest ? undefined : session.data;
   const logout = api.useLogout();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  // Close dropdown sur clic en dehors + Escape. `returnFocus` restaure le
-  // focus au déclencheur (bouton avatar) à la fermeture — WCAG 2.4.3, sinon
-  // l'utilisateur clavier perd sa position et doit reTabber depuis le top.
-  useDismissable(dropdownRef, dropdownOpen, () => setDropdownOpen(false), { returnFocus: true });
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileRef = useRef<HTMLDivElement>(null);
+  const closeMenu = () => setMenuOpen(false);
+  const closeDropdown = () => setDropdownOpen(false);
+  const menuOptions = { returnFocus: "escape", closeOnFocusOutside: true } as const;
+  useDismissable(dropdownRef, dropdownOpen, closeDropdown, menuOptions);
+  useDismissable(mobileRef, menuOpen, closeMenu, menuOptions);
 
-  const loginHref = `/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
-
-  const handleLogout = async () => {
-    await logout.mutateAsync();
-    setDropdownOpen(false);
-    notify.success("Déconnecté");
-    // Mode anonyme : on reste sur place plutôt que de forcer /login.
-    // Si l'utilisateur était sur /profile (auth-only), ProtectedRoute
-    // le redirigera de lui-même.
-    navigate("/", { replace: true });
+  const loginHref = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+  const handleLogout = () => {
+    if (logout.isPending) return;
+    logout.mutate(undefined, {
+      onSuccess: () => {
+        closeMenu();
+        closeDropdown();
+        notify.success("Déconnecté");
+        navigate("/", { replace: true });
+      },
+      onError: () => notify.error("Impossible de te déconnecter. Réessaie."),
+    });
   };
 
-  return (
-    <header className="sticky top-0 z-50 border-white/5 border-b bg-bg-glass backdrop-blur-xl backdrop-saturate-[1.8]">
-      <div className="mx-auto flex h-16 max-w-[1680px] items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
-        {/* Logo */}
-        <NavLink
-          to="/"
-          className="group/logo flex shrink-0 items-center gap-2 transition-opacity hover:opacity-90"
-        >
-          {/* Icône dans un petit container gradient subtil — relie l'icône
-           *  au texte gradient sans surcharge visuelle. */}
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent-from/20 to-accent-to/20 ring-1 ring-accent-to/30">
-            <Gamepad2 size={ICON_SIZE.lg} className="text-accent-to" strokeWidth={2.4} />
-          </span>
-          {/* Logo texte : "Game" en text-text + "Stackr" en gradient.
-           *  Caché sur très petit viewport pour laisser de l'air à la
-           *  searchbar — l'icône suffit à identifier la marque. */}
-          <span className="hidden font-bold text-lg tracking-tight sm:inline">
-            <span className="text-text">Game</span>
-            <span className="bg-gradient-to-r from-accent-from to-accent-to bg-clip-text text-transparent">
-              Stackr
-            </span>
-          </span>
-        </NavLink>
+  const checking = (
+    <div role="status" aria-label="Vérification de ta session">
+      <Skeleton className="h-11 w-full lg:size-11 lg:rounded-full" />
+    </div>
+  );
+  const retry = (
+    <button
+      type="button"
+      className="action-secondary px-3 text-status-error max-lg:mt-2 max-lg:w-full"
+      aria-label="Compte indisponible. Réessayer"
+      title="Compte indisponible. Réessayer"
+      onClick={() => void session.refetch()}
+    >
+      <RefreshCw size={18} aria-hidden />
+      Compte indisponible
+    </button>
+  );
 
-        {/* Desktop nav — pills avec underline gradient quand actif.
-         *  Plus distinctif qu'un simple changement de couleur de texte. */}
-        <nav className="hidden shrink-0 items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
+  return (
+    <header className="sticky top-0 z-50 border-bg-divider border-b bg-bg">
+      <div className="page-shell flex h-16 items-center gap-3 lg:gap-6 xl:gap-9">
+        <NavLink to="/" aria-label="GameStackr" className="inline-flex shrink-0">
+          <Brand />
+        </NavLink>
+        <nav aria-label="Principale" className="hidden h-full items-stretch gap-5 lg:flex xl:gap-7">
+          {NAV_LINKS.map(({ to, label }) => (
             <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) =>
-                cn(
-                  "relative rounded-lg px-3 py-1.5 font-medium text-sm transition-colors",
-                  isActive
-                    ? "text-text"
-                    : "text-text-muted hover:bg-bg-elevated/60 hover:text-text",
-                )
-              }
+              key={to}
+              to={to}
+              end={to === "/"}
+              className="nav-indicator -mx-2 flex items-center px-2 after:inset-x-2 focus-visible:-outline-offset-4 font-medium text-sm text-text-muted transition-colors hover:text-text aria-[current=page]:text-accent"
             >
-              {({ isActive }) => (
-                <>
-                  {link.label}
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="-translate-x-1/2 absolute bottom-0 left-1/2 h-[2px] w-6 rounded-full bg-gradient-to-r from-accent-from to-accent-to"
-                    />
-                  ) : null}
-                </>
-              )}
+              {label}
             </NavLink>
           ))}
         </nav>
-
-        {/* GlobalSearch : `ml-auto` pour pousser la search + les actions
-         *  à droite (logo + nav restent à gauche). Sur mobile, la search
-         *  prend l'espace restant via `flex-1 min-w-0`. Sur desktop, on
-         *  cap à max-w-md pour ne pas s'étirer démesurément. */}
-        <GlobalSearch className="ml-auto min-w-0 flex-1 sm:max-w-xs lg:max-w-md" />
-
-        {/* Right side */}
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Avatar dropdown (desktop) */}
-          {isUserLoading ? (
-            <Skeleton className="hidden size-9 rounded-full md:block" />
+        <GlobalSearch className="ml-auto min-w-0 sm:w-full sm:max-w-sm lg:flex-1" />
+        <div className="hidden shrink-0 items-center gap-4 lg:flex">
+          {session.isLoading ? (
+            checking
           ) : user ? (
-            <div ref={dropdownRef} className="relative hidden md:block">
+            <div ref={dropdownRef} className="relative">
               <button
                 type="button"
-                onClick={() => setDropdownOpen((v) => !v)}
-                className="rounded-full ring-1 ring-bg-divider/40 transition-all hover:ring-accent-to/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
                 aria-label="Menu utilisateur"
                 aria-expanded={dropdownOpen}
-                aria-haspopup="menu"
+                aria-controls={dropdownOpen ? "account-menu" : undefined}
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  setDropdownOpen(!dropdownOpen);
+                }}
+                className="grid size-11 place-items-center rounded-full"
               >
                 <Avatar username={user.username} size="sm" />
               </button>
-              {dropdownOpen ? (
-                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-bg-divider bg-bg-elevated/75 shadow-popover backdrop-blur-xl">
-                  <NavLink
-                    to="/favorites"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
-                  >
-                    <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
-                    Ma file
-                  </NavLink>
-                  <NavLink
-                    to="/profile"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-2 border-bg-divider border-t px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
-                  >
-                    <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
-                    Profil
-                  </NavLink>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2 border-bg-divider border-t px-3 py-2.5 text-sm text-text hover:bg-bg-chip"
-                  >
-                    <LogOut size={ICON_SIZE.md} strokeWidth={2} />
-                    Se déconnecter
-                  </button>
+              {dropdownOpen && (
+                <div
+                  id="account-menu"
+                  className="popover-in absolute top-full right-0 mt-3 w-56 rounded-card border border-bg-divider bg-bg-elevated p-2 shadow-popover"
+                >
+                  <AccountLinks
+                    signedIn
+                    loggingOut={logout.isPending}
+                    onClose={closeDropdown}
+                    onLogout={handleLogout}
+                  />
                 </div>
-              ) : null}
+              )}
             </div>
           ) : (
-            // Anonyme : icône « Ma file » discrète (l'utilisateur connecté l'a
-            // déjà dans le menu avatar) + CTA "Se connecter" gradient.
             <>
               <NavLink
                 to="/favorites"
                 aria-label="Ma file"
                 title="Ma file"
-                className={({ isActive }) =>
-                  cn(
-                    "hidden size-9 items-center justify-center rounded-lg transition-colors md:inline-flex",
-                    isActive
-                      ? "bg-bg-elevated text-text"
-                      : "text-text-muted hover:bg-bg-elevated hover:text-text",
-                  )
-                }
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 font-medium text-sm text-text-muted hover:text-text aria-[current=page]:text-accent"
               >
-                <Bookmark size={ICON_SIZE.lg} strokeWidth={2} />
+                <Bookmark size={19} aria-hidden />
+                <span className="hidden xl:inline">Ma file</span>
               </NavLink>
-              <NavLink
-                to={loginHref}
-                className="hidden h-9 items-center rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-4 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 md:inline-flex"
-              >
-                Se connecter
-              </NavLink>
-            </>
-          )}
-
-          {/* Mobile burger — style aligné sur les autres CTAs */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="flex size-9 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-bg-elevated hover:text-text md:hidden"
-            aria-label="Menu"
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? (
-              <X size={ICON_SIZE.xl} strokeWidth={2} />
-            ) : (
-              <Menu size={ICON_SIZE.xl} strokeWidth={2} />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile menu sheet */}
-      {menuOpen ? (
-        <div className="border-bg-divider/50 border-t bg-bg/75 backdrop-blur-xl md:hidden">
-          <nav className="flex flex-col gap-1 px-4 py-3">
-            {NAV_LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-                    isActive
-                      ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
-                      : "text-text-muted hover:bg-bg-elevated hover:text-text",
-                  )
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-            {user ? (
-              <>
-                <NavLink
-                  to="/favorites"
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-                      isActive
-                        ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
-                        : "text-text-muted hover:bg-bg-elevated hover:text-text",
-                    )
-                  }
-                >
-                  <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
-                  Ma file
-                </NavLink>
-                <NavLink
-                  to="/profile"
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-                      isActive
-                        ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
-                        : "text-text-muted hover:bg-bg-elevated hover:text-text",
-                    )
-                  }
-                >
-                  <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
-                  Profil
-                </NavLink>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void handleLogout();
-                  }}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left font-medium text-sm text-text-muted transition-colors hover:bg-bg-elevated hover:text-text"
-                >
-                  <LogOut size={ICON_SIZE.md} strokeWidth={2} />
-                  Se déconnecter
-                </button>
-              </>
-            ) : (
-              <>
-                {/* Anonyme : « Ma file » accessible aussi sur mobile (le
-                 *  connecté l'a dans sa section ci-dessus). */}
-                <NavLink
-                  to="/favorites"
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-sm transition-colors",
-                      isActive
-                        ? "bg-gradient-to-r from-accent-from/15 to-accent-to/15 text-text ring-1 ring-accent-to/30"
-                        : "text-text-muted hover:bg-bg-elevated hover:text-text",
-                    )
-                  }
-                >
-                  <Bookmark size={ICON_SIZE.md} strokeWidth={2} />
-                  Ma file
-                </NavLink>
-                <NavLink
-                  to={loginHref}
-                  onClick={() => setMenuOpen(false)}
-                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent-from to-accent-to px-3 py-2.5 font-medium text-sm text-white shadow-sm transition-opacity hover:opacity-90"
-                >
-                  <UserIcon size={ICON_SIZE.md} strokeWidth={2} />
+              {guest ? (
+                <NavLink to={loginHref} className="action-secondary px-4">
                   Se connecter
                 </NavLink>
-              </>
-            )}
-          </nav>
+              ) : (
+                retry
+              )}
+            </>
+          )}
         </div>
-      ) : null}
+        <div ref={mobileRef} className="lg:hidden">
+          <button
+            type="button"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuOpen ? "mobile-menu" : undefined}
+            className="action-icon bg-transparent"
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setMenuOpen(!menuOpen);
+            }}
+          >
+            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+          {menuOpen && (
+            <nav
+              id="mobile-menu"
+              aria-label="Navigation mobile"
+              className="popover-in absolute inset-x-0 top-full overscroll-contain max-h-[calc(100dvh-4rem)] overflow-y-auto border-bg-divider border-y bg-bg-elevated p-4 shadow-popover"
+            >
+              {NAV_LINKS.map(({ to, label }) => (
+                <NavLink key={to} to={to} end={to === "/"} onClick={closeMenu} className={menuLink}>
+                  {label}
+                </NavLink>
+              ))}
+              <div className="mt-3 border-bg-divider border-t pt-3">
+                <AccountLinks
+                  signedIn={!!user}
+                  loggingOut={logout.isPending}
+                  onClose={closeMenu}
+                  onLogout={handleLogout}
+                />
+                {session.isLoading ? (
+                  checking
+                ) : guest ? (
+                  <NavLink
+                    to={loginHref}
+                    onClick={closeMenu}
+                    className="action-primary mt-2 w-full"
+                  >
+                    Se connecter
+                  </NavLink>
+                ) : !user ? (
+                  retry
+                ) : null}
+              </div>
+            </nav>
+          )}
+        </div>
+      </div>
     </header>
   );
 }

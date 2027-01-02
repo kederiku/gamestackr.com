@@ -2,6 +2,9 @@ import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
 import { X } from "lucide-react";
 import { useMemo } from "react";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
+import { Skeleton } from "@/components/Skeleton";
 import { GameFilterAutocomplete } from "./playlists/GameFilterAutocomplete";
 import { PlaylistInfiniteList } from "./playlists/PlaylistInfiniteList";
 import { PlaylistSortToolbar, type SortKey } from "./playlists/PlaylistSortToolbar";
@@ -14,6 +17,10 @@ export type { SortKey };
 interface CreatorPlaylistsSectionProps {
   /** Playlists déjà triées/filtrées côté serveur. */
   playlists: readonly Playlist[];
+  isLoading?: boolean;
+  loadingFilter?: boolean;
+  onRetry?: () => void;
+  onRetryGames?: () => void;
   /** Liste complète des jeux couverts par le créateur (servie par
    *  /v1/creators/<slug>/games/, indépendamment de la pagination). Index de
    *  l'autocomplete de filtrage. */
@@ -28,6 +35,7 @@ interface CreatorPlaylistsSectionProps {
   /** Pagination infinie. */
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  isFetchNextPageError?: boolean;
   onLoadMore: () => void;
 }
 
@@ -38,6 +46,10 @@ interface CreatorPlaylistsSectionProps {
  */
 export function CreatorPlaylistsSection({
   playlists,
+  isLoading = false,
+  loadingFilter = false,
+  onRetry,
+  onRetryGames,
   uniqueGames,
   totalCount,
   sort,
@@ -46,8 +58,10 @@ export function CreatorPlaylistsSection({
   onGameFilterChange,
   hasNextPage,
   isFetchingNextPage,
+  isFetchNextPageError = false,
   onLoadMore,
 }: CreatorPlaylistsSectionProps) {
+  const showCount = !isLoading && !onRetry;
   const activeGame = useMemo(
     () => (gameFilter !== null ? uniqueGames.find((g) => g.id === gameFilter) : null),
     [gameFilter, uniqueGames],
@@ -55,57 +69,75 @@ export function CreatorPlaylistsSection({
 
   return (
     <section>
-      <header className="mb-4">
-        <h2 className="font-semibold text-text text-2xl tracking-tight">
-          Playlists{" "}
-          <span className="ml-1 font-normal text-text-dim text-base tabular-nums">
-            ({totalCount})
-          </span>
-        </h2>
-      </header>
-
-      {/* Toolbar : sort + search autocomplete (empilés mobile, alignés desktop). */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
-        {uniqueGames.length > 1 ? (
-          <GameFilterAutocomplete
-            games={uniqueGames}
-            value={gameFilter}
-            onChange={onGameFilterChange}
-          />
-        ) : null}
-      </div>
-
-      {/* Banner "Filtré actif". */}
-      {activeGame ? (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-button border border-accent-to/30 bg-accent-to/5 px-3 py-2">
-          <p className="min-w-0 text-sm text-text">
-            <span className="text-text-dim">Filtré :</span>{" "}
-            <span className="font-medium">{activeGame.name}</span>{" "}
-            <span className="text-text-dim tabular-nums">
-              · {totalCount} {pluralize(totalCount, "playlist")}
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="h-display-lg">
+          {showCount && totalCount === 1 ? "Playlist" : "Playlists"}{" "}
+          {showCount && (
+            <span className="ml-1 font-sans font-medium text-text-dim text-base tabular-nums tracking-normal">
+              ({totalCount})
             </span>
+          )}
+        </h2>
+        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:w-auto">
+          <PlaylistSortToolbar sort={sort} onSortChange={onSortChange} />
+          {loadingFilter ? (
+            <Skeleton className="h-12 w-full rounded-button md:w-80" />
+          ) : uniqueGames.length > 1 ? (
+            <GameFilterAutocomplete
+              games={uniqueGames}
+              value={gameFilter}
+              onChange={onGameFilterChange}
+            />
+          ) : null}
+        </div>
+      </header>
+      {onRetryGames && (
+        <RetryNotice message="Impossible de charger le filtre par jeu." onRetry={onRetryGames} />
+      )}
+      {gameFilter !== null ? (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-button border border-accent-ring bg-accent-muted px-3 py-2">
+          <p className="min-w-0 wrap-anywhere text-sm text-text">
+            <span className="font-medium">{activeGame?.name ?? "Filtre par jeu actif"}</span>{" "}
+            {showCount && (
+              <span className="text-text-dim tabular-nums">
+                · {totalCount} {pluralize(totalCount, "playlist")}
+              </span>
+            )}
           </p>
           <button
             type="button"
             onClick={() => onGameFilterChange(null)}
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-pill px-2 font-medium text-text-muted text-xs transition-colors hover:bg-bg-chip-active hover:text-text"
-            aria-label="Retirer le filtre"
+            className="action-secondary shrink-0 px-2"
           >
             <X size={12} strokeWidth={2.5} aria-hidden="true" />
-            Tout afficher
+            Retirer le filtre
           </button>
         </div>
       ) : null}
 
-      <PlaylistInfiniteList
-        playlists={playlists}
-        activeGameName={activeGame?.name ?? null}
-        onClearFilter={() => onGameFilterChange(null)}
-        hasNextPage={hasNextPage}
-        isFetchingNextPage={isFetchingNextPage}
-        onLoadMore={onLoadMore}
-      />
+      {isLoading && playlists.length > 0 && (
+        <p role="status" className="mb-3 text-sm text-text-muted">
+          Mise à jour des playlists…
+        </p>
+      )}
+      {onRetry ? (
+        <QueryError title="Impossible de charger les playlists" onRetry={onRetry} />
+      ) : isLoading && playlists.length === 0 ? (
+        <div role="status" aria-label="Chargement des playlists" className="space-y-3">
+          {/* Format 2:3 de la jaquette, rembourrage et bordure de PlaylistAccordion. */}
+          <Skeleton className="h-[98px] w-full sm:h-[118px]" />
+          {totalCount !== 1 && <Skeleton className="h-[98px] w-full sm:h-[118px]" />}
+        </div>
+      ) : (
+        <PlaylistInfiniteList
+          playlists={playlists}
+          filtered={gameFilter !== null}
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
+          onLoadMore={onLoadMore}
+        />
+      )}
     </section>
   );
 }

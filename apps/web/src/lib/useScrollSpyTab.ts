@@ -1,6 +1,6 @@
-import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 /**
  * Hook scroll-spy + URL sync pour les pages avec sections empilées et barre de

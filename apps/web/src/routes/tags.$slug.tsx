@@ -1,6 +1,8 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { Tag } from "lucide-react";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
@@ -31,24 +33,27 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function TagHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: tag, isLoading: isTagLoading, isError } = api.useTag(slug);
   const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByTag(tag?.id);
+    data: tag,
+    isLoading: isTagLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useTag(slug);
+  const gamesQuery = api.useGamesByTag(tag?.id);
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={Tag}
       taxonomyKind="tags"
       name={tag?.name}
       description={tag?.description}
       gamesCount={tag?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isTagLoading || isGamesLoading}
-      isError={isError}
-      gamesError={isGamesError}
+      gamesQuery={gamesQuery}
+      isLoading={isTagLoading}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

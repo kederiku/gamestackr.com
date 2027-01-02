@@ -1,6 +1,10 @@
-import { motion, useReducedMotion } from "framer-motion";
-import type { InputHTMLAttributes } from "react";
+import { motion } from "framer-motion";
+import { type InputHTMLAttributes, useId } from "react";
 import { cn } from "@/lib/cn";
+import { motionDuration } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/useReducedMotion";
+
+const CODE_LENGTH = 6;
 
 interface AuthOtpInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
@@ -36,7 +40,7 @@ export function AuthOtpInput({
   value,
   onChange,
   className,
-  maxLength = 6,
+  maxLength = CODE_LENGTH,
   hasError = false,
   ...props
 }: AuthOtpInputProps) {
@@ -48,9 +52,9 @@ export function AuthOtpInput({
         hasError && !reduceMotion
           ? {
               x: [0, -6, 6, -4, 4, 0],
-              transition: { duration: 0.35, ease: "easeInOut" },
+              transition: { duration: motionDuration.slow, ease: "easeInOut" },
             }
-          : { x: 0 }
+          : { x: 0, transition: { duration: 0 } }
       }
     >
       <input
@@ -61,14 +65,41 @@ export function AuthOtpInput({
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, maxLength))}
         maxLength={maxLength}
-        placeholder="123456"
         className={cn(
-          "h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-2xl text-text tracking-[0.4em] outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to",
+          "field-control text-center font-mono text-2xl tracking-[0.4em]",
           hasError && "border-danger/60",
           className,
         )}
         {...props}
       />
     </motion.div>
+  );
+}
+
+export function AuthCodeField({ error, ...props }: AuthOtpInputProps & { error?: string }) {
+  const fieldId = useId();
+  const id = props.id ?? fieldId;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="field-label">
+          Code de vérification
+        </label>
+        <span id={`${id}-hint`} className="shrink-0 text-text-dim text-xs">
+          {props.maxLength ?? CODE_LENGTH} chiffres
+        </span>
+      </div>
+      <AuthOtpInput
+        {...props}
+        id={id}
+        hasError={Boolean(error) || props.hasError}
+        aria-describedby={error ? `${id}-error` : (props["aria-describedby"] ?? `${id}-hint`)}
+      />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-status-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }

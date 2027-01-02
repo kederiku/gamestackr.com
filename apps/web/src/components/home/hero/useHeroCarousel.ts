@@ -1,25 +1,69 @@
 import type { components } from "@gamestackr/api-types";
-import { useEffect, useMemo, useState } from "react";
+import { animate, type MotionValue, useMotionValue } from "framer-motion";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { DEFAULT_SIZES, variantSources } from "@/lib/imageVariants";
 
 type GameList = components["schemas"]["Game"];
 
-/** Délai entre 2 slides en mode auto. 7s = aligné sur la durée de
- *  l'animation `hero-progress` (cf. globals.css). Assez long pour lire
- *  le titre + meta + description, assez court pour ne pas s'endormir. */
+/** La rotation est suspendue pendant toute interaction avec la sélection. */
 export const SLIDE_INTERVAL_MS = 7000;
 /** Nombre max de jeux affichés dans le carousel hero. Au-delà, l'attention
  *  se dilue et les utilisateurs ratent les dernières slides. */
 export const MAX_HERO_SLIDES = 5;
 
 export interface HeroCarousel {
+  sectionRef: RefObject<HTMLElement | null>;
   /** Slides affichées (cappées à MAX_HERO_SLIDES). */
   slides: GameList[];
   index: number;
   setIndex: (i: number) => void;
+  progress: MotionValue<number>;
   isPaused: boolean;
   manuallyPaused: boolean;
   setHoverPaused: (paused: boolean) => void;
+  setFocusPaused: (paused: boolean) => void;
   toggleManualPause: () => void;
+}
+
+function subscribeToVisibility(update: () => void) {
+  document.addEventListener("visibilitychange", update);
+  return () => document.removeEventListener("visibilitychange", update);
+}
+
+function useHeroPreload(game?: GameList) {
+  const asset = game?.assets?.find((item) => item.type === "HERO" && item.image);
+  const source = asset && variantSources(asset)[0];
+  const href = asset?.image;
+  const type = source?.type;
+  const srcSet = source?.srcSet;
+
+  // Seules les valeurs des attributs comptent si la liste des jeux est recréée.
+  useEffect(() => {
+    if (!href) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.setAttribute("fetchpriority", "low");
+    if (srcSet && type) {
+      // Sans href, les navigateurs qui ignorent imagesrcset ne téléchargeront
+      // pas l'original en plus de la variante choisie dans <picture>.
+      link.type = type;
+      link.setAttribute("imagesrcset", srcSet);
+      link.setAttribute("imagesizes", DEFAULT_SIZES.landscape);
+    } else {
+      link.href = href;
+    }
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [href, srcSet, type]);
 }
 
 /**
@@ -31,76 +75,80 @@ export interface HeroCarousel {
  * @param reduceMotion  Désactive auto-rotation + barre de progression.
  */
 export function useHeroCarousel(all: GameList[], reduceMotion: boolean): HeroCarousel {
-  const [index, setIndex] = useState(0);
-  // 2 states distincts pour le pause : `hoverPaused` est temporaire (hover/
-  // focus implicite), `manuallyPaused` est explicite (clic bouton pause).
-  // Le user qui clique pause veut garder sa pause même après son mouvement
-  // de souris — d'où la séparation.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [selection, setIndex] = useState(0);
+  const [offscreen, setOffscreen] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
   const [manuallyPaused, setManuallyPaused] = useState(false);
-  const isPaused = hoverPaused || manuallyPaused;
-
+  const [focusPaused, setFocusPaused] = useState(false);
+  const hidden = useSyncExternalStore(
+    subscribeToVisibility,
+    () => document.hidden,
+    () => true,
+  );
   const slides = useMemo(() => all.slice(0, MAX_HERO_SLIDES), [all]);
+  const index = selection < slides.length ? selection : 0;
+  const canRotate = !reduceMotion && slides.length > 1;
+  const isPaused =
+    !canRotate || hidden || offscreen || hoverPaused || focusPaused || manuallyPaused;
 
-  // Si l'index dépasse la longueur (les jeux ont changé), on reset.
   useEffect(() => {
-    if (slides.length > 0 && index >= slides.length) {
-      setIndex(0);
+    const section = sectionRef.current;
+    if (!canRotate || !section || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      const latest = entries.at(-1);
+      if (latest) setOffscreen(!latest.isIntersecting);
+    });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [canRotate]);
+
+  useEffect(() => {
+    if (selection !== index) setIndex(index);
+  }, [selection, index]);
+
+  // La barre et le changement de jeu partagent le même délai restant.
+  // Motion anime la barre sans rendre à nouveau le panorama à chaque image.
+  const progress = useMotionValue(0);
+  const gameId = slides[index]?.id;
+  const clock = useRef({ gameId, remaining: SLIDE_INTERVAL_MS });
+  useLayoutEffect(() => {
+    if (gameId !== clock.current.gameId || !canRotate) {
+      clock.current = { gameId, remaining: SLIDE_INTERVAL_MS };
     }
-  }, [slides.length, index]);
+    const { remaining } = clock.current;
+    progress.set(1 - remaining / SLIDE_INTERVAL_MS);
+    if (isPaused) return;
 
-  // Auto-rotation : avance l'index toutes les SLIDE_INTERVAL_MS. Désactivée
-  // si reduced-motion / paused (hover ou clic) / 0-1 slide.
-  useEffect(() => {
-    if (reduceMotion || isPaused || slides.length <= 1) return;
-    const id = window.setInterval(() => {
+    const deadline = performance.now() + remaining;
+    const fill = animate(progress, 1, { duration: remaining / 1000, ease: "linear" });
+    function advance() {
       setIndex((i) => (i + 1) % slides.length);
-    }, SLIDE_INTERVAL_MS);
-    return () => window.clearInterval(id);
-  }, [reduceMotion, isPaused, slides.length]);
-
-  // Clé stable des URLs des images HERO des 2 prochaines slides. Sérialisée
-  // en string pour fournir une dépendance d'effet STABLE : sans ça, l'effet
-  // de preload se re-déclenchait à chaque render (objet `slides`/`index`
-  // recalculé), retirant puis réinjectant les `<link>` inutilement.
-  const preloadKey = useMemo(() => {
-    if (slides.length <= 1) return "";
-    const hrefs: string[] = [];
-    for (let offset = 1; offset <= Math.min(2, slides.length - 1); offset++) {
-      const nextSlide = slides[(index + offset) % slides.length];
-      const heroAsset = nextSlide?.assets?.find((a) => a.type === "HERO");
-      if (heroAsset?.image) hrefs.push(heroAsset.image);
+      timer = window.setTimeout(advance, SLIDE_INTERVAL_MS);
     }
-    return hrefs.join("|");
-  }, [slides, index]);
-
-  // Preload des 2 prochaines slides : injecte des `<link rel="preload">` dans
-  // le `<head>` pour démarrer le téléchargement de leurs images HERO avant la
-  // transition. Évite le flash blanc au crossfade sur les connexions lentes.
-  // Ne se re-déclenche que quand la liste d'URLs change réellement (`preloadKey`).
-  useEffect(() => {
-    if (typeof document === "undefined" || preloadKey === "") return;
-    const links: HTMLLinkElement[] = [];
-    for (const href of preloadKey.split("|")) {
-      const link = document.createElement("link");
-      link.rel = "preload";
-      link.as = "image";
-      link.href = href;
-      document.head.appendChild(link);
-      links.push(link);
-    }
+    let timer = window.setTimeout(advance, remaining);
     return () => {
-      for (const l of links) l.remove();
+      window.clearTimeout(timer);
+      fill.stop();
+      clock.current.remaining = Math.max(0, deadline - performance.now());
     };
-  }, [preloadKey]);
+  }, [gameId, isPaused, canRotate, slides.length, progress]);
+
+  const upcoming = (offset: number) =>
+    isPaused || slides.length <= offset ? undefined : slides[(index + offset) % slides.length];
+  useHeroPreload(upcoming(1));
+  useHeroPreload(upcoming(2));
 
   return {
+    sectionRef,
     slides,
     index,
     setIndex,
+    progress,
     isPaused,
     manuallyPaused,
     setHoverPaused,
+    setFocusPaused,
     toggleManualPause: () => setManuallyPaused((p) => !p),
   };
 }

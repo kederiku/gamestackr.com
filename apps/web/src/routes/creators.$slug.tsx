@@ -1,21 +1,22 @@
-import { queryKeys } from "@gamestackr/api-client";
+import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
 import { PackageX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
-import { CreatorFAQ } from "@/components/creator/CreatorFAQ";
 import { CreatorHero } from "@/components/creator/CreatorHero";
 import {
   CreatorPlaylistsSection,
   type SortKey,
 } from "@/components/creator/CreatorPlaylistsSection";
 import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
+import { DetailFAQ } from "@/components/DetailFAQ";
 import { EmptyState } from "@/components/EmptyState";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
 import { buildCreatorFAQ } from "@/lib/creatorFaq";
 import { prefetchDetail } from "@/lib/routeData";
@@ -96,9 +97,14 @@ function sortToOrdering(sort: SortKey): string | undefined {
  */
 function CreatorContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: creator, isLoading, isError } = api.useCreator(slug);
-  // Respecte `prefers-reduced-motion` : on neutralise l'animation d'entrée.
-  const reduceMotion = useReducedMotion();
+  const {
+    data: creator,
+    isLoading,
+    error,
+    isRefetchError,
+    isFetching,
+    refetch,
+  } = api.useCreator(slug);
 
   // Sort + filtre lifted ici parce qu'ils paramètrent la requête backend.
   // L'UI (toggle sort + autocomplete) vit dans CreatorPlaylistsSection en
@@ -106,13 +112,22 @@ function CreatorContent() {
   const [sort, setSort] = useState<SortKey>("recent");
   const [gameFilter, setGameFilter] = useState<number | null>(null);
 
+  // Le compteur peut être inconnu. Seul un zéro explicite dispense du chargement.
+  const hasPlaylists = creator?.playlists_count !== 0;
   const {
     data: playlistsData,
+    isPlaceholderData,
+    isPaused: isPlaylistsPaused,
+    isRefetchError: isPlaylistsRefetchError,
+    isFetching: isFetchingPlaylists,
     isError: isPlaylistsError,
+    isFetchNextPageError,
+    refetch: refetchPlaylists,
+    isLoading: isPlaylistsLoading,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = api.usePlaylistsByCreatorInfinite(creator?.id, {
+  } = api.usePlaylistsByCreatorInfinite(hasPlaylists ? creator?.id : undefined, {
     ordering: sortToOrdering(sort),
     gameId: gameFilter,
   });
@@ -120,7 +135,17 @@ function CreatorContent() {
   // Index complet des jeux couverts par le créateur — endpoint dédié
   // (non paginé) pour que l'autocomplete connaisse tous les jeux même si
   // les playlists correspondantes ne sont pas encore chargées.
-  const { data: creatorGames } = api.useCreatorGames(creator?.slug);
+  // Le compteur et l’index portent sur les mêmes playlists visibles.
+  // Un compteur absent laisse la possibilité de découvrir plusieurs jeux.
+  const gameCount = creator?.unique_games_count;
+  const needsFilter = hasPlaylists && (gameCount == null || gameCount > 1 || gameFilter !== null);
+  const {
+    data: creatorGames,
+    isLoading: loadingGames,
+    isError: gamesError,
+    isPaused: gamesPaused,
+    refetch: refetchGames,
+  } = api.useCreatorGames(needsFilter ? creator?.slug : undefined);
   const uniqueGames = useMemo(
     () =>
       (creatorGames ?? []).map((g) => ({
@@ -139,23 +164,40 @@ function CreatorContent() {
   // compte du filtre `?game=`). Le header "Playlists (N)" affiche ce
   // total — quand un filtre est actif, c'est le total *filtré* (ce que
   // le banner reflète déjà).
-  const totalCount = playlistsData?.pages[0]?.count ?? playlists.length;
+  const totalCount =
+    playlistsData?.pages[0]?.count ??
+    (gameFilter === null ? creator?.playlists_count : undefined) ??
+    playlists.length;
 
-  // Pour distinguer "créateur sans aucune playlist" (empty global) de
-  // "playlists existantes mais filtre exclut tout", on s'appuie sur la
-  // stat backend `playlists_count` (cf. CreatorSerializer annoté).
-  const hasAnyPlaylist = (creator?.playlists_count ?? 0) > 0;
+  const empty =
+    !hasPlaylists ||
+    (gameFilter === null && playlistsData && !isPlaceholderData && totalCount === 0);
 
   if (isLoading) {
     return <CreatorSkeleton />;
   }
 
-  if (isError || !creator) {
+  if (!creator) {
+    if (slug && !(error instanceof ApiError && error.status === 404)) {
+      return (
+        <QueryError
+          title="Impossible de charger la fiche du créateur"
+          onRetry={refetch}
+          fullHeight
+        />
+      );
+    }
+
     return (
       <EmptyState
         icon={PackageX}
         title="Créateur introuvable"
         description="Ce créateur n'existe pas ou a été retiré."
+        action={
+          <Link to="/browse" className="action-secondary">
+            Explorer le catalogue
+          </Link>
+        }
         fullHeight
       />
     );
@@ -164,100 +206,80 @@ function CreatorContent() {
   const breadcrumbs: BreadcrumbItem[] = [{ name: "Accueil", path: "/" }, { name: creator.name }];
 
   return (
-    <div className="pb-12">
+    <div className="page-shell pb-12">
       {/* Head + JSON-LD (Person + BreadcrumbList) émis au build via `meta`. */}
       <Breadcrumbs items={breadcrumbs} />
+      {isRefetchError && !isFetching && (
+        <RetryNotice message="Impossible d’actualiser la fiche du créateur." onRetry={refetch} />
+      )}
 
-      <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeOut" }}
-        className="mx-auto max-w-[1680px] px-4 pt-4 sm:px-6 lg:px-8"
-      >
-        <CreatorHero creator={creator} />
+      <CreatorHero creator={creator} />
+      <CreatorStatBanner creator={creator} />
+      {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
+      <div className="mt-6 sm:mt-8">
+        {isPlaylistsRefetchError && !isFetchingPlaylists && (
+          <RetryNotice
+            message="Impossible d’actualiser les playlists."
+            onRetry={refetchPlaylists}
+          />
+        )}
+        {empty ? (
+          <EmptyState
+            icon={PackageX}
+            title="Aucune playlist"
+            description="Aucune playlist de ce créateur n’est encore référencée."
+            action={
+              <Link to="/browse" className="action-secondary">
+                Explorer le catalogue
+              </Link>
+            }
+          />
+        ) : (
+          <CreatorPlaylistsSection
+            isLoading={isPlaylistsLoading || isPlaceholderData}
+            onRetry={
+              (isPlaylistsError || isPlaylistsPaused) && !playlistsData
+                ? refetchPlaylists
+                : undefined
+            }
+            onRetryGames={(gamesError || gamesPaused) && !creatorGames ? refetchGames : undefined}
+            playlists={playlists}
+            uniqueGames={uniqueGames}
+            loadingFilter={loadingGames && gameCount != null && gameCount > 1}
+            totalCount={totalCount}
+            sort={sort}
+            onSortChange={setSort}
+            gameFilter={gameFilter}
+            onGameFilterChange={setGameFilter}
+            hasNextPage={!isPlaceholderData && Boolean(hasNextPage)}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}
+          />
+        )}
+      </div>
 
-        {/* Stats inline (Playlists / Vidéos / Durée / Jeux) sous le hero,
-         *  séparées par un border-t. Cohérent avec StudioStatBanner.
-         *  Rendu uniquement si au moins une stat est > 0 (graceful empty). */}
-        <section className="mt-10">
-          <CreatorStatBanner creator={creator} />
-        </section>
-
-        {/* Section "Playlists" : sort/filtre/scroll infini server-driven. */}
-        <div className="mt-10">
-          {isPlaylistsError ? (
-            <EmptyState
-              icon={PackageX}
-              title="Erreur de chargement"
-              description="Impossible de récupérer les playlists du créateur."
-            />
-          ) : !hasAnyPlaylist ? (
-            <EmptyState
-              icon={PackageX}
-              title="Aucune playlist"
-              description="Ce créateur n'a pas encore de playlist enregistrée."
-              action={
-                <Link
-                  to="/browse"
-                  className="inline-flex h-10 items-center gap-2 rounded-button bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active"
-                >
-                  Explorer le catalogue
-                </Link>
-              }
-            />
-          ) : (
-            <CreatorPlaylistsSection
-              playlists={playlists}
-              uniqueGames={uniqueGames}
-              totalCount={totalCount}
-              sort={sort}
-              onSortChange={setSort}
-              gameFilter={gameFilter}
-              onGameFilterChange={setGameFilter}
-              hasNextPage={Boolean(hasNextPage)}
-              isFetchingNextPage={isFetchingNextPage}
-              onLoadMore={fetchNextPage}
-            />
-          )}
-        </div>
-
-        {/* FAQ factuelle (stats créateur) — doit refléter le FAQPage JSON-LD du
-         *  `meta`. `null` si le créateur n'a pas de stats (pas de FAQ vide). */}
-        <CreatorFAQ items={buildCreatorFAQ(creator)} />
-      </motion.div>
+      {/* FAQ factuelle (stats créateur) — doit refléter le FAQPage JSON-LD du
+       *  `meta`. `null` si le créateur n'a pas de stats (pas de FAQ vide). */}
+      <DetailFAQ id="creator-faq-title" items={buildCreatorFAQ(creator)} />
     </div>
   );
 }
 
 function CreatorSkeleton() {
   return (
-    <div className="mx-auto max-w-[1680px] px-4 pt-6 pb-12 sm:px-6 lg:px-8">
-      {/* Hero skeleton : avatar 160 à gauche + bloc texte. Anti-CLS aligné
-       *  sur le hero post-load (eyebrow + h1 gros + CTA pill). */}
-      <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-start sm:gap-10">
-        <Skeleton className="size-[160px] shrink-0 rounded-full" />
-        <div className="flex w-full flex-1 flex-col gap-4 sm:items-start">
-          <Skeleton className="h-3 w-20" />
-          <Skeleton className="h-14 w-72 sm:h-20" />
-          <Skeleton className="mt-2 h-10 w-48 rounded-pill" />
-        </div>
+    <div className="page-shell py-6" role="status" aria-label="Chargement de la fiche du créateur">
+      <Skeleton className="h-6 w-44" />
+      <div className="flex items-center gap-4 py-6 sm:gap-6">
+        <Skeleton className="size-20 shrink-0 rounded-full sm:size-[104px]" />
+        <Skeleton className="h-14 w-1/2" />
       </div>
-
-      {/* Stats banner skeleton : 4 stats inline avec border-t. */}
-      <div className="mt-10 flex flex-wrap gap-x-10 gap-y-6 border-white/[0.06] border-t pt-8 sm:gap-x-12">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col gap-1.5">
-            <Skeleton className="h-7 w-12 sm:h-8 sm:w-14" />
-            <Skeleton className="h-3 w-16" />
-          </div>
-        ))}
-      </div>
-
+      <Skeleton className="h-24 w-full" />
       {/* Playlists skeleton */}
       <div className="mt-10 space-y-3">
         <Skeleton className="mb-3 h-7 w-32" />
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[72px] rounded-2xl" />
+          <Skeleton key={i} className="h-24 rounded-card" />
         ))}
       </div>
     </div>
@@ -268,7 +290,7 @@ function CreatorSkeleton() {
 export default function CreatorRoute({ loaderData }: Route.ComponentProps) {
   return (
     <HydrationBoundary state={loaderData?.dehydratedState}>
-      <CreatorContent />
+      <CreatorContent key={loaderData?.data?.slug} />
     </HydrationBoundary>
   );
 }

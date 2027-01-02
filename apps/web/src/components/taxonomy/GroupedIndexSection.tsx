@@ -17,8 +17,11 @@
  */
 
 import { pluralize } from "@gamestackr/utils";
+import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { cn } from "@/lib/cn";
+import { ICON_SIZE } from "@/lib/icons";
 
 interface GroupedIndexSectionProps {
   /** Id HTML du heading — référencé par l'`aria-labelledby` de la section. */
@@ -27,8 +30,9 @@ interface GroupedIndexSectionProps {
   /** Si fourni, le titre est rendu en lien (maillage SEO). */
   titleHref?: string | null;
   count: number;
-  /** Libellé singulier du compteur ("plateforme", "rating") — pluriel en "s". */
   countLabel: string;
+  countPlural?: string;
+  compact?: boolean;
   /** Items de la grille — des `<li>` (le caller garde la main sur les keys). */
   children: ReactNode;
 }
@@ -39,30 +43,43 @@ export function GroupedIndexSection({
   titleHref,
   count,
   countLabel,
+  countPlural,
+  compact,
   children,
 }: GroupedIndexSectionProps) {
   return (
     <section aria-labelledby={headingId}>
-      <header className="mb-4 flex items-baseline gap-2">
-        {titleHref ? (
-          <Link
-            id={headingId}
-            to={titleHref}
-            className="font-bold text-2xl text-text decoration-text-dim/40 underline-offset-4 hover:underline"
-          >
-            {title}
-          </Link>
-        ) : (
-          <h2 id={headingId} className="font-bold text-2xl text-text">
-            {title}
-          </h2>
-        )}
-        <span className="text-text-dim text-xs">
-          {count} {pluralize(count, countLabel)}
+      <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 id={headingId} className="h-display-lg">
+          {titleHref ? (
+            <Link
+              to={titleHref}
+              className="inline-flex min-h-11 items-center gap-2 wrap-anywhere hover:text-accent"
+            >
+              {title}
+              <ArrowUpRight
+                className="shrink-0 text-accent"
+                size={ICON_SIZE.lg}
+                aria-hidden="true"
+              />
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
+        <span className="h-px flex-1 bg-bg-divider" aria-hidden="true" />
+        <span className="text-meta">
+          {count} {pluralize(count, countLabel, countPlural)}
         </span>
       </header>
-
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul
+        className={cn(
+          "grid grid-cols-2 gap-2 sm:gap-3",
+          compact
+            ? "sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+            : "md:grid-cols-3 lg:grid-cols-4",
+        )}
+      >
         {children}
       </ul>
     </section>

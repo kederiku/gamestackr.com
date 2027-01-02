@@ -28,6 +28,25 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     onLoadMore: () => {},
   };
 
+  it("réserve le champ de filtrage annoncé sans offrir de contrôle inactif", () => {
+    const { container } = render(
+      withQueryClientAndRouter(
+        <CreatorPlaylistsSection {...baseProps} uniqueGames={[]} loadingFilter />,
+      ),
+    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(container.querySelector("header [aria-hidden=true].h-12")).toHaveClass("md:w-80");
+  });
+
+  it("réserve la hauteur d’une seule carte si le créateur n’a qu’une playlist", () => {
+    render(
+      withQueryClientAndRouter(<CreatorPlaylistsSection {...baseProps} totalCount={1} isLoading />),
+    );
+    const list = screen.getByRole("status", { name: "Chargement des playlists" });
+    expect(list.children).toHaveLength(1);
+    expect(list.firstElementChild).toHaveClass("h-[98px]", "sm:h-[118px]");
+  });
+
   it("rend toolbar avec 3 sort buttons + autocomplete", () => {
     render(withQueryClientAndRouter(<CreatorPlaylistsSection {...baseProps} />));
     expect(screen.getByRole("button", { name: /récents/i })).toBeInTheDocument();
@@ -154,15 +173,14 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     expect(screen.getByText(/· 1 playlist\b/i)).toBeInTheDocument();
   });
 
-  it("empty state + activeGame → 'Essaie un autre jeu' + 2 boutons retirer", () => {
+  it("indique une recherche vide avec une seule action pour retirer le filtre", () => {
     render(
       withQueryClientAndRouter(
         <CreatorPlaylistsSection {...baseProps} gameFilter={1} totalCount={0} />,
       ),
     );
     expect(screen.getByText(/essaie un autre jeu/i)).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: /retirer le filtre/i });
-    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("button", { name: /retirer le filtre/i })).toBeVisible();
   });
 
   it("empty state sans activeGame → message standard", () => {

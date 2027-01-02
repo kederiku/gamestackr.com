@@ -7,7 +7,7 @@
  * attrapée par CI.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -43,6 +43,39 @@ function LightboxHarness({ initialIndex = 0 }: { initialIndex?: number }) {
 }
 
 describe("CoverLightbox — clavier + focus (P1)", () => {
+  it("annonce la jaquette affichée et préserve les raccourcis du navigateur", async () => {
+    const user = userEvent.setup();
+    render(<CoverLightbox covers={covers} open onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAccessibleDescription("Recto (1/3)");
+    expect(screen.getByText("Recto (1/3)")).toHaveAttribute("aria-live", "polite");
+    await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+    expect(dialog).toHaveAccessibleDescription("Recto (1/3)");
+    await user.keyboard("{ArrowRight}");
+    expect(dialog).toHaveAccessibleDescription("Verso (2/3)");
+  });
+
+  it("conserve un bouton de fermeture si la liste des jaquettes raccourcit", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <CoverLightbox covers={covers} initialIndex={2} open onClose={onClose} />,
+    );
+    rerender(<CoverLightbox covers={covers.slice(0, 1)} open onClose={onClose} />);
+    expect(screen.getByRole("button", { name: "Fermer" })).toHaveFocus();
+    expect(screen.getByAltText("Recto")).toBeInTheDocument();
+  });
+
+  it("libère le clavier dès la fermeture, y compris pendant l’animation de sortie", async () => {
+    const user = userEvent.setup();
+    render(<LightboxHarness />);
+    const trigger = screen.getByRole("button", { name: /ouvrir lightbox/i });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.queryByText("Verso (2/3)")).not.toBeInTheDocument();
+  });
+
   it("ArrowRight navigue vers le cover suivant (label change)", async () => {
     const user = userEvent.setup();
     render(<LightboxHarness />);
@@ -150,32 +183,31 @@ describe("CoverLightbox — interactions étendues", () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
     const img = screen.getByAltText(/recto/i);
-    // Premier click → zoom in
+    const zoom = screen.getByRole("button", { name: /agrandir la jaquette/i });
     await user.click(img);
-    // Second click → zoom out
-    await user.click(img);
-    // Pas d'assertion fortes possibles sur scale (style inline difficile à
-    // tester précisément), mais on confirme pas de crash.
-    expect(img).toBeInTheDocument();
+    expect(zoom).toHaveAttribute("aria-pressed", "true");
+    zoom.focus();
+    await user.keyboard("{Enter}");
+    expect(zoom).toHaveAttribute("aria-pressed", "false");
   });
 
   it("boutons prev/next visibles avec multiple covers", () => {
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /cover précédente/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /cover suivante/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /jaquette précédente/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /jaquette suivante/i })).toBeInTheDocument();
   });
 
   it("click sur next bouton avance le cover", async () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} open={true} onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /cover suivante/i }));
+    await user.click(screen.getByRole("button", { name: /jaquette suivante/i }));
     await waitFor(() => expect(screen.getByText(/verso/i)).toBeInTheDocument());
   });
 
   it("click sur prev bouton recule le cover", async () => {
     const user = userEvent.setup();
     render(<CoverLightbox covers={extCovers} initialIndex={1} open={true} onClose={vi.fn()} />);
-    await user.click(screen.getByRole("button", { name: /cover précédente/i }));
+    await user.click(screen.getByRole("button", { name: /jaquette précédente/i }));
     await waitFor(() => expect(screen.getByText(/recto/i)).toBeInTheDocument());
   });
 
@@ -183,7 +215,25 @@ describe("CoverLightbox — interactions étendues", () => {
     render(
       <CoverLightbox covers={[extCovers[0] as LightboxCover]} open={true} onClose={vi.fn()} />,
     );
-    expect(screen.queryByRole("button", { name: /cover précédente/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /cover suivante/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /jaquette précédente/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /jaquette suivante/i })).not.toBeInTheDocument();
   });
+});
+
+it("garde la navigation disponible quand une image ne se charge pas", async () => {
+  const user = userEvent.setup();
+  render(
+    <CoverLightbox
+      covers={[
+        { url: "/first", type: "COVER_FRONT", alt: "Première" },
+        { url: "/next", type: "COVER_BACK", alt: "Seconde" },
+      ]}
+      open
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.error(screen.getByAltText("Première"));
+  expect(screen.getByRole("status")).toHaveTextContent("Image indisponible");
+  await user.click(screen.getByRole("button", { name: "Jaquette suivante" }));
+  expect(screen.getByAltText("Seconde")).toBeInTheDocument();
 });

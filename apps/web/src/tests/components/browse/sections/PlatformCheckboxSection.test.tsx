@@ -96,6 +96,7 @@ describe("PlatformCheckboxSection — groupage par constructeur", () => {
       ),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
 
     expect(await screen.findByText("Sony")).toBeInTheDocument();
     expect(screen.getByText("Nintendo")).toBeInTheDocument();
@@ -109,6 +110,7 @@ describe("PlatformCheckboxSection — groupage par constructeur", () => {
       ),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
     await screen.findByText("Microsoft");
 
     const headings = screen.getAllByRole("heading", { level: 3 });
@@ -121,6 +123,7 @@ describe("PlatformCheckboxSection — groupage par constructeur", () => {
       http.get("*/v1/platforms/", () => HttpResponse.json(paginatedPlatforms([pc, ps5, switch_]))),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
     await screen.findByText("Autre");
 
     const headings = screen.getAllByRole("heading", { level: 3 });
@@ -135,6 +138,7 @@ describe("PlatformCheckboxSection — tri intra-groupe", () => {
       http.get("*/v1/platforms/", () => HttpResponse.json(paginatedPlatforms([ps4, ps5]))),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
     await screen.findByText("Sony");
 
     const checkboxes = screen.getAllByRole("checkbox");
@@ -150,6 +154,7 @@ describe("PlatformCheckboxSection — tri intra-groupe", () => {
       http.get("*/v1/platforms/", () => HttpResponse.json(paginatedPlatforms([ps5, ps4, arcade]))),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
     await screen.findByText("Sony");
 
     const checkboxes = screen.getAllByRole("checkbox");
@@ -198,6 +203,7 @@ describe("PlatformCheckboxSection — tri intra-groupe", () => {
       ),
     );
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
+    await userEvent.setup().click(await screen.findByText("Plateforme"));
     await screen.findByText("Sony");
 
     const checkboxes = screen.getAllByRole("checkbox");
@@ -218,14 +224,8 @@ describe("PlatformCheckboxSection — defaultOpen et selectedIds", () => {
   it("selectedIds vide → section fermée par défaut (FilterSection closed)", async () => {
     server.use(http.get("*/v1/platforms/", () => HttpResponse.json(paginatedPlatforms([ps5]))));
     render(withQueryClient(<PlatformCheckboxSection selectedIds={[]} onToggle={() => {}} />));
-    // Attendre le rendu
-    await screen.findByText("Plateforme");
-    // La checkbox est dans la section — vérifier qu'elle n'est PAS visible
-    // (FilterSection fermée masque son contenu)
-    await new Promise((r) => setTimeout(r, 50));
-    // Le texte PlayStation 5 peut ne pas être visible si la section est fermée
-    // On vérifie simplement que "Plateforme" est rendu (l'en-tête de FilterSection)
-    expect(screen.getByText("Plateforme")).toBeInTheDocument();
+    expect((await screen.findByText("Plateforme")).closest("details")).not.toHaveAttribute("open");
+    expect(screen.queryByRole("checkbox", { hidden: true })).not.toBeInTheDocument();
   });
 
   it("selectedIds non vide → section ouverte par défaut", async () => {

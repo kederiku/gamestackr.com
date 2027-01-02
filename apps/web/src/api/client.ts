@@ -38,17 +38,21 @@ interface FetchOptions extends Omit<RequestInit, "headers"> {
 
 let refreshInFlight: Promise<boolean> | null = null;
 
+export function isUnauthorized(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
+}
+
 async function refreshAccessToken(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_URL}/v1/auth/web/refresh/`, {
-        method: "POST",
-        credentials: "include",
-      });
-      return response.ok;
-    } catch {
-      return false;
+      await apiFetch("/v1/auth/web/refresh/", { method: "POST" });
+      return true;
+    } catch (error) {
+      // Seul le refus du cookie confirme l’absence de session. Une panne
+      // pendant le renouvellement doit pouvoir être retentée par useMe.
+      if (isUnauthorized(error)) return false;
+      throw error;
     } finally {
       refreshInFlight = null;
     }
@@ -73,15 +77,13 @@ export async function apiFetch<T = unknown>(path: string, options: FetchOptions 
     headers: finalHeaders,
   });
 
-  if (response.status === 401 && !_retried && !path.startsWith("/v1/auth/web/")) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
+  if (response.status === 401 && !path.startsWith("/v1/auth/web/")) {
+    if (!_retried && (await refreshAccessToken())) {
       return apiFetch<T>(path, { ...options, _retried: true });
     }
-    // Refresh définitivement échoué : signale l'expiration de session. Le
-    // listener racine décide quoi faire (toast + refresh `useMe`) et ignore
-    // le cas du visiteur anonyme (pas de session à expirer).
-    emitSessionExpired();
+    // Le renouvellement a été refusé, ou /me/ refuse aussi la session
+    // renouvelée. Un 401 métier isolé ne suffit pas après une rotation réussie.
+    if (!_retried || path === "/v1/me/") emitSessionExpired();
   }
 
   const contentType = response.headers.get("content-type") ?? "";

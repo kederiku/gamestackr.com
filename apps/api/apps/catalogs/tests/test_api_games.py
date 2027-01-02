@@ -1,4 +1,8 @@
+from base64 import b64encode
+
 import pytest
+
+from testing.factories import GameFactory
 
 
 @pytest.mark.django_db
@@ -116,6 +120,38 @@ def test_filter_by_franchise_id(api_client, game_witcher_3, game_hades, franchis
     assert response.status_code == 200
     slugs = {g["slug"] for g in response.json()["results"]}
     assert slugs == {"the-witcher-3"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("ordering", ["first_release_year", "-first_release_year"])
+def test_franchise_cursor_keeps_undated_games_last(api_client, franchise_witcher, ordering):
+    dated = [GameFactory(first_release_year=year) for year in range(2000, 2020)]
+    undated = GameFactory.create_batch(20, first_release_year=None)
+    franchise_witcher.games.add(*dated, *undated)
+    GameFactory(first_release_year=2005)  # Hors franchise
+
+    first = api_client.get(
+        "/v1/games/", {"franchise": franchise_witcher.id, "ordering": ordering}
+    ).json()
+    assert first["next"]
+    second = api_client.get(first["next"]).json()
+    expected = dated if ordering == "first_release_year" else dated[::-1]
+    assert [game["id"] for game in first["results"]] == [game.id for game in expected]
+    assert [game["id"] for game in second["results"]] == [game.id for game in undated[::-1]]
+    assert all(game["first_release_year"] is None for game in second["results"])
+    assert second["next"] is None
+    assert api_client.get(second["previous"]).json()["results"] == first["results"]
+
+
+@pytest.mark.django_db
+def test_year_ordering_accepts_legacy_undated_cursor(api_client):
+    # L'ancien tri croissant de MariaDB plaçait les NULL avant les années connues.
+    GameFactory.create_batch(20, first_release_year=None)
+    dated = GameFactory(first_release_year=2015)
+    cursor = b64encode(b"p=None").decode()
+    response = api_client.get("/v1/games/", {"ordering": "first_release_year", "cursor": cursor})
+    assert response.status_code == 200
+    assert [game["id"] for game in response.json()["results"]] == [dated.id]
 
 
 @pytest.mark.django_db

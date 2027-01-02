@@ -2,7 +2,7 @@
  * Tests SortMenu — dropdown trigger / open / select option / Escape (P1).
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SortMenu } from "@/components/browse/SortMenu";
@@ -12,6 +12,31 @@ describe("SortMenu — dropdown interaction (P1)", () => {
   it("affiche le label de l'option active dans le trigger", () => {
     render(withQueryClientAndRouter(<SortMenu ordering="name" onChange={vi.fn()} />));
     expect(screen.getByRole("button", { name: /A → Z/i })).toBeInTheDocument();
+  });
+
+  it("ferme la liste quand Tab place le focus sur la commande suivante", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SortMenu ordering="name" onChange={vi.fn()} />
+        <button type="button">Suite</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: /A → Z/i }));
+    expect(screen.getByRole("listbox")).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Suite" })).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("ferme la liste et rend le focus au bouton de tri avec Maj+Tab", async () => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /A → Z/i });
+    await user.click(trigger);
+    await user.tab({ shift: true });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("click trigger ouvre le menu listbox", async () => {
@@ -41,15 +66,17 @@ describe("SortMenu — dropdown interaction (P1)", () => {
     );
   });
 
-  it("Escape ferme le menu", async () => {
+  it("Échap ferme le menu et rend le focus au bouton de tri", async () => {
     const user = userEvent.setup();
     render(withQueryClientAndRouter(<SortMenu ordering="-created_at" onChange={vi.fn()} />));
-    await user.click(screen.getByRole("button", { name: /récents/i }));
+    const trigger = screen.getByRole("button", { name: /récents/i });
+    await user.click(trigger);
     expect(screen.getByRole("listbox", { name: /trier par/i })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("listbox", { name: /trier par/i })).not.toBeInTheDocument(),
     );
+    expect(trigger).toHaveFocus();
   });
 });
 
@@ -60,6 +87,43 @@ describe("SortMenu — navigation clavier listbox (M5)", () => {
     if (!id) return null;
     return document.getElementById(id)?.textContent ?? null;
   }
+
+  it.each([
+    "ArrowDown",
+    "ArrowUp",
+  ])("ouvre le tri avec %s et annonce le critère choisi", async (key) => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: "Trier par A → Z" });
+    trigger.focus();
+    await user.keyboard(`{${key}}`);
+    const listbox = screen.getByRole("listbox");
+    expect(listbox).toHaveFocus();
+    expect(activeOptionLabel(listbox)).toBe("A → Z");
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("ne traite pas une touche de composition comme une commande de sélection", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<SortMenu ordering="name" onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: /A → Z/ }));
+    const listbox = screen.getByRole("listbox");
+    fireEvent.keyDown(listbox, { key: "Enter", isComposing: true });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(listbox).toHaveFocus();
+  });
+
+  it("garde l’option active en vue dans un menu de hauteur limitée", async () => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /A → Z/ }));
+    const last = screen.getByRole("option", { name: "Année (ancien)" });
+    last.scrollIntoView = vi.fn();
+    await user.keyboard("{End}");
+    expect(last.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
 
   it("ouvre avec l'option active surlignée (aria-activedescendant)", async () => {
     const user = userEvent.setup();

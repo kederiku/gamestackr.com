@@ -1,5 +1,5 @@
-import { MoreVertical, RotateCcw, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { LoaderCircle, MoreVertical, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useDismissable } from "@/lib/useDismissable";
 
@@ -16,6 +16,8 @@ interface WatchActionsMenuProps {
   triggerClassName: string;
   /** Classes appliquées menu fermé (ex. `"opacity-0 group-hover/row:opacity-100"`). */
   triggerIdleClassName: string;
+  placement?: "corner" | "center";
+  busy?: boolean;
   /** strokeWidth de l'icône kebab — varie selon le contraste du fond hôte. */
   iconStrokeWidth?: number;
   /** « Recommencer du début » — remet la progression à zéro. */
@@ -27,87 +29,127 @@ interface WatchActionsMenuProps {
   removeLabel: string;
 }
 
-/**
- * Menu kebab des cards de visionnage — bouton ⋮ + dropdown reset/remove.
- *
- * WHY : dupliqué verbatim (DOM, classNames, listeners) entre `ContinueCard`
- *   (home) et `HistoryRow` (/profile/history). Factorisé avec le skin du
- *   trigger en props (fond noir translucide sur thumbnail vs chip elevated
- *   sur card) — le dropdown, lui, est identique partout.
- * STRUCTURE :
- *   - Wrapper `absolute top-2 right-2` (posé par la card hôte en `relative`)
- *   - Trigger kebab : `aria-expanded` + `aria-haspopup="menu"`
- *   - Dropdown `role="menu"` : « Recommencer du début » + remove
- *   - Fermeture : clic en dehors + Escape via `useDismissable`
- * NB : la card hôte est (ou contient) un `<Link>` — tous les handlers font
- *   `preventDefault` + `stopPropagation` pour ne jamais déclencher la nav.
- * DEPS : `useDismissable` (lib), `cn`, icônes Lucide.
- */
+/** Menu non modal de la reprise et de l’historique, superposé au lien de l’épisode. */
 export function WatchActionsMenu({
   triggerLabel,
   menuLabel,
   triggerClassName,
   triggerIdleClassName,
+  placement = "corner",
+  busy = false,
   iconStrokeWidth = 2,
   onReset,
   onRemove,
   resetLabel = "Recommencer du début",
   removeLabel,
 }: WatchActionsMenuProps) {
-  // État local à chaque card : on peut en ouvrir un sans fermer un autre.
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  useDismissable(menuRef, menuOpen, () => setMenuOpen(false));
+  const [active, setActive] = useState<number | null>(null);
+  const menuOpen = active !== null;
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  useDismissable(menuRef, menuOpen, () => setActive(null), {
+    returnFocus: "escape",
+    closeOnFocusOutside: true,
+  });
 
-  /** Bloque la nav du `<Link>` hôte + la propagation, puis exécute `cb`. */
-  const stopAndDo = (cb: () => void) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    cb();
+  // Le hook de fermeture a mémorisé le déclencheur avant le transfert du focus.
+  useEffect(() => {
+    if (active !== null) {
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[active]?.focus();
+    }
+  }, [active]);
+
+  const actions = [
+    { label: resetLabel, Icon: RotateCcw, onSelect: onReset },
+    { label: removeLabel, Icon: Trash2, onSelect: onRemove },
+  ];
+  const last = actions.length - 1;
+  const open = (index: number) => {
+    if (busy) return;
+    // Safari ne donne pas systématiquement le focus au bouton après un clic.
+    triggerRef.current?.focus();
+    setActive(index);
   };
 
   return (
-    <div ref={menuRef} className="absolute top-2 right-2">
+    <div
+      ref={menuRef}
+      className={cn(
+        "absolute",
+        // Une autre ligne peut avoir une commande à la même hauteur que le menu.
+        menuOpen ? "z-20" : "z-10",
+        placement === "center" ? "right-0 top-1/2 -translate-y-1/2" : "top-2 right-2",
+      )}
+    >
       <button
+        ref={triggerRef}
         type="button"
-        onClick={stopAndDo(() => setMenuOpen((v) => !v))}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (menuOpen) setActive(null);
+          else open(0);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          open(event.key === "ArrowUp" ? last : 0);
+        }}
+        tabIndex={menuOpen ? -1 : 0}
         aria-label={triggerLabel}
+        aria-busy={busy}
+        aria-disabled={busy}
         aria-expanded={menuOpen}
         aria-haspopup="menu"
-        className={cn(triggerClassName, menuOpen ? "opacity-100" : triggerIdleClassName)}
+        aria-controls={menuOpen ? menuId : undefined}
+        className={cn(
+          triggerClassName,
+          menuOpen ? "opacity-100" : triggerIdleClassName,
+          "min-h-11 min-w-11 aria-busy:cursor-wait pointer-coarse:opacity-100 focus-visible:opacity-100",
+        )}
       >
-        <MoreVertical size={14} strokeWidth={iconStrokeWidth} aria-hidden="true" />
+        {busy ? (
+          <LoaderCircle size={18} className="animate-spin" aria-hidden />
+        ) : (
+          <MoreVertical size={18} strokeWidth={iconStrokeWidth} aria-hidden />
+        )}
       </button>
       {menuOpen ? (
         <div
+          id={menuId}
           role="menu"
           aria-label={menuLabel}
-          className="absolute top-full right-0 mt-1 min-w-[200px] overflow-hidden rounded-card border border-white/[0.08] bg-bg-elevated shadow-xl"
+          className="popover-in absolute top-full right-0 mt-1 w-[min(15rem,80vw)] rounded-card border border-bg-divider bg-bg-elevated p-1 shadow-popover"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={stopAndDo(() => {
-              setMenuOpen(false);
-              onReset();
-            })}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] text-text transition-colors hover:bg-white/[0.06]"
-          >
-            <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{resetLabel}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={stopAndDo(() => {
-              setMenuOpen(false);
-              onRemove();
-            })}
-            className="flex w-full items-center gap-2 border-white/[0.04] border-t px-3 py-2.5 text-left text-[13px] text-text-muted transition-colors hover:bg-white/[0.06] hover:text-text"
-          >
-            <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{removeLabel}</span>
-          </button>
+          {actions.map(({ label, Icon, onSelect }, index) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              tabIndex={index === active ? 0 : -1}
+              onKeyDown={(event) => {
+                if (event.key === "Home") setActive(0);
+                else if (event.key === "End") setActive(last);
+                else if (event.key === "ArrowDown") setActive(index === last ? 0 : index + 1);
+                else if (event.key === "ArrowUp") setActive(index === 0 ? last : index - 1);
+                // Tab suit l’ordre natif et useDismissable ferme à la sortie du menu.
+                else return;
+                event.preventDefault();
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setActive(null);
+                triggerRef.current?.focus();
+                onSelect();
+              }}
+              className="flex min-h-11 w-full items-center gap-2 rounded-button px-3 py-2 text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text focus-visible:-outline-offset-2 focus-visible:bg-bg-chip focus-visible:text-accent"
+            >
+              <Icon size={16} aria-hidden="true" className="shrink-0" />
+              {label}
+            </button>
+          ))}
         </div>
       ) : null}
     </div>

@@ -1,58 +1,70 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useId, useMemo, useRef } from "react";
 import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
+import { QueryError } from "@/components/QueryError";
 import { Skeleton } from "@/components/Skeleton";
+import { gameScenes } from "@/lib/gameScene";
+import { easeOut, motionDuration } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { HeroCarouselControls } from "./hero/HeroCarouselControls";
 import { HeroContent } from "./hero/HeroContent";
-import { useHeroCarousel } from "./hero/useHeroCarousel";
+import { MAX_HERO_SLIDES, useHeroCarousel } from "./hero/useHeroCarousel";
 
-/**
- * Hero featured fullscreen de la home — backdrop full-bleed sous le header
- * sticky transparent, crossfade entre les jeux récents.
- *
- * STRUCTURE (orchestrateur) :
- *   - `useHeroCarousel` : state machine (index, pause, auto-rotation, preload)
- *   - `HeroContent` : bloc texte (eyebrow / titre / méta / description / CTAs)
- *   - `HeroCarouselControls` : dots de pagination + pause (WCAG 2.2.2)
- *   - Les wrappers `AnimatePresence` (crossfade image + texte) restent ici
- *     car la `key` et le mode "wait" pilotent la transition entre slides.
- * DEPS :
- *   - `api.useGamesInfinite({ ordering: "-created_at" })` (slides)
- *   - `api.useGame(slug)` pour companies / age_ratings / duration / description du
- *     slide courant (champs absents de GameList). Cache TanStack → 0 surcoût.
- *   - `useReducedMotion` (framer-motion).
- */
-export function HomeHero() {
+/** Le texte participe à la hauteur du panorama, même avec un titre long ou un zoom. */
+export function HomeHero({ onRetry }: { onRetry?: () => void }) {
+  const panelId = useId();
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const query = api.useGamesInfinite({ ordering: "-created_at" });
   const reduceMotion = useReducedMotion();
-  const all = query.data?.pages.flatMap((p) => p.results) ?? [];
-  const { slides, index, setIndex, isPaused, manuallyPaused, setHoverPaused, toggleManualPause } =
-    useHeroCarousel(all, reduceMotion ?? false);
+  // Le cache peut déjà contenir de nombreuses pages après une navigation.
+  const recent = useMemo(() => {
+    const games = [];
+    for (const page of query.data?.pages ?? []) {
+      games.push(...page.results.slice(0, MAX_HERO_SLIDES - games.length));
+      if (games.length === MAX_HERO_SLIDES) break;
+    }
+    return games;
+  }, [query.data]);
+  const {
+    sectionRef,
+    slides,
+    index,
+    setIndex,
+    progress,
+    isPaused,
+    manuallyPaused,
+    setHoverPaused,
+    setFocusPaused,
+    toggleManualPause,
+  } = useHeroCarousel(recent, reduceMotion);
+  const scenes = useMemo(() => gameScenes(slides), [slides]);
 
   // Fetch le détail du slide courant pour companies + age_ratings + duration
   // + franchise + description (champs absents du GameList). Cache TanStack →
   // 0 surcoût sur les slides déjà visités.
   const currentSlug = slides[index]?.slug;
-  const { data: currentDetail } = api.useGame(currentSlug);
+  const { data: currentDetail, isLoading: loadingDetail } = api.useGame(currentSlug);
   const primaryFranchise = currentDetail?.franchises?.[0];
 
-  if (query.isLoading) return <HomeHeroSkeleton />;
-  if (slides.length === 0) return null;
-
   const current = slides[index];
-  if (!current) return null;
+  // Le jeu en vedette fournit le h1. Conserver un repère quand il est absent.
+  if (!current) {
+    return (
+      <>
+        <h1 className="sr-only">Accueil</h1>
+        {query.isLoading && <HomeHeroSkeleton />}
+        {!query.data && (query.isError || query.isPaused) && onRetry && (
+          <QueryError title="Impossible de charger les jeux" onRetry={onRetry} />
+        )}
+      </>
+    );
+  }
 
   // Studio principal = 1ère company DEVELOPER, fallback sur la 1ère company.
   const developer =
     currentDetail?.companies?.find((c) => c.role === "DEVELOPER")?.company.name ??
     currentDetail?.companies?.[0]?.company.name;
-
-  // Durée totale des walkthroughs en heures (arrondi). Affiché si > 0.
-  const totalDurationSeconds = currentDetail?.total_playlists_duration_seconds ?? null;
-  const totalHours =
-    totalDurationSeconds && totalDurationSeconds > 0
-      ? Math.round(totalDurationSeconds / 3600)
-      : null;
 
   // Age rating : 1er rating exposé, ex "PEGI 18" (organization.code + code).
   const firstRating = currentDetail?.age_ratings?.[0]?.age_rating;
@@ -61,108 +73,121 @@ export function HomeHero() {
     : undefined;
 
   return (
-    <motion.section
+    <section
+      ref={sectionRef}
       aria-label="Jeux à découvrir"
-      aria-roledescription="carousel"
-      className="group/hero relative isolate overflow-hidden"
-      // -64px = remonte sous le header sticky transparent (h-16).
-      style={{ marginTop: "-64px" }}
-      onMouseEnter={() => setHoverPaused(true)}
-      onMouseLeave={() => setHoverPaused(false)}
-      onFocus={() => setHoverPaused(true)}
-      onBlur={() => setHoverPaused(false)}
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
+      aria-roledescription={slides.length > 1 ? "carrousel" : undefined}
+      className="spotlight flex flex-col"
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHoverPaused(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setHoverPaused(false);
+      }}
+      // Un clic peut laisser le focus sur « Reprendre » après la sortie du pointeur.
+      onFocus={(event) => setFocusPaused(event.target.matches(":focus-visible"))}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusPaused(false);
+      }}
     >
-      <div className="relative h-[clamp(540px,88vh,820px)] w-full">
-        {/* Crossfade image : seul le current est dans le DOM. `mode="wait"`
-         *  évite l'overlap pendant la transition. */}
-        <AnimatePresence mode="wait" initial={false}>
+      <HeroCarouselControls
+        panelId={panelId}
+        slides={slides}
+        index={index}
+        progress={reduceMotion ? undefined : progress}
+        onSelectIndex={setIndex}
+        manuallyPaused={manuallyPaused}
+        onToggleManualPause={toggleManualPause}
+      />
+      <div
+        id={panelId}
+        {...(slides.length > 1
+          ? { role: "tabpanel", "aria-labelledby": `${panelId}-tab-${index}` }
+          : {})}
+        aria-live={isPaused ? "polite" : "off"}
+        className="spotlight-panel [touch-action:pan-y_pinch-zoom]"
+        onTouchStart={(event) => {
+          setHoverPaused(true);
+          const touch = event.touches[0];
+          const onAction = event.target instanceof Element && event.target.closest("a, button");
+          touchStart.current =
+            touch && event.touches.length === 1 && !onAction
+              ? { x: touch.clientX, y: touch.clientY }
+              : null;
+        }}
+        onTouchCancel={() => {
+          setHoverPaused(false);
+          touchStart.current = null;
+        }}
+        onTouchEnd={(event) => {
+          if (event.targetTouches.length === 0) setHoverPaused(false);
+          const start = touchStart.current;
+          touchStart.current = null;
+          const end = event.changedTouches[0];
+          if (!start || !end || slides.length < 2) return;
+          const dx = end.clientX - start.x;
+          const dy = end.clientY - start.y;
+          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          setIndex((index + (dx < 0 ? 1 : -1) + slides.length) % slides.length);
+        }}
+      >
+        <AnimatePresence initial={false}>
           <motion.div
-            key={current.slug ?? current.id}
+            key={current.id}
+            aria-hidden="true"
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.6, ease: "easeInOut" }}
-            className="absolute inset-0"
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : motionDuration.slow, ease: easeOut }}
+            className="spotlight-art"
           >
             <GameImage
               slug={current.slug ?? ""}
               name={current.name}
               assets={current.assets}
               preferredType="HERO"
-              fallbackTypes={["BANNER", "LIBRARY"]}
+              fallbackTypes={["BANNER", "KEY_ART", "LIBRARY"]}
               aspectRatio="landscape"
+              illustrationIndex={scenes[index]}
               className="size-full rounded-none"
-              priority={index === 0}
-            />
-            {/* Multi-gradients overlay (profondeur + lisibilité du texte). */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_0%,rgba(10,10,10,0.85)_30%,rgba(10,10,10,0.4)_60%,rgba(10,10,10,0.1)_100%),linear-gradient(to_right,rgba(10,10,10,0.92)_0%,rgba(10,10,10,0.5)_45%,rgba(10,10,10,0.15)_100%),radial-gradient(ellipse_at_30%_60%,rgba(10,10,10,0.4),transparent_70%)]"
+              priority
             />
           </motion.div>
         </AnimatePresence>
-
-        {/* Glow accent bottom-left — signature visuelle "premium violet". */}
-        <div
-          aria-hidden="true"
-          className="-bottom-32 pointer-events-none absolute left-[5%] z-[1] size-[600px] rounded-full bg-accent-to/25 blur-3xl"
-        />
-
-        {/* Bloc texte ancré en bottom-left, par-dessus l'image. */}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={`text-${current.slug ?? current.id}`}
-            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-            transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeOut" }}
-            className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1680px] flex-col px-4 pb-16 sm:px-6 lg:px-8"
-          >
-            <HeroContent
-              current={current}
-              description={currentDetail?.description}
-              developer={developer}
-              totalHours={totalHours}
-              ageRatingLabel={ageRatingLabel}
-              primaryFranchise={primaryFranchise}
-            />
-          </motion.div>
-        </AnimatePresence>
-
-        <HeroCarouselControls
-          slides={slides}
-          index={index}
-          onSelectIndex={setIndex}
-          isPaused={isPaused}
-          manuallyPaused={manuallyPaused}
-          onToggleManualPause={toggleManualPause}
-          reduceMotion={reduceMotion ?? false}
-        />
-      </div>
-    </motion.section>
-  );
-}
-
-/** Skeleton du HomeHero pendant le fetch — dimensions exactes pour minimiser
- *  le CLS à la résolution. */
-function HomeHeroSkeleton() {
-  return (
-    <section className="relative overflow-hidden" style={{ marginTop: "-64px" }} aria-hidden="true">
-      <Skeleton className="h-[clamp(540px,88vh,820px)] w-full rounded-none" />
-      <div className="absolute inset-x-0 bottom-0 z-10 mx-auto flex max-w-[1680px] flex-col px-4 pb-16 sm:px-6 lg:px-8">
-        <Skeleton className="mb-4 h-3 w-40" />
-        <Skeleton className="mb-5 h-12 w-2/3 sm:h-16 lg:h-20" />
-        <Skeleton className="mb-5 h-4 w-72" />
-        <Skeleton className="mb-7 h-16 w-[560px] max-w-full" />
-        <div className="flex gap-3">
-          <Skeleton className="h-[52px] w-44 rounded-button" />
-          <Skeleton className="h-[52px] w-52 rounded-button" />
-          <Skeleton className="size-11 rounded-button" />
+        <div className="spotlight-body">
+          {/* Conserver le bouton de favori et son abonnement à la session pendant la rotation. */}
+          <HeroContent
+            current={current}
+            loadingDetail={loadingDetail}
+            description={currentDetail?.description}
+            developer={developer}
+            totalDurationSeconds={currentDetail?.total_playlists_duration_seconds ?? null}
+            ageRatingLabel={ageRatingLabel}
+            primaryFranchise={primaryFranchise}
+          />
         </div>
       </div>
     </section>
+  );
+}
+
+function HomeHeroSkeleton() {
+  return (
+    <div
+      className="spotlight"
+      role="status"
+      aria-label="Chargement des jeux à découvrir"
+      aria-busy="true"
+    >
+      <div className="spotlight-panel">
+        <div className="spotlight-body">
+          <Skeleton className="h-20 w-4/5" />
+          <Skeleton className="mt-4 h-5 w-2/3" />
+          <Skeleton className="mt-4 h-[2lh] max-w-lg text-sm leading-relaxed md:text-base" />
+          <Skeleton className="mt-5 h-11 w-40" />
+        </div>
+      </div>
+      <div className="h-13 md:hidden" />
+    </div>
   );
 }

@@ -18,7 +18,7 @@
  */
 
 import { Search } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 const GlobalSearchPanel = lazy(() =>
@@ -38,6 +38,7 @@ interface GlobalSearchProps {
 
 export function GlobalSearch({ className }: GlobalSearchProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   // Le panneau lazy n'est monté qu'à partir de la première ouverture, puis
   // RESTE monté (l'AnimatePresence interne préserve l'animation de sortie ;
   // `open` pilote la présence du modal).
@@ -53,11 +54,17 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   // raccourcis natifs du navigateur dans les champs).
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const isShortcut = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
-      if (!isShortcut) return;
+      const isShortcut =
+        !e.altKey &&
+        !e.shiftKey &&
+        !e.isComposing &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k";
+      if (!isShortcut || e.defaultPrevented || document.querySelector('[aria-modal="true"]'))
+        return;
       const target = e.target as HTMLElement | null;
-      const tag = target?.tagName.toLowerCase();
-      if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
         return;
       }
       e.preventDefault();
@@ -70,10 +77,10 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
   return (
     <div className={cn("relative", className)}>
-      <GlobalSearchTrigger onClick={openPanel} onIntent={preloadPanel} />
+      <GlobalSearchTrigger triggerRef={triggerRef} onClick={openPanel} onIntent={preloadPanel} />
       {hasOpened ? (
         <Suspense fallback={null}>
-          <GlobalSearchPanel open={open} onClose={() => setOpen(false)} />
+          <GlobalSearchPanel open={open} triggerRef={triggerRef} onClose={() => setOpen(false)} />
         </Suspense>
       ) : null}
     </div>
@@ -81,33 +88,46 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 }
 
 interface GlobalSearchTriggerProps {
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onClick: () => void;
   /** Intention d'ouverture (hover / focus) → précharge le chunk du panneau. */
   onIntent: () => void;
 }
 
-/** Bouton "pill" qui remplace l'input du header. Ressemble à un champ
+/** Bouton de recherche qui remplace l'input du header. Ressemble à un champ
  *  search inactif (search icon + placeholder + kbd hint à droite). Click
  *  ouvre la modal. Hide kbd hint sur mobile (manque de place). */
-function GlobalSearchTrigger({ onClick, onIntent }: GlobalSearchTriggerProps) {
+function GlobalSearchTrigger({ triggerRef, onClick, onIntent }: GlobalSearchTriggerProps) {
+  const [modifier, setModifier] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setModifier("⌘");
+  }, []);
   return (
     <button
+      ref={triggerRef}
       type="button"
-      onClick={onClick}
+      onClick={(event) => {
+        event.currentTarget.focus();
+        onClick();
+      }}
       onFocus={onIntent}
       onMouseEnter={onIntent}
-      aria-label="Ouvrir la recherche (raccourci Ctrl+K)"
-      className="group/trigger flex h-10 w-full items-center gap-2.5 rounded-pill border border-bg-divider/40 bg-bg-elevated/60 px-3 text-left text-sm text-text-dim transition-all hover:border-bg-divider hover:bg-bg-elevated hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/40"
+      aria-label="Rechercher un jeu, studio, créateur ou franchise"
+      aria-keyshortcuts="Control+k Meta+k"
+      aria-haspopup="dialog"
+      className="@container group/trigger flex size-11 items-center justify-center gap-2.5 rounded-button text-left text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text sm:w-full sm:justify-start sm:border sm:border-bg-divider sm:bg-bg-elevated sm:px-3"
     >
       <Search
-        size={16}
+        size={20}
         strokeWidth={2}
-        aria-hidden="true"
-        className="text-text-muted transition-colors group-hover/trigger:text-accent-to"
+        aria-hidden
+        className="shrink-0 group-hover/trigger:text-accent"
       />
-      <span className="flex-1 truncate">Rechercher un jeu, studio…</span>
-      <kbd className="hidden items-center gap-0.5 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted shadow-sm sm:inline-flex">
-        <span className="text-xs">⌘</span>K
+      <span className="hidden flex-1 truncate sm:block">
+        Rechercher<span className="@min-[265px]:inline hidden"> un jeu, studio</span>…
+      </span>
+      <kbd className="hidden shrink-0 items-center gap-1 rounded bg-bg-chip px-1.5 py-0.5 font-mono text-text-muted text-xs sm:inline-flex">
+        {modifier} K
       </kbd>
     </button>
   );

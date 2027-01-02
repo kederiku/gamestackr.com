@@ -17,21 +17,25 @@ interface IndexLinkCardProps {
   /** Contenu du carré icône (Lucide, `<img>`…). */
   icon: ReactNode;
   title: string;
-  subtitle: string;
+  subtitle?: string;
 }
 
 export function IndexLinkCard({ to, icon, title, subtitle }: IndexLinkCardProps) {
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 rounded-xl bg-bg-elevated/50 p-3.5 ring-1 ring-bg-divider/40 transition-all hover:-translate-y-0.5 hover:bg-bg-elevated hover:ring-accent-to/40"
+      className="card-interactive group flex h-full items-center gap-2 p-2.5 sm:gap-3 sm:p-3"
     >
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-bg-chip text-text-muted transition-colors group-hover:bg-bg-chip-active group-hover:text-accent-to">
+      <div className="grid min-h-9 w-9 shrink-0 grid-cols-1 place-items-center rounded-button bg-bg-elevated py-1 text-text-muted group-hover:text-accent sm:min-h-11 sm:w-11">
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-sm text-text">{title}</p>
-        <p className="text-text-dim text-xs">{subtitle}</p>
+        <p className="wrap-anywhere font-medium text-sm text-text group-hover:text-accent">
+          {title}
+        </p>
+        {subtitle && (
+          <p className="mt-1 wrap-anywhere text-text-dim text-xs tabular-nums">{subtitle}</p>
+        )}
       </div>
     </Link>
   );

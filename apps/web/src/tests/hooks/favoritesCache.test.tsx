@@ -13,7 +13,7 @@
  *   - useBulkUpsertFavorites : invalidation favorites.all() au succès.
  */
 
-import { createApiHooks } from "@gamestackr/api-client";
+import { createApiHooks, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
@@ -66,6 +66,27 @@ function setup(fetcherResult: unknown = undefined) {
 // ---------------------------------------------------------------------------
 
 describe("useDeleteFavorite — cache des mutations", () => {
+  it.each([
+    false,
+    true,
+  ])("ne restaure pas l’ancienne file après expiration (nouveau compte : %s)", async (reconnected) => {
+    const { queryClient, hooks, wrapper, fetcher } = setup();
+    const key = queryKeys.favorites.list();
+    const next = reconnected ? makePaginatedFavorites([makeFavorite({ id: 8 })]) : undefined;
+    queryClient.setQueryData(key, makePaginatedFavorites([makeFavorite({ id: 1 })]));
+    fetcher.mockImplementationOnce(async () => {
+      // La session expire après le retrait optimiste mais avant le rejet du DELETE.
+      queryClient.removeQueries({ queryKey: queryKeys.favorites.all() });
+      if (next) queryClient.setQueryData(key, next);
+      throw new Error("Session expirée");
+    });
+    const { result } = renderHook(() => hooks.useDeleteFavorite(), { wrapper });
+    await act(async () => {
+      await expect(result.current.mutateAsync(1)).rejects.toThrow("Session expirée");
+    });
+    expect(queryClient.getQueryData(key)).toEqual(next);
+  });
+
   it("retrait optimiste : le favori disparaît immédiatement de la liste", async () => {
     const fav1 = makeFavorite({ id: 1 });
     const fav2 = makeFavorite({ id: 2 });

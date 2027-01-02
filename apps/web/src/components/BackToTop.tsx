@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { BACK_TO_TOP_THRESHOLD } from "@/lib/dimensions";
 import { ICON_SIZE } from "@/lib/icons";
+import { reducedMotionQuery } from "@/lib/motion";
 
 /**
  * Bouton flottant "retour en haut" — apparaît au scroll long.
@@ -43,12 +44,18 @@ export function BackToTop() {
   return (
     <button
       type="button"
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      onClick={() => {
+        document.getElementById("contenu")?.focus({ preventScroll: true });
+        window.scrollTo({
+          top: 0,
+          behavior: window.matchMedia(reducedMotionQuery).matches ? "instant" : "smooth",
+        });
+      }}
       aria-label="Retour en haut"
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
       className={cn(
-        "fixed right-5 bottom-5 z-40 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to text-white shadow-lg shadow-black/40 transition-[opacity,translate] duration-200 ease-out hover:opacity-90 motion-reduce:transition-none",
+        "fixed right-5 bottom-[calc(1.25rem+var(--notice-height,env(safe-area-inset-bottom)))] z-40 flex size-11 items-center justify-center rounded-full bg-accent text-on-accent shadow-card transition-[opacity,translate] duration-(--duration-normal) ease-out hover:opacity-90 motion-reduce:transition-none",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0",
       )}
     >

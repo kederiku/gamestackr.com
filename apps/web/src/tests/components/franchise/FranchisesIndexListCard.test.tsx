@@ -19,6 +19,7 @@ describe("FranchisesIndexListCard — yearRange branches", () => {
       ),
     );
     expect(screen.getByText("1985")).toBeInTheDocument();
+    expect(screen.queryByText("M")).toBeNull();
   });
 
   it("first != last → range '1985 → 2020'", () => {

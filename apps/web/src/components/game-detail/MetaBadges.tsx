@@ -1,5 +1,6 @@
 import type { components } from "@gamestackr/api-types";
 import { ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 
@@ -15,9 +16,9 @@ interface MetaBadgesProps {
   size?: Size;
 }
 
-const SIZE_TOKENS: Record<Size, { container: string; image: string; icon: number; gap: string }> = {
-  sm: { container: "px-1.5 py-0.5 text-xs", image: "size-3.5", icon: 11, gap: "gap-1" },
-  md: { container: "px-2 py-1 text-sm", image: "size-5", icon: 14, gap: "gap-1.5" },
+const SIZE_TOKENS: Record<Size, { container: string; image: string; gap: string }> = {
+  sm: { container: "px-1.5 py-0.5 text-xs", image: "size-3.5", gap: "gap-1" },
+  md: { container: "min-h-9 px-2 py-1 text-sm", image: "size-5", gap: "gap-1.5" },
 };
 
 /**
@@ -54,20 +55,32 @@ export function MetaBadges({ ageRatings, size = "sm" }: MetaBadgesProps) {
           key={`${r.age_rating.organization.code}-${r.age_rating.code}`}
           to={`/age-ratings/${r.age_rating.slug}`}
           className={cn(
-            "inline-flex items-center rounded bg-bg-elevated/60 text-text-muted ring-1 ring-bg-divider/40 transition-colors hover:bg-bg-elevated hover:text-text hover:ring-bg-divider",
+            "inline-flex items-center rounded-button bg-bg-chip text-text-muted transition-colors hover:bg-bg-chip-active hover:text-text",
             tokens.container,
             tokens.gap,
           )}
           title={`${r.age_rating.organization.code} ${r.age_rating.code}`}
         >
-          {r.age_rating.image ? (
-            <img src={r.age_rating.image} alt="" className={cn("rounded-sm", tokens.image)} />
-          ) : (
-            <ShieldAlert size={tokens.icon} className="text-text-dim" />
-          )}
+          <RatingIcon image={r.age_rating.image} className={tokens.image} />
           <span className="font-medium">{r.age_rating.label}</span>
         </Link>
       ))}
     </div>
+  );
+}
+
+/** Le libellé de la classification est toujours affiché à côté. */
+export function RatingIcon({ image, className }: { image?: string | null; className: string }) {
+  const [unavailable, setUnavailable] = useState<string>();
+  if (!image || image === unavailable) {
+    return <ShieldAlert aria-hidden className={cn("shrink-0 text-text-dim", className)} />;
+  }
+  return (
+    <img
+      src={image}
+      alt=""
+      onError={() => setUnavailable(image)}
+      className={cn("shrink-0 rounded-sm object-contain", className)}
+    />
   );
 }

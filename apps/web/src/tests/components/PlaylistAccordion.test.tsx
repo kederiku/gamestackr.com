@@ -51,6 +51,24 @@ const fakePlaylist = {
 };
 
 describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
+  it("explique l’absence d’épisode sans bouton qui ouvrirait une liste vide", () => {
+    const empty = { ...fakePlaylist, videos: [] };
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={empty as never} />));
+    expect(screen.getByText("Hollow Knight #1")).toBeVisible();
+    expect(screen.getByText("Aucune vidéo pour le moment")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/0 vidéo/)).toBeNull();
+  });
+
+  it("ne donne pas de durée quand celle-ci manque", () => {
+    const unknown = {
+      ...fakePlaylist,
+      videos: [{ ...fakePlaylist.videos[0], duration_seconds: 0 }],
+    };
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={unknown as never} />));
+    expect(screen.getByText("1 vidéo")).toBeVisible();
+  });
+
   it("aria-expanded='false' et content non rendu au mount (fermé par défaut)", () => {
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
 
@@ -63,6 +81,45 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
 
     // Le content panel (VideoStackedList) n'est PAS rendu quand fermé.
     expect(screen.queryByText("Premier épisode")).not.toBeInTheDocument();
+  });
+
+  it("sépare le lien de la fiche du bouton de dépliage", () => {
+    render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
+    const toggle = screen.getByRole("button", { name: /développer la playlist/i });
+    expect(toggle.querySelector("a")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Squeezie" })).toHaveLength(1);
+    expect(toggle).toHaveAccessibleName(/2 vidéos · 50 min/);
+    expect(document.getElementById("playlist-accordion-42")).not.toBeVisible();
+  });
+
+  it.each([
+    "game",
+    "creator",
+  ] as const)("variant %s, permet de passer du lien à la liste au clavier et de revenir avec Échap", async (variant) => {
+    const user = userEvent.setup();
+    render(
+      withQueryClientAndRouter(
+        <PlaylistAccordion playlist={fakePlaylist as never} variant={variant} />,
+      ),
+    );
+    const toggle = screen.getByRole("button", { name: /développer la playlist/i });
+    await user.tab();
+    expect(document.activeElement).toHaveAttribute(
+      "href",
+      variant === "game" ? "/games/hollow-knight" : "/creators/squeezie",
+    );
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard(" ");
+    await user.tab();
+    const episode = screen.getByRole("link", { name: "Premier épisode" });
+    expect(episode).toHaveFocus();
+    expect(episode).toHaveAttribute("href", "/playlists/42/videos/vid-001");
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("playlist-accordion-42")).toHaveAttribute("inert");
+    expect(screen.queryByRole("link", { name: "Premier épisode" })).toBeNull();
   });
 
   it("clic toggle bascule aria-expanded='true' et rend le content", async () => {

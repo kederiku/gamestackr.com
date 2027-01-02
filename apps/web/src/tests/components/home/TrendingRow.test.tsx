@@ -6,7 +6,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { TrendingRowContent } from "@/components/home/TrendingRow";
+import { TrendingRow, TrendingRowContent } from "@/components/home/TrendingRow";
 import { server } from "../../msw/server";
 import { renderRoute } from "../../utils";
 
@@ -27,6 +27,12 @@ function fakePlaylistRow(id: number) {
 }
 
 describe("TrendingRow", () => {
+  it("attend le viewport sans réserver une rangée pour les tendances facultatives", () => {
+    const { container, queryClient } = renderRoute([{ path: "/", element: <TrendingRow /> }]);
+    expect(queryClient.isFetching()).toBe(0);
+    expect(container.firstElementChild).toHaveClass("absolute", "size-px");
+  });
+
   it("rend une card par playlist tendance quand la donnée est complète", async () => {
     const rows = Array.from({ length: 6 }, (_, i) => fakePlaylistRow(i + 1));
     server.use(http.get("*/v1/playlists/trending/", () => HttpResponse.json(rows)));
@@ -48,10 +54,12 @@ describe("TrendingRow", () => {
         HttpResponse.json([fakePlaylistRow(1), fakePlaylistRow(2)]),
       ),
     );
-    const { container } = renderRoute([{ path: "/", element: <TrendingRowContent /> }]);
-    await waitFor(() => {
-      expect(container.querySelector("section")).toBeNull();
-    });
+    const { container, queryClient } = renderRoute([
+      { path: "/", element: <TrendingRowContent /> },
+    ]);
+    expect(container.querySelector("section")).toBeNull();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("ignore les playlists sans first_video_youtube_id", async () => {

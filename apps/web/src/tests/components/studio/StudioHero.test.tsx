@@ -3,13 +3,13 @@
  * logo placeholder, external link).
  */
 
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StudioHero } from "@/components/studio/StudioHero";
 import { buildFakeStudio, withQueryClientAndRouter } from "../../utils";
 
 describe("StudioHero — variants complets", () => {
-  it("avec country + flag_url + dateRange founded+closed → 2 séparateurs", () => {
+  it("affiche le pays, son drapeau et les années d’activité", () => {
     const company = buildFakeStudio({
       name: "Defunct Studio",
       founded_year: 2010,
@@ -44,7 +44,7 @@ describe("StudioHero — variants complets", () => {
     });
     const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText(/japan/i)).toBeInTheDocument();
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('img[width="20"]')).toBeNull();
   });
 
   it("founded seul (sans closed) → 'Depuis YYYY'", () => {
@@ -56,6 +56,38 @@ describe("StudioHero — variants complets", () => {
     });
     render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText(/depuis 2015/i)).toBeInTheDocument();
+  });
+
+  it("ne suggère pas qu’un studio fermé est encore actif quand sa date de fin manque", () => {
+    const company = buildFakeStudio({ founded_year: 1997, status: "CLOSED" });
+    render(withQueryClientAndRouter(<StudioHero company={company} />));
+    expect(screen.getByText("Fondé en 1997")).toBeVisible();
+    expect(screen.queryByText(/depuis/i)).toBeNull();
+  });
+
+  it("affiche le total distinct et un raccourci vers l’histoire", () => {
+    const company = buildFakeStudio({
+      games_count: 21,
+      developed_count: 21,
+      published_count: 21,
+      events: [{ id: 1 }, { id: 2 }],
+    });
+    render(withQueryClientAndRouter(<StudioHero company={company} />));
+    expect(screen.getByText("21 jeux")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Histoire.*2/ })).toHaveAttribute("href", "#histoire");
+  });
+
+  it("accorde le total et masque le lien sans événements", () => {
+    render(withQueryClientAndRouter(<StudioHero company={buildFakeStudio()} />));
+    expect(screen.getByText("1 jeu")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Histoire/ })).toBeNull();
+  });
+
+  it("évite les compteurs vides", () => {
+    const company = buildFakeStudio({ games_count: 0, events: undefined });
+    render(withQueryClientAndRouter(<StudioHero company={company} />));
+    expect(screen.queryByText(/0 jeu/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Histoire/ })).toBeNull();
   });
 
   it("sans founded ni closed → pas de dateRange", () => {
@@ -144,6 +176,17 @@ describe("StudioHero — variants complets", () => {
     const company = buildFakeStudio({ name: "...", logo_url: null });
     render(withQueryClientAndRouter(<StudioHero company={company} />));
     expect(screen.getByText("?")).toBeInTheDocument();
+  });
+
+  it("remplace le logo indisponible par une initiale et conserve le nom complet", () => {
+    const company = buildFakeStudio({ name: "Étoile", logo_url: "https://cdn/logo.png" });
+    const { container } = render(withQueryClientAndRouter(<StudioHero company={company} />));
+    const logo = container.querySelector("img");
+    if (!logo) throw new Error("Logo manquant");
+    fireEvent.error(logo);
+    expect(logo).not.toBeInTheDocument();
+    expect(screen.getByText("É")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Étoile", level: 1 })).toBeInTheDocument();
   });
 
   it("logo_url présent → img tag avec eager loading", () => {

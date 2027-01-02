@@ -1,16 +1,19 @@
 // Polices auto-hébergées (RGPD : aucune requête vers Google Fonts) + styles
 // globaux. Importés dans le module racine du framework → émis via <Links/>
 // dans le document (remplace les imports de l'ancien main.tsx).
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/globals.css";
 
-import { retryPolicy } from "@gamestackr/api-client";
-import { STALE_TIMES } from "@gamestackr/constants";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import displayFont from "@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2?url";
+import textFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
+import { createWebQueryClient } from "@/api/queryClient";
 import { RouteError, routeErrorContent } from "@/components/RouteError";
 import { pageMeta } from "@/lib/routeMeta";
 
@@ -42,7 +45,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="theme-color" content="#0a0a0a" />
+        {/* Révéler les styles et les deux polices du premier écran avant le JSON-LD. */}
+        <Links />
+        <link rel="preload" href={textFont} as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href={displayFont} as="font" type="font/woff2" crossOrigin="" />
+        <meta name="theme-color" content="#0c0f14" />
 
         {/* Resource hints : connexion API (prod, cross-origin credentialé) +
             DNS du CDN de vignettes YouTube. Sans effet en dev (proxy same-origin). */}
@@ -55,13 +62,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             → visibles des crawlers non-JS. */}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
-        <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
+        <link rel="mask-icon" href="/favicon.svg" color="#d3fa54" />
 
         <meta property="og:site_name" content="Gamestackr" />
         <meta property="og:locale" content="fr_FR" />
 
         <Meta />
-        <Links />
       </head>
       <body>
         {children}
@@ -82,27 +88,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
  *   évite tout partage de cache entre pages prérendues).
  */
 export default function Root() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          // `retryPolicy` partagée (api-client) : pas de retry sur les 4xx
-          // (déterministes — l'ancien `retry: 1` re-tentait même les 404),
-          // 2 tentatives max sur erreurs réseau / 5xx. Alignée avec le mobile.
-          queries: { retry: retryPolicy, staleTime: STALE_TIMES.user, refetchOnWindowFocus: false },
-        },
-      }),
-  );
+  const [queryClient] = useState(createWebQueryClient);
 
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <RouteFocus />
       {/* Les pages d’authentification sont hors du layout avec en-tête et pied de page. */}
       <Toaster
         position="bottom-right"
         theme="dark"
+        closeButton
+        containerAriaLabel="Notifications"
+        mobileOffset={{ bottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
         toastOptions={{
+          closeButtonAriaLabel: "Fermer la notification",
           style: {
+            borderRadius: "var(--radius-button)",
+            fontFamily: "var(--font-sans)",
             background: "var(--color-bg-elevated)",
             border: "1px solid var(--color-bg-divider)",
             color: "var(--color-text)",
@@ -124,5 +127,26 @@ export function HydrateFallback() {
 
 /** ErrorBoundary racine — réutilise l'écran d'erreur existant (useRouteError). */
 export function ErrorBoundary() {
-  return <RouteError />;
+  return (
+    <main>
+      <RouteError />
+    </main>
+  );
+}
+
+/** Annoncer la nouvelle page sans défaire la restauration du défilement.
+ * Laisser les ancres, les filtres et les champs autofocus gérer leur cible. */
+function RouteFocus() {
+  const { pathname, hash } = useLocation();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    const changed = pathname !== previous.current;
+    previous.current = pathname;
+    if (!changed || hash) return;
+    const main = document.getElementById("contenu");
+    if (main && !main.contains(document.activeElement)) {
+      main.focus({ preventScroll: true });
+    }
+  }, [pathname, hash]);
+  return null;
 }

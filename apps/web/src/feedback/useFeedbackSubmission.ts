@@ -1,23 +1,27 @@
-import { feedbackErrorMessage, submitWithFormToken } from "@gamestackr/api-client";
-import { useState } from "react";
+import { ApiError, feedbackErrorMessage, submitWithFormToken } from "@gamestackr/api-client";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/queries";
 
-interface FeedbackSubmission {
-  /**
-   * Soumet un payload feedback avec le `form_token` courant : attend l'âge
-   * minimal du token (no-op en pratique), poste, et sur erreur de token
-   * (expiré/invalide/trop rapide) re-fetch + re-soumet UNE seule fois.
-   * Retourne `true` si succès, `false` sinon (`submitError` posé).
-   */
-  submit: <I>(
-    mutateAsync: (input: I) => Promise<unknown>,
-    buildInput: (formToken: string) => I,
-  ) => Promise<boolean>;
-  /** Soumission en cours (inclut l'attente d'âge du token et le retry). */
-  isSubmitting: boolean;
-  /** Message d'erreur FR à afficher, `null` si aucun. */
-  submitError: string | null;
-  clearError: () => void;
+const fields = ["email", "name", "subject", "message", "category"] as const;
+type FeedbackField = (typeof fields)[number];
+type FeedbackErrors = Partial<Record<FeedbackField | "general", string>>;
+
+/** Format minimal côté client. Le serveur reste l'autorité. */
+export function emailError(email: string, required = false): string | undefined {
+  if (!email.trim()) return required ? "Indique ton adresse e-mail." : undefined;
+  return /^\S+@\S+\.\S+$/.test(email.trim()) ? undefined : "Adresse e-mail invalide.";
+}
+
+function feedbackErrors(error: unknown): FeedbackErrors {
+  const message = feedbackErrorMessage(error);
+  if (error instanceof ApiError && error.status === 400) {
+    const body = error.body;
+    if (body && typeof body === "object") {
+      const field = fields.find((name) => name in body);
+      if (field) return { [field]: message };
+    }
+  }
+  return { general: message };
 }
 
 /**
@@ -40,27 +44,53 @@ interface FeedbackSubmission {
  * DEPS : `submitWithFormToken` / `feedbackErrorMessage` (@gamestackr/api-client),
  *   `api.useFeedbackFormToken`.
  */
-export function useFeedbackSubmission(enabled = true): FeedbackSubmission {
+export function useFeedbackSubmission(enabled = true) {
   const tokenQuery = api.useFeedbackFormToken(enabled);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FeedbackErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusInvalid = useRef(false);
+
+  // Attendre que le message soit relié au contrôle avant d'y déplacer le focus.
+  // Les corrections suivantes ne doivent pas déplacer le focus en pleine saisie.
+  useEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    const target = errors.general ? 'button[type="submit"]' : '[aria-invalid="true"]';
+    formRef.current?.querySelector<HTMLElement>(target)?.focus();
+  }, [errors]);
+
+  const validate = (next: FeedbackErrors) => {
+    const valid = !Object.values(next).some(Boolean);
+    focusInvalid.current = !valid;
+    setErrors(next);
+    return valid;
+  };
+
+  const clearError = (...changed: FeedbackField[]) => {
+    if (!errors.general && !changed.some((field) => errors[field])) return;
+    const next = { ...errors };
+    delete next.general;
+    for (const field of changed) delete next[field];
+    setErrors(next);
+  };
 
   const submit = async <I>(
     mutateAsync: (input: I) => Promise<unknown>,
     buildInput: (formToken: string) => I,
   ): Promise<boolean> => {
-    setSubmitError(null);
+    if (isSubmitting) return false;
     setIsSubmitting(true);
     try {
       await submitWithFormToken(tokenQuery, (formToken) => mutateAsync(buildInput(formToken)));
       return true;
     } catch (error) {
-      setSubmitError(feedbackErrorMessage(error));
+      validate(feedbackErrors(error));
       return false;
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return { submit, isSubmitting, submitError, clearError: () => setSubmitError(null) };
+  return { formRef, submit, isSubmitting, errors, validate, clearError };
 }

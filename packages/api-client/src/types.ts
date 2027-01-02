@@ -129,6 +129,8 @@ export interface DeleteAccountInput {
 /** Sous-ensemble modifiable du profil (rectification, art. 16). Le `User`
  *  généré est `readonly` → on hand-type le corps du PATCH. */
 export interface UpdateProfileInput {
+  /** Requis par le serveur uniquement lors d’un changement d’adresse. */
+  current_password?: string;
   email?: string;
   first_name?: string;
   last_name?: string;

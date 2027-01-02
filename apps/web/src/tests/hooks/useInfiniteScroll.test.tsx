@@ -39,14 +39,16 @@ class ControllableIO {
   }
 }
 
-/** Déclenche le callback de l'observer le plus récent comme s'il intersectait. */
-function fireIntersect() {
-  const obs = observers.at(-1);
+function report(obs: ControllableObserver | undefined, ...states: boolean[]) {
   if (!obs) throw new Error("no observer registered");
   obs.callback(
-    [{ isIntersecting: true } as IntersectionObserverEntry],
+    states.map((isIntersecting) => ({ isIntersecting }) as IntersectionObserverEntry),
     obs as unknown as IntersectionObserver,
   );
+}
+
+function fireIntersect() {
+  report(observers.at(-1), true);
 }
 
 const originalIO = globalThis.IntersectionObserver;
@@ -69,6 +71,29 @@ afterEach(() => {
 });
 
 describe("useInfiniteScroll", () => {
+  it("ignore une intersection déjà en file si la sentinelle a été remplacée", () => {
+    const onIntersect = vi.fn();
+    const { result } = renderHook(() => useInfiniteScroll(onIntersect));
+    result.current(document.createElement("div"));
+    const first = observers.at(-1);
+    result.current(document.createElement("div"));
+    report(first, true);
+    expect(onIntersect).not.toHaveBeenCalled();
+    fireIntersect();
+    expect(onIntersect).toHaveBeenCalledOnce();
+  });
+
+  it("utilise la dernière position d’une rafale d’intersections", () => {
+    const onIntersect = vi.fn();
+    const { result } = renderHook(() => useInfiniteScroll(onIntersect));
+    result.current(document.createElement("div"));
+    const observer = observers.at(-1);
+    report(observer, true, false);
+    expect(onIntersect).not.toHaveBeenCalled();
+    report(observer, false, true);
+    expect(onIntersect).toHaveBeenCalledOnce();
+  });
+
   it("appelle onIntersect quand le sentinel intersecte et enabled=true", () => {
     const onIntersect = vi.fn();
     const { result } = renderHook(() => useInfiniteScroll(onIntersect, { enabled: true }));

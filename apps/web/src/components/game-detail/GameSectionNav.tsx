@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useScrollSpyTab } from "@/lib/useScrollSpyTab";
@@ -19,24 +18,7 @@ interface GameSectionNavProps {
   sections: readonly [GameSection, ...GameSection[]];
 }
 
-/**
- * Barre nav sticky de la fiche jeu — scroll-spy + ancres + Ctrl+F friendly.
- *
- * WHY : abandonne le pattern "tabs qui cachent du contenu" — toutes les
- *   sections sont rendues simultanément dans le DOM via `<section id="section-<id>">`.
- *   Bénéfices : SEO complet, Ctrl+F natif fonctionne, pas de re-anim au
- *   switch, pattern éditorial "sommaire" (Letterboxd/IMDb).
- * STRUCTURE :
- *   - Click sur tab → `useScrollSpyTab.select` (smooth scroll + URL `?tab=<id>`)
- *   - Scroll → `active` suit la section la plus haute encore visible
- *   - ←/→ arrow keys naviguent entre tabs
- *   - Underline gradient animée via `layoutId` framer-motion (Apple Music)
- *   - Backward compat URL : `?tab=about` (ancien id) → mappe vers `details`
- * DEPS :
- *   - Props : `sections` (readonly NonEmpty<GameSection>)
- *   - `useScrollSpyTab` (lib) avec aliases
- *   - framer-motion `layoutId`
- */
+/** Sommaire de la fiche. Chaque section reste indexable et accessible par son ancre. */
 export function GameSectionNav({ sections }: GameSectionNavProps) {
   // Mémoïse `ids` : sans ça, `sections.map(...)` crée un nouveau tableau à
   // chaque render et déstabilise les deps de l'IntersectionObserver dans
@@ -50,75 +32,80 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
     const [first, ...rest] = sections;
     return [first.id, ...rest.map((s) => s.id)];
   }, [sections]);
-  const { active, select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
+  const { select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
     aliases: { about: "details" },
   });
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
-  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  function onKey(e: React.KeyboardEvent<HTMLAnchorElement>, index: number) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft":
+        next = (index + ids.length - 1) % ids.length;
+        break;
+      case "ArrowRight":
+        next = (index + 1) % ids.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = ids.length - 1;
+        break;
+      default:
+        return;
+    }
     e.preventDefault();
-    const i = ids.indexOf(active);
-    const next = e.key === "ArrowRight" ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
-    const target = ids[next];
-    if (!target) return;
-    select(target);
-    const btn = listRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next];
-    btn?.focus();
-  };
+    listRef.current?.querySelectorAll("a")[next]?.focus();
+  }
 
   return (
-    <div
-      // top-14 : sous le Header (h-14). z-40 : sous le Header (z-50) mais au
-      // dessus du contenu de page (cf. correction du bug d'overlap header/tabs).
-      // Largeur 100% du container parent : c'est la route qui décide via la
-      // grille (col main 1fr en desktop, full-width en mobile).
-      className="sticky top-14 z-40 border-bg-divider/50 border-b bg-bg/75 backdrop-blur-xl"
-      role="tablist"
+    <nav
+      className="sticky top-16 z-40 border-b border-bg-divider bg-bg"
       aria-label="Sections de la fiche jeu"
       ref={listRef}
     >
-      {/* h-16 (64px) pour matcher la hauteur de la sticky toolbar de
-       *  /catalogue (py-3 + h-10 = 64px). Cohérence visuelle stricte entre
-       *  les sticky bars sous le Header sur toutes les pages. */}
-      <div className="flex h-16 items-center gap-1 overflow-x-auto no-scrollbar">
-        {sections.map((s) => (
-          <button
+      <div className="flex h-14 items-center gap-1 overflow-x-auto no-scrollbar">
+        {sections.map((s, index) => (
+          <a
             key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive(s.id)}
-            aria-controls={`section-${s.id}`}
+            href={`#section-${s.id}`}
+            aria-current={isActive(s.id) ? "location" : undefined}
             id={`section-nav-${s.id}`}
-            tabIndex={isActive(s.id) ? 0 : -1}
-            onClick={() => select(s.id)}
-            onKeyDown={onKey}
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              select(s.id);
+              document.getElementById(`section-${s.id}`)?.focus({ preventScroll: true });
+            }}
+            onKeyDown={(event) => onKey(event, index)}
             className={cn(
-              "relative flex h-full shrink-0 items-center px-3.5 font-medium text-sm transition-colors",
-              isActive(s.id) ? "text-text" : "text-text-muted hover:text-text",
+              "nav-indicator after:inset-x-2 flex h-full shrink-0 items-center px-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-4 sm:px-3.5",
+              isActive(s.id) ? "text-accent" : "text-text-muted hover:text-text",
             )}
           >
             <span>{s.label}</span>
             {s.count !== undefined ? (
               <span
                 className={cn(
-                  "ml-1.5 font-mono font-normal text-[12px] tabular-nums tracking-normal",
+                  "ml-1.5 font-normal text-xs tabular-nums",
                   isActive(s.id) ? "text-text-muted" : "text-text-dim",
                 )}
               >
                 ({s.count})
               </span>
             ) : null}
-            {isActive(s.id) ? (
-              <motion.span
-                layoutId="game-section-nav-underline"
-                className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-gradient-to-r from-accent-from to-accent-to"
-                transition={{ type: "spring", stiffness: 380, damping: 30 }}
-              />
-            ) : null}
-          </button>
+          </a>
         ))}
       </div>
-    </div>
+    </nav>
   );
 }

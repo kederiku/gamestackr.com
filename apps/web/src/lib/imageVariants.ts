@@ -26,6 +26,16 @@ export function buildVariantSrcset(
     .join(", ");
 }
 
+/** Un seul ordre de préférence pour <picture> et les préchargements du panorama. */
+export function variantSources(asset: Pick<Asset, "variants">) {
+  const sources: { type: string; srcSet: string }[] = [];
+  for (const format of ["avif", "webp"]) {
+    const srcSet = buildVariantSrcset(asset, format);
+    if (srcSet) sources.push({ type: `image/${format}`, srcSet });
+  }
+  return sources;
+}
+
 export type AspectRatio = "portrait" | "landscape" | "square";
 
 /**
@@ -39,6 +49,13 @@ export type AspectRatio = "portrait" | "landscape" | "square";
  */
 export const DEFAULT_SIZES: Record<AspectRatio, string> = {
   portrait: "(min-width: 1024px) 240px, (min-width: 640px) 200px, 50vw",
-  landscape: "(min-width: 1024px) 50vw, 100vw",
+  landscape: "(min-width: 1680px) 1616px, 100vw",
   square: "96px",
 };
+
+/** Les images différées peuvent utiliser leur largeur réelle une fois le CSS
+ * appliqué. La valeur de repli sert aussi au préchargement des panoramas. */
+export function imageSizes(aspectRatio: AspectRatio, priority = false, sizes?: string) {
+  const fallback = sizes?.replace(/^auto(?:,\s*|$)/, "") || DEFAULT_SIZES[aspectRatio];
+  return priority ? fallback : `auto, ${fallback}`;
+}

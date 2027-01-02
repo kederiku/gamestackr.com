@@ -1,22 +1,8 @@
-/**
- * Card horizontale "studio" pour la liste A-Z de `/studios`.
- *
- * WHY : densité plus élevée que la card top — 3 cols desktop avec logo
- *   compact (40×40) + nom + meta line (drapeau pays + année + count jeux) +
- *   badge statut si non-ACTIVE. Permet de scanner rapidement 100+ studios
- *   sans scroll excessif. Pattern Wikipedia infobox compact.
- * STRUCTURE :
- *   - `<Link>` wrapper rounded-lg border + hover bg
- *   - Logo 40×40 (img si `logo_url`, sinon initiale text-dim)
- *   - Bloc texte : nom (truncate) + meta line (flag + year + count)
- *   - `StudioStatusBadge` à droite si statut ≠ ACTIVE
- * DEPS : props `studio`, `Link` react-router, `StudioStatusBadge`.
- */
-
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
 import { memo } from "react";
 import { Link } from "react-router";
+import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 import { StudioStatusBadge } from "./StudioStatusBadge";
 
 type Company = components["schemas"]["Company"];
@@ -29,25 +15,20 @@ function StudiosIndexListCardImpl({ studio }: StudiosIndexListCardProps) {
   return (
     <Link
       to={`/studios/${studio.slug}`}
-      className="card-interactive group/row flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
+      className="card-interactive group/row flex h-full items-center gap-3 p-3"
     >
-      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-bg-elevated p-1 ring-1 ring-white/[0.06] transition-[box-shadow] group-hover/row:ring-white/15">
-        {studio.logo_url ? (
-          <img src={studio.logo_url} alt="" className="size-full object-contain" loading="lazy" />
-        ) : (
-          <span className="font-display font-semibold text-[14px] text-text-dim">
-            {studio.name.charAt(0).toUpperCase()}
-          </span>
-        )}
-      </div>
+      <TaxonomyMark name={studio.name} logo={studio.logo_url} logoOnly />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.005em]">
+        <p className="wrap-anywhere font-semibold text-sm group-hover/row:text-accent">
           {studio.name}
         </p>
-        <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-text-dim tracking-[0.02em]">
+        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-text-dim text-xs tabular-nums">
           {studio.country?.flag_url ? (
             <img
               src={studio.country.flag_url}
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
               alt={studio.country.name ?? ""}
               className="size-3.5 rounded-[2px]"
               loading="lazy"

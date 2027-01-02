@@ -16,6 +16,7 @@
  */
 
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import AgeRatingsIndexRoute from "@/routes/age-ratings";
@@ -58,7 +59,7 @@ describe("Route not-found", () => {
       initialEntries: ["/anything"],
     });
     expect(screen.getByText("Page introuvable")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /accueil/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /accueil/i })).toHaveAttribute("href", "/");
   });
 });
 
@@ -286,13 +287,12 @@ describe("AppLayout + ProtectedRoute (chrome global)", () => {
     expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
   });
 
-  it.each([
-    401, 500,
-  ])("ProtectedRoute conserve la destination dans ?next après un statut %i", async (status) => {
+  const destination = "/p?tab=settings&view=details";
+
+  async function renderPrivatePage(status: number) {
     const { default: ProtectedRoute } = await import("@/routes/_protected");
     server.use(http.get("*/v1/me/", () => HttpResponse.json(null, { status })));
-    const destination = "/p?tab=settings&view=details";
-    const { router } = renderRoute(
+    return renderRoute(
       [
         {
           path: "/p",
@@ -303,12 +303,27 @@ describe("AppLayout + ProtectedRoute (chrome global)", () => {
       ],
       { initialEntries: [destination] },
     );
+  }
 
-    // useMe réessaie deux fois en cas d'erreur serveur.
-    expect(await screen.findByText("Page de connexion", {}, { timeout: 5000 })).toBeInTheDocument();
+  it("ProtectedRoute conserve la destination dans ?next après un 401", async () => {
+    const { router } = await renderPrivatePage(401);
+    expect(await screen.findByText("Page de connexion")).toBeInTheDocument();
     expect(new URLSearchParams(router.state.location.search).get("next")).toBe(destination);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
+  });
+
+  it("ProtectedRoute permet de vérifier à nouveau la session sur place après un 500", async () => {
+    const { router } = await renderPrivatePage(500);
+    // useMe réessaie automatiquement deux fois avant de proposer la reprise.
+    const retry = await screen.findByRole("button", { name: "Réessayer" }, { timeout: 5000 });
+    expect(router.state.location.pathname).toBe("/p");
+    expect(screen.queryByText("Page de connexion")).not.toBeInTheDocument();
+    expect(screen.queryByText("Zone privée")).not.toBeInTheDocument();
+    server.use(http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })));
+    await userEvent.click(retry);
+    expect(await screen.findByText("Zone privée")).toBeVisible();
+    expect(router.state.location.pathname + router.state.location.search).toBe(destination);
   });
 });
 

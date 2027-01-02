@@ -27,10 +27,16 @@ export function SessionExpiredWatcher() {
       // Pas de session active connue → 401 d'un endpoint public pour un
       // visiteur anonyme : on ignore (aucune session à expirer).
       if (queryClient.getQueryData(queryKeys.me()) == null) return;
+      // Une relecture en échec conserve normalement ses anciennes données.
+      // Oublier le compte évite à /login de rediriger vers la page privée
+      // et rend les signaux simultanés (plusieurs 401) sans effet.
+      queryClient.setQueryData(queryKeys.me(), null);
+      queryClient.removeQueries({ queryKey: queryKeys.favorites.all() });
+      queryClient.removeQueries({ queryKey: queryKeys.watchSessions.all() });
       notify.info("Session expirée, reconnecte-toi.");
-      // Invalide `useMe` : passe l'utilisateur à non-connecté → ProtectedRoute
-      // redirige vers /login en conservant `next`.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
+      // Le signal peut venir de /me/ lui-même. Ne pas interrompre la réponse
+      // en cours, sinon chaque 401 relance une nouvelle vérification.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me() }, { cancelRefetch: false });
     });
   }, [queryClient]);
 

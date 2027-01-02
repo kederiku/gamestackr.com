@@ -1,51 +1,26 @@
 import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
-import { pluralize } from "@gamestackr/utils";
-import { SearchX, ServerCrash, SlidersHorizontal } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+
+import { SearchX, SlidersHorizontal } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigationType } from "react-router";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
 import { FilterSidebar } from "@/components/browse/FilterSidebar";
-import { GameCardList } from "@/components/browse/GameCardList";
-import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
+import { formatGameCount, MobileBottomBar } from "@/components/browse/MobileBottomBar";
 import { SortMenu } from "@/components/browse/SortMenu";
 import { SurpriseMeButton } from "@/components/browse/SurpriseMeButton";
 import { ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { EmptyState } from "@/components/EmptyState";
-import { GameCardGrid } from "@/components/GameCardGrid";
-import { GAME_GRID_CLASSES, GameGrid } from "@/components/GameGrid";
+import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { SkeletonCard } from "@/components/Skeleton";
+import { LoadMore, RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
 import { pageMeta } from "@/lib/routeMeta";
 import { useBrowseFilters } from "@/lib/useBrowseFilters";
-import { useInfiniteScroll } from "@/lib/useInfiniteScroll";
 import { useDisplayPrefsStore } from "@/prefs/store";
 
-/**
- * Page catalogue — grille filtrable de tous les jeux.
- *
- * WHY : point d'entrée principal pour explorer le catalogue avec filtres
- *   (genre, plateforme, franchise, etc.) + tri + recherche. Filtres
- *   persistés dans l'URL (deep-link friendly) via `useBrowseFilters`.
- *   La recherche live a été déplacée dans `GlobalSearch` (Header) ; ici on
- *   se concentre sur les filtres avancés.
- * STRUCTURE :
- *   - Header éditorial (h1 + sous-titre, scroll-away)
- *   - Sticky bar : count + actions (SurpriseMe / ViewToggle / Filtres / Sort)
- *     + pills filtres actifs sur row 2 (si présents)
- *   - Layout 2 cols (desktop) : FilterSidebar permanente + grille
- *   - "Vous regardiez" en tête de grille si historique vide de filtres
- *   - GameCardGrid (mode grid) ou GameCardList (mode list) + sentinel infini
- *   - FilterSheet (bottom sheet mobile) + MobileBottomBar (sticky)
- * DEPS :
- *   - `useBrowseFilters` (état URL + applied filters + setters)
- *   - `api.useGamesInfinite(filters)` (TanStack Query infinite)
- *   - `ContinueWatching` (section partagée avec la home — affiche les épisodes en cours)
- *   - `useInfiniteScroll(handleLoadMore)` (sentinel ref)
- *   - `useDisplayPrefsStore` (préférence UI grid/list persistée)
- */
 /**
  * Head au build. Canonique figée sur /browse sans query : toutes les variantes
  * filtrées (?genre=&tag=&ordering=…) pointent vers la même ressource → pas de
@@ -54,14 +29,36 @@ import { useDisplayPrefsStore } from "@/prefs/store";
 export function meta() {
   return pageMeta({
     title: "Catalogue",
-    description: "Parcourez tout le catalogue : recherche, genres, franchises.",
+    description: "Explore le catalogue par genre, studio ou franchise.",
     canonical: canonicalUrl("/browse"),
   });
 }
 
 export default function BrowseRoute() {
   const filters = useBrowseFilters();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const resultsRef = useRef<HTMLElement>(null);
+  const focusResultsOnClose = useRef(false);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+
+  // Une recherche validée depuis cette même page peut supprimer la carte de départ.
+  // Laisser le bouton Précédent et les changements de filtres gérer leur position.
+  useEffect(() => {
+    if (navigationType !== "PUSH" || !location.state?.focusResults) return;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView?.({ block: "start" });
+  }, [location, navigationType]);
+
+  // Attendre que le dialogue ait libéré le focus. Échap et la croix, eux,
+  // conservent le retour au bouton qui a ouvert les filtres.
+  useLayoutEffect(() => {
+    if (sheetOpen || !focusResultsOnClose.current) return;
+    focusResultsOnClose.current = false;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView?.({ block: "start" });
+  }, [sheetOpen]);
 
   // Mode d'affichage (grille vs liste). Préférence UI persistée via le store
   // `prefs` (Zustand persist, garde mode privé incluse) — pas un filtre URL
@@ -81,6 +78,8 @@ export default function BrowseRoute() {
     isFetchingNextPage,
     isFetchNextPageError,
     isLoading,
+    isFetching,
+    isPaused,
     isError,
     refetch,
   } = api.useGamesInfinite(filters.filters);
@@ -94,41 +93,18 @@ export default function BrowseRoute() {
     [data],
   );
 
-  const handleLoadMore = useCallback(() => {
-    void fetchNextPage({ cancelRefetch: false });
-  }, [fetchNextPage]);
-  const sentinelRef = useInfiniteScroll(handleLoadMore, {
-    enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
-  });
+  const failed = (isError || isPaused) && !isFetchNextPageError;
+  const visibleCount = data ? games.length : undefined;
+  const resultCount = visibleCount != null ? formatGameCount(visibleCount, hasNextPage) : undefined;
 
   function renderResults() {
-    if (isLoading) {
+    if (isLoading) return <GameResultsSkeleton viewMode={viewMode} />;
+    if (failed && !games.length) {
       return (
-        <div className={GAME_GRID_CLASSES}>
-          {Array.from({ length: 12 }).map((_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: skeleton placeholder
-            <SkeletonCard key={i} />
-          ))}
-        </div>
-      );
-    }
-    // Erreur réseau / 5xx : sans ce check, `games` serait `[]` et on
-    // afficherait à tort le "Aucun jeu trouvé" alors que la requête a échoué.
-    if (isError && !isFetchNextPageError) {
-      return (
-        <EmptyState
-          icon={ServerCrash}
+        <QueryError
           title="Erreur de chargement"
-          description="Impossible de récupérer le catalogue pour l'instant. Vérifie ta connexion et réessaie."
-          action={
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
-            >
-              Réessayer
-            </button>
-          }
+          description="Impossible de charger les jeux. Tes filtres sont conservés."
+          onRetry={refetch}
         />
       );
     }
@@ -139,24 +115,21 @@ export default function BrowseRoute() {
           title="Aucun jeu trouvé"
           description={
             filters.hasActiveFilters
-              ? "Aucun jeu ne correspond à vos critères. Essayez de retirer un ou plusieurs filtres pour élargir les résultats."
+              ? "Aucun jeu ne correspond à tes critères. Retire un ou plusieurs filtres pour élargir les résultats."
               : "Le catalogue est vide pour l'instant."
           }
           action={
             filters.hasActiveFilters ? (
-              <div className="flex flex-col items-center gap-3">
-                {/* Affiche les filtres actifs en pills cliquables :
-                 *  l'utilisateur peut retirer chirurgicalement le filtre
-                 *  qu'il pense être trop restrictif sans tout effacer. */}
-                <ActiveFiltersBar filters={filters} />
-                <button
-                  type="button"
-                  onClick={filters.clearAll}
-                  className="font-medium text-accent-from text-sm underline-offset-4 hover:underline"
-                >
-                  Effacer tous les filtres
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={(event) => {
+                  if (event.detail === 0) titleRef.current?.focus();
+                  filters.clearAll();
+                }}
+                className="action-secondary"
+              >
+                Effacer tous les filtres
+              </button>
             ) : null
           }
         />
@@ -164,144 +137,103 @@ export default function BrowseRoute() {
     }
     return (
       <>
-        {viewMode === "grid" ? (
-          <GameGrid>
-            {games.map((game) => (
-              <GameCardGrid
-                key={game.id}
-                slug={game.slug}
-                name={game.name}
-                assets={game.assets}
-                year={game.first_release_year}
-                category={game.category}
-              />
-            ))}
-          </GameGrid>
-        ) : (
-          // Mode liste : 1 colonne, cards horizontales avec plus de méta
-          // visible (année, genres, plateformes). Adapté au scan rapide.
-          <div className="flex flex-col gap-2">
-            {games.map((game) => (
-              <GameCardList key={game.id} game={game} />
-            ))}
-          </div>
+        {failed && !isFetching && (
+          <RetryNotice message="Impossible d’actualiser les jeux." onRetry={refetch} />
         )}
-        <div
-          ref={sentinelRef}
-          role="status"
-          aria-live="polite"
-          aria-label="Chargement de plus de jeux"
-          className="h-1"
-        />
-        {isFetchingNextPage ? (
-          <div className="flex justify-center py-8">
-            <LoadingSpinner size="sm" />
-          </div>
-        ) : isFetchNextPageError ? (
-          <div role="alert" className="py-6 text-center text-sm text-text-muted">
-            Impossible de charger la suite du catalogue.{" "}
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              className="font-medium text-accent-from underline-offset-4 hover:underline"
-            >
-              Réessayer
-            </button>
-          </div>
-        ) : null}
+        <h2 className="sr-only">Résultats du catalogue</h2>
+        <GameResults games={games} viewMode={viewMode} />
+        {hasNextPage && (
+          <LoadMore
+            items="jeux"
+            loading={isFetchingNextPage}
+            failed={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage({ cancelRefetch: false })}
+          />
+        )}
       </>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1680px] pb-12">
-      {/* Header éditorial — refonte design : eyebrow "Bibliothèque" mono
-          uppercase + titre display géant + sous-titre de positionnement.
-          Donne le ton "catalogue éditorialisé" vs "résultats de moteur de
-          recherche". Scroll-away — la sticky bar en dessous prend le relais
-          une fois ce bloc dépassé. */}
-      <header className="px-4 pt-10 pb-6 sm:px-6 lg:px-8 lg:pt-14">
-        <span className="mb-3 inline-block font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-          Bibliothèque
-        </span>
-        <h1 className="h-display-xl text-text">Catalogue</h1>
-        <p className="mt-4 max-w-[640px] text-[15px] text-text-muted leading-relaxed sm:text-base">
-          Le catalogue complet de GameStackr — jeux, extensions, remakes et compilations. Filtre par
-          genre, plateforme ou studio ; chaque fiche regroupe les Let's Play de creators YouTube.
-        </p>
+    <div className="page-shell pb-24 md:pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-bg-divider border-b bg-bg py-4 md:sticky md:top-16 md:z-20 md:py-5">
+        <div className="flex min-w-0 flex-col gap-x-4 gap-y-1 min-[370px]:flex-row min-[370px]:items-center">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="h-display-xl rounded-button focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          >
+            Catalogue
+          </h1>
+          <p className="text-meta min-h-5" aria-live={sheetOpen ? "off" : "polite"}>
+            {resultCount}
+          </p>
+        </div>
+        <SurpriseMeButton games={games} className="md:ml-auto" />
+        <div className="flex w-full items-center justify-between gap-2 md:w-auto">
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={sheetOpen}
+            className="action-secondary px-3 lg:hidden"
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            Filtres
+          </button>
+          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+          <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
+        </div>
       </header>
 
-      {/* Sticky : actions (filtres mobile + tri) + count + pills filtres
-          actifs. La recherche a été déplacée dans le `<Header>` global
-          (GlobalSearch) — accessible depuis n'importe quelle page de l'app,
-          plus juste le browse. Le `?search=` reste dans l'URL et hydrate
-          `filters.search` au mount via useBrowseFilters. */}
-      <div className="sticky top-14 z-20 border-bg-divider/40 border-b bg-bg/75 px-4 py-3 backdrop-blur-xl sm:px-6 lg:px-8">
-        {/* Row 1 : count + actions (filtres mobile + tri) sur la même ligne. */}
-        <div className="flex items-center justify-between gap-3">
-          <p className="shrink-0 text-sm text-text-muted tabular-nums">
-            {games.length} {pluralize(games.length, "jeu", "jeux")}
-            {hasNextPage ? "+" : ""}
-          </p>
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* "Surprends-moi" : pick un jeu random parmi les résultats
-                actuels (potentiellement filtrés). Donne envie d'explorer
-                quand on n'a pas d'idée précise en tête. */}
-            <SurpriseMeButton games={games} />
-            {/* Toggle vue grille/liste — préférence persistée. */}
-            <ViewModeToggle mode={viewMode} onChange={setViewMode} />
-            {/* Bouton "Filtres" mobile/tablet (lg:hidden) — desktop a la
-                sidebar permanente, pas besoin du bouton. */}
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              className="flex h-10 items-center gap-1.5 rounded-pill bg-bg-chip px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip-active lg:hidden"
-            >
-              <SlidersHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-              <span className="hidden sm:inline">Filtres</span>
-            </button>
-            <SortMenu ordering={filters.applied.ordering} onChange={filters.setOrdering} />
-          </div>
-        </div>
-
-        {/* Row 2 : pills filtres actifs (seulement si applicable). */}
-        {filters.hasActiveFilters ? (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <ActiveFiltersBar filters={filters} />
-          </div>
-        ) : null}
-      </div>
-
-      {/* Layout desktop : sidebar permanente à gauche + grille à droite.
-          Mobile/tablet : grille pleine largeur, sidebar masquée (s'ouvre
-          via FilterSheet).
-          `lg:top-[10.5rem]` (168px) cale la sidebar JUSTE sous le combo
-          [Header global (56px) + sticky browse (~108px)] pour éviter
-          qu'elle soit recouverte au scroll. */}
-      <div className="mt-3 flex gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mt-5 flex gap-7">
         <aside
           aria-label="Filtres"
-          className="hidden h-[calc(100vh-12rem)] w-[260px] shrink-0 lg:sticky lg:top-[10.5rem] lg:block"
+          className="sticky top-48 hidden h-fit max-h-[calc(100dvh-13rem)] w-60 shrink-0 overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated lg:block xl:w-64"
         >
-          {/* `showHeader` ajoute l'eyebrow "Filtres" + Reset au-dessus des
-           *  sections — utile uniquement en sidebar desktop. Le sheet mobile
-           *  (`FilterSheet`) a déjà son propre header. */}
+          <a
+            href="#catalogue-results"
+            className="action-primary pointer-events-none absolute top-2 left-4 z-10 opacity-0 focus:pointer-events-auto focus:opacity-100"
+          >
+            Aller aux jeux
+          </a>
           <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
+          {filters.hasActiveFilters ? (
+            <ActiveFiltersBar filters={filters} onEmpty={() => titleRef.current?.focus()} />
+          ) : null}
           {showContinueWatching ? <ContinueWatching /> : null}
-          {renderResults()}
+          <section
+            id="catalogue-results"
+            ref={resultsRef}
+            tabIndex={-1}
+            aria-label="Résultats du catalogue"
+            className="rounded-card focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          >
+            {renderResults()}
+          </section>
         </div>
       </div>
 
       {/* Bottom-sheet mobile (s'auto-cache sur lg+). */}
-      <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <FilterSheet
+        filters={filters}
+        open={sheetOpen}
+        fallbackFocus={titleRef}
+        onClose={() => setSheetOpen(false)}
+        resultCount={resultCount}
+        onViewResults={() => {
+          focusResultsOnClose.current = true;
+          setSheetOpen(false);
+        }}
+      />
 
       {/* Mobile bottom sticky bar : visible après ~240px de scroll, donne
        *  accès au compteur et au bouton Filtres sans devoir remonter en
        *  haut de la page. Hidden md+ (la sticky bar du haut suffit). */}
       <MobileBottomBar
-        count={games.length}
+        count={visibleCount}
         hasMore={hasNextPage}
         onOpenFilters={() => setSheetOpen(true)}
       />

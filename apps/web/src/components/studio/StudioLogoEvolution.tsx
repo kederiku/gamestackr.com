@@ -1,5 +1,4 @@
 import type { components } from "@gamestackr/api-types";
-import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { CoverLightbox, type LightboxCover } from "@/components/CoverLightbox";
 import { cn } from "@/lib/cn";
@@ -22,12 +21,10 @@ interface StudioLogoEvolutionProps {
  *   - `<ol>` horizontal scrollable mobile (snap-x), grid wrap desktop
  *   - Chaque cellule : thumbnail 80×80 + range années (format
  *     "1994–2002" / "Depuis 1994" / "Avant 2002" / "—")
- *   - Anim stagger 50ms cascade (cap 400ms), reduced-motion aware
  *   - Sous-composant interne `LogoCell`
- * DEPS : props `company` (CompanyDetail), framer-motion.
+ * DEPS : props `company` (CompanyDetail).
  */
 export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
-  const reduceMotion = useReducedMotion();
   // `null` = lightbox fermée. Sinon = index de l'image cliquée dans
   // `lightboxImages` (qui exclut les items sans imageUrl pour éviter un
   // décalage d'index entre la frise visible et le set du lightbox).
@@ -93,14 +90,9 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
   return (
     <section aria-labelledby="studio-logo-evolution-heading">
       <header className="mb-4">
-        <h2
-          id="studio-logo-evolution-heading"
-          className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]"
-        >
+        <h2 id="studio-logo-evolution-heading" className="h-display-lg">
           Évolution du logo{" "}
-          <span className="ml-1.5 font-mono font-normal text-[13px] text-text-dim tabular-nums tracking-normal">
-            ({items.length})
-          </span>
+          <span className="text-meta ml-1.5 font-sans font-normal">({items.length})</span>
         </h2>
       </header>
 
@@ -108,14 +100,12 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
         // Scrollable horizontal en mobile (- snap subtil), grille à partir
         // de sm. `-mx-4 px-4` permet au scroll de "déborder" jusqu'au bord
         // visuel sans casser l'alignement éditorial.
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
+        className="-mx-4 pt-2 flex scroll-px-4 snap-x snap-mandatory gap-4 no-scrollbar overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
       >
-        {items.map((item, i) => (
+        {items.map((item) => (
           <LogoCell
             key={item.key}
             item={item}
-            index={i}
-            reduceMotion={reduceMotion}
             onOpenLightbox={
               item.imageUrl
                 ? () => setLightboxIndex(keyToLightboxIndex.get(item.key) ?? 0)
@@ -145,44 +135,42 @@ interface LogoCellItem {
 
 interface LogoCellProps {
   item: LogoCellItem;
-  index: number;
-  reduceMotion: boolean | null;
   /** Si défini, le logo devient un `<button>` cliquable qui ouvre le
    *  lightbox. `undefined` (cas placeholder "sans image") → div statique. */
   onOpenLightbox?: () => void;
 }
 
-function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) {
-  // Cap delay à 400ms — au-delà la cascade perd son sens visuel.
-  const delay = Math.min(index * 0.05, 0.4);
+function LogoCell({ item, onOpenLightbox }: LogoCellProps) {
+  const [unavailable, setUnavailable] = useState(false);
 
   const ringClass = item.isCurrent
-    ? "ring-2 ring-accent-to/40 ring-offset-2 ring-offset-bg"
-    : "ring-1 ring-white/[0.06]";
+    ? "ring-2 ring-accent-ring ring-offset-2 ring-offset-bg"
+    : "ring-1 ring-bg-divider";
 
   const logoVisual = (
     <div
       className={cn(
         "size-28 overflow-hidden rounded-xl bg-bg-elevated transition-shadow",
         ringClass,
-        onOpenLightbox && "group-hover/logo-cell:ring-accent-to/40",
+        onOpenLightbox && "group-hover/logo-cell:ring-accent-ring",
       )}
     >
-      {item.imageUrl ? (
+      {item.imageUrl && !unavailable ? (
         <img
           src={item.imageUrl}
+          onError={() => setUnavailable(true)}
           alt={item.comment || "Logo studio"}
           width={112}
           height={112}
           loading="lazy"
-          className="size-full object-contain p-2 transition-transform duration-300 ease-[var(--ease-out)] group-hover/logo-cell:scale-[1.06]"
+          className="size-full bg-text object-contain p-2 transition-transform duration-(--duration-slow) motion-safe:group-hover/logo-cell:scale-[1.04]"
         />
       ) : (
         // Placeholder gris pour les entrées text-only (cf. démo seed
         // Insomniac sans image dispo).
         <div
           aria-hidden="true"
-          className="flex size-full items-center justify-center bg-bg-chip font-mono text-[10px] text-text-dim uppercase tracking-[0.1em]"
+          className="grid size-full place-items-center bg-bg-chip text-text-dim text-xs"
         >
           sans image
         </div>
@@ -191,28 +179,21 @@ function LogoCell({ item, index, reduceMotion, onOpenLightbox }: LogoCellProps) 
   );
 
   return (
-    <motion.li
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
-      className="flex w-[120px] shrink-0 snap-start flex-col items-center gap-2 sm:w-auto"
-    >
-      {onOpenLightbox ? (
+    <li className="flex w-[120px] shrink-0 snap-start flex-col items-center gap-2 sm:w-auto">
+      {onOpenLightbox && !unavailable ? (
         <button
           type="button"
           onClick={onOpenLightbox}
           aria-label={`Agrandir le logo (${item.dates})`}
-          className="group/logo-cell cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="group/logo-cell cursor-zoom-in rounded-card"
         >
           {logoVisual}
         </button>
       ) : (
         logoVisual
       )}
-      <p className="text-center font-medium font-mono text-[11px] text-text-muted tabular-nums tracking-[0.02em]">
-        {item.dates}
-      </p>
-    </motion.li>
+      <p className="text-center text-sm text-text-muted tabular-nums">{item.dates}</p>
+    </li>
   );
 }
 

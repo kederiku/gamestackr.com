@@ -9,12 +9,12 @@
  *       Jeux → Studios → Créateurs → Franchises)
  *   (2) highlightedIdx positionne aria-selected sur le bon item cross-sections
  *   (3) Section vide → pas de header et pas de décalage d'index
- *   (4) onMouseDown → onNavigate(kind, slug) + preventDefault
- *   (5) onMouseEnter → onHover(idx)
+ *   (4) onClick → onNavigate(kind, slug)
+ *   (5) onMouseMove → onHover(idx)
  *   (6) Meta jeux : année+catégorie, année seule, catégorie seule, aucune
- *   (7) slug null sur un game → onNavigate reçoit "" (pas de crash)
+ *   (7) la souris ne retire pas le focus du champ de recherche
  *   (8) InitialBadge : nom commençant par un symbole → initiale via regex
- *       \\p{L}\\p{N}, nom vide → "?", gradient distinct par kind
+ *       \\p{L}\\p{N}, nom vide → "?", forme et contraste selon le type
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -39,17 +39,17 @@ function makeResults(overrides: Partial<SearchResults> = {}): SearchResults {
   };
 }
 
-/** Game minimal compatible avec GameListSerializer (slug nullable). */
+/** Les jeux sans fiche sont filtrés avant le rendu des options. */
 function makeGame(
   id: number,
   name: string,
-  slug: string | null | undefined,
+  slug: string,
   opts: { year?: number; category?: string } = {},
 ) {
   return {
     id,
     name,
-    slug: slug ?? undefined,
+    slug,
     first_release_year: opts.year ?? null,
     category: opts.category ?? null,
     assets: [],
@@ -193,7 +193,7 @@ describe("GlobalSearchResults — section vide", () => {
 });
 
 describe("GlobalSearchResults — callbacks souris", () => {
-  it("onMouseDown sur un item → onNavigate(kind, slug) appelé et preventDefault", () => {
+  it("une pression seule ne navigue pas avant le clic", () => {
     const onNavigate = vi.fn();
     const results = makeResults({
       companies: [makeCompany("studio-x", "Studio X")],
@@ -204,14 +204,13 @@ describe("GlobalSearchResults — callbacks souris", () => {
     const option = document.getElementById(`${listboxId}-option-0`);
     expect(option).not.toBeNull();
 
-    const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "defaultPrevented", { configurable: true, get: vi.fn() });
     fireEvent.mouseDown(option as Element);
-
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(option as Element);
     expect(onNavigate).toHaveBeenCalledWith("company", "studio-x");
   });
 
-  it("onMouseEnter sur un item → onHover(idx) appelé avec l'index correct", () => {
+  it("seul un mouvement de souris déplace la sélection, même si la liste défile", () => {
     const onHover = vi.fn();
     const results = makeResults({
       games: [makeGame(1, "Jeu A", "jeu-a")],
@@ -223,7 +222,8 @@ describe("GlobalSearchResults — callbacks souris", () => {
     // L'item company est à l'index 1 (après le game).
     const option1 = document.getElementById(`${listboxId}-option-1`);
     fireEvent.mouseEnter(option1 as Element);
-
+    expect(onHover).not.toHaveBeenCalled();
+    fireEvent.mouseMove(option1 as Element);
     expect(onHover).toHaveBeenCalledWith(1);
   });
 });
@@ -288,25 +288,14 @@ describe("GlobalSearchResults — meta des jeux", () => {
   });
 });
 
-describe("GlobalSearchResults — slug null sur un game", () => {
-  it("slug null → onNavigate reçoit '' (pas de crash ni de TypeError)", () => {
-    const onNavigate = vi.fn();
-    const results = makeResults({
-      // slug absent → sera transformé en "" par `item.slug ?? ""`
-      games: [makeGame(1, "Jeu Sans Slug", null)],
-    });
-
-    renderResults(results, { onNavigate });
-
-    const option = document.getElementById(`${listboxId}-option-0`);
-    expect(option).not.toBeNull();
-    fireEvent.mouseDown(option as Element);
-
-    expect(onNavigate).toHaveBeenCalledWith("game", "");
-  });
+it("une pression sur une suggestion préserve le focus dans le champ de recherche", () => {
+  renderResults(makeResults({ games: [makeGame(1, "Jeu A", "jeu-a")] }));
+  const option = screen.getByRole("option");
+  expect(option).toHaveAttribute("tabindex", "-1");
+  expect(fireEvent.mouseDown(option)).toBe(false);
 });
 
-describe("InitialBadge — initiale et gradient", () => {
+describe("InitialBadge — initiale et forme", () => {
   it("nom commençant par un symbole → initiale = première lettre/chiffre via \\p{L}\\p{N}", () => {
     render(<InitialBadge name=".hack//" kind="game" />);
     // « .hack// » → regex [\p{L}\p{N}] matche 'h', uppercase → "H".
@@ -323,28 +312,15 @@ describe("InitialBadge — initiale et gradient", () => {
     expect(screen.getByText("Z")).toBeInTheDocument();
   });
 
-  it("kind company → gradient violet-indigo (classe CSS distincte)", () => {
-    const { container } = render(<InitialBadge name="Sony" kind="company" />);
-    const badge = container.firstChild as HTMLElement;
-    // Le gradient company : from-violet-500/80 to-indigo-600/80.
-    expect(badge.className).toContain("from-violet-500");
-  });
-
-  it("kind creator → gradient rose-orange (classe CSS distincte)", () => {
-    const { container } = render(<InitialBadge name="Squeezie" kind="creator" />);
-    const badge = container.firstChild as HTMLElement;
-    expect(badge.className).toContain("from-rose-500");
-  });
-
-  it("kind franchise → gradient emerald-teal (classe CSS distincte)", () => {
-    const { container } = render(<InitialBadge name="Zelda" kind="franchise" />);
-    const badge = container.firstChild as HTMLElement;
-    expect(badge.className).toContain("from-emerald-500");
-  });
-
-  it("kind game → gradient accent (fallback)", () => {
-    const { container } = render(<InitialBadge name="Hollow Knight" kind="game" />);
-    const badge = container.firstChild as HTMLElement;
-    expect(badge.className).toContain("from-accent-from");
+  it.each([
+    "company",
+    "franchise",
+    "game",
+    "creator",
+  ])("évite de répéter le nom du résultat %s", (kind) => {
+    render(<InitialBadge name="Studio" kind={kind} />);
+    const badge = screen.getByText("S");
+    expect(badge).toHaveAttribute("aria-hidden", "true");
+    expect(badge).toHaveClass(kind === "creator" ? "rounded-full" : "rounded-button");
   });
 });

@@ -16,6 +16,11 @@ function renderButton(games: ReturnType<typeof buildFakeGame>[]) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("SurpriseMeButton", () => {
+  it("conserve le libellé visible au début du nom accessible", () => {
+    const { button } = renderButton([buildFakeGame()]);
+    expect(button).toHaveAccessibleName(/^Surprends-moi.*jeu au hasard/);
+  });
+
   it("désactive le bouton quand la liste est vide", () => {
     expect(renderButton([]).button).toBeDisabled();
   });

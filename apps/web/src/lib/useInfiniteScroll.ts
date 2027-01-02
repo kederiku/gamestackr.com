@@ -53,24 +53,30 @@ export function useInfiniteScroll(onIntersect: () => void, options?: InfiniteScr
   const sentinelRef = useCallback(
     (node: HTMLDivElement | null) => {
       observerRef.current?.disconnect();
+      observerRef.current = null;
       if (!node) return;
       const observer = new IntersectionObserver(
         (entries) => {
-          if (entries[0]?.isIntersecting && enabledRef.current) {
+          // Une notification en file peut survivre au retrait de la sentinelle.
+          if (observerRef.current !== observer || !enabledRef.current) return;
+          if (entries.at(-1)?.isIntersecting) {
             onIntersectRef.current();
           }
         },
         { rootMargin },
       );
-      observer.observe(node);
       observerRef.current = observer;
+      observer.observe(node);
     },
     [rootMargin],
   );
 
   // Cleanup au unmount du composant hôte
   useEffect(() => {
-    return () => observerRef.current?.disconnect();
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
   }, []);
 
   return sentinelRef;

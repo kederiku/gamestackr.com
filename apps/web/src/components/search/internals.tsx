@@ -1,22 +1,6 @@
-/**
- * Helpers internes de `GlobalSearch` — composants utilitaires partagés.
- *
- * WHY : extraction des 4 composants utilitaires utilisés par les sections
- *   du modal (EmptyState + Results + footer). Évite les imports croisés
- *   et regroupe les petits composants qui n'ont pas leur propre identité
- *   produit. Tous sont exports nommés pour permettre l'import sélectif.
- * COMPOSANTS :
- *   - `SectionWrapper` : header section "Recherches récentes / Jeux / etc."
- *   - `InitialBadge` : badge initiale + gradient pour items sans visuel
- *   - `KbdHint` : pill kbd + label pour le footer ("↑↓ Naviguer", etc.)
- *   - `GlobalSearchNoResults` : empty state quand search non-vide → 0 match
- *   - `GlobalSearchError` : feedback quand un endpoint de recherche échoue
- * DEPS : `cn`, `Library` icon comme typeof (référence générique LucideIcon),
- *   `TriangleAlert` pour le no-results, `ServerCrash` pour l'erreur réseau.
- */
-
-import { type Library, ServerCrash, TriangleAlert } from "lucide-react";
+import { type Library, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/cn";
 
 interface SectionWrapperProps {
@@ -28,18 +12,18 @@ interface SectionWrapperProps {
 
 export function SectionWrapper({ title, icon: Icon, count, children }: SectionWrapperProps) {
   return (
-    <div className="border-bg-divider/40 border-b last:border-b-0">
-      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
-        <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent-to/70" />
-        <h3 className="font-semibold text-[10px] text-text-muted uppercase tracking-[0.12em]">
+    <fieldset className="min-w-0 border-bg-divider/40 border-b last:border-b-0">
+      <legend className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+        <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent" />
+        <h2 className="font-semibold text-sm text-text">
           {title}
           {count != null ? (
             <span className="ml-1.5 font-normal text-text-dim tabular-nums">({count})</span>
           ) : null}
-        </h3>
-      </div>
+        </h2>
+      </legend>
       <div className="pb-1.5">{children}</div>
-    </div>
+    </fieldset>
   );
 }
 
@@ -48,32 +32,16 @@ interface InitialBadgeProps {
   kind: string;
 }
 
-/**
- * Petit badge initiale + gradient pour les items sans visuel propre.
- *
- * WHY : Studios sans logo / Créateurs sans avatar / Franchises (qui n'ont
- *   jamais de visuel) ont besoin d'une représentation visuelle dans les
- *   résultats. Initiale majuscule sur fond gradient distinctif. Couleur du
- *   gradient varie par kind pour un signal visuel discret du type d'entité
- *   ("ah ça c'est un studio, ça un créateur") — cohérent avec le DS.
- */
 export function InitialBadge({ name, kind }: InitialBadgeProps) {
   const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-  // Couleurs sémantiques par type — restent dans la palette accent du DS.
-  const gradient =
-    kind === "company"
-      ? "from-violet-500/80 to-indigo-600/80"
-      : kind === "creator"
-        ? "from-rose-500/80 to-orange-600/80"
-        : kind === "franchise"
-          ? "from-emerald-500/80 to-teal-600/80"
-          : "from-accent-from to-accent-to";
   return (
     <div
-      aria-hidden="true"
+      aria-hidden
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-bold text-white text-xs ring-1 ring-white/10",
-        gradient,
+        "grid size-10 shrink-0 place-items-center font-semibold",
+        kind === "creator"
+          ? "rounded-full bg-bg-chip-active text-text"
+          : "rounded-button bg-accent-muted text-accent",
       )}
     >
       {initial}
@@ -99,7 +67,7 @@ export function KbdHint({ keys, label }: KbdHintProps) {
       {keys.map((k) => (
         <kbd
           key={k}
-          className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm border border-bg-divider/60 bg-bg-chip px-1 font-medium font-mono text-[9px] text-text-muted"
+          className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-bg-divider/60 bg-bg-chip px-1 font-medium font-mono text-xs text-text-muted"
         >
           {k}
         </kbd>
@@ -109,44 +77,32 @@ export function KbdHint({ keys, label }: KbdHintProps) {
   );
 }
 
-/**
- * Empty state du modal quand `isSearching && !hasAnyResult` — query non-vide
- * mais aucun résultat dans aucune des 4 sections.
- */
 export function GlobalSearchNoResults({ query }: { query: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
-        <TriangleAlert size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
-      </div>
-      <div className="space-y-1">
-        <p className="font-medium text-sm text-text">Aucun résultat</p>
-        <p className="text-text-muted text-xs">
-          Pour <span className="font-medium italic text-text">« {query} »</span> — essaie avec
-          d'autres mots-clés.
+    <div role="status" className="flex flex-col items-center gap-3 px-5 py-9 text-center">
+      <SearchX size={26} className="text-accent" aria-hidden />
+      <div className="max-w-full space-y-1">
+        <p className="font-semibold text-text">Aucun résultat</p>
+        <p className="wrap-anywhere text-pretty text-sm text-text-muted">
+          Aucun titre ne correspond à « {query} ». Essaie avec moins de mots.
         </p>
       </div>
     </div>
   );
 }
 
-/**
- * État d'erreur du modal quand au moins un endpoint de recherche échoue
- * (réseau / 5xx). Sans ce feedback, le corps du modal resterait entièrement
- * vide (ni résultats, ni no-results), laissant l'utilisateur sans repère.
- */
-export function GlobalSearchError() {
+export function SearchPending() {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-bg-chip/60 ring-1 ring-bg-divider/40">
-        <ServerCrash size={20} className="text-text-dim" strokeWidth={2} aria-hidden="true" />
-      </div>
-      <div className="space-y-1">
-        <p className="font-medium text-sm text-text">Erreur de chargement</p>
-        <p className="text-text-muted text-xs">
-          La recherche est momentanément indisponible. Vérifie ta connexion et réessaie.
-        </p>
-      </div>
+    <div role="status" aria-label="Recherche en cours" aria-busy="true" className="space-y-4 p-4">
+      {[0, 1, 2].map((id) => (
+        <div key={id} className="flex items-center gap-3">
+          <Skeleton className="size-10 shrink-0 rounded-button" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3 w-2/3 max-w-64" />
+            <Skeleton className="h-2 w-1/3 max-w-28" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

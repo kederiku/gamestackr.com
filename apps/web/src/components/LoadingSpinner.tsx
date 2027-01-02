@@ -24,7 +24,7 @@ const SIZE_CLASS: Record<Size, string> = {
  * Spinner circulaire générique — animate-spin + border accent.
  *
  * WHY : centralisé pour éviter de dupliquer la combinaison de classes
- *   `animate-spin rounded-full border-2 border-accent-to border-t-transparent`
+ *   `animate-spin rounded-full border-2 border-accent border-t-transparent`
  *   à chaque endroit où on veut un indicateur de chargement. Garantit la
  *   cohérence brand (border accent partout, pas de divergence couleur entre
  *   composants) et l'a11y (role="status" + aria-label "Chargement" annoncés
@@ -53,7 +53,7 @@ export function LoadingSpinner({
       role="status"
       aria-label={label}
       className={cn(
-        "animate-spin rounded-full border-2 border-accent-to border-t-transparent",
+        "animate-spin rounded-full border-2 border-accent border-t-transparent",
         SIZE_CLASS[size],
         !fullHeight && className,
       )}

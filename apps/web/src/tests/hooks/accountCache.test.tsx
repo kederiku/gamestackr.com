@@ -17,8 +17,8 @@
 import type { AcceptTermsInput, UpdateProfileInput } from "@gamestackr/api-client";
 import { createApiHooks, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -76,6 +76,28 @@ function setup({
 // ---------------------------------------------------------------------------
 
 describe("useDeleteAccount — teardown cache", () => {
+  it("ne reporte pas la suppression du compte à la reconnexion", async () => {
+    const { hooks, wrapper, authAdapter, queryClient } = setup({
+      deleteAccountImpl: async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const online = onlineManager.isOnline();
+    try {
+      onlineManager.setOnline(false);
+      const { result } = renderHook(() => hooks.useDeleteAccount(), { wrapper });
+      act(() => result.current.mutate({ password: "essai" }));
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      await act(async () => {
+        onlineManager.setOnline(true);
+        await queryClient.resumePausedMutations();
+      });
+      expect(authAdapter.deleteAccount).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(online);
+    }
+  });
+
   it("teardown complet au succès : cancelQueries(me) puis removeQueries + qc.clear()", async () => {
     const { queryClient, hooks, wrapper } = setup();
 

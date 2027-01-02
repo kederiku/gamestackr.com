@@ -2,8 +2,10 @@ import { taxonomyHubs } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { platformIcon } from "@/lib/platformIcon";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/platforms.$slug";
@@ -33,12 +35,15 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function PlatformHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: platform, isLoading: isPlatformLoading, isError } = api.usePlatform(slug);
   const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByPlatform(platform?.id);
+    data: platform,
+    isLoading: isPlatformLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.usePlatform(slug);
+  const gamesQuery = api.useGamesByPlatform(platform?.id);
 
   // Subtitle riche : constructeur + année. Décrit la plateforme sans dépendre
   // d'une description manuelle (pas de champ `description` sur Platform).
@@ -51,15 +56,15 @@ function PlatformHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={platformIcon(slug ?? "")}
       taxonomyKind="platforms"
       name={platform?.name}
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}
       gamesCount={platform?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isPlatformLoading || isGamesLoading}
-      isError={isError}
-      gamesError={isGamesError}
+      gamesQuery={gamesQuery}
+      isLoading={isPlatformLoading}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

@@ -34,10 +34,18 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
     );
   }
 
+  it("réserve trois places en attendant les jeux de la décennie ouverte", () => {
+    renderRoute([{ path: "/", element: <Harness initialOpen /> }]);
+    const status = screen.getByRole("status", { name: "Chargement des jeux de cette décennie" });
+    expect(status.firstElementChild?.children).toHaveLength(3);
+  });
+
   it("fermé par défaut → header visible, aria-expanded=false, content masqué", () => {
     renderRoute([{ path: "/", element: <Harness /> }]);
     const toggle = screen.getByRole("button", { name: /années 2010/i });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(panel).toHaveAttribute("inert");
   });
 
   it("click toggle → aria-expanded='true' + fetch déclenché", async () => {
@@ -80,5 +88,17 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
     await waitFor(() =>
       expect(screen.getByText(/aucun jeu dans cette décennie/i)).toBeInTheDocument(),
     );
+  });
+
+  it("permet de relancer le chargement de la décennie après une erreur", async () => {
+    const user = userEvent.setup();
+    const url = "*/v1/companies/team-cherry/developed-games/";
+    server.use(
+      http.get(url, () => new HttpResponse(null, { status: 500 }), { once: true }),
+      http.get(url, () => HttpResponse.json({ count: 0, next: null, previous: null, results: [] })),
+    );
+    renderRoute([{ path: "/", element: <Harness initialOpen /> }]);
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText(/aucun jeu dans cette décennie/i)).toBeInTheDocument();
   });
 });

@@ -48,10 +48,7 @@ export function ShareButton({ url, title, text, className }: ShareButtonProps) {
       type="button"
       onClick={onClick}
       aria-label={copied ? "Lien copié" : "Partager"}
-      className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-3.5 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text",
-        className,
-      )}
+      className={cn("action-secondary px-4", className)}
     >
       {copied ? (
         <Check size={14} strokeWidth={2} aria-hidden="true" />

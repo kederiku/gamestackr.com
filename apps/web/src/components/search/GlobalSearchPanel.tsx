@@ -22,125 +22,95 @@
  *     internals, useGlobalSearchData)
  *   - `useDebounced` (api-client) + `useRecentSearches` + `useRecentlyViewed`
  *   - `useNavigate` (react-router) + `createPortal` (react-dom)
- *   - framer-motion (AnimatePresence + useReducedMotion)
+ *   - framer-motion (AnimatePresence), useFocusTrap et useReducedMotion
  */
 
 import { useDebounced } from "@gamestackr/api-client";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { ChevronRight, Loader2, Search, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
+import { RetryNotice } from "@/components/LoadMore";
+import { QueryError } from "@/components/QueryError";
+import { easeOut, motionDuration } from "@/lib/motion";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useRecentlyViewed } from "@/lib/useRecentlyViewed";
 import { useRecentSearches } from "@/lib/useRecentSearches";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { useScrollLock } from "@/lib/useScrollLock";
 import { GlobalSearchEmptyState } from "./GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./GlobalSearchResults";
-import { GlobalSearchError, GlobalSearchNoResults, KbdHint } from "./internals";
-import { useGlobalSearchData } from "./useGlobalSearchData";
+import { GlobalSearchNoResults, KbdHint, SearchPending } from "./internals";
+import { type FlatItem, useGlobalSearchData } from "./useGlobalSearchData";
 
 const MIN_QUERY_LENGTH = 2;
 
-interface GlobalSearchPanelProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export function GlobalSearchPanel({ open, onClose }: GlobalSearchPanelProps) {
-  return <AnimatePresence>{open ? <GlobalSearchModal onClose={onClose} /> : null}</AnimatePresence>;
-}
-
 interface GlobalSearchModalProps {
   onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
+interface GlobalSearchPanelProps extends GlobalSearchModalProps {
+  open: boolean;
+}
+
+export function GlobalSearchPanel({ open, ...props }: GlobalSearchPanelProps) {
+  return <AnimatePresence>{open ? <GlobalSearchModal {...props} /> : null}</AnimatePresence>;
+}
+
+function GlobalSearchModal({ onClose, triggerRef }: GlobalSearchModalProps) {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
-  const [highlightedIdx, setHighlightedIdx] = useState(-1);
+  const [highlighted, setHighlighted] = useState<FlatItem>();
   const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  // Élément qui avait le focus à l'ouverture (typiquement le bouton trigger
-  // dans le header). Restauré au démontage pour respecter WCAG 2.4.3
-  // (Focus Order — un dialog doit rendre le focus à son déclencheur).
-  const previousActiveRef = useRef<HTMLElement | null>(null);
+  const present = useIsPresent();
+  const containerRef = useFocusTrap<HTMLDivElement>({
+    initialFocus: inputRef,
+    fallbackFocus: triggerRef,
+    onEscape: onClose,
+    active: present,
+  });
   const listboxId = useId();
-  const debouncedQuery = useDebounced(query, 250);
+  const hintId = useId();
+  const trimmedQuery = query.trim();
+  const debouncedQuery = useDebounced(trimmedQuery, 250);
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
   const { items: recentlyViewed } = useRecentlyViewed();
 
   // Verrou scroll body pendant l'ouverture (le modal monte/démonte avec
   // l'AnimatePresence parent) — évite le double-scroll du contenu derrière.
-  useScrollLock();
+  useScrollLock(present);
 
-  const isSearching = debouncedQuery.length >= MIN_QUERY_LENGTH;
-
-  // Focus l'input au mount (autoFocus est cassé dans certaines anim).
-  useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 50);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Focus management : capture le focus à l'ouverture (déclencheur ⌘K ou
-  // bouton trigger), restaure à la fermeture. Sans ça, après Esc le focus
-  // tombe sur <body> et le user clavier doit reTabber depuis le début.
-  useEffect(() => {
-    previousActiveRef.current = document.activeElement as HTMLElement | null;
-    return () => {
-      previousActiveRef.current?.focus();
-    };
-  }, []);
+  const isSearching = trimmedQuery.length >= MIN_QUERY_LENGTH;
+  const settled = isSearching && trimmedQuery === debouncedQuery;
 
   // Data : useQueries x4 + results + flatItems — extrait dans le hook.
-  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData } =
-    useGlobalSearchData(debouncedQuery, isSearching);
+  const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData, retryFailed } =
+    useGlobalSearchData(debouncedQuery, settled);
 
-  // Reset highlight quand la requête (donc la liste de résultats) change
-  // (pattern React "ajuster un state pendant le render" plutôt qu'un effet —
-  // évite un render supplémentaire et la dep "extra" signalée par Biome) :
-  // sinon highlightedIdx reste sur l'ancien index quand l'utilisateur affine
-  // sa requête → Enter navigue vers le mauvais résultat + aria-activedescendant
-  // pointe sur une option obsolète. `debouncedQuery` est un primitif stable.
-  const [prevQuery, setPrevQuery] = useState(debouncedQuery);
-  if (debouncedQuery !== prevQuery) {
-    setPrevQuery(debouncedQuery);
-    setHighlightedIdx(-1);
+  const pending = isSearching && (!settled || (isFetching && !hasAnyResult));
+  const showResults = settled && hasAnyResult;
+  // Les quatre rubriques arrivent séparément. Si des jeux s’insèrent avant le
+  // studio choisi, Entrée doit toujours ouvrir ce studio.
+  const highlightedIdx =
+    showResults && highlighted
+      ? flatItems.findIndex(
+          ({ kind, slug }) => kind === highlighted.kind && slug === highlighted.slug,
+        )
+      : -1;
+
+  function changeQuery(value: string) {
+    setQuery(value);
+    setHighlighted(undefined);
   }
-
-  const close = useCallback(() => {
-    setQuery("");
-    onClose();
-  }, [onClose]);
-
-  // Focus trap : cycle Tab / Shift+Tab à l'intérieur du dialog. Sans ça,
-  // l'utilisateur clavier peut sortir du modal (Tab vers les éléments
-  // derrière le backdrop), comportement non-conforme à WCAG 2.1.2 et
-  // déroutant car le contenu derrière n'est pas censé être accessible.
-  // Récupère les focusables à chaque keydown (DOM change selon le contenu
-  // affiché : présence/absence du bouton clear, nombre d'items résultats).
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab" || !containerRef.current) return;
-    const focusables = containerRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last?.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first?.focus();
-    }
-  };
 
   const navigateTo = useCallback(
     (kind: string, slug: string) => {
       const trimmed = debouncedQuery.trim();
       if (trimmed) addRecent(trimmed);
-      close();
+      onClose();
       const path =
         kind === "game"
           ? `/games/${slug}`
@@ -151,18 +121,14 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               : `/franchises/${slug}`;
       navigate(path);
     },
-    [navigate, close, debouncedQuery, addRecent],
+    [navigate, onClose, debouncedQuery, addRecent],
   );
 
   const submitGlobalSearch = useCallback(() => {
     const trimmed = query.trim();
     if (!trimmed) return;
     addRecent(trimmed);
-    // Navigate AVANT close : sinon `close()` fait `setQuery("")` qui
-    // re-render le composant, l'AnimatePresence parent peut perdre la
-    // référence et la navigation est bloquée. L'ordre nav→close
-    // garantit que React Router enregistre la nouvelle URL d'abord.
-    navigate(`/browse?search=${encodeURIComponent(trimmed)}`);
+    navigate(`/browse?search=${encodeURIComponent(trimmed)}`, { state: { focusResults: true } });
     onClose();
   }, [navigate, query, onClose, addRecent]);
 
@@ -176,68 +142,36 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     el?.scrollIntoView({ block: "nearest", behavior: "auto" });
   }, [highlightedIdx, listboxId]);
 
-  // Keyboard global : ↑↓ Enter Esc — agit tant que la modal est ouverte,
-  // peu importe quel élément est focused dans la modal (input, item
-  // hovered, etc.). `useRef` pour capturer la valeur live de
-  // highlightedIdx / flatItems / handlers sans dépendre du closure
-  // (qui se reformerait à chaque keydown et invaliderait l'event listener).
-  const stateRef = useRef({
-    highlightedIdx,
-    flatItems,
-    navigateTo,
-    submitGlobalSearch,
-    onClose,
-  });
-  stateRef.current = {
-    highlightedIdx,
-    flatItems,
-    navigateTo,
-    submitGlobalSearch,
-    onClose,
-  };
+  // Les boutons gardent le comportement natif d’Entrée. Les flèches ne
+  // pilotent la sélection que dans le champ et hors composition de texte.
+  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!showResults) return;
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      const next = Math.min(highlightedIdx + direction, flatItems.length - 1);
+      setHighlighted(flatItems[next]);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const target = flatItems[highlightedIdx];
+      if (target && settled) navigateTo(target.kind, target.slug);
+      else submitGlobalSearch();
+    }
+  }
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        stateRef.current.onClose();
-        return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setHighlightedIdx((i) => Math.min(i + 1, stateRef.current.flatItems.length - 1));
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setHighlightedIdx((i) => Math.max(i - 1, -1));
-        return;
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const {
-          highlightedIdx: idx,
-          flatItems: items,
-          navigateTo: nav,
-          submitGlobalSearch: submit,
-        } = stateRef.current;
-        if (idx >= 0 && idx < items.length) {
-          const target = items[idx];
-          if (target) nav(target.kind, target.slug);
-        } else {
-          submit();
-        }
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
-
-  const showEmptyState = !isSearching;
-  // Erreur réseau / 5xx sur au moins un endpoint : on l'affiche tant qu'aucun
-  // résultat n'a pu être récupéré (sinon on laisse voir le partiel chargé).
-  const showError = isSearching && !isFetching && isError && !hasAnyResult;
-  const showNoResults = isSearching && !isFetching && !hasAnyResult && firstQueryHasData;
+  function retrySearch() {
+    inputRef.current?.focus();
+    setHighlighted(undefined);
+    retryFailed();
+  }
 
   // Portal vers document.body : le `<header>` du site applique
   // `backdrop-blur` qui crée un nouveau containing block CSS pour les
@@ -253,31 +187,31 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
        *  du header (z-50) et de tout le reste du chrome. */}
       <motion.div
         initial={reduceMotion ? false : { opacity: 0 }}
-        animate={reduceMotion ? undefined : { opacity: 1 }}
+        animate={{ opacity: 1 }}
         exit={reduceMotion ? undefined : { opacity: 0 }}
-        transition={{ duration: 0.18 }}
-        onClick={close}
-        // Backdrop opaque (bg-black/70) + saturation atténuée + blur md
-        // pour assombrir vraiment le contenu derrière et focaliser
-        // l'utilisateur sur la modal. `cursor-pointer` signale que
-        // cliquer ferme.
-        className="fixed inset-0 z-[60] cursor-pointer bg-black/70 backdrop-blur-md backdrop-saturate-50"
+        transition={{ duration: reduceMotion ? 0 : motionDuration.fast, ease: easeOut }}
+        onClick={onClose}
+        className="fixed inset-0 z-[60] cursor-pointer bg-overlay-strong"
         aria-hidden="true"
       />
       <motion.div
         ref={containerRef}
-        onKeyDown={handleKeyDown}
+        inert={!present}
         role="dialog"
-        aria-modal="true"
+        aria-modal={present}
         aria-label="Recherche globale"
-        initial={reduceMotion ? false : { opacity: 0, y: -12, scale: 0.97 }}
-        animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-        exit={reduceMotion ? undefined : { opacity: 0, y: -8, scale: 0.98 }}
-        transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-        className="-translate-x-1/2 fixed top-[10vh] left-1/2 z-[61] flex w-[min(640px,calc(100vw-2rem))] max-h-[80vh] flex-col overflow-hidden rounded-2xl border border-bg-divider bg-bg-elevated shadow-[0_24px_80px_-12px_rgba(0,0,0,0.5)] ring-1 ring-accent-to/10"
+        initial={reduceMotion ? false : { opacity: 0, y: -8, scale: 0.99 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={
+          reduceMotion
+            ? undefined
+            : { opacity: 0, y: -6, transition: { duration: motionDuration.fast, ease: easeOut } }
+        }
+        transition={{ duration: reduceMotion ? 0 : motionDuration.normal, ease: easeOut }}
+        className="-translate-x-1/2 fixed top-4 left-1/2 z-[61] flex w-[min(640px,calc(100%-1.5rem))] max-h-[calc(100dvh-2rem)] sm:top-[10dvh] sm:max-h-[80dvh] flex-col overflow-hidden rounded-modal border border-bg-divider bg-bg-elevated shadow-popover"
       >
         {/* Input header */}
-        <div className="flex h-14 items-center gap-3 border-bg-divider/60 border-b px-4">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-bg-divider/60 border-b pr-2 pl-3 sm:gap-3 sm:px-4">
           {isFetching && isSearching ? (
             <Loader2
               size={18}
@@ -295,91 +229,125 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
           )}
           <input
             ref={inputRef}
-            type="search"
+            onKeyDown={onInputKeyDown}
+            type="text"
+            role="combobox"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            // Keyboard handler géré au niveau window (cf. useEffect plus
-            // haut) pour rester fonctionnel même si le focus quitte
-            // l'input (hover sur un item de résultat, etc.).
-            placeholder="Rechercher un jeu, studio, créateur, franchise…"
+            onChange={(event) => changeQuery(event.target.value)}
+            onBlur={(event) => {
+              if (containerRef.current?.contains(event.relatedTarget)) setHighlighted(undefined);
+            }}
+            placeholder="Jeu, studio, créateur…"
             aria-label="Recherche globale"
+            aria-describedby={hintId}
             aria-autocomplete="list"
-            aria-controls={listboxId}
+            aria-expanded={showResults}
+            aria-controls={showResults ? listboxId : undefined}
             aria-activedescendant={
-              highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
+              showResults && highlightedIdx >= 0
+                ? `${listboxId}-option-${highlightedIdx}`
+                : undefined
             }
-            // Inline `style outline: none` pour battre la règle globale
-            // `input:focus-visible { outline: 2px solid var(--color-accent-to) }`
-            // de globals.css (Tailwind `focus-visible:outline-none` ne suffit
-            // pas — l'ordre de cascade joue contre nous). L'input EST focused
-            // au mount → l'outline accent avec offset 2px était partiellement
-            // clippé par `overflow-hidden` du modal, créant le visuel "haut
-            // du ring violet qui manque". Suppression complète : l'input est
-            // entouré de la border-b grise du header de modal qui suffit.
-            style={{ outline: "none", outlineOffset: 0 }}
-            className="h-full flex-1 bg-transparent text-base text-text placeholder:text-text-dim"
+            className="h-10 min-w-0 flex-1 text-ellipsis rounded bg-transparent px-1 text-base text-text placeholder:text-text-dim"
           />
           {query.length > 0 ? (
             <button
               type="button"
               onClick={() => {
-                setQuery("");
+                changeQuery("");
                 inputRef.current?.focus();
               }}
               aria-label="Effacer la recherche"
-              className="shrink-0 rounded-md p-1 text-text-muted hover:bg-bg-chip hover:text-text"
+              className="pressable grid size-11 shrink-0 place-items-center rounded-button text-text-muted hover:bg-bg-chip hover:text-text"
             >
               <X size={16} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
-          <kbd className="shrink-0 rounded-md border border-bg-divider/60 bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-[10px] text-text-muted">
-            Esc
-          </kbd>
+          <button
+            type="button"
+            aria-label="Fermer la recherche"
+            onClick={onClose}
+            className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-button px-1 text-text-muted hover:text-accent"
+          >
+            <span className="font-medium text-sm sm:hidden">Fermer</span>
+            <kbd className="hidden rounded-md bg-bg-chip px-1.5 py-0.5 font-medium font-mono text-xs sm:block">
+              Esc
+            </kbd>
+          </button>
         </div>
 
+        <p id={hintId} className="sr-only">
+          Tape au moins {MIN_QUERY_LENGTH} caractères. Utilise les flèches haut et bas pour choisir
+          une suggestion, puis Entrée pour l’ouvrir.
+        </p>
+        <p role="status" className="sr-only">
+          {showResults && !isFetching
+            ? `${flatItems.length} suggestion${flatItems.length > 1 ? "s" : ""}`
+            : null}
+        </p>
+
         {/* Body */}
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label="Résultats de recherche"
-          className="max-h-[calc(80vh-3.5rem-2.5rem)] overflow-y-auto"
-        >
-          {showEmptyState ? (
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {!isSearching ? (
             <GlobalSearchEmptyState
               recentSearches={recentSearches}
               recentlyViewed={recentlyViewed}
-              onPickQuery={(q) => setQuery(q)}
-              onRemoveRecent={removeRecent}
+              onPickQuery={(q) => {
+                changeQuery(q);
+                inputRef.current?.focus();
+              }}
+              onRemoveRecent={(q) => {
+                removeRecent(q);
+                inputRef.current?.focus();
+              }}
               onNavigateGame={(slug) => navigateTo("game", slug)}
             />
-          ) : showError ? (
-            <GlobalSearchError />
-          ) : showNoResults ? (
+          ) : pending ? (
+            <SearchPending />
+          ) : isError && !hasAnyResult ? (
+            <QueryError
+              title="Erreur de chargement"
+              description="La recherche est momentanément indisponible."
+              onRetry={retrySearch}
+            />
+          ) : !hasAnyResult && firstQueryHasData ? (
             <GlobalSearchNoResults query={debouncedQuery} />
           ) : (
-            <GlobalSearchResults
-              results={results}
-              query={debouncedQuery}
-              highlightedIdx={highlightedIdx}
-              onHover={setHighlightedIdx}
-              onNavigate={navigateTo}
-              listboxId={listboxId}
-            />
+            <>
+              {isError && !isFetching && (
+                <div className="px-4">
+                  <RetryNotice message="Résultats incomplets." onRetry={retrySearch} />
+                </div>
+              )}
+              <div id={listboxId} role="listbox" aria-label="Résultats de recherche">
+                <GlobalSearchResults
+                  results={results}
+                  query={debouncedQuery}
+                  highlightedIdx={highlightedIdx}
+                  onHover={(index) => setHighlighted(flatItems[index])}
+                  onNavigate={navigateTo}
+                  listboxId={listboxId}
+                />
+              </div>
+            </>
           )}
         </div>
 
         {/* Footer hints */}
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-bg-divider/40 border-t bg-bg-chip/40 px-4 text-[11px] text-text-muted">
+        <div className="hidden h-11 shrink-0 has-[button]:flex sm:flex items-center justify-between gap-3 border-bg-divider/40 border-t bg-bg-chip/40 px-4 text-xs text-text-muted">
           <div className="hidden items-center gap-4 sm:flex">
             <KbdHint keys={["↑", "↓"]} label="Naviguer" />
             <KbdHint keys={["↵"]} label="Ouvrir" />
             <KbdHint keys={["Esc"]} label="Fermer" />
           </div>
-          {isSearching && hasAnyResult ? (
+          {showResults ? (
             <button
               type="button"
               onClick={submitGlobalSearch}
-              className="ml-auto inline-flex items-center gap-1 font-medium text-accent-to text-xs transition-colors hover:text-accent-from"
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-button px-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover focus-visible:-outline-offset-2"
             >
               Voir tous les résultats
               <ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />

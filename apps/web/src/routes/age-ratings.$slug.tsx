@@ -1,7 +1,9 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { ShieldCheck } from "lucide-react";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
@@ -33,12 +35,15 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function AgeRatingHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: rating, isLoading: isRatingLoading, isError } = api.useAgeRating(slug);
   const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByAgeRating(rating?.id);
+    data: rating,
+    isLoading: isRatingLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useAgeRating(slug);
+  const gamesQuery = api.useGamesByAgeRating(rating?.id);
 
   const subtitleParts: string[] = [];
   if (rating?.organization) subtitleParts.push(rating.organization.code);
@@ -48,16 +53,16 @@ function AgeRatingHubContent() {
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={ShieldCheck}
       taxonomyKind="age-ratings"
       name={rating?.label}
       description={rating?.description}
       subtitle={subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined}
       gamesCount={rating?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isRatingLoading || isGamesLoading}
-      isError={isError}
-      gamesError={isGamesError}
+      gamesQuery={gamesQuery}
+      isLoading={isRatingLoading}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

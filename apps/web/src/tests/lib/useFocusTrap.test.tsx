@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type RefObject, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { DialogSurface } from "@/components/DialogSurface";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface DialogProps {
@@ -66,6 +67,86 @@ function DialogWithInitial({
 }
 
 describe("useFocusTrap", () => {
+  it("laisse un contrôle interne traiter Échap avant de fermer le dialogue", async () => {
+    const user = userEvent.setup();
+    const dismiss = vi.fn();
+    render(
+      <DialogSurface titleId="titre" onDismiss={dismiss}>
+        <h2 id="titre">Recherche</h2>
+        <input
+          aria-label="Filtre"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") event.preventDefault();
+          }}
+        />
+        <button type="button">Action</button>
+      </DialogSurface>,
+    );
+    await user.keyboard("{Escape}");
+    expect(dismiss).not.toHaveBeenCalled();
+    await user.tab();
+    await user.keyboard("{Escape}");
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("retient le focus dans le dernier dialogue ouvert et rend la main au précédent", async () => {
+    const user = userEvent.setup();
+    const dismiss = vi.fn();
+    render(<Dialog onEscape={dismiss} />);
+    const middle = screen.getByRole("button", { name: "Milieu" });
+    middle.focus();
+    const nestedDismiss = vi.fn();
+    const nested = render(
+      <DialogSurface titleId="titre" onDismiss={nestedDismiss}>
+        <h2 id="titre">Confirmation</h2>
+        <button type="button">Annuler</button>
+      </DialogSurface>,
+    );
+    middle.focus();
+    expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(nestedDismiss).toHaveBeenCalledOnce();
+    expect(dismiss).not.toHaveBeenCalled();
+    nested.unmount();
+    expect(middle).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("garde Tab et Échap dans le dialogue même après la perte du focus", async () => {
+    const user = userEvent.setup();
+    const dismiss = vi.fn();
+    render(<button type="button">Derrière</button>);
+    render(<Dialog onEscape={dismiss} />);
+    const first = screen.getByRole("button", { name: "Premier" });
+    first.blur();
+    await user.tab();
+    expect(first).toHaveFocus();
+    first.blur();
+    await user.keyboard("{Escape}");
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("ignore les contrôles masqués ou retirés de la tabulation aux deux extrémités", async () => {
+    const user = userEvent.setup();
+    render(
+      <DialogSurface titleId="titre" onDismiss={vi.fn()}>
+        <h2 id="titre">Confirmation</h2>
+        <div style={{ display: "none" }}>
+          <button type="button">Masqué</button>
+        </div>
+        <button type="button">Début</button>
+        <button type="button">Fin</button>
+        <button type="button" tabIndex={-2}>
+          Hors cycle
+        </button>
+      </DialogSurface>,
+    );
+    expect(screen.getByRole("button", { name: "Début" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Fin" })).toHaveFocus();
+  });
+
   it("ne ramène pas le focus au début après une navigation clavier dès l'ouverture", () => {
     vi.useFakeTimers();
     try {

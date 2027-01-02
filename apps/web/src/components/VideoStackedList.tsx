@@ -6,7 +6,7 @@ type Video = components["schemas"]["Video"];
 interface VideoStackedListProps {
   videos: Video[];
   currentVideoId?: string;
-  onSelect: (video: Video) => void;
+  playlistId: number;
   /** Sets de `youtube_id` à marquer comme vus. Fourni par le caller via
    *  `useWatchedVideos(playlistId).completed` — laissé undefined pour les
    *  contextes où on n'expose pas l'état (ex: prévisualisation publique). */
@@ -35,16 +35,13 @@ interface VideoStackedListProps {
 export function VideoStackedList({
   videos,
   currentVideoId,
-  onSelect,
+  playlistId,
   watchedIds,
   progressByYoutubeId,
 }: VideoStackedListProps) {
   return (
-    // Cohérence DS : bg-card + border subtle white/[0.05] + dividers
-    // white/[0.04] (vs bg-divider plus contrasté avant). Aligné sur
-    // les autres "panels" (PlaylistAccordion, GameMetaSidebar).
-    <ul className="divide-y divide-white/[0.04] overflow-hidden rounded-card border border-white/[0.05] bg-bg-card/70">
-      {videos.map((video) => {
+    <ul className="divide-y divide-bg-divider overflow-hidden rounded-card border border-bg-divider bg-bg-elevated">
+      {videos.map((video, index) => {
         const progressSeconds = progressByYoutubeId?.get(video.youtube_id) ?? 0;
         const progressRatio =
           video.duration_seconds > 0 ? progressSeconds / video.duration_seconds : 0;
@@ -52,8 +49,10 @@ export function VideoStackedList({
           <li key={video.id}>
             <VideoRow
               video={video}
+              episodeNumber={index + 1}
               highlighted={video.youtube_id === currentVideoId}
-              onClick={() => onSelect(video)}
+              playlistId={playlistId}
+              replace={currentVideoId !== undefined}
               isWatched={watchedIds?.has(video.youtube_id) ?? false}
               progressRatio={progressRatio}
             />

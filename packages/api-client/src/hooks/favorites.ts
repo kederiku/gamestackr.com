@@ -46,22 +46,26 @@ export function createFavoriteHooks({ fetcher }: ApiHooksDeps) {
   /** Supprime un favori par pk (page favoris). Optimistic remove de la liste. */
   function useDeleteFavorite() {
     const qc = useQueryClient();
+    const key = queryKeys.favorites.list();
     return useMutation({
       mutationFn: (id: number) => fetcher<void>(`/v1/me/favorites/${id}/`, { method: "DELETE" }),
       onMutate: async (id) => {
-        await qc.cancelQueries({ queryKey: queryKeys.favorites.list() });
-        const previous = qc.getQueryData<PaginatedFavorites>(queryKeys.favorites.list());
-        if (previous) {
-          qc.setQueryData<PaginatedFavorites>(queryKeys.favorites.list(), {
-            ...previous,
-            count: Math.max(0, previous.count - 1),
-            results: previous.results.filter((f) => f.id !== id),
-          });
-        }
-        return { previous };
+        await qc.cancelQueries({ queryKey: key });
+        const previous = qc.getQueryData<PaginatedFavorites>(key);
+        if (!previous) return;
+        const optimistic = qc.setQueryData<PaginatedFavorites>(key, {
+          ...previous,
+          count: Math.max(0, previous.count - 1),
+          results: previous.results.filter((f) => f.id !== id),
+        });
+        return { previous, optimistic };
       },
       onError: (_err, _id, context) => {
-        if (context?.previous) qc.setQueryData(queryKeys.favorites.list(), context.previous);
+        // Une expiration a pu vider la file ou un nouveau compte la remplacer.
+        // Annuler uniquement notre propre écriture, encore présente par référence.
+        if (context?.optimistic && qc.getQueryData(key) === context.optimistic) {
+          qc.setQueryData(key, context.previous);
+        }
       },
       onSettled: () => {
         qc.invalidateQueries({ queryKey: queryKeys.favorites.all() });

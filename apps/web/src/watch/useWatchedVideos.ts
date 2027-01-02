@@ -1,11 +1,12 @@
 import { usePlaylistProgress, type WatchedVideosState } from "@gamestackr/api-client";
 import { api } from "@/api/queries";
-import { useStoredWatchSessions } from "@/watch/useContinueWatching";
+import { useStoredWatchSessions, useWatchSource } from "@/watch/useContinueWatching";
 
 export type { WatchedVideosState } from "@gamestackr/api-client";
 
 export function useWatchedVideos(playlistId: number | undefined): WatchedVideosState {
-  const connected = !!api.useMe().data;
+  const source = useWatchSource();
   const [local] = useStoredWatchSessions();
-  return usePlaylistProgress(api, playlistId, connected, local);
+  const ready = source === "account" || source === "guest";
+  return usePlaylistProgress(api, ready ? playlistId : undefined, source === "account", local);
 }

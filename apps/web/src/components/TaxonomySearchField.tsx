@@ -1,4 +1,5 @@
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { ICON_SIZE } from "@/lib/icons";
 
@@ -18,24 +19,6 @@ interface TaxonomySearchFieldProps {
   className?: string;
 }
 
-/**
- * Champ de recherche client-side standard des pages d'index taxonomies.
- *
- * WHY : pattern identique à 100% entre `StudiosIndexPage` et
- *   `FranchisesIndexPage` (~80 chars de classes Tailwind dupliquées par
- *   appel). Extrait ici pour qu'une 3e page d'index (genres / tags /
- *   platforms si on y vient un jour) hérite directement du même style
- *   et que le tuning du look-and-feel se fasse à un seul endroit.
- *
- *   Volontairement minimaliste — pas de debounce ni d'icône clear, c'est
- *   à la page parente de gérer (les pages utilisent `useTaxonomyIndexFilter`,
- *   qui s'appuie déjà sur `useDeferredValue` côté React).
- * STRUCTURE :
- *   - `max-w-md` wrapper relatif
- *   - Lucide `Search` size=14, absolument positionné
- *   - `<input type="search">` h-11 rounded-pill style DS
- * DEPS : `Search` lucide, `ICON_SIZE` (scale partagée).
- */
 export function TaxonomySearchField({
   value,
   onChange,
@@ -43,22 +26,45 @@ export function TaxonomySearchField({
   ariaLabel,
   className,
 }: TaxonomySearchFieldProps) {
+  const field = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    onChange("");
+    field.current?.focus();
+  }
+
   return (
-    <div className={cn("relative w-full max-w-md", className)}>
+    <div className={cn("relative w-full min-w-0 max-w-md", className)}>
       <Search
-        size={ICON_SIZE.sm}
+        size={ICON_SIZE.lg}
         strokeWidth={2}
         aria-hidden="true"
-        className="-translate-y-1/2 absolute top-1/2 left-3.5 text-text-dim"
+        className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3.5 text-text-dim"
       />
       <input
+        ref={field}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && value && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            clearSearch();
+          }
+        }}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="h-11 w-full rounded-pill border border-white/[0.06] bg-white/[0.03] pr-4 pl-10 text-[14px] text-text placeholder:text-text-dim transition-[border-color,background-color] hover:border-white/10 hover:bg-white/[0.05] focus-visible:border-accent-to/40 focus-visible:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/20"
+        className="field-control h-11 pr-11 pl-10 [&::-webkit-search-cancel-button]:hidden"
       />
+      {value && (
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 grid size-11 place-items-center rounded-button text-text-muted hover:text-accent"
+          aria-label="Effacer la recherche"
+          onClick={clearSearch}
+        >
+          <X size={ICON_SIZE.lg} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

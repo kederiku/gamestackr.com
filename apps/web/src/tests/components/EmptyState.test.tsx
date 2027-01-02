@@ -11,8 +11,20 @@ import { EmptyState } from "@/components/EmptyState";
 describe("EmptyState", () => {
   it("affiche le titre et la description", () => {
     render(<EmptyState icon={SearchX} title="Aucun résultat" description="Essayez autre chose" />);
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Aucun résultat", level: 2 })).toBeVisible();
     expect(screen.getByText("Essayez autre chose")).toBeInTheDocument();
+  });
+
+  it("annonce un état vide sans alerte et donne un titre aux pages autonomes", () => {
+    render(<EmptyState icon={SearchX} title="Rien à voir" fullHeight />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Rien à voir");
+    expect(screen.getByRole("status")).toHaveTextContent("Rien à voir");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("distingue une erreur du résultat vide", () => {
+    render(<EmptyState tone="error" icon={SearchX} title="Indisponible" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Indisponible");
   });
 
   it("ajoute la classe min-h en mode fullHeight", () => {

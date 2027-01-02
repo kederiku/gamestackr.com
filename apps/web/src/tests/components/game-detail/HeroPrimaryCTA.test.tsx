@@ -81,6 +81,20 @@ describe("HeroPrimaryCTA — pickPrimary branches", () => {
     expect(screen.getByRole("button", { name: /voir les let's play/i })).toBeInTheDocument();
   });
 
+  it("accorde l’action avec le seul jeu inclus", () => {
+    const game = buildGame({
+      category: "COLLECTION",
+      included_games: [{ id: 1, slug: "a", name: "A" }],
+    });
+    render(withQueryClientAndRouter(<HeroPrimaryCTA game={game} />));
+    expect(screen.getByRole("button", { name: "Voir le jeu inclus" })).toBeVisible();
+  });
+
+  it("accorde l’action avec le seul Let's Play", () => {
+    render(withQueryClientAndRouter(<HeroPrimaryCTA game={buildGame({ playlists_count: 1 })} />));
+    expect(screen.getByRole("button", { name: "Voir le Let's Play" })).toBeVisible();
+  });
+
   it("Sans playlists mais avec franchise → 'Découvrir la franchise'", () => {
     const game = buildGame({
       franchises: [{ id: 1, name: "Witcher", slug: "witcher" }],
@@ -92,12 +106,12 @@ describe("HeroPrimaryCTA — pickPrimary branches", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("Sans playlists ni franchise mais avec releases → 'Voir les versions'", () => {
+  it("Sans playlists ni franchise mais avec une version → 'Voir la version'", () => {
     const game = buildGame({
       releases: [{ id: 1, platform: { id: 1, name: "PC", abbreviation: "PC" } }],
     });
     render(withQueryClientAndRouter(<HeroPrimaryCTA game={game} />));
-    expect(screen.getByRole("button", { name: /voir les versions/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Voir la version" })).toBeVisible();
   });
 
   it("Game sans aucun signal → pas de CTA, mais le bouton favori reste rendu", () => {

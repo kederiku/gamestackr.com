@@ -85,6 +85,18 @@ describe("useDismissable", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("ignore Échap pendant la composition et après traitement par un contrôle interne", () => {
+    const onDismiss = vi.fn();
+    render(<Harness open onDismiss={onDismiss} />);
+    const item = screen.getByRole("menuitem");
+    fireEvent.keyDown(item, { key: "Escape", isComposing: true });
+    item.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(item, { key: "Escape" });
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(fireEvent.keyDown(item, { key: "Escape" })).toBe(false);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
   it("ignore Escape quand `escape: false`", async () => {
     const user = userEvent.setup();
     const onDismiss = vi.fn();

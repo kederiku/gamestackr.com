@@ -16,69 +16,44 @@ import { useMigrateLocalWatchOnLogin } from "@/watch/useMigrateLocalWatchOnLogin
  */
 export const headers = publicCacheHeaders;
 
-/**
- * Layout racine de l'app — chrome global appliqué à toutes les routes (sauf /login).
- *
- * WHY : héberge le Header + Footer + BackToTop sticky et la
- *   navigation globale. Permet aussi le fade-in CSS pur
- *   sur chaque navigation (pas Framer Motion — Framer casse le glassmorphism
- *   des sticky bars internes via stacking/backdrop-root).
- * STRUCTURE :
- *   - Header (sticky top)
- *   - <main> avec <Outlet> wrappé dans un div keyé par pathname (fade-in)
- *   - Footer
- *   - BackToTop (sticky fab)
- * DEPS : aucune query — pur shell. Les routes consomment leurs propres data.
- */
-export default function AppLayout() {
-  const location = useLocation();
-  // Migration localStorage → backend lors d'un (re)login. No-op si non
-  // connecté ou si le storage est déjà vide. Tourne 1x par session.
-  useMigrateLocalWatchOnLogin();
-  useMigrateLocalFavoritesOnLogin();
+function SiteFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-dvh flex-col bg-bg">
+      <a
+        href="#contenu"
+        className="action-primary fixed top-3 left-3 z-[70] -translate-y-[150%] focus:translate-y-0"
+      >
+        Aller au contenu
+      </a>
       <Header />
-      <main className="flex-1">
-        {/* Fade-in léger sur chaque page (clé = pathname → remount à la
-         * navigation). Animation CSS pure (pas framer-motion) — sinon
-         * `will-change`/opacity créent un stacking/backdrop-root qui
-         * isole les sticky bars internes (GameSectionNav, …) du blur
-         * global → glassmorphism cassé sur les bars internes. */}
-        <div key={location.pathname} className="page-fade-in">
-          <Outlet />
-        </div>
+      <main id="contenu" tabIndex={-1} className="min-w-0 flex-1">
+        {children}
       </main>
       <Footer />
-      <BackToTop />
-      <CookieBanner />
-      {/* Écoute le signal d'expiration de session émis par apiFetch (toast +
-       *  invalidation useMe). Rend null — purement comportemental. */}
-      <SessionExpiredWatcher />
     </div>
   );
 }
 
-/**
- * ErrorBoundary du shell app — capture les erreurs des ~27 routes enfants (throw
- * de render, chunk error, Response 404/401 d'un loader) AU NIVEAU DU LAYOUT et
- * rend l'écran d'erreur EN PRÉSERVANT le chrome (Header + Footer). Sans elle,
- * l'erreur remonte à l'ErrorBoundary racine (root.tsx) qui remplace tout le
- * sous-arbre → page nue, sans navigation ni maillage interne.
- *
- * En framework mode, une route rend son Component OU son ErrorBoundary (jamais
- * les deux) : `AppLayout` (qui porte Header/Footer) n'est donc PAS monté quand
- * cette boundary rend → on re-pose explicitement le chrome autour de
- * `RouteError`. On évite les hooks de migration pendant le rendu d'erreur.
- */
+export default function AppLayout() {
+  const location = useLocation();
+  useMigrateLocalWatchOnLogin();
+  useMigrateLocalFavoritesOnLogin();
+  return (
+    <SiteFrame>
+      <div key={location.pathname}>
+        <Outlet />
+      </div>
+      <BackToTop />
+      <CookieBanner />
+      <SessionExpiredWatcher />
+    </SiteFrame>
+  );
+}
+
 export function ErrorBoundary() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
-      <Header />
-      <main className="flex-1">
-        <RouteError />
-      </main>
-      <Footer />
-    </div>
+    <SiteFrame>
+      <RouteError />
+    </SiteFrame>
   );
 }

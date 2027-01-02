@@ -8,14 +8,16 @@
  *   (`useGamesInfinite({ ordering: "-created_at" })`) : on prefetch, on CASSE le
  *   refetch côté client (500), puis on rend `<HomeHero>` avec l'état hydraté — si
  *   la clé du loader divergeait de celle du hook, le hero n'aurait aucune donnée
- *   en cache et afficherait son skeleton (pas de heading) au lieu du jeu.
+ *   en cache et afficherait son squelette de chargement au lieu du jeu.
  */
 
 import { HydrationBoundary } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { HomeHero } from "@/components/home/HomeHero";
+import { RecentGames } from "@/components/home/RecentGames";
 import { prefetchHome } from "@/lib/routeData";
 import { server } from "../msw/server";
 import { withQueryClientAndRouter } from "../utils";
@@ -53,6 +55,68 @@ const recentPage = http.get("*/v1/games/", () =>
 );
 
 describe("Home SSR — prefetchHome hydrate le hero (clé loader ↔ hook)", () => {
+  it("réutilise la page du panorama en SSR et à l’hydratation quand tous ses jeux sont complets", async () => {
+    server.use(recentPage);
+    const { dehydratedState } = await prefetchHome();
+    const requests = vi.fn();
+    server.use(
+      http.get("*/v1/games/", () => {
+        requests();
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const row = () =>
+      withQueryClientAndRouter(
+        <HydrationBoundary state={dehydratedState}>
+          <RecentGames />
+        </HydrationBoundary>,
+      );
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(row());
+    const link = container.querySelector('a[href="/games/celeste"]');
+    render(row(), { hydrate: true, container });
+    await act(async () => {});
+    expect(requests).not.toHaveBeenCalled();
+    expect(link).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Celeste/ })).toBe(link);
+  });
+
+  it("réserve la rangée et demande les jeux complets si une extension occupe la première page", async () => {
+    server.use(
+      http.get("*/v1/games/", () =>
+        HttpResponse.json({
+          count: 2,
+          next: null,
+          previous: null,
+          results: [recentGames[0], { ...recentGames[1], category: "DLC" }],
+        }),
+      ),
+    );
+    const { dehydratedState } = await prefetchHome();
+    server.use(
+      http.get("*/v1/games/", ({ request }) => {
+        const category = new URL(request.url).searchParams.get("category");
+        if (category !== "MAIN_GAME") return new HttpResponse(null, { status: 400 });
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [recentGames[0]],
+        });
+      }),
+    );
+    const row = () =>
+      withQueryClientAndRouter(
+        <HydrationBoundary state={dehydratedState}>
+          <RecentGames />
+        </HydrationBoundary>,
+      );
+    expect(renderToString(row())).toContain("Derniers jeux ajoutés");
+    render(row());
+    expect(await screen.findByRole("link", { name: /^Hollow Knight/ })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /^Celeste/ })).toBeNull();
+  });
+
   it("le hero rend depuis le cache hydraté par le loader, refetch client cassé", async () => {
     // 1. Le loader prefetch via l'API (1ʳᵉ page + détail du 1ᵉʳ jeu).
     server.use(

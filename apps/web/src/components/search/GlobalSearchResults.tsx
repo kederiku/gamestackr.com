@@ -5,25 +5,8 @@
  *   highlighting des termes matched (mark) et navigation clavier indexée.
  *   `cursor` incrémental track les indices linéaires across sections pour
  *   que ↑↓ navigue de manière continue (pas par section).
- * STRUCTURE :
- *   - `renderSection<T>()` : helper generic pour les 4 sections — accepte
- *     `renderVisual` + `renderMeta` slots optionnels (les Jeux ont une cover
- *     + année/catégorie, les autres ont juste l'InitialBadge gradient)
- *   - Chaque item : `<button role="option" aria-selected>` avec id stable
- *     `${listboxId}-option-${idx}` pour `aria-activedescendant` du listbox
- *   - `onMouseDown` (preventDefault) au lieu d'onClick : évite que le focus
- *     quitte l'input et casse la nav clavier en cours
- *   - 4 sections en cascade :
- *     - "Jeux" (icône Gamepad2) — avec cover + meta année/catégorie
- *     - "Studios" (icône Library) — InitialBadge violet
- *     - "Créateurs" (icône Film) — InitialBadge rose
- *     - "Franchises" (icône Users) — InitialBadge emerald
- * DEPS :
- *   - Props : `results`, `query`, `highlightedIdx`, callbacks, `listboxId`
- *   - `highlightMatch` (lib/) pour le mark des termes matched
- *   - `gameCategoryLabel` (lib/) pour la meta des jeux
- *   - Sous-composants internes : `SectionWrapper`, `InitialBadge` (internals)
- *   - `GameImage` (composant racine) pour les covers de jeux
+ * Chaque résultat possède un identifiant pour aria-activedescendant
+ * et s’active au clic, au toucher ou au clavier.
  */
 
 import { gameCategoryLabel } from "@gamestackr/utils";
@@ -32,6 +15,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { highlightMatch } from "@/lib/highlightMatch";
 import { GameImage } from "../GameImage";
+import { coverIndices } from "../PlaceholderImage";
 import { InitialBadge, SectionWrapper } from "./internals";
 import type { SearchResults } from "./useGlobalSearchData";
 
@@ -52,19 +36,15 @@ export function GlobalSearchResults({
   onNavigate,
   listboxId,
 }: GlobalSearchResultsProps) {
+  const covers = coverIndices(results.games);
   let cursor = 0;
 
-  /** Generic renderSection : un item doit avoir au moins `slug?` + `name`.
-   *  `slug?` (optionnel) au lieu de `slug` (requis) pour matcher
-   *  GameListSerializer où le slug est techniquement nullable côté
-   *  OpenAPI. Pour les autres types (Company/Creator/Franchise) le slug
-   *  est requis donc compatible. */
-  const renderSection = <T extends { slug?: string; name: string }>(
+  const renderSection = <T extends { slug: string; name: string }>(
     title: string,
     icon: typeof Library,
     items: T[],
     kind: string,
-    renderVisual?: (item: T) => ReactNode,
+    renderVisual?: (item: T, index: number) => ReactNode,
     renderMeta?: (item: T) => ReactNode,
   ) => {
     if (items.length === 0) return null;
@@ -75,27 +55,28 @@ export function GlobalSearchResults({
         {items.map((item, i) => {
           const idx = baseCursor + i;
           const isHighlighted = idx === highlightedIdx;
-          const slug = item.slug ?? "";
+          const { slug } = item;
           return (
             <button
               key={`${kind}-${slug}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={isHighlighted}
               id={`${listboxId}-option-${idx}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onNavigate(kind, slug);
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onNavigate(kind, slug)}
+              onMouseMove={() => {
+                if (!isHighlighted) onHover(idx);
               }}
-              onMouseEnter={() => onHover(idx)}
               className={cn(
                 "group/item flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
-                isHighlighted && "bg-bg-chip/80",
+                isHighlighted && "bg-bg-chip outline-2 -outline-offset-2 outline-accent",
               )}
             >
-              {renderVisual ? renderVisual(item) : <InitialBadge name={item.name} kind={kind} />}
+              {renderVisual ? renderVisual(item, i) : <InitialBadge name={item.name} kind={kind} />}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-sm text-text">
+                <p className="line-clamp-2 wrap-anywhere font-medium text-sm text-text">
                   {highlightMatch(item.name, query)}
                 </p>
                 {renderMeta ? renderMeta(item) : null}
@@ -105,9 +86,9 @@ export function GlobalSearchResults({
                 strokeWidth={2}
                 aria-hidden="true"
                 className={cn(
-                  "shrink-0 transition-opacity",
+                  "hidden shrink-0 transition-opacity sm:block",
                   isHighlighted
-                    ? "text-accent-to opacity-100"
+                    ? "text-accent opacity-100"
                     : "text-text-dim opacity-0 group-hover/item:opacity-100",
                 )}
               />
@@ -125,13 +106,15 @@ export function GlobalSearchResults({
         Gamepad2,
         results.games,
         "game",
-        // Visuel : cover ratio 2:3 (= 600×900 source) en 64×96 px.
-        // Plus grand que l'ancienne version 36×48 → meilleure lecture
-        // de la cover quand on scanne les résultats.
-        (game) => (
-          <div className="h-24 w-16 shrink-0 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40">
+        (game, index) => (
+          <div
+            aria-hidden="true"
+            className="h-[60px] w-10 shrink-0 sm:h-[72px] sm:w-12 overflow-hidden rounded-md shadow-sm ring-1 ring-bg-divider/40"
+          >
             <GameImage
-              slug={game.slug ?? ""}
+              sizes="(min-width: 640px) 48px, 40px"
+              illustrationIndex={covers[index]}
+              slug={game.slug}
               name={game.name}
               assets={game.assets}
               preferredType="LIBRARY"
@@ -153,7 +136,7 @@ export function GlobalSearchResults({
                   ·
                 </span>
               ) : null}
-              {category ? <span>{category}</span> : null}
+              {category ? <span> {category}</span> : null}
             </p>
           );
         },

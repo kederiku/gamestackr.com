@@ -1,7 +1,11 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
+import { authRequestError } from "@/auth/authErrors";
 import { PasswordStrengthMeter } from "@/auth/PasswordStrengthMeter";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { AuthAlert } from "@/components/auth/AuthAlert";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { PasswordField } from "@/components/TextField";
 import { notify } from "@/lib/toast";
 
 /**
@@ -10,7 +14,7 @@ import { notify } from "@/lib/toast";
  * WHY : section sécurité des paramètres. `useChangePassword` POST
  *   `{ current_password, new_password }` ; le web reste connecté en cas de
  *   succès (le backend ne révoque pas la session courante). 400 si le mot de
- *   passe actuel est faux ou le nouveau trop faible — message remonté via toast.
+ *   passe actuel est faux ou le nouveau trop faible — erreur liée au champ.
  * STRUCTURE : 3 champs (actuel / nouveau + indicateur de robustesse /
  *   confirmation) + CTA. Reset des champs au succès.
  */
@@ -19,7 +23,16 @@ export function ChangePasswordForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const changePassword = api.useChangePassword();
-  const mismatchId = useId();
+  const { error, isPending } = changePassword;
+  const fields =
+    error instanceof ApiError &&
+    error.status === 400 &&
+    error.body &&
+    typeof error.body === "object"
+      ? error.body
+      : null;
+  const currentRejected = fields && "current_password" in fields;
+  const newRejected = fields && ("new_password" in fields || "non_field_errors" in fields);
 
   const mismatch = confirm.length > 0 && newPassword !== confirm;
   const canSubmit =
@@ -37,67 +50,70 @@ export function ChangePasswordForm() {
           setNewPassword("");
           setConfirm("");
         },
-        onError: (err) => notify.error(err),
       },
     );
   };
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-      <label htmlFor="current-password" className="block">
-        <span className="font-medium text-sm text-text">Mot de passe actuel</span>
-        <input
-          id="current-password"
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-        />
-      </label>
+      <PasswordField
+        label="Mot de passe actuel"
+        visibilityTarget="le mot de passe actuel"
+        id="current-password"
+        autoComplete="current-password"
+        value={currentPassword}
+        readOnly={isPending}
+        error={currentRejected ? "Mot de passe actuel incorrect." : undefined}
+        onChange={(e) => {
+          setCurrentPassword(e.target.value);
+          if (error && !newRejected) changePassword.reset();
+        }}
+      />
 
       <div>
-        <label htmlFor="new-password" className="block">
-          <span className="font-medium text-sm text-text">Nouveau mot de passe</span>
-          <input
-            id="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-          />
-        </label>
+        <PasswordField
+          label="Nouveau mot de passe"
+          visibilityTarget="le nouveau mot de passe"
+          id="new-password"
+          autoComplete="new-password"
+          value={newPassword}
+          readOnly={isPending}
+          error={newRejected ? "Choisis un mot de passe plus robuste." : undefined}
+          onChange={(e) => {
+            setNewPassword(e.target.value);
+            if (error && !currentRejected) changePassword.reset();
+          }}
+        />
         <PasswordStrengthMeter password={newPassword} />
       </div>
 
-      <label htmlFor="confirm-password" className="block">
-        <span className="font-medium text-sm text-text">Confirmer le nouveau mot de passe</span>
-        <input
-          id="confirm-password"
-          type="password"
-          autoComplete="new-password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          aria-invalid={mismatch}
-          aria-describedby={mismatch ? mismatchId : undefined}
-          className="mt-1.5 w-full rounded-button border border-bg-divider bg-bg-card px-3 py-2 text-sm text-text outline-none focus:border-accent-to"
-        />
-      </label>
-      {mismatch ? (
-        <p id={mismatchId} role="alert" className="text-red-400 text-sm">
-          Les mots de passe ne correspondent pas.
-        </p>
-      ) : null}
+      <PasswordField
+        label="Confirmer le nouveau mot de passe"
+        visibilityTarget="la confirmation"
+        id="confirm-password"
+        autoComplete="new-password"
+        value={confirm}
+        readOnly={isPending}
+        onChange={(e) => setConfirm(e.target.value)}
+        error={mismatch ? "Les mots de passe ne correspondent pas." : undefined}
+      />
 
-      <button
+      {error && !currentRejected && !newRejected ? (
+        <AuthAlert>
+          {authRequestError(
+            error,
+            "Impossible de modifier le mot de passe. Réessaie dans un instant.",
+          )}
+        </AuthAlert>
+      ) : null}
+      <PrimaryButton
         type="submit"
         disabled={!canSubmit}
-        className="inline-flex h-10 items-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
-        {changePassword.isPending ? <LoadingSpinner size="sm" /> : null}
-        <span>Changer le mot de passe</span>
-      </button>
+        loading={isPending}
+        label="Changer le mot de passe"
+        loadingLabel="Mise à jour…"
+        className="sm:w-auto"
+      />
     </form>
   );
 }

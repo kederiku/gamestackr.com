@@ -23,8 +23,10 @@ export function meta({ data }: Route.MetaArgs) {
  * DEPS : `api.useFranchises()` (TanStack Query, cache long catalog).
  */
 function FranchisesIndexContent() {
-  const { data, isLoading, isError } = api.useFranchises();
-  return <FranchisesIndexPage items={data} isLoading={isLoading} isError={isError} />;
+  const { data, isLoading, isError, refetch } = api.useFranchises();
+  return (
+    <FranchisesIndexPage items={data} isLoading={isLoading} isError={isError} onRetry={refetch} />
+  );
 }
 
 export default function FranchisesIndexRoute({ loaderData }: Route.ComponentProps) {

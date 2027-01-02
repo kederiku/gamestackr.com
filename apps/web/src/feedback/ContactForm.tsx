@@ -2,16 +2,12 @@ import type { ContactMessageInput } from "@gamestackr/api-client";
 import { MailCheck } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/api/queries";
-import { GradientButton } from "@/components/GradientButton";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { TextField } from "@/components/TextField";
 import { HoneypotField } from "@/feedback/HoneypotField";
-import { useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
+import { MessageField } from "@/feedback/MessageField";
+import { emailError, useFeedbackSubmission } from "@/feedback/useFeedbackSubmission";
 import { ICON_SIZE } from "@/lib/icons";
-
-const INPUT_CLASS =
-  "h-12 w-full rounded-xl bg-bg-elevated px-4 text-base text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to";
-
-/** Format e-mail minimal côté client (le serveur reste l'autorité). */
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 /**
  * Formulaire de contact — nom / e-mail / sujet / message + protections anti-spam.
@@ -24,19 +20,18 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
  *   - champs contrôlés + validation locale (nom / e-mail / message requis) ;
  *   - `HoneypotField` (website) + flow token via `useFeedbackSubmission`.
  * DEPS : `api.useSubmitContact()`, `api.useMe()`, `useFeedbackSubmission`,
- *   `HoneypotField`, `GradientButton`.
+ *   `HoneypotField`, `PrimaryButton`.
  */
 export function ContactForm() {
   const { data: user } = api.useMe();
   const submitContact = api.useSubmitContact();
-  const { submit, isSubmitting, submitError, clearError } = useFeedbackSubmission();
+  const { formRef, submit, isSubmitting, errors, validate, clearError } = useFeedbackSubmission();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
-  const [validationError, setValidationError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const errorId = useId();
 
@@ -57,16 +52,12 @@ export function ContactForm() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    clearError();
-    if (!name.trim() || !email.trim() || !message.trim()) {
-      setValidationError("Renseigne les champs obligatoires : nom, e-mail et message.");
-      return;
-    }
-    if (!EMAIL_RE.test(email.trim())) {
-      setValidationError("Adresse e-mail invalide.");
-      return;
-    }
-    setValidationError(null);
+    const valid = validate({
+      name: name.trim() ? undefined : "Indique ton nom.",
+      email: emailError(email, true),
+      message: message.trim() ? undefined : "Écris ton message.",
+    });
+    if (!valid) return;
     const ok = await submit(
       submitContact.mutateAsync,
       (formToken): ContactMessageInput => ({
@@ -87,91 +78,107 @@ export function ContactForm() {
         ref={successRef}
         role="status"
         tabIndex={-1}
-        className="rounded-card border border-bg-divider bg-bg-elevated p-8 text-center outline-none"
+        className="min-w-0 rounded-card border border-bg-divider self-start bg-bg-elevated px-6 py-10 text-center outline-none"
       >
-        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-accent-to/15 text-accent-to">
+        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-success-bg text-status-success">
           <MailCheck size={ICON_SIZE.xl} strokeWidth={2} aria-hidden="true" />
         </div>
-        <h2 className="font-display font-semibold text-lg text-text">Merci pour ton message !</h2>
+        <h2 className="h-display-lg">Merci pour ton message !</h2>
         <p className="mt-2 text-sm text-text-muted">
-          On l'a bien reçu et on te répondra dès que possible à l'adresse indiquée.
+          On te répondra à l'adresse{" "}
+          <strong className="font-medium text-text [overflow-wrap:anywhere]">{email.trim()}</strong>
+          .
         </p>
       </div>
     );
   }
 
-  const displayedError = validationError ?? submitError;
-
   return (
     // `relative` : ancre le conteneur hors-viewport du honeypot.
-    <form onSubmit={handleSubmit} noValidate className="relative">
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Nom</span>
-        <input
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      noValidate
+      className="relative min-w-0 space-y-4 sm:space-y-5"
+    >
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+        <TextField
+          label="Nom"
           type="text"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          readOnly={isSubmitting}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearError("name");
+          }}
           required
           maxLength={100}
           autoComplete="name"
           placeholder="Ton nom"
-          className={INPUT_CLASS}
         />
-      </label>
 
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">E-mail</span>
-        <input
+        <TextField
+          label="E-mail"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          error={errors.email}
+          readOnly={isSubmitting}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearError("email");
+          }}
           required
           autoComplete="email"
           placeholder="toi@exemple.fr"
-          className={INPUT_CLASS}
         />
-      </label>
+      </div>
+      <TextField
+        label="Sujet (optionnel)"
+        type="text"
+        value={subject}
+        error={errors.subject}
+        readOnly={isSubmitting}
+        onChange={(e) => {
+          setSubject(e.target.value);
+          clearError("subject");
+        }}
+        maxLength={200}
+        placeholder="De quoi veux-tu parler ?"
+      />
 
-      <label className="mb-4 block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Sujet (optionnel)</span>
-        <input
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          maxLength={200}
-          placeholder="De quoi veux-tu parler ?"
-          className={INPUT_CLASS}
-        />
-      </label>
-
-      <label className="block">
-        <span className="mb-2 block font-medium text-sm text-text-muted">Message</span>
-        <textarea
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          required
-          maxLength={5000}
-          rows={6}
-          placeholder="Ton message…"
-          className="w-full resize-y rounded-xl bg-bg-elevated px-4 py-3 text-base text-text outline-none placeholder:text-text-dim focus-visible:ring-2 focus-visible:ring-accent-to"
-        />
-      </label>
+      <MessageField
+        label="Message"
+        value={message}
+        error={errors.message}
+        readOnly={isSubmitting}
+        onChange={(e) => {
+          setMessage(e.target.value);
+          clearError("message");
+        }}
+        required
+        maxLength={5000}
+        rows={4}
+        placeholder="Ton message…"
+        className="min-h-28 sm:min-h-40"
+      />
 
       <HoneypotField value={website} onChange={setWebsite} />
 
-      {displayedError ? (
-        <p id={errorId} role="alert" className="mt-3 text-red-400 text-sm">
-          {displayedError}
+      {errors.general ? (
+        <p id={errorId} role="alert" className="text-sm text-status-error">
+          {errors.general}
         </p>
       ) : null}
 
-      <div className="mt-6">
-        <GradientButton
+      <div className="sm:w-40">
+        <PrimaryButton
           type="submit"
           label="Envoyer"
+          loadingLabel="Envoi…"
           loading={isSubmitting}
           disabled={isSubmitting}
-          aria-describedby={displayedError ? errorId : undefined}
+          aria-describedby={errors.general ? errorId : undefined}
         />
       </div>
     </form>

@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, Copy, Download } from "lucide-react";
-import { useState } from "react";
+import { useCopySecret } from "@/auth/useCopySecret";
 import { ICON_SIZE } from "@/lib/icons";
 
 interface RecoveryCodesPanelProps {
@@ -23,18 +23,7 @@ interface RecoveryCodesPanelProps {
  *   possible côté serveur.
  */
 export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard indisponible (permissions / contexte non sécurisé) — non
-      // bloquant : les codes restent visibles à l'écran pour copie manuelle.
-    }
-  };
+  const { copy, copied, failed } = useCopySecret();
 
   return (
     <div className="rounded-card border border-warning/30 bg-warning/[0.06] p-4">
@@ -51,20 +40,19 @@ export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProp
         </p>
       </div>
 
-      <ul className="mt-4 grid grid-cols-2 gap-2 font-mono text-sm text-text">
+      <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 font-mono text-sm text-text">
         {codes.map((code) => (
-          <li key={code} className="rounded-button bg-bg-card px-3 py-2 text-center tracking-wide">
+          <li
+            key={code}
+            className="rounded-button bg-bg-card px-3 py-2 break-all text-center tracking-wide"
+          >
             {code}
           </li>
         ))}
       </ul>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex h-10 items-center gap-1.5 rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
-        >
+        <button type="button" onClick={() => copy(codes.join("\n"))} className="action-secondary">
           {copied ? (
             <Check
               size={ICON_SIZE.sm}
@@ -75,20 +63,21 @@ export function RecoveryCodesPanel({ codes, onDownload }: RecoveryCodesPanelProp
           ) : (
             <Copy size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
           )}
-          <span>{copied ? "Copié" : "Copier les codes"}</span>
+          <span aria-live="polite">{copied ? "Codes copiés" : "Copier les codes"}</span>
         </button>
 
         {onDownload ? (
-          <button
-            type="button"
-            onClick={onDownload}
-            className="inline-flex h-10 items-center gap-1.5 rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text-muted transition-colors hover:bg-bg-chip hover:text-text"
-          >
+          <button type="button" onClick={onDownload} className="action-secondary">
             <Download size={ICON_SIZE.sm} strokeWidth={2} aria-hidden="true" />
             <span>Télécharger (.txt)</span>
           </button>
         ) : null}
       </div>
+      {failed ? (
+        <p role="alert" className="mt-3 text-sm text-status-error">
+          Copie impossible. Sélectionne les codes pour les copier manuellement.
+        </p>
+      ) : null}
     </div>
   );
 }

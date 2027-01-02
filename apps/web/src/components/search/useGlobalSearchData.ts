@@ -31,10 +31,15 @@ import { useMemo } from "react";
 import { api } from "@/api/queries";
 
 export interface SearchResults {
-  games: Game[];
+  games: Array<Game & { slug: string }>;
   companies: Array<{ slug: string; name: string }>;
   creators: Array<{ slug: string; name: string }>;
   franchises: Array<{ slug: string; name: string }>;
+}
+
+// Une fiche sans URL ne doit décaler ni la liste visible ni la sélection clavier.
+function hasSlug<T extends { slug?: string }>(item: T): item is T & { slug: string } {
+  return Boolean(item.slug);
 }
 
 export interface FlatItem {
@@ -51,14 +56,18 @@ export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean
   const isFetching = queries.some((q) => q.isFetching);
   // Au moins un des 4 endpoints a échoué (réseau / 5xx). Permet au modal
   // d'afficher un feedback d'erreur plutôt qu'un corps entièrement vide.
-  const isError = queries.some((q) => q.isError);
+  const missing = queries.filter((q) => q.isError || q.isPaused);
+  const isError = missing.length > 0;
+  function retryFailed() {
+    for (const query of missing) void query.refetch();
+  }
 
   const results: SearchResults = useMemo(
     () => ({
-      games: (queries[0]?.data?.results as Game[] | undefined) ?? [],
-      companies: (queries[1]?.data?.results as SearchResults["companies"] | undefined) ?? [],
-      creators: (queries[2]?.data?.results as SearchResults["creators"] | undefined) ?? [],
-      franchises: (queries[3]?.data?.results as SearchResults["franchises"] | undefined) ?? [],
+      games: queries[0].data?.results.filter(hasSlug) ?? [],
+      companies: queries[1].data?.results.filter(hasSlug) ?? [],
+      creators: queries[2].data?.results.filter(hasSlug) ?? [],
+      franchises: queries[3].data?.results.filter(hasSlug) ?? [],
     }),
     [queries],
   );
@@ -68,7 +77,7 @@ export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean
   // l'Enter, et un ordre de hover stable.
   const flatItems = useMemo<FlatItem[]>(() => {
     const items: FlatItem[] = [];
-    for (const g of results.games) if (g.slug) items.push({ kind: "game", slug: g.slug });
+    for (const g of results.games) items.push({ kind: "game", slug: g.slug });
     for (const c of results.companies) items.push({ kind: "company", slug: c.slug });
     for (const c of results.creators) items.push({ kind: "creator", slug: c.slug });
     for (const f of results.franchises) items.push({ kind: "franchise", slug: f.slug });
@@ -80,5 +89,5 @@ export function useGlobalSearchData(debouncedQuery: string, isSearching: boolean
   // `!hasAnyResult` serait true en debut de fetch et flasherait le no-results).
   const firstQueryHasData = Boolean(queries[0]?.data);
 
-  return { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData };
+  return { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData, retryFailed };
 }

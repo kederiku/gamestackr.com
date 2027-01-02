@@ -69,13 +69,43 @@ describe("WatchActionsMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("Escape ferme le menu", async () => {
+  it("place le focus dans le menu, suit les flèches et le restitue après Échap", async () => {
     const user = userEvent.setup();
     renderMenu();
-    await user.click(screen.getByRole("button", { name: "Actions pour Episode 1" }));
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    const trigger = screen.getByRole("button");
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const [reset, remove] = screen.getAllByRole("menuitem");
+    expect(reset).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(remove).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(reset).toHaveFocus();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("ouvre sur la dernière action par flèche haut et rend le focus après activation", async () => {
+    const user = userEvent.setup();
+    const { onRemove } = renderMenu();
+    const trigger = screen.getByRole("button");
+    trigger.focus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: /retirer/i })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("Tab ferme le menu et atteint l’action suivante", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    render(<button type="button">Action suivante</button>);
+    await user.click(screen.getByRole("button", { name: /Actions pour Episode/i }));
+    await user.tab();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Action suivante" })).toHaveFocus();
   });
 
   it("mousedown en dehors ferme le menu", async () => {

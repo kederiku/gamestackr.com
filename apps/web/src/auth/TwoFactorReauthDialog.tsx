@@ -1,9 +1,10 @@
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { createPortal } from "react-dom";
-import { AuthOtpInput } from "@/auth/AuthOtpInput";
-import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { cn } from "@/lib/cn";
-import { useFocusTrap } from "@/lib/useFocusTrap";
+import { ApiError } from "@/api/client";
+import { AuthCodeField } from "@/auth/AuthOtpInput";
+import { authRequestError } from "@/auth/authErrors";
+import { AuthAlert } from "@/components/auth/AuthAlert";
+import { DialogSurface } from "@/components/DialogSurface";
+import { PasswordField, TextField } from "@/components/TextField";
 
 /** Charge de réauthentification 2FA : mot de passe + (code TOTP OU code de secours). */
 export interface TwoFactorReauthInput {
@@ -19,7 +20,8 @@ interface TwoFactorReauthDialogProps {
   /** Style rouge (désactivation). */
   destructive?: boolean;
   isPending: boolean;
-  isError: boolean;
+  error: Error | null;
+  clearError: () => void;
   onSubmit: (input: TwoFactorReauthInput) => void;
   onClose: () => void;
 }
@@ -42,21 +44,25 @@ export function TwoFactorReauthDialog({
   confirmLabel,
   destructive = false,
   isPending,
-  isError,
+  error,
+  clearError,
   onSubmit,
   onClose,
 }: TwoFactorReauthDialogProps) {
   const titleId = useId();
   const descId = useId();
+  const errorId = useId();
+  const rejected = error instanceof ApiError && error.status === 400;
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
 
   const requestClose = () => {
-    if (!isPending) onClose();
+    if (isPending) return;
+    clearError();
+    onClose();
   };
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: requestClose });
 
   const secondFactorOk = useRecovery ? recoveryCode.trim().length > 0 : code.length === 6;
   const canSubmit = password.length > 0 && secondFactorOk && !isPending;
@@ -70,105 +76,100 @@ export function TwoFactorReauthDialog({
     });
   };
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={descId}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+  return (
+    <DialogSurface
+      titleId={titleId}
+      onDismiss={requestClose}
+      descriptionId={descId}
+      destructive={destructive}
     >
-      <div
-        aria-hidden="true"
-        onClick={requestClose}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
-      />
-      <div
-        className={cn(
-          "relative max-h-full w-full max-w-md overflow-y-auto rounded-card border bg-bg-elevated p-6 shadow-2xl",
-          destructive ? "border-red-500/30" : "border-bg-divider",
-        )}
+      <h2 id={titleId} className="font-semibold text-xl text-text">
+        {title}
+      </h2>
+      <div id={descId} className="mt-1 text-sm text-text-muted">
+        {description}
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        onChange={error ? clearError : undefined}
+        className="mt-4 space-y-4"
       >
-        <h2 id={titleId} className="font-display font-semibold text-lg text-text">
-          {title}
-        </h2>
-        <div id={descId} className="mt-1 text-sm text-text-muted">
-          {description}
-        </div>
+        <PasswordField
+          label="Mot de passe"
+          id="reauth-password"
+          autoComplete="current-password"
+          value={password}
+          readOnly={isPending}
+          aria-invalid={rejected}
+          aria-describedby={rejected ? errorId : undefined}
+          onChange={(e) => setPassword(e.target.value)}
+        />
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <label htmlFor="reauth-password" className="block">
-            <span className="font-medium text-sm text-text">Mot de passe</span>
-            <input
-              id="reauth-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-base text-text outline-none placeholder:text-text-dim focus:border-accent-to"
-            />
-          </label>
+        {useRecovery ? (
+          <TextField
+            label="Code de secours"
+            id="reauth-recovery"
+            type="text"
+            autoComplete="one-time-code"
+            value={recoveryCode}
+            readOnly={isPending}
+            aria-invalid={rejected}
+            aria-describedby={rejected ? errorId : undefined}
+            onChange={(e) => setRecoveryCode(e.target.value)}
+            placeholder="xxxx-xxxx"
+            className="text-center font-mono tracking-widest"
+          />
+        ) : (
+          <AuthCodeField
+            value={code}
+            onChange={setCode}
+            readOnly={isPending}
+            hasError={rejected}
+            aria-describedby={rejected ? errorId : undefined}
+          />
+        )}
 
-          {useRecovery ? (
-            <label htmlFor="reauth-recovery" className="block">
-              <span className="font-medium text-sm text-text">Code de secours</span>
-              <input
-                id="reauth-recovery"
-                type="text"
-                autoComplete="one-time-code"
-                value={recoveryCode}
-                onChange={(e) => setRecoveryCode(e.target.value)}
-                placeholder="xxxx-xxxx"
-                className="mt-1.5 h-12 w-full rounded-card border border-bg-divider bg-bg-card px-4 text-center font-mono text-lg text-text tracking-widest outline-none placeholder:text-text-dim placeholder:tracking-normal focus:border-accent-to"
-              />
-            </label>
-          ) : (
-            <label htmlFor="reauth-code" className="block">
-              <span className="font-medium text-sm text-text">Code de vérification</span>
-              <AuthOtpInput id="reauth-code" value={code} onChange={setCode} className="mt-1.5" />
-            </label>
-          )}
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={() => {
+            if (error) clearError();
+            setUseRecovery((v) => !v);
+          }}
+          className="min-h-11 text-accent text-sm underline-offset-2 hover:underline"
+        >
+          {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
+        </button>
 
+        {error ? (
+          <AuthAlert id={errorId}>
+            {rejected
+              ? "Vérification échouée. Vérifie ton mot de passe et ton code."
+              : authRequestError(error, "Vérification impossible. Réessaie dans un instant.")}
+          </AuthAlert>
+        ) : null}
+
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:flex-wrap sm:justify-end">
           <button
             type="button"
-            onClick={() => setUseRecovery((v) => !v)}
-            className="text-accent-to text-sm underline-offset-2 hover:underline"
+            onClick={requestClose}
+            disabled={isPending}
+            className="action-secondary"
           >
-            {useRecovery ? "Utiliser un code de l'application" : "Utiliser un code de secours"}
+            Annuler
           </button>
-
-          {isError ? (
-            <p role="alert" className="text-sm text-status-error">
-              Vérification échouée. Vérifie tes informations.
-            </p>
-          ) : null}
-
-          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isPending}
-              className="inline-flex h-10 items-center justify-center rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip disabled:opacity-50"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className={cn(
-                "inline-flex h-10 items-center justify-center gap-1.5 rounded-button px-4 font-medium text-sm text-white transition-colors disabled:opacity-50",
-                destructive ? "bg-red-500 hover:bg-red-600" : "bg-accent-to hover:opacity-90",
-              )}
-            >
-              {isPending ? <LoadingSpinner size="sm" /> : null}
-              <span>{confirmLabel}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            aria-label={isPending ? confirmLabel : undefined}
+            aria-busy={isPending || undefined}
+            className={destructive ? "action-danger" : "action-primary"}
+          >
+            {isPending ? "Vérification…" : confirmLabel}
+          </button>
+        </div>
+      </form>
+    </DialogSurface>
   );
 }

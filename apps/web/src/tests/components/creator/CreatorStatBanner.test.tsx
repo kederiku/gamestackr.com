@@ -8,6 +8,25 @@ import { describe, expect, it } from "vitest";
 import { CreatorStatBanner } from "@/components/creator/CreatorStatBanner";
 
 describe("CreatorStatBanner", () => {
+  it("met les libellés de chaque compteur au singulier si nécessaire", () => {
+    render(
+      <CreatorStatBanner
+        creator={{
+          id: 1,
+          name: "Solo",
+          channel_url: "",
+          playlists_count: 1,
+          videos_count: 1,
+          unique_games_count: 1,
+          total_duration_seconds: 0,
+        }}
+      />,
+    );
+    for (const label of ["Playlist", "Vidéo", "Jeu"]) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
+  });
+
   it("affiche les 4 stats quand toutes > 0", () => {
     const creator = {
       id: 1,

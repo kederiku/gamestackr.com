@@ -8,7 +8,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import VerifierEmailRoute from "@/routes/verifier-email";
 import { server } from "../msw/server";
-import { renderRoute } from "../utils";
+import { mockApiError, renderRoute } from "../utils";
 
 function renderPage(initialEntries: string[]) {
   return renderRoute(
@@ -37,7 +37,7 @@ describe("VerifierEmailRoute — vérification par code", () => {
     );
     renderPage(["/verifier-email?email=toi%40exemple.fr"]);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     await user.click(screen.getByRole("button", { name: /^vérifier$/i }));
 
     expect(await screen.findByRole("heading", { name: "Connexion" })).toBeInTheDocument();
@@ -48,17 +48,82 @@ describe("VerifierEmailRoute — vérification par code", () => {
     const user = userEvent.setup();
     renderPage(["/verifier-email?email=toi%40exemple.fr"]);
 
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
     await user.click(screen.getByRole("button", { name: /^vérifier$/i }));
 
     await waitFor(() => expect(screen.getByText(/code invalide ou expiré/i)).toBeInTheDocument());
+    expect(screen.getByLabelText("Code de vérification")).toBeInvalid();
+    await user.clear(screen.getByLabelText("Adresse e-mail"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("permet de soumettre à nouveau le même code après une panne", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("*/v1/auth/verify-email/confirm/", () => new HttpResponse(null, { status: 503 }), {
+        once: true,
+      }),
+    );
+    renderPage(["/verifier-email?email=toi%40exemple.fr"]);
+    const code = screen.getByLabelText("Code de vérification");
+    const verify = screen.getByRole("button", { name: "Vérifier" });
+    await user.type(code, "123456");
+    await user.click(verify);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/réessaie/i);
+    expect(code).toBeValid();
+    expect(code).toHaveValue("123456");
+    await user.click(verify);
+    expect(await screen.findByRole("heading", { name: "Connexion" })).toBeVisible();
+  });
+
+  it("signale un renvoi limité et conserve le code saisi", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/verify-email/request/", 429);
+    renderPage(["/verifier-email?email=toi%40exemple.fr"]);
+    const code = screen.getByLabelText("Code de vérification");
+    await user.type(code, "654321");
+    await user.click(screen.getByRole("button", { name: "Renvoyer un code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/trop de tentatives/i);
+    expect(code).toHaveValue("654321");
+    expect(code).toBeValid();
+  });
+
+  it("empêche une vérification simultanée pendant le renvoi", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const sent = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post("*/v1/auth/verify-email/request/", async () => {
+        await sent;
+        return HttpResponse.json({});
+      }),
+    );
+    renderPage(["/verifier-email?email=toi%40exemple.fr"]);
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
+    const resend = screen.getByRole("button", { name: "Renvoyer un code" });
+    await user.click(resend);
+    await waitFor(() => expect(resend).toHaveAttribute("aria-busy", "true"));
+    expect(resend).toHaveAccessibleName("Renvoyer un code");
+    expect(resend).toHaveTextContent(/envoi du code/i);
+    expect(screen.getByRole("button", { name: "Vérifier" })).toBeDisabled();
+    release();
+    expect(await screen.findByRole("status")).toHaveTextContent(/si un compte/i);
   });
 
   it("propose un renvoi de code et applique un cooldown au clic", async () => {
     const user = userEvent.setup();
     renderPage(["/verifier-email?email=toi%40exemple.fr"]);
 
+    const code = screen.getByLabelText("Code de vérification");
+    await user.type(code, "000000");
+    await user.click(screen.getByRole("button", { name: "Vérifier" }));
+    await screen.findByRole("alert");
     await user.click(screen.getByRole("button", { name: /renvoyer un code/i }));
+    expect(await screen.findByRole("status")).toHaveTextContent(/si un compte/i);
+    expect(code).toHaveValue("");
+    expect(screen.queryByRole("alert")).toBeNull();
 
     // Le bouton devient désactivé pendant le cooldown. Le compteur est dans
     // un <span> enfant — le nom accessible contient "Renvoyer un code" suivi

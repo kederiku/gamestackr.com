@@ -1,8 +1,10 @@
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { ApiError } from "@/api/client";
 import { api } from "@/api/queries";
 import { TaxonomyHubPage } from "@/components/TaxonomyHubPage";
+import { genreIcon } from "@/lib/genreIcon";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/genres.$slug";
@@ -35,24 +37,27 @@ export function meta({ data, params }: Route.MetaArgs) {
  */
 function GenreHubContent() {
   const { slug } = useParams<{ slug: string }>();
-  const { data: genre, isLoading: isGenreLoading, isError } = api.useGenre(slug);
   const {
-    data: gamesData,
-    isLoading: isGamesLoading,
-    isError: isGamesError,
-  } = api.useGamesByGenre(genre?.id);
+    data: genre,
+    isLoading: isGenreLoading,
+    isError,
+    isPaused,
+    error,
+    refetch,
+  } = api.useGenre(slug);
+  const gamesQuery = api.useGamesByGenre(genre?.id);
 
   return (
     <TaxonomyHubPage
-      slug={slug ?? ""}
+      icon={genreIcon(slug ?? "")}
       taxonomyKind="genres"
       name={genre?.name}
       description={genre?.description}
       gamesCount={genre?.games_count}
-      games={gamesData?.results ?? []}
-      isLoading={isGenreLoading || isGamesLoading}
-      isError={isError}
-      gamesError={isGamesError}
+      gamesQuery={gamesQuery}
+      isLoading={isGenreLoading}
+      isError={isError || isPaused}
+      onRetry={error instanceof ApiError && error.status === 404 ? undefined : refetch}
     />
   );
 }

@@ -1,19 +1,5 @@
-/**
- * Hook générique de filtrage/groupement d'une page d'index taxonomie (studios,
- * franchises, …).
- *
- * WHY : les pages `/studios` et `/franchises` partagent exactement la même
- *   logique dérivée (tri alpha FR, top N par games_count, groupage A-Z avec
- *   bucket "#", recherche client-side via `useDeferredValue`). Mutualisé ici
- *   pour éviter de dupliquer l'algorithme — seule la fonction de match diffère
- *   d'une taxonomie à l'autre (injectée via `matcher`).
- * STRUCTURE : voir le type `TaxonomyIndexFilter`. Les clés sont neutres
- *   (`top`, `grouped[].items`) ; les pages (`StudiosIndexPage`,
- *   `FranchisesIndexPage`) branchent le hook directement avec leur matcher
- *   défini au niveau module (référence stable).
- */
-
-import { useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 
 /** Forme minimale attendue d'un item taxonomie. */
 export interface TaxonomyItem {
@@ -35,22 +21,17 @@ export interface TaxonomyIndexFilter<T extends TaxonomyItem> {
   deferredSearch: string;
 }
 
-/**
- * @param items   Items bruts (depuis la route) — filtrés sur slug valide.
- * @param topCount Taille de la section "Top".
- * @param matcher  Prédicat de recherche : `(item, deferredSearch) => boolean`.
- *   `deferredSearch` est déjà trim + lowercase. Appelé uniquement quand une
- *   recherche est active (chaîne non vide).
- */
+/** Les répertoires partagent le tri A–Z et la recherche par nom. Pour les
+ * studios, un deuxième champ permet aussi de chercher par pays. */
 export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
   items: T[] | undefined,
   topCount: number,
-  matcher: (item: T & { slug: string }, deferredSearch: string) => boolean,
+  secondaryText?: (item: T & { slug: string }) => string | undefined,
 ): TaxonomyIndexFilter<T> {
   const [searchInput, setSearchInput] = useState("");
   // useDeferredValue : sur une grande liste (200+), le filter n'est pas
   // bloquant — la frappe reste fluide.
-  const deferredSearch = useDeferredValue(searchInput.trim().toLowerCase());
+  const deferredSearch = useDeferredValue(normalizeSearch(searchInput));
 
   // Items avec slug valide, triés alpha FR. Source des dérivés top + A-Z.
   const sorted = useMemo<Array<T & { slug: string }>>(
@@ -79,10 +60,14 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
   const showTopSection = sorted.length > topCount * 1.5;
 
   // Groupes A-Z. Items commençant par un chiffre/caractère spécial → "#".
-  const grouped = useMemo(() => {
+  const { grouped, terms } = useMemo(() => {
+    const terms = [];
     const map = new Map<string, Array<T & { slug: string }>>();
     for (const item of sorted) {
-      const firstChar = item.name[0]?.toUpperCase() ?? "#";
+      const name = normalizeSearch(item.name);
+      const extra = secondaryText?.(item);
+      terms.push({ id: item.id, name, extra: extra ? normalizeSearch(extra) : "" });
+      const firstChar = name[0]?.toUpperCase() ?? "#";
       const letter = /^[A-Z]$/.test(firstChar) ? firstChar : "#";
       const arr = map.get(letter) ?? [];
       arr.push(item);
@@ -93,31 +78,27 @@ export function useTaxonomyIndexFilter<T extends TaxonomyItem>(
       if (b === "#") return 1;
       return a.localeCompare(b);
     });
-    return letters.map((letter) => ({ letter, items: map.get(letter) ?? [] }));
-  }, [sorted]);
+    const grouped = letters.map((letter) => ({ letter, items: map.get(letter) ?? [] }));
+    return { grouped, terms };
+  }, [sorted, secondaryText]);
 
-  const matchesSearch = (item: T & { slug: string }): boolean => {
-    if (!deferredSearch) return true;
-    return matcher(item, deferredSearch);
-  };
-
-  // Mémoïsé sur les vraies deps (`sorted`, `deferredSearch`, `matcher`) — on
-  // recalcule le filtre inline plutôt que de dépendre de `matchesSearch`, qui
-  // est recréée à chaque render et invaliderait le memo (recompte O(N) inutile).
-  const matchCount = useMemo(
-    () =>
-      deferredSearch
-        ? sorted.filter((item) => matcher(item, deferredSearch)).length
-        : sorted.length,
-    [sorted, deferredSearch, matcher],
-  );
+  // Le compteur, l’alphabet et les cartes partagent les mêmes résultats.
+  const matchingIds = useMemo(() => {
+    if (!deferredSearch) return null;
+    const ids = new Set<number>();
+    for (const { id, name, extra } of terms) {
+      if (name.includes(deferredSearch) || extra.includes(deferredSearch)) ids.add(id);
+    }
+    return ids.size === terms.length ? null : ids;
+  }, [terms, deferredSearch]);
+  const matchesSearch = useCallback((item: T) => matchingIds?.has(item.id) ?? true, [matchingIds]);
 
   return {
     sorted,
     top,
     grouped,
     matchesSearch,
-    matchCount,
+    matchCount: matchingIds?.size ?? sorted.length,
     showTopSection,
     searchInput,
     setSearchInput,

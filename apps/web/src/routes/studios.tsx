@@ -23,8 +23,10 @@ export function meta({ data }: Route.MetaArgs) {
  * DEPS : `api.useStudios()` (TanStack Query).
  */
 function StudiosIndexContent() {
-  const { data, isLoading, isError } = api.useStudios();
-  return <StudiosIndexPage items={data} isLoading={isLoading} isError={isError} />;
+  const { data, isLoading, isError, refetch } = api.useStudios();
+  return (
+    <StudiosIndexPage items={data} isLoading={isLoading} isError={isError} onRetry={refetch} />
+  );
 }
 
 export default function StudiosIndexRoute({ loaderData }: Route.ComponentProps) {

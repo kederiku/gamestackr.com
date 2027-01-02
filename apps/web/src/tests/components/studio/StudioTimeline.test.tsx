@@ -74,9 +74,9 @@ describe("StudioTimeline — branches events", () => {
     const { container } = render(
       withQueryClientAndRouter(<StudioTimeline events={events as never} />),
     );
-    // Un div avec max-h-[600px] est rendu autour de l'ol.
-    const scrollable = container.querySelector('[class*="max-h"]');
-    expect(scrollable).toBeTruthy();
+    const scrollable = screen.getByRole("region", { name: "Événements du studio" });
+    expect(scrollable).toHaveAttribute("tabindex", "0");
+    expect(container.querySelector("#histoire")).toHaveAttribute("tabindex", "-1");
   });
 });
 
@@ -88,6 +88,30 @@ describe("StudioTimeline", () => {
   it("ne rend rien si zéro events", () => {
     const { container } = render(<StudioTimeline events={[]} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it("conserve les dates sans répéter un libellé générique ou déjà inclus dans le titre", () => {
+    const event = {
+      id: 2,
+      year: 1983,
+      kind: "OTHER",
+      title: "Sortie de la Famicom",
+      description: "",
+      related_company: null,
+      logo_history: null,
+    } as const;
+    render(
+      <StudioTimeline
+        events={[
+          { ...event, id: 1, kind: "FOUNDED", year: 1889, title: "Fondation à Kyoto" },
+          event,
+        ]}
+      />,
+    );
+    expect(screen.getByText("1983")).toBeVisible();
+    expect(screen.getByRole("heading", { name: event.title })).toBeVisible();
+    expect(screen.queryByText("Événement")).toBeNull();
+    expect(screen.queryByText("Fondation")).toBeNull();
   });
 
   it("rend les events avec année + kind + titre", () => {

@@ -128,24 +128,24 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
    *  `continue`, snapshot restauré sur erreur. */
   function useDeleteWatchSession() {
     const qc = useQueryClient();
+    const continueKey = queryKeys.watchSessions.continue();
     return useMutation({
       mutationFn: (id: number) =>
         fetcher<void>(`/v1/me/watch-sessions/${id}/`, { method: "DELETE" }),
       onMutate: async (id) => {
         await qc.cancelQueries({ queryKey: queryKeys.watchSessions.all() });
-        const continueKey = queryKeys.watchSessions.continue();
         const previousContinue = qc.getQueryData<WatchSession[]>(continueKey);
-        if (previousContinue) {
-          qc.setQueryData<WatchSession[]>(
-            continueKey,
-            previousContinue.filter((s) => s.id !== id),
-          );
-        }
-        return { previousContinue };
+        if (!previousContinue) return;
+        const optimistic = qc.setQueryData<WatchSession[]>(
+          continueKey,
+          previousContinue.filter((s) => s.id !== id),
+        );
+        return { previousContinue, optimistic };
       },
       onError: (_err, _id, context) => {
-        if (context?.previousContinue) {
-          qc.setQueryData(queryKeys.watchSessions.continue(), context.previousContinue);
+        // Ne pas réintroduire l’historique si le cache a été purgé ou remplacé.
+        if (context?.optimistic && qc.getQueryData(continueKey) === context.optimistic) {
+          qc.setQueryData(continueKey, context.previousContinue);
         }
       },
       onSettled: () => {
@@ -158,6 +158,9 @@ export function createWatchSessionHooks({ fetcher }: ApiHooksDeps) {
   function useClearAllWatchSessions() {
     const qc = useQueryClient();
     return useMutation({
+      // Une confirmation destructive vaut pour cet instant. Hors ligne, laisser
+      // le transport échouer au lieu de rejouer le DELETE à la reconnexion.
+      networkMode: "always",
       mutationFn: () => fetcher<void>("/v1/me/watch-sessions/clear/", { method: "DELETE" }),
       onSuccess: () => {
         qc.removeQueries({ queryKey: queryKeys.watchSessions.all() });

@@ -1,8 +1,8 @@
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
-import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router";
+import { TaxonomyMark } from "@/components/taxonomy/TaxonomyMark";
 import { StudioStatusBadge } from "./StudioStatusBadge";
 
 type CompanyDetail = components["schemas"]["CompanyDetail"];
@@ -30,12 +30,10 @@ const CHILDREN_VISIBLE_DEFAULT = 12;
  *   - Header h2 "Famille de studios"
  *   - Block "Maison mère" : 1 card pour le parent (si présent)
  *   - Block "Filiales (N)" : grille 1-2 cols de `StudioFamilyCard`
- *   - Anim stagger 50ms (cap 400ms), reduced-motion aware
  *   - Sous-composants : `StudioFamilyCard`, `FamilyLogoPlaceholder`
- * DEPS : framer-motion, `StudioStatusBadge` (composant frère).
+ * DEPS : `StudioStatusBadge` (composant frère).
  */
 export function StudioFamily({ parent, children }: StudioFamilyProps) {
-  const reduceMotion = useReducedMotion();
   const [showAll, setShowAll] = useState(false);
 
   const hasParent = parent !== null;
@@ -51,10 +49,7 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
   return (
     <section aria-labelledby="studio-family-heading">
       <header className="mb-4">
-        <h2
-          id="studio-family-heading"
-          className="font-display font-semibold text-text text-[22px] -tracking-[0.02em] sm:text-[24px]"
-        >
+        <h2 id="studio-family-heading" className="h-display-lg">
           Famille de studios
         </h2>
       </header>
@@ -62,36 +57,29 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
       <div className="flex flex-col gap-6">
         {hasParent ? (
           <div>
-            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
-              Maison mère
-            </p>
-            <StudioFamilyCard company={parent} reduceMotion={reduceMotion} index={0} />
+            <p className="mb-2 font-medium text-sm text-text-muted">Maison mère</p>
+            <StudioFamilyCard company={parent} />
           </div>
         ) : null}
 
         {hasChildren ? (
           <div>
-            <p className="mb-2 font-medium font-mono text-[11px] text-text-dim uppercase tracking-[0.12em]">
+            <p className="mb-2 font-medium text-sm text-text-muted">
               Filiales{" "}
               <span className="ml-1 font-normal text-text-dim tabular-nums">
                 ({children.length})
               </span>
             </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {visibleChildren.map((child, i) => (
-                <StudioFamilyCard
-                  key={child.id}
-                  company={child}
-                  reduceMotion={reduceMotion}
-                  index={i}
-                />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2">
+              {visibleChildren.map((child) => (
+                <StudioFamilyCard key={child.id} company={child} />
               ))}
             </div>
             {remaining > 0 ? (
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-pill border border-white/[0.06] bg-white/[0.03] px-4 font-medium text-[13px] text-text-muted transition-[border-color,background-color,color] hover:border-white/10 hover:bg-white/[0.06] hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-to/60"
+                className="action-secondary mt-3"
               >
                 Afficher les {remaining} {pluralize(remaining, "restante")}
               </button>
@@ -103,67 +91,21 @@ export function StudioFamily({ parent, children }: StudioFamilyProps) {
   );
 }
 
-interface StudioFamilyCardProps {
-  company: CompanyMini;
-  reduceMotion: boolean | null;
-  index: number;
-}
-
-/** Card compacte parent/child : logo + nom + status. Link vers la fiche
- *  studio. Hover discret aligné sur le pattern PlaylistAccordion.
- *  Anim entrance stagger (delay = index × 50ms) désactivable en
- *  reduced-motion. */
-function StudioFamilyCard({ company, reduceMotion, index }: StudioFamilyCardProps) {
-  // Cap delay à 400ms : au-delà l'utilisateur attend visiblement, la
-  // cascade perd son sens. Studios avec 30+ filiales : seules les 8
-  // premières "cascadent".
-  const delay = Math.min(index * 0.05, 0.4);
-
+function StudioFamilyCard({ company }: { company: CompanyMini }) {
   return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      transition={reduceMotion ? undefined : { duration: 0.25, delay, ease: "easeOut" }}
+    <Link
+      to={`/studios/${company.slug}`}
+      className="card-interactive flex h-full items-center gap-3 p-3"
     >
-      <Link
-        to={`/studios/${company.slug}`}
-        className="card-interactive group/family-card flex items-center gap-3 px-3.5 py-3 hover:-translate-y-px"
-      >
-        {/* Logo : petit, ICON-style avec ring subtil. Placeholder initial si null. */}
-        <div className="shrink-0 overflow-hidden rounded-lg ring-1 ring-white/[0.06] transition-shadow group-hover/family-card:ring-white/15">
-          {company.logo_url ? (
-            <img
-              src={company.logo_url}
-              alt=""
-              width={40}
-              height={40}
-              className="size-10 bg-bg-elevated object-contain"
-              loading="lazy"
-            />
-          ) : (
-            <FamilyLogoPlaceholder name={company.name} />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display font-semibold text-[14px] text-text -tracking-[0.01em]">
-            {company.name}
+      <TaxonomyMark name={company.name} logo={company.logo_url} />
+      <div className="min-w-0 flex-1">
+        <p className="wrap-anywhere font-semibold text-sm">{company.name}</p>
+        {company.status ? (
+          <p className="mt-1">
+            <StudioStatusBadge status={company.status} />
           </p>
-          {company.status ? (
-            <p className="mt-1">
-              <StudioStatusBadge status={company.status} />
-            </p>
-          ) : null}
-        </div>
-      </Link>
-    </motion.div>
-  );
-}
-
-function FamilyLogoPlaceholder({ name }: { name: string }) {
-  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
-  return (
-    <div className="flex size-10 items-center justify-center bg-gradient-to-br from-accent-from to-accent-to">
-      <span className="text-shadow-card font-bold text-base text-white">{initial}</span>
-    </div>
+        ) : null}
+      </div>
+    </Link>
   );
 }

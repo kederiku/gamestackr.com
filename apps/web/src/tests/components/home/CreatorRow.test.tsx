@@ -1,9 +1,4 @@
-/**
- * Tests CreatorRow — collapse si moins de 10 playlists, link card creator
- * vers /creators/:slug, cards let's play pointent vers /playlists/:id/videos/:youtubeId.
- */
-
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { CreatorRowContent } from "@/components/home/CreatorRow";
@@ -42,23 +37,35 @@ function fakePlaylistRow(id: number) {
 }
 
 describe("CreatorRow", () => {
-  it("affiche la card creator + 15 cards de let's play quand la donnée est complète", async () => {
+  it("regroupe le profil dans l’en-tête et commence directement par un jeu", async () => {
     const rows = Array.from({ length: 15 }, (_, i) => fakePlaylistRow(i + 1));
     server.use(http.get("*/v1/creators/alice/row-playlists/", () => HttpResponse.json(rows)));
-    renderRoute([{ path: "/", element: <CreatorRowContent slug="alice" title="Alice" /> }]);
-    // Attend la résolution du fetch avant de compter les cards (pendant le
-    // loading, data=undefined → 0 cards rendues même si le header l'est).
-    await waitFor(() => {
-      const lpLinks = screen.queryAllByRole("link", { name: /regarder le let's play/i });
-      expect(lpLinks).toHaveLength(15);
-    });
-    // Card creator → lien vers la fiche
-    expect(
-      screen.getByRole("link", { name: /voir la fiche du creator alice/i }),
-    ).toBeInTheDocument();
-    // 1ère card pointe vers le bon let's play
-    const lpLinks = screen.getAllByRole("link", { name: /regarder le let's play/i });
-    expect(lpLinks[0]?.getAttribute("href")).toBe("/playlists/1/videos/yt1");
+    renderRoute([
+      {
+        path: "/",
+        element: <CreatorRowContent slug="alice" title="Alice" avatarUrl="/alice.jpg" />,
+      },
+    ]);
+    const list = await screen.findByRole("list", { name: "Let's Play de Alice" });
+    expect.soft(list.closest(".page-shell")).toBeNull();
+    const covers = list.querySelectorAll<HTMLImageElement>('img[src^="/art/cover-"]');
+    expect.soft(covers).toHaveLength(8);
+    expect.soft(covers.item(0).sizes).toContain("132px");
+    const heading = screen.getByRole("heading", { name: "Alice", level: 2 });
+    const profile = screen.getByRole("link", { name: /Alice.*Voir le créateur/i });
+    expect(profile).toContainElement(heading);
+    expect(profile).toHaveAttribute("href", "/creators/alice");
+    expect(screen.getAllByText("Alice")).toHaveLength(1);
+    const links = within(list).getAllByRole("link", { name: /regarder le let's play/i });
+    expect(links).toHaveLength(15);
+    expect(links[0]).toHaveAttribute("href", "/playlists/1/videos/yt1");
+    expect(screen.getAllByRole("link")).toEqual([profile, ...links]);
+    const avatar = profile.querySelector("img");
+    expect(avatar).toHaveAttribute("src", "/alice.jpg");
+    expect(within(profile).queryByRole("img")).toBeNull();
+    if (avatar) fireEvent.error(avatar);
+    expect(within(profile).getByText("A")).toBeVisible();
+    expect(links[0]).toBeVisible();
   });
 
   it("collapse complètement (null) quand moins de 10 playlists", async () => {
@@ -93,8 +100,6 @@ describe("CreatorRow", () => {
   });
 
   it("affiche le playlistsCount réel (pas la taille du sample)", async () => {
-    // L'API renvoie 15 playlists (sample cappé) mais le creator en a 42 au
-    // total — c'est 42 qui doit s'afficher dans le header et la card.
     const rows = Array.from({ length: 15 }, (_, i) => fakePlaylistRow(i + 1));
     server.use(http.get("*/v1/creators/dan/row-playlists/", () => HttpResponse.json(rows)));
     renderRoute([
@@ -107,11 +112,10 @@ describe("CreatorRow", () => {
       const lpLinks = screen.queryAllByRole("link", { name: /regarder le let's play/i });
       expect(lpLinks).toHaveLength(15);
     });
-    // Le compteur "42 let's plays" apparaît dans la card creator
-    expect(screen.getByText(/42 let's plays/i)).toBeInTheDocument();
-    // Le badge compact dans le header affiche aussi 42 (pas 15)
-    expect(screen.queryByText(/^15$/)).toBeNull();
-    expect(screen.getByText(/^42$/)).toBeInTheDocument();
+    const profile = screen.getByRole("link", { name: /Dan.*Voir le créateur/i });
+    expect(within(profile).getByText("42 Let's Plays")).toBeVisible();
+    expect(screen.queryByText(/^42$/)).toBeNull();
+    expect(screen.queryByText(/15 let's plays/i)).toBeNull();
   });
 
   it("a une flèche 'Suivant' navigable au clavier", async () => {

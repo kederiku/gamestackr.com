@@ -17,11 +17,13 @@ describe("LetsPlayCard", () => {
           name="Hollow Knight"
           assets={[]}
           playlistId={42}
+          playlistName="Le défi sans dégâts"
           firstVideoYoutubeId="abc12345678"
         />,
       ),
     );
-    const link = screen.getByRole("link");
+    const link = screen.getByRole("link", { name: /hollow knight.*défi sans dégâts/i });
+    expect(screen.getByText("Le défi sans dégâts")).toBeVisible();
     expect(link.getAttribute("href")).toBe("/playlists/42/videos/abc12345678");
   });
 

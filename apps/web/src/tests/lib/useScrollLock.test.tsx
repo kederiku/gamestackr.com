@@ -30,6 +30,15 @@ describe("useScrollLock", () => {
     expect(document.body.style.overflow).toBe("scroll");
   });
 
+  it("conserve le verrou jusqu’au dernier démontage, quel que soit l’ordre", () => {
+    const first = render(<Locker />);
+    const second = render(<Locker />);
+    first.unmount();
+    expect(document.body.style.overflow).toBe("hidden");
+    second.unmount();
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("ne verrouille pas quand active=false", () => {
     document.body.style.overflow = "auto";
     render(<Locker active={false} />);

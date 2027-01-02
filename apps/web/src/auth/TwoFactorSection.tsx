@@ -1,13 +1,12 @@
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { useId, useState } from "react";
-import { createPortal } from "react-dom";
 import { api } from "@/api/queries";
 import { RecoveryCodesPanel } from "@/auth/RecoveryCodesPanel";
 import { TwoFactorReauthDialog, type TwoFactorReauthInput } from "@/auth/TwoFactorReauthDialog";
 import { TwoFactorSetupDialog } from "@/auth/TwoFactorSetupDialog";
+import { DialogSurface } from "@/components/DialogSurface";
 import { ICON_SIZE } from "@/lib/icons";
 import { notify } from "@/lib/toast";
-import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface TwoFactorSectionProps {
   /** Source de vérité de l'état 2FA — `User.two_factor_enabled` (cache `me`). */
@@ -21,7 +20,6 @@ interface TwoFactorSectionProps {
  */
 function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const titleId = useId();
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onClose });
 
   const handleDownload = () => {
     const blob = new Blob([codes.join("\n")], { type: "text/plain" });
@@ -33,46 +31,24 @@ function RegeneratedCodesDialog({ codes, onClose }: { codes: string[]; onClose: 
     URL.revokeObjectURL(url);
   };
 
-  return createPortal(
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-    >
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-sm"
-      />
-      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated p-6 shadow-2xl">
-        <h2
-          id={titleId}
-          tabIndex={-1}
-          className="font-display font-semibold text-lg text-text outline-none"
-        >
-          Nouveaux codes de secours
-        </h2>
-        <p className="mt-1 text-sm text-text-muted">
-          Ces codes remplacent les anciens qui sont maintenant invalides. Sauvegarde-les maintenant
-          — ils ne seront plus affichés.
-        </p>
-        <div className="mt-4">
-          <RecoveryCodesPanel codes={codes} onDownload={handleDownload} />
-        </div>
-        <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center justify-center rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-          >
-            Fermer — codes sauvegardés
-          </button>
-        </div>
+  return (
+    <DialogSurface titleId={titleId} onDismiss={onClose}>
+      <h2 id={titleId} tabIndex={-1} className="font-semibold text-xl text-text outline-none">
+        Nouveaux codes de secours
+      </h2>
+      <p className="mt-1 text-sm text-text-muted">
+        Ces codes remplacent les anciens qui sont maintenant invalides. Sauvegarde-les maintenant —
+        ils ne seront plus affichés.
+      </p>
+      <div className="mt-4">
+        <RecoveryCodesPanel codes={codes} onDownload={handleDownload} />
       </div>
-    </div>,
-    document.body,
+      <div className="mt-6 flex justify-end">
+        <button type="button" onClick={onClose} className="action-primary">
+          Fermer — codes sauvegardés
+        </button>
+      </div>
+    </DialogSurface>
   );
 }
 
@@ -95,6 +71,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
   const [regenOpen, setRegenOpen] = useState(false);
   const [regeneratedCodes, setRegeneratedCodes] = useState<string[] | null>(null);
 
+  const session = api.useMe();
   const disable2fa = api.useTotpDisable();
   const regenerate = api.useRegenerateRecoveryCodes();
 
@@ -104,7 +81,6 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
         notify.success("Double authentification désactivée.");
         setDisableOpen(false);
       },
-      onError: (err) => notify.error(err),
     });
   };
 
@@ -113,11 +89,20 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
       onSuccess: (data) => {
         setRegeneratedCodes(data.recovery_codes);
         setRegenOpen(false);
-        notify.success("Nouveaux codes de secours générés.");
       },
-      onError: (err) => notify.error(err),
     });
   };
+
+  // Après une mutation réussie, une panne de /me/ laisse l'ancien statut en cache.
+  // Garder les dialogues en cours, sans proposer une seconde activation à la fermeture.
+  const dialogOpen = setupOpen || disableOpen || regenOpen || regeneratedCodes !== null;
+  if (!dialogOpen && (session.isRefetchError || session.isPaused)) {
+    return (
+      <p className="mt-4 text-sm text-text-muted">
+        Actualise ton profil pour gérer la double authentification.
+      </p>
+    );
+  }
 
   // La confirmation recharge le profil avant d'afficher les codes à usage unique.
   // Garder le dialogue monté jusqu'à sa fermeture, même si la 2FA est déjà active.
@@ -128,11 +113,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           La double authentification (2FA) ajoute une étape de vérification à la connexion. Tu auras
           besoin d'une application d'authentification.
         </p>
-        <button
-          type="button"
-          onClick={() => setSetupOpen(true)}
-          className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-button bg-accent-to px-4 font-medium text-sm text-white transition-opacity hover:opacity-90"
-        >
+        <button type="button" onClick={() => setSetupOpen(true)} className="action-primary mt-4">
           <ShieldCheck size={ICON_SIZE.md} strokeWidth={2} aria-hidden="true" />
           <span>Activer la 2FA</span>
         </button>
@@ -156,12 +137,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
 
       {/* Actions : Régénérer (action neutre) à gauche, Désactiver (destructif) à droite
           avec un traitement visuel différencié pour marquer la hiérarchie. */}
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={() => setRegenOpen(true)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button border border-bg-divider bg-bg-card px-4 font-medium text-sm text-text transition-colors hover:bg-bg-chip"
-        >
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <button type="button" onClick={() => setRegenOpen(true)} className="action-secondary">
           Régénérer les codes de secours
         </button>
 
@@ -173,7 +150,7 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
         <button
           type="button"
           onClick={() => setDisableOpen(true)}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-button border border-red-500/30 bg-red-500/[0.08] px-4 font-medium text-red-300 text-sm transition-colors hover:border-red-500/50 hover:bg-red-500/15 hover:text-red-200"
+          className="action-secondary text-status-error"
         >
           <ShieldOff size={ICON_SIZE.md} strokeWidth={2} aria-hidden="true" />
           <span>Désactiver la 2FA</span>
@@ -195,7 +172,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           description="Confirme avec ton mot de passe et un code pour désactiver la 2FA."
           confirmLabel="Désactiver"
           isPending={disable2fa.isPending}
-          isError={disable2fa.isError}
+          error={disable2fa.error}
+          clearError={disable2fa.reset}
           onSubmit={handleDisable}
           onClose={() => setDisableOpen(false)}
         />
@@ -207,7 +185,8 @@ export function TwoFactorSection({ enabled }: TwoFactorSectionProps) {
           description="Tes anciens codes seront invalidés. Confirme avec ton mot de passe et un code."
           confirmLabel="Régénérer"
           isPending={regenerate.isPending}
-          isError={regenerate.isError}
+          error={regenerate.error}
+          clearError={regenerate.reset}
           onSubmit={handleRegenerate}
           onClose={() => setRegenOpen(false)}
         />

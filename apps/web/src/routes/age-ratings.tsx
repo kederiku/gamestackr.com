@@ -23,8 +23,10 @@ export function meta({ data }: Route.MetaArgs) {
  * DEPS : `api.useAgeRatings()` (TanStack Query, cache long).
  */
 function AgeRatingsIndexContent() {
-  const { data, isLoading, isError } = api.useAgeRatings();
-  return <AgeRatingsIndexPage items={data} isLoading={isLoading} isError={isError} />;
+  const { data, isLoading, isError, refetch } = api.useAgeRatings();
+  return (
+    <AgeRatingsIndexPage items={data} isLoading={isLoading} isError={isError} onRetry={refetch} />
+  );
 }
 
 export default function AgeRatingsIndexRoute({ loaderData }: Route.ComponentProps) {

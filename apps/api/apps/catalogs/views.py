@@ -5,6 +5,7 @@ from django.db.models import (
     Count,
     Max,
     Min,
+    Q,
     QuerySet,
 )
 from django.http import Http404, HttpResponseRedirect
@@ -94,15 +95,18 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
     cache_swr = 3600
     # Override-able par sous-classe ; si None, retrieve utilise serializer_class.
     detail_serializer_class: type[serializers.Serializer] | None = None
-    # Lookup M2M reverse name pour annoter `games_count` sur retrieve. Genre →
-    # `games`, Tag → `games`, Company → `games` (via GameCompany), etc.
-    # On laisse vide → pas d'annotation.
+    # Chemin jusqu'au modèle Game pour annoter `games_count`. Vide → pas d'annotation.
     games_relation: str = ""
 
     def get_serializer_class(self) -> type[serializers.Serializer]:
         if self.action == "retrieve" and self.detail_serializer_class is not None:
             return self.detail_serializer_class
         return self.serializer_class
+
+    def _listed_games_filter(self) -> Q:
+        # Filtrer les agrégats préserve les taxonomies sans jeu visible.
+        listed = GameService.list_queryset().values("pk")
+        return Q(**{f"{self.games_relation}__in": listed})
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -114,7 +118,11 @@ class _TaxonomyViewSet(_ReadOnlySlugViewSet):
         # NB : CompanyViewSet override ce get_queryset → garde sa propre
         # logique de stats annotées pour le détail.
         if self.action in ("retrieve", "list") and self.games_relation:
-            qs = qs.annotate(games_count=Count(self.games_relation, distinct=True))
+            qs = qs.annotate(
+                games_count=Count(
+                    self.games_relation, filter=self._listed_games_filter(), distinct=True
+                )
+            )
             # L'annotation `Count` introduit un GROUP BY : Django considère alors
             # que le default ordering Meta ne s'applique plus (`queryset.ordered`
             # devient False), d'où l'UnorderedObjectListWarning de la pagination
@@ -288,6 +296,8 @@ class GenreViewSet(_TaxonomyViewSet):
     serializer_class = GenreSerializer
     detail_serializer_class = GenreDetailSerializer
     games_relation = "games"
+    etag_list_catalog_version = True
+    etag_detail_fields = ("games_count",)
 
 
 class FranchiseViewSet(_TaxonomyViewSet):
@@ -295,6 +305,8 @@ class FranchiseViewSet(_TaxonomyViewSet):
     serializer_class = FranchiseSerializer
     detail_serializer_class = FranchiseDetailSerializer
     games_relation = "games"
+    etag_list_catalog_version = True
+    etag_detail_fields = ("games_count", "first_release_year", "last_release_year")
     # Recherche globale (cf. GlobalSearch modal multi-entités) : `?search=`
     # icontains sur le nom. DjangoFilterBackend default ne fait pas de
     # search → on ajoute explicitement SearchFilter.
@@ -302,18 +314,13 @@ class FranchiseViewSet(_TaxonomyViewSet):
     search_fields = ("name",)
 
     def get_queryset(self):
-        # En plus de `games_count` (annoté par _TaxonomyViewSet), on annote
-        # la portée temporelle de la franchise sur list ET retrieve : Min/Max
-        # de `first_release_year` sur les jeux liés. Utilisé par la page
-        # /franchises pour afficher « 1987 → 2024 » par franchise, et par
-        # la fiche détail /franchises/<slug> pour les mêmes meta (sans
-        # round-trip vers /v1/franchises/). Null si aucun jeu ne renseigne
-        # l'année — le front gère le fallback.
+        # L'index et la fiche affichent la période couverte par les jeux du compteur.
         qs = super().get_queryset()
         if self.action in ("list", "retrieve"):
+            listed = self._listed_games_filter()
             qs = qs.annotate(
-                first_release_year=Min("games__first_release_year"),
-                last_release_year=Max("games__first_release_year"),
+                first_release_year=Min("games__first_release_year", filter=listed),
+                last_release_year=Max("games__first_release_year", filter=listed),
             )
         return qs
 
@@ -323,6 +330,8 @@ class TagViewSet(_TaxonomyViewSet):
     serializer_class = TagSerializer
     detail_serializer_class = TagDetailSerializer
     games_relation = "games"
+    etag_list_catalog_version = True
+    etag_detail_fields = ("games_count",)
 
 
 class _RedirectToCanonicalSlug(Exception):
@@ -490,15 +499,16 @@ class PlatformViewSet(_TaxonomyViewSet):
     # Platform.games via release_set → on compte les jeux distincts qui ont
     # au moins une release sur cette plateforme.
     games_relation = "releases__game"
+    etag_detail_fields = ("games_count",)
 
 
 class AgeRatingViewSet(_TaxonomyViewSet):
     queryset = AgeRating.objects.all()
     serializer_class = AgeRatingSerializer
     detail_serializer_class = AgeRatingDetailSerializer
-    # `games` = related_name de GameAgeRating.age_rating → un AgeRating est
-    # rattaché à plusieurs jeux via la table de jointure.
-    games_relation = "games"
+    # `games` pointe sur la table de jointure GameAgeRating.
+    games_relation = "games__game"
+    etag_detail_fields = ("games_count",)
     filter_backends = (DjangoFilterBackend,)
     filterset_class = AgeRatingFilter
 

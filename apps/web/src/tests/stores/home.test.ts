@@ -270,7 +270,7 @@ describe("useHomeStore — rangs creator interleavés", () => {
     expect(creatorIdxs).toEqual([5]);
   });
 
-  it("propage playlists_count en playlistsCount sur le rang creator", () => {
+  it("conserve le total et l’avatar fournis avec le créateur", () => {
     // 15 tags → 3 slots creators (positions 5, 11, 17), assez pour placer
     // les 3 creators et vérifier la propagation de tous leurs counts.
     const tags = Array.from({ length: 15 }, (_, i) => ({
@@ -280,7 +280,7 @@ describe("useHomeStore — rangs creator interleavés", () => {
       games_count: 50,
     }));
     const creators = [
-      { name: "Alice", slug: "alice", playlists_count: 42 },
+      { name: "Alice", slug: "alice", playlists_count: 42, avatar_url: "/alice.jpg" },
       { name: "Bob", slug: "bob", playlists_count: null },
       { name: "Carol", slug: "carol" }, // pas de champ
     ];
@@ -291,5 +291,8 @@ describe("useHomeStore — rangs creator interleavés", () => {
       if (row.kind === "creator") creatorBySlug[row.slug] = row.playlistsCount;
     }
     expect(creatorBySlug).toEqual({ alice: 42, bob: null, carol: null });
+    expect(rows.find((row) => row.key === "creator:alice")).toMatchObject({
+      avatarUrl: "/alice.jpg",
+    });
   });
 });

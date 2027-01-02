@@ -7,10 +7,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
+import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TwoFactorSetupDialog } from "@/auth/TwoFactorSetupDialog";
 import { server } from "../msw/server";
-import { withQueryClient } from "../utils";
+import { mockApiError, withQueryClient } from "../utils";
 
 function setup() {
   const onClose = vi.fn();
@@ -30,10 +31,81 @@ async function advanceToPhase2(user: ReturnType<typeof userEvent.setup>) {
   await waitForPhase1();
   await user.click(screen.getByRole("button", { name: /j'ai scanné, continuer/i }));
   // Phase 2 : le champ code TOTP doit être visible.
-  await screen.findByPlaceholderText("123456");
+  await screen.findByLabelText("Code de vérification");
 }
 
 describe("TwoFactorSetupDialog", () => {
+  it("ne crée qu'une seule clé au montage, y compris en StrictMode", async () => {
+    let attempts = 0;
+    server.use(
+      http.post("*/v1/auth/2fa/setup/", () => {
+        attempts++;
+        return HttpResponse.json({ secret: "KEY", qr_png: "data:image/png;base64,QQ==" });
+      }),
+    );
+    render(<StrictMode>{withQueryClient(<TwoFactorSetupDialog onClose={vi.fn()} />)}</StrictMode>);
+    await waitForPhase1();
+    expect(attempts).toBe(1);
+  });
+
+  it("annonce la préparation du QR et permet de réessayer sans fermer la fenêtre", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(
+        "*/v1/auth/2fa/setup/",
+        async () => {
+          await gate;
+          return new HttpResponse(null, { status: 503 });
+        },
+        { once: true },
+      ),
+    );
+    const { onClose } = setup();
+    expect(screen.getByRole("status")).toHaveAccessibleName(/qr code/i);
+    release();
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitForPhase1();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("explique comment copier la clé si le navigateur refuse l'accès au presse-papiers", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    setup();
+    await waitForPhase1();
+    await user.click(screen.getByRole("button", { name: /copier la clé/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/copie impossible/i);
+    expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /copier la clé/i }));
+    expect(await screen.findByRole("button", { name: /clé secrète copiée/i })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("distingue la panne du service d'un code erroné et laisse les champs intacts", async () => {
+    const user = userEvent.setup();
+    mockApiError("post", "/v1/auth/2fa/confirm/", 503);
+    setup();
+    await advanceToPhase2(user);
+    const code = screen.getByLabelText("Code de vérification");
+    const password = screen.getByLabelText("Mot de passe");
+    await user.type(code, "123456");
+    await user.type(password, "hunter2");
+    await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
+    const error = await screen.findByRole("alert");
+    expect(error).toHaveTextContent(/réessaie/i);
+    expect(error).not.toHaveTextContent(/invalide/i);
+    expect(password).toHaveValue("hunter2");
+    expect(code).toHaveValue("123456");
+    await user.clear(code);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("permet de quitter la modale au clavier même si le chargement du QR échoue", async () => {
     const user = userEvent.setup();
     server.use(http.post("*/v1/auth/2fa/setup/", () => new HttpResponse(null, { status: 503 })));
@@ -69,7 +141,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
     expect(screen.getByText(/2 \/ 3/i)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("123456")).toHaveFocus();
+    expect(screen.getByLabelText("Code de vérification")).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Retour" }));
     expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
   });
@@ -86,7 +158,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     await user.type(screen.getByLabelText(/mot de passe/i), "hunter2");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
 
@@ -107,7 +179,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     // Code valide mais mot de passe vide → activation impossible.
     expect(screen.getByRole("button", { name: /activer la 2fa/i })).toBeDisabled();
   });
@@ -117,7 +189,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "123456");
+    await user.type(screen.getByLabelText("Code de vérification"), "123456");
     // Le handler MSW renvoie 400 pour le mot de passe `wrong`.
     await user.type(screen.getByLabelText(/mot de passe/i), "wrong");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
@@ -133,7 +205,7 @@ describe("TwoFactorSetupDialog", () => {
     setup();
     await advanceToPhase2(user);
 
-    await user.type(screen.getByPlaceholderText("123456"), "000000");
+    await user.type(screen.getByLabelText("Code de vérification"), "000000");
     await user.type(screen.getByLabelText(/mot de passe/i), "hunter2");
     await user.click(screen.getByRole("button", { name: /activer la 2fa/i }));
 
