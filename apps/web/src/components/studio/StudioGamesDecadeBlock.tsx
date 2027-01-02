@@ -1,10 +1,9 @@
 import { hasSlug } from "@gamestackr/api-client";
-import { Loader2 } from "lucide-react";
 import { useMemo } from "react";
 import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { DisclosureButton, DisclosurePanel, useDisclosure } from "@/components/Disclosure";
-import { GameResults } from "@/components/GameResults";
+import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
 import { LoadMore, RetryNotice } from "@/components/LoadMore";
 import { cn } from "@/lib/cn";
 
@@ -80,6 +79,7 @@ export function StudioGamesDecadeBlock({
         <StudioGamesList
           slug={slug}
           studioRole={role}
+          count={count}
           decade={decade}
           ordering={ordering}
           search={search}
@@ -93,6 +93,7 @@ export function StudioGamesDecadeBlock({
 interface StudioGamesListProps {
   slug: string;
   studioRole: Role;
+  count: number;
   decade?: number;
   ordering: string;
   search: string;
@@ -103,6 +104,7 @@ interface StudioGamesListProps {
 export function StudioGamesList({
   slug,
   studioRole,
+  count,
   decade,
   ordering,
   search,
@@ -132,13 +134,18 @@ export function StudioGamesList({
 
   return (
     <>
-      {(query.isPending || query.isPlaceholderData) && (
-        <div
-          role="status"
-          className="flex items-center justify-center py-6 text-sm text-text-muted"
-        >
-          <Loader2 size={16} className="mr-2 motion-safe:animate-spin" aria-hidden="true" />
-          {query.isPlaceholderData ? "Mise à jour des jeux…" : "Chargement des jeux…"}
+      {query.isPending && (
+        <GameResultsSkeleton
+          label={`Chargement des jeux ${context}`}
+          count={search ? Math.min(count, 2) : count}
+          viewMode={viewMode}
+        />
+      )}
+      {query.isPlaceholderData && (
+        <div role="status" className="relative">
+          <span className="absolute top-0 left-0 z-10 rounded-button bg-bg-elevated px-3 py-2 text-sm text-text-muted shadow-sm pointer-events-none">
+            Mise à jour des jeux…
+          </span>
         </div>
       )}
       {games.length > 0 ? (

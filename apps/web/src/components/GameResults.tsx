@@ -45,12 +45,18 @@ export const GameResults = memo(function GameResults({
 });
 
 /** Même emplacement de couverture et même vue que les jeux demandés. */
-export function GameResultsSkeleton({ viewMode = "grid" }: Pick<GameResultsProps, "viewMode">) {
+export function GameResultsSkeleton({
+  viewMode = "grid",
+  count,
+  label = "Chargement des jeux",
+}: Pick<GameResultsProps, "viewMode"> & { count?: number; label?: string }) {
+  const limit = viewMode === "list" ? 4 : 12;
+  const slots = Array.from({ length: Math.min(count ?? limit, limit) }, (_, i) => i);
   return (
-    <div role="status" aria-label="Chargement des jeux" aria-busy="true">
+    <div role="status" aria-label={label} aria-busy="true">
       {viewMode === "list" ? (
         <div className="space-y-2">
-          {[0, 1, 2, 3].map((id) => (
+          {slots.map((id) => (
             <div
               key={id}
               className="flex items-center gap-3 rounded-card border border-bg-divider bg-bg-card p-3 sm:gap-5"
@@ -66,8 +72,7 @@ export function GameResultsSkeleton({ viewMode = "grid" }: Pick<GameResultsProps
         </div>
       ) : (
         <GameGrid>
-          {Array.from({ length: 12 }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: emplacements fixes
+          {slots.map((i) => (
             <SkeletonCard key={i} />
           ))}
         </GameGrid>

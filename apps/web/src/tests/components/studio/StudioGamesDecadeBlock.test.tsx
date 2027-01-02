@@ -34,6 +34,12 @@ describe("StudioGamesDecadeBlock — open + lazy data", () => {
     );
   }
 
+  it("réserve trois places en attendant les jeux de la décennie ouverte", () => {
+    renderRoute([{ path: "/", element: <Harness initialOpen /> }]);
+    const status = screen.getByRole("status", { name: "Chargement des jeux de cette décennie" });
+    expect(status.firstElementChild?.children).toHaveLength(3);
+  });
+
   it("fermé par défaut → header visible, aria-expanded=false, content masqué", () => {
     renderRoute([{ path: "/", element: <Harness /> }]);
     const toggle = screen.getByRole("button", { name: /années 2010/i });

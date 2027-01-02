@@ -1,6 +1,7 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
+import { GameResultsSkeleton } from "@/components/GameResults";
 import { RetryNotice } from "@/components/LoadMore";
 import { Skeleton } from "@/components/Skeleton";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
@@ -128,9 +129,21 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
         isError ? (
           <RetryNotice message="Impossible de charger les jeux du studio." onRetry={refetch} />
         ) : (
-          <div role="status" aria-label="Chargement des jeux du studio" className="space-y-3">
-            <Skeleton className="h-11 w-full max-w-sm rounded-button" />
-            <Skeleton className="h-16 w-full rounded-card" />
+          <div className="space-y-3">
+            <div className="flex flex-col justify-between gap-3 md:flex-row">
+              <Skeleton className="h-11 w-full max-w-sm rounded-button" />
+              <Skeleton className="h-11 w-full max-w-sm rounded-button" />
+            </div>
+            <div className="rounded-card border border-bg-divider bg-bg-elevated">
+              <Skeleton className="h-12 w-full rounded-card sm:h-14" />
+              <div className="border-bg-divider border-t p-3 sm:p-5">
+                <GameResultsSkeleton
+                  label="Chargement des jeux du studio"
+                  viewMode={viewMode}
+                  count={Math.min(totalCount, 2)}
+                />
+              </div>
+            </div>
           </div>
         )
       ) : (
@@ -147,7 +160,9 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
             availableDecades={availableDecades}
           />
           {/* Les jeux sans année de sortie ne figurent pas dans l’index par décennie. */}
-          {availableDecades.length === 0 && <StudioGamesList {...listProps} studioRole={role} />}
+          {availableDecades.length === 0 && (
+            <StudioGamesList {...listProps} studioRole={role} count={totalCount} />
+          )}
           {decadesToShow.map((d) => (
             <StudioGamesDecadeBlock
               key={d.decade}
