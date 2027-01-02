@@ -155,8 +155,8 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
           </motion.div>
         </AnimatePresence>
         <div className="spotlight-body">
+          {/* Conserver le bouton de favori et son abonnement à la session pendant la rotation. */}
           <HeroContent
-            key={current.id}
             current={current}
             loadingDetail={loadingDetail}
             description={currentDetail?.description}

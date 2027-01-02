@@ -80,6 +80,28 @@ describe("HomeHero — rendu et carrousel", () => {
     expect(screen.getByRole("heading", { name: /hollow knight/i, level: 1 })).toBeVisible();
   });
 
+  it("change la cible du marque-page sans revérifier la session à chaque rotation", async () => {
+    let checks = 0;
+    server.use(
+      http.get("*/v1/me/", () => {
+        checks++;
+        return HttpResponse.json({}, { status: 401 });
+      }),
+      http.post("*/v1/auth/web/refresh/", () => HttpResponse.json({}, { status: 401 })),
+    );
+    const user = userEvent.setup();
+    await renderCarousel();
+    const button = screen.getByRole("button", { name: "Sauvegarder" });
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    await user.click(screen.getByRole("tab", { name: /Celeste/ }));
+    expect(screen.getByRole("link", { name: /Voir la fiche de Celeste/i })).toHaveAttribute(
+      "href",
+      "/games/celeste",
+    );
+    expect(checks).toBe(1);
+    expect(screen.getByRole("button", { name: "Sauvegarder" })).toBe(button);
+  });
+
   it("affiche région avec aria-roledescription 'carrousel'", async () => {
     await renderCarousel();
     const region = screen.getByRole("region", { name: /jeux à découvrir/i });
