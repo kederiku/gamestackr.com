@@ -3,8 +3,11 @@
  */
 
 import { render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { decode } from "blurhash";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlurhashBackground } from "@/components/BlurhashBackground";
+
+vi.mock("blurhash", { spy: true });
 
 // JSDOM ne fournit pas de contexte 2D. Le décodage reste celui de blurhash.
 function mockCanvas() {
@@ -19,9 +22,61 @@ function mockCanvas() {
   return putImageData;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
-describe("BlurhashBackground — décode + catch", () => {
+it("ne peint que les aperçus visibles et oublie les images déjà retirées", () => {
+  const putImageData = mockCanvas();
+  const observed = new Set<Element>();
+  const notify = vi.fn<(target: Element, isIntersecting: boolean) => void>();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        notify.mockImplementation((target, isIntersecting) =>
+          callback([{ target, isIntersecting }]),
+        );
+      }
+      observe(target: Element) {
+        observed.add(target);
+      }
+      unobserve(target: Element) {
+        observed.delete(target);
+      }
+      disconnect() {
+        observed.clear();
+      }
+    },
+  );
+  const { container, unmount } = render(
+    Array.from({ length: 48 }, (_, index) => (
+      <BlurhashBackground
+        key={String.fromCharCode(65 + index)}
+        hash="L6Pj0^jE.AyE_3t7t7R**0o#DgR4"
+      />
+    )),
+  );
+  expect(decode).toHaveBeenCalledTimes(0);
+  const canvases = container.querySelectorAll("canvas");
+  expect(observed.size).toBe(48);
+  notify(canvases.item(0), false);
+  expect(putImageData).not.toHaveBeenCalled();
+  notify(canvases.item(0), true);
+  expect(putImageData).toHaveBeenCalledTimes(1);
+  expect(observed.size).toBe(47);
+  unmount();
+  expect(observed.size).toBe(0);
+  notify(canvases.item(1), true);
+  expect(decode).toHaveBeenCalledTimes(1);
+  expect(putImageData).toHaveBeenCalledTimes(1);
+});
+
+describe("BlurhashBackground — sans IntersectionObserver", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+  });
   it("hash valide → canvas avec width/height + pixels écrits", () => {
     const putImageData = mockCanvas();
     const { container } = render(<BlurhashBackground hash="L6Pj0^jE.AyE_3t7t7R**0o#DgR4" />);
