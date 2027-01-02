@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Outlet } from "react-router";
@@ -25,12 +25,11 @@ it("conserve le main unique du layout et les ancres de la fiche jeu", async () =
     await screen.findByRole("heading", { name: "Hollow Knight", level: 1 }),
   ).toBeInTheDocument();
   expect(screen.getAllByRole("main")).toHaveLength(1);
-  const tabs = screen.getAllByRole("tab");
-  expect(tabs.length).toBeGreaterThan(0);
-  for (const tab of tabs) {
-    const id = tab.getAttribute("aria-controls");
-    expect(id).toMatch(/^section-/);
-    expect(document.getElementById(id ?? "")).toBeInTheDocument();
+  const nav = screen.getByRole("navigation", { name: "Sections de la fiche jeu" });
+  for (const link of within(nav).getAllByRole("link")) {
+    const id = link.getAttribute("href");
+    expect(id).toMatch(/^#section-/);
+    expect(document.getElementById(id?.slice(1) ?? "")).toHaveAttribute("tabindex", "-1");
   }
 });
 

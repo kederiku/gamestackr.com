@@ -32,42 +32,61 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
     const [first, ...rest] = sections;
     return [first.id, ...rest.map((s) => s.id)];
   }, [sections]);
-  const { active, select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
+  const { select, isActive } = useScrollSpyTab<GameSectionId>(ids, {
     aliases: { about: "details" },
   });
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
-  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  function onKey(e: React.KeyboardEvent<HTMLAnchorElement>, index: number) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft":
+        next = (index + ids.length - 1) % ids.length;
+        break;
+      case "ArrowRight":
+        next = (index + 1) % ids.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = ids.length - 1;
+        break;
+      default:
+        return;
+    }
     e.preventDefault();
-    const i = ids.indexOf(active);
-    const next = e.key === "ArrowRight" ? (i + 1) % ids.length : (i - 1 + ids.length) % ids.length;
-    const target = ids[next];
-    if (!target) return;
-    select(target);
-    const btn = listRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next];
-    btn?.focus();
-  };
+    listRef.current?.querySelectorAll("a")[next]?.focus();
+  }
 
   return (
-    <div
+    <nav
       className="sticky top-16 z-40 border-b border-bg-divider bg-bg"
-      role="tablist"
       aria-label="Sections de la fiche jeu"
       ref={listRef}
     >
       <div className="flex h-14 items-center gap-1 overflow-x-auto no-scrollbar">
-        {sections.map((s) => (
-          <button
+        {sections.map((s, index) => (
+          <a
             key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={isActive(s.id)}
-            aria-controls={`section-${s.id}`}
+            href={`#section-${s.id}`}
+            aria-current={isActive(s.id) ? "location" : undefined}
             id={`section-nav-${s.id}`}
-            tabIndex={isActive(s.id) ? 0 : -1}
-            onClick={() => select(s.id)}
-            onKeyDown={onKey}
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              select(s.id);
+              document.getElementById(`section-${s.id}`)?.focus({ preventScroll: true });
+            }}
+            onKeyDown={(event) => onKey(event, index)}
             className={cn(
               "nav-indicator after:inset-x-2 flex h-full shrink-0 items-center px-2 font-semibold text-sm transition-colors focus-visible:-outline-offset-4 sm:px-3.5",
               isActive(s.id) ? "text-accent" : "text-text-muted hover:text-text",
@@ -84,9 +103,9 @@ export function GameSectionNav({ sections }: GameSectionNavProps) {
                 ({s.count})
               </span>
             ) : null}
-          </button>
+          </a>
         ))}
       </div>
-    </div>
+    </nav>
   );
 }

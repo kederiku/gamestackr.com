@@ -81,7 +81,7 @@
 }
 
 /* Reste visible même dans les composants qui neutralisent le contour au clic. */
-:focus-visible:not([tabindex="-1"]), :is(a, button, input, summary)[tabindex="-1"]:focus-visible {
+:focus-visible:not([tabindex="-1"]), :is(a, button, input, summary, section[aria-labelledby])[tabindex="-1"]:focus-visible {
   outline: 2px solid var(--color-accent);
   /* Liseré sombre derrière le citron sur les images et les actions claires. */
   box-shadow: 0 0 0 6px var(--color-bg);
@@ -91,7 +91,7 @@
   .action-primary, .action-secondary, .action-icon, .action-danger {
     border: 1px solid ButtonText;
   }
-  .nav-indicator:is([aria-current="page"], [aria-selected="true"]) {
+  .nav-indicator:is([aria-current="page"], [aria-current="location"], [aria-selected="true"]) {
     text-decoration: underline;
   }
 }
@@ -135,7 +135,7 @@
     scale: 0 1;
     transition: scale var(--duration-normal) var(--ease-out);
   }
-  .nav-indicator:is([aria-current="page"], [aria-selected="true"])::after { scale: 1 1; }
+  .nav-indicator:is([aria-current="page"], [aria-current="location"], [aria-selected="true"])::after { scale: 1 1; }
   .disclosure-icon { transition: rotate var(--duration-normal) var(--ease-out); }
   [aria-expanded="true"] .disclosure-icon, details[open] > summary .disclosure-icon { rotate: 180deg; }
   @media (prefers-reduced-motion: no-preference) {

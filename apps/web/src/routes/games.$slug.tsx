@@ -277,6 +277,7 @@ function GameDetailContent() {
               <section
                 key={s.id}
                 id={`section-${s.id}`}
+                tabIndex={-1}
                 aria-labelledby={`section-${s.id}-title`}
                 className="scroll-mt-3 wrap-anywhere"
               >
