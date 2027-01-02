@@ -28,6 +28,10 @@ interface EmblaRow {
   scrollNext: () => void;
 }
 
+function pageForSlide(api: NonNullable<ReturnType<typeof useEmblaCarousel>[1]>, index: number) {
+  return api.internalEngine().slideRegistry.findIndex((group) => group.includes(index));
+}
+
 /**
  * Hook partagé des carrousels horizontaux web (Carousel, CreatorRow,
  * ContinueWatching). Encapsule Embla + le plugin wheel-gestures (scroll
@@ -92,10 +96,24 @@ export function useEmblaRow({
 
   useEffect(() => {
     if (!emblaApi) return;
+    const onReInit = () => {
+      // Après un changement de largeur, le même numéro de page peut désigner
+      // d’autres cartes. Retrouver la cible avant la mesure de visibilité.
+      const active = document.activeElement;
+      const index = emblaApi.slideNodes().findIndex((slide) => slide.contains(active));
+      if (index >= 0) {
+        const page = pageForSlide(emblaApi, index);
+        if (page >= 0 && page !== emblaApi.selectedScrollSnap()) {
+          emblaApi.scrollTo(page, true);
+          return; // Le saut déclenche select, qui actualise les commandes.
+        }
+      }
+      onSelect();
+    };
     onSelect();
-    emblaApi.on("select", onSelect).on("reInit", onSelect);
+    emblaApi.on("select", onSelect).on("reInit", onReInit);
     return () => {
-      emblaApi.off("select", onSelect).off("reInit", onSelect);
+      emblaApi.off("select", onSelect).off("reInit", onReInit);
     };
   }, [emblaApi, onSelect]);
 
@@ -156,9 +174,7 @@ export function useEmblaRow({
     if (!slide) return;
     // Embla gère Tab nativement. Avec les flèches il faut retrouver sa page
     // (largeur et nombre de cartes variables) avant de déplacer le focus.
-    const page = emblaApi
-      .internalEngine()
-      .slideRegistry.findIndex((group) => group.includes(index));
+    const page = pageForSlide(emblaApi, index);
     if (page < 0) return;
     emblaApi.scrollTo(page, true);
     slide.removeAttribute("inert");

@@ -304,6 +304,50 @@ describe("Carousel", () => {
     expect(screen.getAllByRole("link")[0]).toHaveFocus();
     expect(next).toBeDisabled();
   });
+
+  it("retrouve la page de la carte focalisée après un changement de largeur", () => {
+    embla.api.pages = [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8],
+    ];
+    embla.api.visible = [0, 1, 2, 3, 4, 5, 6];
+    renderCarousel({ games: makeGames(9) });
+    const card = screen.getByRole("link", { name: "Game 7" });
+    card.focus();
+
+    // Au redimensionnement, Embla conserve le numéro de page, mais les
+    // groupes ont changé. Le saut émet immédiatement un événement select.
+    embla.api.pages = [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8],
+    ];
+    embla.api.visible = [0, 1, 2];
+    embla.api.scrollTo.mockImplementationOnce((page: number) => {
+      embla.api.selected = page;
+      embla.api.visible = embla.api.pages[page] ?? [];
+      embla.api.emit("select");
+    });
+    act(() => {
+      embla.api.emit("reInit");
+      embla.api.emit("slidesInView");
+      embla.api.emit("reInit");
+    });
+
+    expect(embla.api.scrollTo).toHaveBeenCalledExactlyOnceWith(2, true);
+    expect(card).toHaveFocus();
+    expect(card.tabIndex).toBe(0);
+    expect(card.closest("li")).not.toHaveAttribute("inert");
+    expect(screen.getByRole("link", { name: "Game 1" }).closest("li")).toHaveAttribute("inert");
+  });
+
+  it("ne revient pas à la carte précédente lors d’une sélection ordinaire", () => {
+    renderCarousel({ games: makeGames(4) });
+    screen.getByRole("link", { name: "Game 1" }).focus();
+    embla.api.selected = 1;
+    act(() => embla.api.emit("select"));
+    expect(embla.api.scrollTo).not.toHaveBeenCalled();
+  });
 });
 
 describe("getLoopSnapOffset (helper triple-buffer — toujours utilisé par le mobile)", () => {
