@@ -118,7 +118,7 @@ export function Header() {
               key={to}
               to={to}
               end={to === "/"}
-              className="nav-indicator flex items-center focus-visible:-outline-offset-4 font-medium text-sm text-text-muted transition-colors hover:text-text aria-[current=page]:text-accent"
+              className="nav-indicator -mx-2 flex items-center px-2 after:inset-x-2 focus-visible:-outline-offset-4 font-medium text-sm text-text-muted transition-colors hover:text-text aria-[current=page]:text-accent"
             >
               {label}
             </NavLink>

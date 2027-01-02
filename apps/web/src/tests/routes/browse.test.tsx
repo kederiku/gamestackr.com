@@ -114,6 +114,8 @@ describe("BrowseRoute — filtres au clavier", () => {
       await user.click(position === "haut" ? top : bottom);
       const close = screen.getByRole("button", { name: "Fermer les filtres" });
       expect(close).toHaveFocus();
+      const title = screen.getByRole("heading", { name: "Catalogue" });
+      const focus = vi.spyOn(title, "focus");
       // JSDOM n’applique pas les règles responsives lg:hidden et md:hidden.
       if (position === "haut") {
         top.style.display = "none";
@@ -122,7 +124,9 @@ describe("BrowseRoute — filtres au clavier", () => {
         bottom.parentElement.style.display = "none";
         await user.keyboard("{Escape}");
       }
-      expect(screen.getByRole("heading", { name: "Catalogue" })).toHaveFocus();
+      expect(title).toHaveFocus();
+      // Au bas d'une longue liste, le titre peut être hors écran après la rotation.
+      expect(focus).not.toHaveBeenCalledWith({ preventScroll: true });
     } finally {
       unmount();
       vi.unstubAllGlobals();

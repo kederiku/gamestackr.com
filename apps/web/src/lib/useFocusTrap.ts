@@ -114,7 +114,9 @@ export function useFocusTrap<T extends HTMLElement>({
           canFocus(previousActive)
             ? previousActive
             : fallbackFocus?.current;
-        origin?.focus({ preventScroll: true });
+        // Une rotation peut masquer le déclencheur et laisser la cible de
+        // repli hors écran. Dans ce cas, laisser le navigateur la révéler.
+        origin?.focus({ preventScroll: origin === previousActive });
       }
     };
   }, [active, fallbackFocus]);
