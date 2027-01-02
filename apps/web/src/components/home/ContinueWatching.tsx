@@ -1,6 +1,7 @@
 import { formatEpisodeLabel } from "@gamestackr/api-client";
 import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
 import { Play } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { CarouselTrack } from "@/components/CarouselTrack";
 import { CreatorChip } from "@/components/CreatorChip";
@@ -16,6 +17,47 @@ export function ContinueWatching() {
   const { items, isLoading, failed, retry, onRemove, onReset, resetting } =
     useContinueWatchingRow();
   const navigate = useNavigate();
+  const section = useRef<HTMLElement>(null);
+  const removed = useRef<{ index: number; youtubeId: string; after: HTMLElement | null } | null>(
+    null,
+  );
+
+  function remove(entry: ContinueWatchingEntry, index: number) {
+    const from = document.activeElement;
+    if (from && section.current?.contains(from)) {
+      // La dernière carte emporte aussi son titre et les commandes de la rangée.
+      let after: HTMLElement | null = null;
+      if (items.length === 1) {
+        let next = section.current.nextElementSibling;
+        while (next && !after) {
+          after = next.querySelector(
+            ":is(a[href], button:enabled):not([inert] *, [hidden] *, [aria-hidden=true] *)",
+          );
+          next = next.nextElementSibling;
+        }
+      }
+      removed.current = { index, youtubeId: entry.youtubeId, after };
+    }
+    onRemove(entry);
+  }
+
+  // Le retrait côté compte peut arriver après un autre déplacement de focus.
+  useLayoutEffect(() => {
+    if (!removed.current || items.some((item) => item.youtubeId === removed.current?.youtubeId))
+      return;
+    const { index, after } = removed.current;
+    removed.current = null;
+    if (document.activeElement !== document.body) return;
+    const links = section.current?.querySelectorAll<HTMLAnchorElement>("li a");
+    const neighbor = links?.[index] ?? links?.[index - 1];
+    if (neighbor) {
+      // La mesure Embla de la carte qui vient de prendre cette place est asynchrone.
+      neighbor.closest("li")?.removeAttribute("inert");
+      neighbor.focus({ preventScroll: true });
+    } else {
+      (after?.isConnected ? after : document.getElementById("contenu"))?.focus();
+    }
+  }, [items]);
 
   // Skeleton uniquement au tout premier fetch (cache vide) — évite le saut
   // visuel « section absente → section pleine » au login pour les users
@@ -29,16 +71,16 @@ export function ContinueWatching() {
   if (items.length === 0) return notice;
 
   return (
-    <section className="mb-9" aria-label="Continue à regarder">
+    <section ref={section} className="mb-9" aria-label="Continue à regarder">
       <RowHeading title="Continue à regarder" count={items.length} />
       {notice}
       <CarouselTrack slideCount={items.length} label="Continue à regarder">
-        {items.map((entry) => (
+        {items.map((entry, index) => (
           <ContinueCard
             key={entry.youtubeId}
             entry={entry}
             busy={resetting != null && resetting === entry.serverId}
-            onRemove={() => onRemove(entry)}
+            onRemove={() => remove(entry, index)}
             onResetAndPlay={() =>
               onReset(entry, () =>
                 navigate(`/playlists/${entry.playlistId}/videos/${entry.youtubeId}`),
@@ -77,6 +119,7 @@ function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardPro
 
   // Clamp + ratio + restant + % — partagé avec HistoryRow (/profile/history).
   const { remainingSeconds, percent } = computeWatchProgress(progressSeconds, videoDurationSeconds);
+  const episode = `${gameName} — ${creatorName}, épisode ${epNum}`;
 
   return (
     <li className="group/continue relative w-[min(320px,100%)] shrink-0">
@@ -124,8 +167,8 @@ function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardPro
         </div>
       </Link>
       <WatchActionsMenu
-        triggerLabel={`Plus d'actions pour ${gameName}`}
-        menuLabel={`Actions pour ${gameName}`}
+        triggerLabel={`Plus d'actions pour ${episode}`}
+        menuLabel={`Actions pour ${episode}`}
         triggerClassName="grid size-11 place-items-center rounded-full bg-overlay-strong text-text transition-colors hover:bg-bg-chip focus-visible:opacity-100"
         triggerIdleClassName="opacity-100"
         iconStrokeWidth={2.5}

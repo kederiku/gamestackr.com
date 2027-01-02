@@ -73,6 +73,7 @@ export function HeroContent({
         {hasSlug(current) && (
           <Link
             to={`/games/${current.slug}`}
+            aria-label={`Voir la fiche de ${current.name}`}
             className="action-primary min-h-11 px-3 @max-[260px]:px-2 min-[410px]:px-5 sm:min-h-12 sm:px-6 sm:text-base"
           >
             Voir la fiche

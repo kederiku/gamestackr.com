@@ -3,6 +3,7 @@
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import type { ContinueWatchingEntry } from "@/watch/useContinueWatching";
@@ -97,6 +98,35 @@ describe("ContinueWatching", () => {
     fireEvent.click(removeItem);
     expect(screen.queryByText("Hollow Knight")).not.toBeInTheDocument();
     expect(screen.getByText("Celeste")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Celeste/ })).toHaveFocus();
+  });
+
+  it("distingue deux reprises du même jeu et rejoint la rangée suivante après le dernier retrait", async () => {
+    const user = userEvent.setup();
+    seed([
+      buildEntry({ youtubeId: "a", playlistId: 1, creatorName: "Anna", epNum: 2 }),
+      buildEntry({ youtubeId: "b", playlistId: 2, creatorName: "Luc", epNum: 4 }),
+    ]);
+    render(
+      withQueryClientAndRouter(
+        <>
+          <ContinueWatching />
+          <section aria-hidden="true" />
+          <section>
+            <a href="/browse">Derniers jeux ajoutés</a>
+          </section>
+        </>,
+      ),
+    );
+    const first = await screen.findByRole("button", { name: /Hollow Knight.*Anna.*épisode 2/ });
+    const last = screen.getByRole("button", { name: /Hollow Knight.*Luc.*épisode 4/ });
+    last.focus();
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(screen.getByRole("link", { name: /Anna/ })).toHaveFocus();
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(screen.getByRole("link", { name: "Derniers jeux ajoutés" })).toHaveFocus();
   });
 
   it("le menu kebab > Recommencer reset la progress et navigue vers le lecteur", async () => {

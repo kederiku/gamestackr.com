@@ -63,7 +63,7 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
       ref={sectionRef}
       aria-label="Jeux à découvrir"
       aria-roledescription={slides.length > 1 ? "carrousel" : undefined}
-      className="spotlight"
+      className="spotlight flex flex-col"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHoverPaused(true);
       }}
@@ -76,6 +76,15 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusPaused(false);
       }}
     >
+      <HeroCarouselControls
+        panelId={panelId}
+        slides={slides}
+        index={index}
+        progress={reduceMotion ? undefined : progress}
+        onSelectIndex={setIndex}
+        manuallyPaused={manuallyPaused}
+        onToggleManualPause={toggleManualPause}
+      />
       <div
         id={panelId}
         {...(slides.length > 1
@@ -144,15 +153,6 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
           />
         </div>
       </div>
-      <HeroCarouselControls
-        panelId={panelId}
-        slides={slides}
-        index={index}
-        progress={reduceMotion ? undefined : progress}
-        onSelectIndex={setIndex}
-        manuallyPaused={manuallyPaused}
-        onToggleManualPause={toggleManualPause}
-      />
     </section>
   );
 }

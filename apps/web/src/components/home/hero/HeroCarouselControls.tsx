@@ -41,7 +41,24 @@ export function HeroCarouselControls({
   if (slides.length <= 1) return null;
 
   return (
-    <div className="relative flex items-center justify-between gap-2 px-4 pb-2 sm:px-7 md:absolute md:inset-x-9 md:bottom-5 md:justify-start md:p-0 lg:inset-x-12">
+    <div className="relative z-10 order-last flex items-center justify-between gap-2 px-4 pb-2 sm:px-7 md:absolute md:inset-x-9 md:bottom-5 md:justify-start md:p-0 lg:inset-x-12">
+      <div className="order-last size-11 shrink-0">
+        {progress && (
+          <button
+            ref={pauseRef}
+            type="button"
+            onClick={onToggleManualPause}
+            aria-label={manuallyPaused ? "Reprendre le carrousel" : "Mettre en pause le carrousel"}
+            className="pressable grid size-full place-items-center rounded-full border border-text-dim bg-overlay-strong text-text hover:border-accent hover:text-accent"
+          >
+            {manuallyPaused ? (
+              <Play size={16} fill="currentColor" aria-hidden />
+            ) : (
+              <Pause size={16} fill="currentColor" aria-hidden />
+            )}
+          </button>
+        )}
+      </div>
       <div
         role="tablist"
         aria-label="Sélectionner un jeu"
@@ -62,6 +79,7 @@ export function HeroCarouselControls({
             aria-label={`Jeu ${i + 1} sur ${slides.length} : ${slide.name}`}
             onClick={() => onSelectIndex(i)}
             onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
               const targets: Record<string, number> = {
                 ArrowRight: (i + 1) % slides.length,
                 ArrowLeft: (i + slides.length - 1) % slides.length,
@@ -81,10 +99,10 @@ export function HeroCarouselControls({
               className={cn(
                 "flex h-1.5 w-full overflow-hidden rounded-full transition-[background-color,scale] duration-(--duration-fast) ease-out",
                 i !== index
-                  ? "scale-x-85 bg-text/35 group-hover/tab:scale-x-100 group-hover/tab:bg-text/75"
+                  ? "scale-x-85 bg-text-dim ring-1 ring-bg group-hover/tab:scale-x-100 group-hover/tab:bg-text"
                   : progress
-                    ? "bg-accent/35"
-                    : "bg-accent",
+                    ? "bg-overlay-strong ring-1 ring-accent"
+                    : "bg-accent ring-1 ring-accent",
               )}
             >
               {i === index && progress && (
@@ -99,23 +117,6 @@ export function HeroCarouselControls({
             </span>
           </button>
         ))}
-      </div>
-      <div className="size-11 shrink-0">
-        {progress && (
-          <button
-            ref={pauseRef}
-            type="button"
-            onClick={onToggleManualPause}
-            aria-label={manuallyPaused ? "Reprendre le carrousel" : "Mettre en pause le carrousel"}
-            className="pressable grid size-full place-items-center rounded-full border border-text/20 bg-bg/50 text-text hover:border-accent hover:text-accent"
-          >
-            {manuallyPaused ? (
-              <Play size={16} fill="currentColor" aria-hidden />
-            ) : (
-              <Pause size={16} fill="currentColor" aria-hidden />
-            )}
-          </button>
-        )}
       </div>
     </div>
   );

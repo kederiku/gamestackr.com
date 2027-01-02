@@ -193,6 +193,21 @@ it("permet de choisir le jeu à la une avec les flèches du clavier", async () =
   expect(first).toHaveFocus();
 });
 
+it("propose d’abord la pause, puis la sélection et la fiche choisie sans intercepter Alt+flèche", async () => {
+  const user = userEvent.setup();
+  await renderCarousel();
+  await user.tab();
+  expect(screen.getByRole("button", { name: /mettre en pause/i })).toHaveFocus();
+  await user.tab();
+  const first = screen.getByRole("tab", { name: /Hollow Knight/i });
+  expect(first).toHaveFocus();
+  await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+  expect(first).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  await user.tab();
+  expect(screen.getByRole("link", { name: "Voir la fiche de Celeste" })).toHaveFocus();
+});
+
 it("change de fiche au balayage horizontal et préserve le défilement vertical", async () => {
   const panel = await renderCarousel();
   const swipe = (x: number, y: number) => {
@@ -243,12 +258,12 @@ it("transfère le focus de Pause à l’onglet actif si le mouvement est réduit
   act(() => screen.getByRole("tab", { name: /Hollow Knight/i }).focus());
   await user.keyboard("{ArrowRight}");
   const selected = screen.getByRole("tab", { name: /Celeste/i });
-  await user.tab();
+  await user.tab({ shift: true });
   expect(screen.getByRole("button", { name: /mettre en pause/i })).toHaveFocus();
 
   setReduced(true);
   expect.soft(selected).toHaveFocus();
-  await user.tab();
+  await user.tab({ shift: true });
   setReduced(false);
   expect(panel).toHaveAttribute("aria-live", "off");
 });
