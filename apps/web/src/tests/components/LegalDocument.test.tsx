@@ -52,6 +52,11 @@ describe("LegalDocument", () => {
       .getByRole("heading", { name: "Conditions", level: 2 })
       .closest("section");
     expect(section).toHaveAttribute("id", "conditions");
+    expect(section).toHaveAttribute("tabindex", "-1");
+    expect(section).toHaveAccessibleName("Conditions");
+    fireEvent.keyDown(nav.getByRole("link", { name: /Conditions/ }), { key: "Escape" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
     expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
     expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute(
       "rel",

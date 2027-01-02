@@ -44,12 +44,13 @@ export function BackToTop() {
   return (
     <button
       type="button"
-      onClick={() =>
+      onClick={() => {
+        document.getElementById("contenu")?.focus({ preventScroll: true });
         window.scrollTo({
           top: 0,
           behavior: window.matchMedia(reducedMotionQuery).matches ? "instant" : "smooth",
-        })
-      }
+        });
+      }}
       aria-label="Retour en haut"
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}

@@ -8,7 +8,11 @@ import { ICON_SIZE } from "@/lib/icons";
 /** Les quatre parcours publics d’authentification vivent hors du shell du site. */
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
-    <main className="grid min-h-svh bg-bg text-text lg:grid-cols-[minmax(30rem,45%)_1fr]">
+    <main
+      id="contenu"
+      tabIndex={-1}
+      className="grid min-h-svh bg-bg text-text lg:grid-cols-[minmax(30rem,45%)_1fr]"
+    >
       <div className="mx-auto w-full min-w-0 max-w-[30rem] self-center px-5 py-5 sm:px-10">
         <Link
           to="/"

@@ -149,6 +149,18 @@ it("garde les vidéos en cas d’échec de l’effacement et accepte un nouvel e
 });
 
 describe("ProfileHistoryRoute — tablist a11y (M7)", () => {
+  it("Début et Fin rejoignent le premier et le dernier onglet", async () => {
+    const user = userEvent.setup();
+    mockEmptyHistory();
+    renderHistory();
+    const first = await screen.findByRole("tab", { name: "En cours" });
+    first.focus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: "Toutes", selected: true })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(first).toHaveFocus();
+  });
+
   it("roving tabIndex : seul le tab actif est dans le flux Tab (0), les autres à -1", async () => {
     mockEmptyHistory();
     renderHistory();

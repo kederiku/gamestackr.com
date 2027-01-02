@@ -10,8 +10,8 @@ import "./styles/globals.css";
 import { retryPolicy } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { RouteError, routeErrorContent } from "@/components/RouteError";
 import { pageMeta } from "@/lib/routeMeta";
@@ -102,6 +102,7 @@ export default function Root() {
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <RouteFocus />
       {/* Les pages d’authentification sont hors du layout avec en-tête et pied de page. */}
       <Toaster
         position="bottom-right"
@@ -140,4 +141,21 @@ export function ErrorBoundary() {
       <RouteError />
     </main>
   );
+}
+
+/** Annoncer la nouvelle page sans défaire la restauration du défilement.
+ * Laisser les ancres, les filtres et les champs autofocus gérer leur cible. */
+function RouteFocus() {
+  const { pathname, hash } = useLocation();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    const changed = pathname !== previous.current;
+    previous.current = pathname;
+    if (!changed || hash) return;
+    const main = document.getElementById("contenu");
+    if (main && !main.contains(document.activeElement)) {
+      main.focus({ preventScroll: true });
+    }
+  }, [pathname, hash]);
+  return null;
 }

@@ -1,6 +1,6 @@
 import type { LegalDoc } from "@gamestackr/api-client";
 import { ChevronDown, List } from "lucide-react";
-import { type ComponentProps, useId, useState } from "react";
+import { type ComponentProps, useId, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
@@ -69,6 +69,7 @@ interface LegalDocumentProps {
 export function LegalDocument({ doc, className }: LegalDocumentProps) {
   const [expanded, setExpanded] = useState(false);
   const tocId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   return (
     <article
       className={cn("page-shell max-w-6xl py-8 [overflow-wrap:anywhere] sm:py-14", className)}
@@ -93,6 +94,7 @@ export function LegalDocument({ doc, className }: LegalDocumentProps) {
           <button
             type="button"
             className="flex min-h-14 w-full items-center gap-3 border-bg-divider border-b text-left font-semibold hover:text-accent lg:hidden"
+            ref={toggle}
             aria-controls={tocId}
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
@@ -103,6 +105,18 @@ export function LegalDocument({ doc, className }: LegalDocumentProps) {
           </button>
           <ol
             id={tocId}
+            onKeyDown={(event) => {
+              if (
+                event.key !== "Escape" ||
+                !expanded ||
+                !toggle.current ||
+                getComputedStyle(toggle.current).display === "none"
+              )
+                return;
+              event.preventDefault();
+              setExpanded(false);
+              toggle.current.focus();
+            }}
             className={cn("divide-y divide-bg-divider lg:block", !expanded && "hidden")}
           >
             {doc.sections.map((section, i) => (
@@ -130,8 +144,19 @@ export function LegalDocument({ doc, className }: LegalDocumentProps) {
             </div>
           ) : null}
           {doc.sections.map((section) => (
-            <section key={section.id} id={section.id} className="target:[&>h2]:text-accent">
-              <h2 className="font-semibold text-text text-xl sm:text-2xl">{section.heading}</h2>
+            <section
+              key={section.id}
+              id={section.id}
+              tabIndex={-1}
+              aria-labelledby={`${tocId}-heading-${section.id}`}
+              className="target:[&>h2]:text-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+            >
+              <h2
+                id={`${tocId}-heading-${section.id}`}
+                className="font-semibold text-text text-xl sm:text-2xl"
+              >
+                {section.heading}
+              </h2>
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                 {section.body}
               </ReactMarkdown>

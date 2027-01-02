@@ -1,6 +1,6 @@
 import { pluralize } from "@gamestackr/utils";
 import { History, Trash } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -57,11 +57,15 @@ export default function ProfileHistoryRoute() {
   // adjacent (avec wrap). Calque GameSectionNav — seul le tab actif est dans le
   // flux Tab (tabIndex=0), les autres à -1.
   const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
     const i = TABS.findIndex((t) => t.id === tab);
-    const next =
-      e.key === "ArrowRight" ? (i + 1) % TABS.length : (i - 1 + TABS.length) % TABS.length;
+    const next = {
+      ArrowRight: (i + 1) % TABS.length,
+      ArrowLeft: (i - 1 + TABS.length) % TABS.length,
+      Home: 0,
+      End: TABS.length - 1,
+    }[e.key];
+    if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
     const target = TABS[next];
     if (!target) return;
     setTab(target.id);
@@ -80,6 +84,14 @@ export default function ProfileHistoryRoute() {
   // est dans `useClearAllWatchSessions` (clear cache + `removeQueries`).
   const [clearOpen, setClearOpen] = useState(false);
   const clearMutation = api.useClearAllWatchSessions();
+
+  // Après effacement le bouton d’origine disparaît. Attendre la fermeture
+  // du dialogue avant de rendre le focus à l’onglet resté à l’écran.
+  useEffect(() => {
+    if (!clearOpen && clearMutation.isSuccess) {
+      tablistRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
+  }, [clearOpen, clearMutation.isSuccess]);
 
   return (
     <div className="page-shell max-w-5xl pt-4 pb-14 sm:pt-6">
@@ -134,9 +146,6 @@ export default function ProfileHistoryRoute() {
                 // vrai clean slate après confirmation).
                 removePersistedList(STORAGE_KEYS.continueWatching);
                 setClearOpen(false);
-                tablistRef.current
-                  ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-                  ?.focus();
                 notify.success("Historique effacé.");
               },
             })

@@ -53,6 +53,22 @@ describe("BackToTop", () => {
     expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 
+  it("rend le focus au contenu avant de disparaître", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(
+      <main id="contenu" tabIndex={-1}>
+        <BackToTop />
+      </main>,
+    );
+    scrollWindowTo(1000);
+    const button = await screen.findByRole("button", { name: /retour en haut/i });
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+    scroll.mockRestore();
+  });
+
   it("redevient inaccessible quand on remonte sous le seuil", async () => {
     render(<BackToTop />);
     scrollWindowTo(1000);
