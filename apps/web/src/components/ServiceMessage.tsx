@@ -19,7 +19,7 @@ export function ServiceMessage({ title, description, children }: ServiceMessageP
       </div>
       <div
         aria-hidden="true"
-        className="row-start-1 aspect-[2/1] rounded-card bg-bg-card bg-[url('/art/orbit.jpg')] bg-cover bg-[position:75%_center] md:col-start-2 md:aspect-[4/3]"
+        className="row-start-1 aspect-[2/1] rounded-card bg-bg-card bg-[url('/art/orbit-720.webp')] bg-cover bg-[position:75%_center] md:col-start-2 md:aspect-[4/3]"
       />
     </div>
   );

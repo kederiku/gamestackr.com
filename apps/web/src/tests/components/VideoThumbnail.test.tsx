@@ -6,6 +6,15 @@ import { VideoThumbnail } from "@/components/VideoThumbnail";
 const hq = "https://i.ytimg.com/vi/abc123/hqdefault.jpg";
 
 describe("VideoThumbnail", () => {
+  it("réserve le format vidéo avant le chargement différé", () => {
+    render(<VideoThumbnail src={hq} />);
+    const image = screen.getByAltText("");
+    expect(image).toHaveAttribute("loading", "lazy");
+    expect(image).toHaveAttribute("decoding", "async");
+    expect(image).toHaveAttribute("width", "480");
+    expect(image).toHaveAttribute("height", "270");
+  });
+
   it("maintient un fond sombre derrière tout le numéro sur la miniature de secours", () => {
     render(<VideoThumbnail episodeNumber={123} />);
     expect(screen.getByText("EP 123")).toHaveClass("bg-overlay-strong");

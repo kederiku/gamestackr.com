@@ -36,7 +36,10 @@ export function VideoThumbnail({ src, episodeNumber }: VideoThumbnailProps) {
       key={src}
       src={src}
       alt=""
+      width={480}
+      height={270}
       loading="lazy"
+      decoding="async"
       ref={(image) => {
         // Le chargement peut être terminé avant l’hydratation.
         if (image?.complete && (image.naturalWidth === 0 || isYouTubePlaceholder(image))) {

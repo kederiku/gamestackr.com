@@ -161,7 +161,7 @@
     @apply w-full min-w-0 rounded-button border border-text-faint bg-bg px-3.5 py-3 text-base text-text transition-colors hover:border-text-dim focus:border-accent disabled:opacity-60;
   }
   .field-control[aria-invalid="true"] { border-color: var(--color-status-error); }
-  .art-vista { background: var(--color-bg-card) url('/art/vista.jpg') 70% center / cover no-repeat; }
+  .art-vista { background: var(--color-bg-card) url('/art/vista-320.webp') 70% center / cover no-repeat; }
   .h-display, .h-display-xl, .h-display-lg {
     font-family: var(--font-display);
     line-height: 1.02;

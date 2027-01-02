@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { SCENES } from "@/lib/gameScene";
-import type { AspectRatio } from "@/lib/imageVariants";
+import { type AspectRatio, DEFAULT_SIZES } from "@/lib/imageVariants";
 
 export const ASPECT_CLASSES: Record<AspectRatio, string> = {
   portrait: "aspect-[2/3]",
@@ -93,6 +93,7 @@ interface PlaceholderImageProps {
   className?: string;
   variant?: "name" | "initial";
   priority?: boolean;
+  sizes?: string;
   illustrationIndex?: number;
 }
 
@@ -103,11 +104,20 @@ export function PlaceholderImage({
   className,
   variant = "name",
   priority,
+  sizes,
   illustrationIndex,
 }: PlaceholderImageProps) {
   const index = illustrationIndex ?? artIndex(slug);
   const landscape = aspectRatio === "landscape";
   const illustration = landscape ? SCENES[index % SCENES.length] : `cover-${index % COVER_COUNT}`;
+
+  const base = `/art/${illustration}`;
+  const width = landscape ? (illustration === "orbit" ? 1938 : 1942) : 284;
+  const height = landscape ? (illustration === "orbit" ? 811 : 809) : 426;
+  // Un seul img pour que le preload généré en SSR reprenne les mêmes candidats.
+  const srcSet = landscape
+    ? `${base}-720.webp 720w, ${base}-1280.webp 1280w, ${base}.jpg ${width}w`
+    : `${base}-168.webp 168w, ${base}-284.webp 284w`;
 
   return (
     <div
@@ -125,7 +135,13 @@ export function PlaceholderImage({
         <>
           <img
             alt=""
-            src={`/art/${illustration}.jpg`}
+            key={base}
+            src={`${base}.jpg`}
+            srcSet={srcSet}
+            sizes={sizes ?? `${priority ? "" : "auto, "}${DEFAULT_SIZES[aspectRatio]}`}
+            width={width}
+            height={height}
+            onError={({ currentTarget }) => currentTarget.removeAttribute("srcset")}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "auto"}
             decoding="async"

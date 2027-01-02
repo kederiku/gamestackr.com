@@ -25,7 +25,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       </div>
       <div
         aria-hidden="true"
-        className="art-vista pointer-events-none hidden bg-position-[85%_center] lg:block"
+        className="pointer-events-none hidden bg-bg-card bg-[url('/art/vista-1280.webp')] bg-cover bg-[position:85%_center] lg:block"
       />
     </main>
   );
