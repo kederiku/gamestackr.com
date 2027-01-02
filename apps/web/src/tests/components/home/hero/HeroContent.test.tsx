@@ -205,7 +205,7 @@ describe("HeroContent — description", () => {
         />,
       ),
     );
-    expect(screen.getByText(/Un jeu indépendant magnifique/)).toBeInTheDocument();
+    expect(screen.getByText(/Un jeu indépendant magnifique/)).toHaveClass("min-h-[2lh]");
   });
 
   it("n'affiche pas de <p> si description est null", () => {

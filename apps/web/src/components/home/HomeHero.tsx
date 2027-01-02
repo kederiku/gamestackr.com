@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useId, useRef } from "react";
+import { useId, useMemo, useRef } from "react";
 import { api } from "@/api/queries";
 import { GameImage } from "@/components/GameImage";
 import { QueryError } from "@/components/QueryError";
@@ -9,7 +9,7 @@ import { easeOut, motionDuration } from "@/lib/motion";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import { HeroCarouselControls } from "./hero/HeroCarouselControls";
 import { HeroContent } from "./hero/HeroContent";
-import { useHeroCarousel } from "./hero/useHeroCarousel";
+import { MAX_HERO_SLIDES, useHeroCarousel } from "./hero/useHeroCarousel";
 
 /** Le texte participe à la hauteur du panorama, même avec un titre long ou un zoom. */
 export function HomeHero({ onRetry }: { onRetry?: () => void }) {
@@ -17,7 +17,15 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const query = api.useGamesInfinite({ ordering: "-created_at" });
   const reduceMotion = useReducedMotion();
-  const all = query.data?.pages.flatMap((p) => p.results) ?? [];
+  // Le cache peut déjà contenir de nombreuses pages après une navigation.
+  const recent = useMemo(() => {
+    const games = [];
+    for (const page of query.data?.pages ?? []) {
+      games.push(...page.results.slice(0, MAX_HERO_SLIDES - games.length));
+      if (games.length === MAX_HERO_SLIDES) break;
+    }
+    return games;
+  }, [query.data]);
   const {
     sectionRef,
     slides,
@@ -29,7 +37,8 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
     setHoverPaused,
     setFocusPaused,
     toggleManualPause,
-  } = useHeroCarousel(all, reduceMotion);
+  } = useHeroCarousel(recent, reduceMotion);
+  const scenes = useMemo(() => gameScenes(slides), [slides]);
 
   // Fetch le détail du slide courant pour companies + age_ratings + duration
   // + franchise + description (champs absents du GameList). Cache TanStack →
@@ -139,7 +148,7 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
               preferredType="HERO"
               fallbackTypes={["BANNER", "KEY_ART", "LIBRARY"]}
               aspectRatio="landscape"
-              illustrationIndex={gameScenes(slides)[index]}
+              illustrationIndex={scenes[index]}
               className="size-full rounded-none"
               priority
             />
@@ -174,7 +183,7 @@ function HomeHeroSkeleton() {
         <div className="spotlight-body">
           <Skeleton className="h-20 w-4/5" />
           <Skeleton className="mt-4 h-5 w-2/3" />
-          <Skeleton className="mt-4 h-[3lh] max-w-lg text-sm leading-relaxed md:text-base" />
+          <Skeleton className="mt-4 h-[2lh] max-w-lg text-sm leading-relaxed md:text-base" />
           <Skeleton className="mt-5 h-11 w-40" />
         </div>
       </div>

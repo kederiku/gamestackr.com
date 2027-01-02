@@ -56,17 +56,16 @@ export function HeroContent({
         ageRatingLabel={ageRatingLabel}
       />
       {description ? (
-        <p className="mt-4 line-clamp-3 max-w-lg text-pretty text-sm text-white/85 leading-relaxed md:text-base">
+        <p className="mt-4 line-clamp-3 min-h-[2lh] max-w-lg text-pretty text-sm text-white/85 leading-relaxed md:text-base">
           {description}
         </p>
       ) : loadingDetail ? (
         <div
           aria-hidden
-          className="mt-4 grid h-[3lh] max-w-lg items-center text-sm leading-relaxed md:text-base"
+          className="mt-4 grid h-[2lh] max-w-lg items-center text-sm leading-relaxed md:text-base"
         >
           <Skeleton className="h-3 w-11/12" />
           <Skeleton className="h-3 w-4/5" />
-          <Skeleton className="h-3 w-1/2" />
         </div>
       ) : null}
       <div className="@container mt-5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-2.5">
