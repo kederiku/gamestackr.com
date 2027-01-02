@@ -8,6 +8,7 @@ import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/franchises.$slug";
 
+export { revalidateCatalogDetail as shouldRevalidate } from "@/lib/revalidateCatalogDetail";
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
 export const loader = ({ params }: Route.LoaderArgs) =>

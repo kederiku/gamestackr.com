@@ -1,14 +1,15 @@
 import { pluralize } from "@gamestackr/utils";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameResultsSkeleton } from "@/components/GameResults";
 import { RetryNotice } from "@/components/LoadMore";
+import { sortToOrdering } from "@/components/taxonomy/GamesToolbar";
+import { useGamesFilters } from "@/components/taxonomy/useGamesFilters";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { useDisplayPrefsStore } from "@/prefs/store";
 import { StudioGamesDecadeBlock, StudioGamesList } from "./StudioGamesDecadeBlock";
-import { StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
+import { StudioGamesToolbar } from "./StudioGamesToolbar";
 
 type Role = "DEVELOPER" | "PUBLISHER";
 type Decade = { decade: number; count: number };
@@ -60,50 +61,6 @@ function StudioGamesHeading({
   );
 }
 
-/** Le retour depuis un jeu retrouve la sélection sans ajouter une entrée par frappe. */
-function useStudioFilters(single: boolean) {
-  const [params, setParams] = useSearchParams();
-  // Deux gestes rapides peuvent précéder le rendu de la première navigation.
-  // Construire alors la seconde adresse à partir du dernier choix demandé.
-  const pending = useRef(params);
-  useEffect(() => {
-    pending.current = params;
-  }, [params]);
-  const update = useCallback(
-    (changes: Partial<Record<"role" | "sort" | "decade" | "search", string | null>>) => {
-      const next = new URLSearchParams(pending.current);
-      for (const [key, value] of Object.entries(changes)) {
-        if (value) next.set(key, value);
-        else next.delete(key);
-      }
-      if (next.toString() !== pending.current.toString()) {
-        pending.current = next;
-        setParams(next, { replace: true, preventScrollReset: true });
-      }
-    },
-    [setParams],
-  );
-
-  const search = single ? "" : (params.get("search") ?? "").trim();
-  const [input, setInput] = useState(search);
-  useEffect(() => {
-    if (single || search === input.trim()) return;
-    const timer = setTimeout(() => update({ search: input.trim() }), 250);
-    return () => clearTimeout(timer);
-  }, [input, search, single, update]);
-
-  const ordering = params.get("sort");
-  return {
-    input,
-    setInput,
-    search,
-    update,
-    publisher: params.get("role") === "publisher",
-    sort: ordering === "oldest" || ordering === "alpha" ? ordering : "recent",
-    decade: Number(params.get("decade")),
-  } as const;
-}
-
 /** Une seule liste active. Le tri, la vue et la recherche restent communs aux deux rôles. */
 export function StudioGamesSection({
   slug,
@@ -111,7 +68,9 @@ export function StudioGamesSection({
   publishedCount,
 }: StudioGamesSectionProps) {
   const single = Math.max(developedCount, publishedCount) <= 1;
-  const { input, setInput, search, update, publisher, sort, decade } = useStudioFilters(single);
+  const { input, setInput, search, update, params, sort } = useGamesFilters(single, "recent");
+  const publisher = params.get("role") === "publisher";
+  const decade = Number(params.get("decade"));
   const role = developedCount && (!publishedCount || !publisher) ? "DEVELOPER" : "PUBLISHER";
   const totalCount = role === "DEVELOPER" ? developedCount : publishedCount;
   const viewMode = useDisplayPrefsStore((s) => s.studioGamesViewMode);
