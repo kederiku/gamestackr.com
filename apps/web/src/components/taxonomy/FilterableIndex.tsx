@@ -80,7 +80,7 @@ export function FilterableIndex({
       <CatalogHeading
         title={title}
         metadata={
-          <span role="status">
+          <span role="status" aria-busy={search.isPending}>
             {count} {pluralize(count, label.singular)}
             {group &&
               group.count > 0 &&

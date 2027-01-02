@@ -1,4 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
+import { memo, useMemo } from "react";
 import { FilterableIndex, type IndexPageProps } from "@/components/taxonomy/FilterableIndex";
 import { GroupedIndexSection } from "@/components/taxonomy/GroupedIndexSection";
 import { IndexLinkCard } from "@/components/taxonomy/IndexLinkCard";
@@ -50,13 +51,14 @@ function groupByManufacturer(items: Platform[]) {
   });
 }
 
-export function PlatformsIndexPage({ items, ...state }: IndexPageProps<Platform>) {
-  const search = useIndexSearch(items, (platform) =>
-    [platform.name, platform.abbreviation, platform.manufacturer?.name, platform.release_year].join(
-      " ",
-    ),
+const platformText = (platform: Platform) =>
+  [platform.name, platform.abbreviation, platform.manufacturer?.name, platform.release_year].join(
+    " ",
   );
-  const groups = groupByManufacturer(search.results);
+
+export function PlatformsIndexPage({ items, ...state }: IndexPageProps<Platform>) {
+  const search = useIndexSearch(items, platformText);
+  const groups = useMemo(() => groupByManufacturer(search.results), [search.results]);
 
   return (
     <FilterableIndex
@@ -65,30 +67,36 @@ export function PlatformsIndexPage({ items, ...state }: IndexPageProps<Platform>
       group={{ count: groups.filter((group) => group.id !== 0).length, singular: "constructeur" }}
       {...state}
     >
-      <div className="space-y-7 sm:space-y-9">
-        {groups.map((group) => (
-          <GroupedIndexSection
-            key={group.id}
-            headingId={`manufacturer-${group.id}`}
-            title={group.name}
-            // Si la Company est référencée côté studios, le titre devient
-            // un lien vers `/studios/<slug>` — cross-link entre la fiche
-            // constructeur et la liste de ses consoles (maillage SEO).
-            titleHref={group.slug ? `/studios/${group.slug}` : null}
-            count={group.platforms.length}
-            countLabel="plateforme"
-          >
-            {group.platforms.map((p) => (
-              <li key={p.id}>
-                <PlatformCard platform={p} />
-              </li>
-            ))}
-          </GroupedIndexSection>
-        ))}
-      </div>
+      <PlatformGroups groups={groups} />
     </FilterableIndex>
   );
 }
+
+const PlatformGroups = memo(function PlatformGroups({ groups }: { groups: ManufacturerGroup[] }) {
+  return (
+    <div className="space-y-7 sm:space-y-9">
+      {groups.map((group) => (
+        <GroupedIndexSection
+          key={group.id}
+          headingId={`manufacturer-${group.id}`}
+          title={group.name}
+          // Si la Company est référencée côté studios, le titre devient
+          // un lien vers `/studios/<slug>` — cross-link entre la fiche
+          // constructeur et la liste de ses consoles (maillage SEO).
+          titleHref={group.slug ? `/studios/${group.slug}` : null}
+          count={group.platforms.length}
+          countLabel="plateforme"
+        >
+          {group.platforms.map((p) => (
+            <li key={p.id}>
+              <PlatformCard platform={p} />
+            </li>
+          ))}
+        </GroupedIndexSection>
+      ))}
+    </div>
+  );
+});
 
 function PlatformCard({ platform }: { platform: Platform }) {
   const Icon = platformIcon(platform.slug ?? "");

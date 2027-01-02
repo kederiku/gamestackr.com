@@ -1,5 +1,5 @@
 import type { AgeRating } from "@gamestackr/api-client";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { FilterableIndex, type IndexPageProps } from "@/components/taxonomy/FilterableIndex";
 import { GroupedIndexSection } from "@/components/taxonomy/GroupedIndexSection";
 import { IndexLinkCard } from "@/components/taxonomy/IndexLinkCard";
@@ -33,13 +33,12 @@ function groupByOrganization(items: AgeRating[]) {
     .sort((a, b) => a.organization.localeCompare(b.organization, "fr"));
 }
 
+const ratingText = (rating: AgeRating) =>
+  `${rating.organization.code} ${rating.code} ${rating.label} ${rating.organization.name}`;
+
 export function AgeRatingsIndexPage({ items, ...state }: IndexPageProps<AgeRating>) {
-  const search = useIndexSearch(
-    items,
-    (rating) =>
-      `${rating.organization.code} ${rating.code} ${rating.label} ${rating.organization.name}`,
-  );
-  const groups = groupByOrganization(search.results);
+  const search = useIndexSearch(items, ratingText);
+  const groups = useMemo(() => groupByOrganization(search.results), [search.results]);
   return (
     <FilterableIndex
       kind="age-ratings"
@@ -47,28 +46,38 @@ export function AgeRatingsIndexPage({ items, ...state }: IndexPageProps<AgeRatin
       group={{ count: groups.length, singular: "organisme" }}
       {...state}
     >
-      <div className="space-y-7 sm:space-y-9">
-        {groups.map((group) => (
-          <GroupedIndexSection
-            key={group.organization}
-            headingId={`organization-${group.organization}`}
-            title={group.organization}
-            count={group.ratings.length}
-            countLabel="niveau"
-            countPlural="niveaux"
-            compact
-          >
-            {group.ratings.map((r) => (
-              <li key={r.id}>
-                <RatingCard rating={r} />
-              </li>
-            ))}
-          </GroupedIndexSection>
-        ))}
-      </div>
+      <RatingGroups groups={groups} />
     </FilterableIndex>
   );
 }
+
+const RatingGroups = memo(function RatingGroups({
+  groups,
+}: {
+  groups: ReturnType<typeof groupByOrganization>;
+}) {
+  return (
+    <div className="space-y-7 sm:space-y-9">
+      {groups.map((group) => (
+        <GroupedIndexSection
+          key={group.organization}
+          headingId={`organization-${group.organization}`}
+          title={group.organization}
+          count={group.ratings.length}
+          countLabel="niveau"
+          countPlural="niveaux"
+          compact
+        >
+          {group.ratings.map((r) => (
+            <li key={r.id}>
+              <RatingCard rating={r} />
+            </li>
+          ))}
+        </GroupedIndexSection>
+      ))}
+    </div>
+  );
+});
 
 function RatingCard({ rating }: { rating: AgeRating }) {
   const [failed, setFailed] = useState<string>();

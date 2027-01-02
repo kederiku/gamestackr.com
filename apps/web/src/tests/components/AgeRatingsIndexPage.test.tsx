@@ -10,7 +10,7 @@
 import type { AgeRating } from "@gamestackr/api-client";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AgeRatingsIndexPage } from "@/components/AgeRatingsIndexPage";
 import { withQueryClientAndRouter } from "../utils";
 
@@ -61,6 +61,28 @@ const PEGI_18_WITH_IMAGE = makeRating(
 
 // Rating USK (pour tester le tri alpha des organismes : ESRB < PEGI < USK)
 const USK_18 = makeRating(11, "USK", "18", "USK 18");
+
+it("réutilise les classifications quand tout un organisme reste visible", async () => {
+  const readLabel = vi.fn(() => PEGI_3.label);
+  const items = [
+    {
+      ...PEGI_3,
+      get label() {
+        return readLabel();
+      },
+    },
+    PEGI_7,
+  ];
+  render(
+    withQueryClientAndRouter(
+      <AgeRatingsIndexPage items={items} isLoading={false} isError={false} />,
+    ),
+  );
+  readLabel.mockClear();
+  await userEvent.setup().type(screen.getByRole("searchbox"), "pegi");
+  expect(screen.getByRole("status")).toHaveTextContent("2 classifications");
+  expect(readLabel).toHaveBeenCalledTimes(0);
+});
 
 // ---------------------------------------------------------------------------
 // Tests
