@@ -423,7 +423,14 @@ it("retire les commandes inutilisables du parcours clavier", () => {
   expect(screen.getByRole("button", { name: "Suivant" })).toBeEnabled();
 });
 
-it("différencie les couvertures voisines et conserve la première page au chargement de la suite", () => {
+it("différencie les couvertures voisines et conserve la première page au chargement de la suite", ({
+  onTestFinished,
+}) => {
+  // Sans observateur, toutes les images restent disponibles avec le lazy loading natif.
+  vi.stubGlobal("IntersectionObserver", undefined);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const games = makeGames(24);
   const { container, unmount } = renderCarousel({ games });
   const covers = (root: HTMLElement) =>

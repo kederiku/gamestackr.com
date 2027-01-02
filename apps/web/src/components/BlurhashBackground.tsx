@@ -1,5 +1,6 @@
 import { decode } from "blurhash";
 import { useEffect, useRef } from "react";
+import { createOneShotObserver } from "@/lib/observeOnce";
 
 interface BlurhashBackgroundProps {
   hash: string;
@@ -12,26 +13,7 @@ interface BlurhashBackgroundProps {
 
 // Un seul observateur pour les grilles et les carrousels. Une image chargée
 // avant son entrée à l'écran retire le canvas et évite tout décodage.
-const previews = new WeakMap<Element, () => void>();
-let observer: IntersectionObserver | undefined;
-
-function paintWhenVisible(canvas: HTMLCanvasElement, paint: () => void) {
-  if (typeof IntersectionObserver === "undefined") return paint();
-  observer ??= new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting) continue;
-      previews.get(target)?.();
-      previews.delete(target);
-      observer?.unobserve(target);
-    }
-  });
-  previews.set(canvas, paint);
-  observer.observe(canvas);
-  return () => {
-    previews.delete(canvas);
-    observer?.unobserve(canvas);
-  };
-}
+const paintWhenVisible = createOneShotObserver();
 
 /** Décor temporaire derrière l'image, étiré en CSS après décodage. */
 export function BlurhashBackground({

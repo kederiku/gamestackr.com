@@ -47,6 +47,8 @@ export function Carousel({
   // que de throw au rendu (le slug est read-only DRF, donc présent en pratique).
   const slides = useMemo(() => games.filter(hasSlug), [games]);
 
+  // La première rangée de 8 jaquettes tient sur 1 584 px. Même hors écran,
+  // les autres cartes gardent leurs dimensions, leurs liens et leurs titres.
   const covers = useMemo(() => coverIndices(slides), [slides]);
   if (isLoading && games.length === 0) {
     return (
@@ -72,6 +74,7 @@ export function Carousel({
           className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
         >
           <GameCard
+            deferImage={i >= 8}
             sizes="(min-width: 1280px) 184px, (min-width: 640px) 164px, 132px"
             slug={game.slug}
             illustrationIndex={covers[i]}
