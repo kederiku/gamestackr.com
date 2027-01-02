@@ -60,7 +60,7 @@ export function CreatorRowContent({ slug, title, playlistsCount }: CreatorRowPro
             <p className="mt-1 text-text-dim text-xs">{displayCount} Let&apos;s Plays</p>
           </div>
         </Link>
-        <PlaylistCarousel playlists={playlists} />
+        <PlaylistCarousel playlists={playlists} label={`Let's Play de ${title}`} />
       </div>
     </section>
   );

@@ -2,12 +2,11 @@ import { formatEpisodeLabel } from "@gamestackr/api-client";
 import { computeWatchProgress, formatDurationLong } from "@gamestackr/utils";
 import { Play } from "lucide-react";
 import { Link, useNavigate } from "react-router";
-import { CarouselArrows } from "@/components/CarouselArrows";
+import { CarouselTrack } from "@/components/CarouselTrack";
 import { CreatorChip } from "@/components/CreatorChip";
 import { RetryNotice } from "@/components/LoadMore";
 import { Skeleton } from "@/components/Skeleton";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
-import { useEmblaRow } from "@/lib/useEmblaRow";
 import { type ContinueWatchingEntry, useContinueWatchingRow } from "@/watch/useContinueWatching";
 import { VideoThumbnail } from "../VideoThumbnail";
 import { RowHeading } from "./RowHeading";
@@ -17,9 +16,6 @@ export function ContinueWatching() {
   const { items, isLoading, failed, retry, onRemove, onReset, resetting } =
     useContinueWatchingRow();
   const navigate = useNavigate();
-  const { emblaRef, ...arrows } = useEmblaRow({
-    slideCount: items.length,
-  });
 
   // Skeleton uniquement au tout premier fetch (cache vide) — évite le saut
   // visuel « section absente → section pleine » au login pour les users
@@ -36,32 +32,21 @@ export function ContinueWatching() {
     <section className="mb-9" aria-label="Continue à regarder">
       <RowHeading title="Continue à regarder" count={items.length} />
       {notice}
-      {/* group/cwrow : namespace dédié pour le hover des flèches — évite la
-       *  collision avec les `group-hover/continue` internes aux cards. */}
-      <div className="group/cwrow relative">
-        <div
-          ref={emblaRef}
-          className="overflow-hidden px-4 py-1 [mask-image:linear-gradient(to_right,transparent_0,black_16px,black_calc(100%-16px),transparent_100%)] sm:px-6 lg:px-8"
-        >
-          <div className="flex gap-4">
-            {items.map((entry) => (
-              <ContinueCard
-                key={entry.youtubeId}
-                entry={entry}
-                busy={resetting != null && resetting === entry.serverId}
-                onRemove={() => onRemove(entry)}
-                onResetAndPlay={() =>
-                  onReset(entry, () =>
-                    navigate(`/playlists/${entry.playlistId}/videos/${entry.youtubeId}`),
-                  )
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        <CarouselArrows {...arrows} />
-      </div>
+      <CarouselTrack slideCount={items.length} label="Continue à regarder">
+        {items.map((entry) => (
+          <ContinueCard
+            key={entry.youtubeId}
+            entry={entry}
+            busy={resetting != null && resetting === entry.serverId}
+            onRemove={() => onRemove(entry)}
+            onResetAndPlay={() =>
+              onReset(entry, () =>
+                navigate(`/playlists/${entry.playlistId}/videos/${entry.youtubeId}`),
+              )
+            }
+          />
+        ))}
+      </CarouselTrack>
     </section>
   );
 }
@@ -94,7 +79,7 @@ function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardPro
   const { remainingSeconds, percent } = computeWatchProgress(progressSeconds, videoDurationSeconds);
 
   return (
-    <div className="group/continue relative w-[min(320px,100%)] shrink-0">
+    <li className="group/continue relative w-[min(320px,100%)] shrink-0">
       <Link
         to={`/playlists/${playlistId}/videos/${youtubeId}`}
         className="group/play block rounded-card"
@@ -149,7 +134,7 @@ function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardPro
         onRemove={onRemove}
         removeLabel="Retirer de la liste"
       />
-    </div>
+    </li>
   );
 }
 

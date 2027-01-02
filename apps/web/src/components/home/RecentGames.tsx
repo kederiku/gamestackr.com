@@ -10,7 +10,7 @@ export function RecentGames() {
   return (
     <section className="mb-9">
       <RowHeading title="Derniers jeux ajoutés" to="/browse" linkLabel="Voir le catalogue" />
-      <Carousel games={games} />
+      <Carousel games={games} label="Derniers jeux ajoutés" />
     </section>
   );
 }

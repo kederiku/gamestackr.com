@@ -1,5 +1,6 @@
 import { getLoopSnapOffset } from "@gamestackr/api-client";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Carousel } from "@/components/Carousel";
 import { withQueryClientAndRouter } from "../utils";
@@ -13,6 +14,16 @@ const embla = vi.hoisted(() => {
     progress: 0,
     canPrev: true,
     canNext: true,
+    visible: [] as number[],
+    slidesInView: () => api.visible,
+    slideNodes: () => Array.from(document.querySelectorAll("li")),
+    internalEngine: () => ({
+      slideRegistry: [
+        [0, 1],
+        [2, 3],
+      ],
+    }),
+    scrollTo: vi.fn(),
     on: vi.fn((evt: string, cb: () => void) => {
       const set = handlers.get(evt) ?? new Set();
       set.add(cb);
@@ -37,6 +48,8 @@ const embla = vi.hoisted(() => {
       api.progress = 0;
       api.canPrev = true;
       api.canNext = true;
+      api.visible = [];
+      api.scrollTo.mockClear();
       for (const fn of [
         api.on,
         api.off,
@@ -123,6 +136,14 @@ describe("Carousel", () => {
     expect(onLoadMore).toHaveBeenCalled();
   });
 
+  it("charge aussi la suite après un saut instantané à la dernière page au clavier", () => {
+    const onLoadMore = vi.fn();
+    renderCarousel({ games: makeGames(4), hasNextPage: true, onLoadMore });
+    embla.api.progress = 1;
+    act(() => embla.api.emit("select"));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+  });
+
   it("n'appelle pas onLoadMore sous le seuil", () => {
     const onLoadMore = vi.fn();
     renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore });
@@ -162,6 +183,59 @@ describe("Carousel", () => {
     renderCarousel({ games: makeGames(10), hasNextPage: true, onLoadMore: vi.fn() });
     fireEvent.click(screen.getByRole("button", { name: /^précédent$/i }));
     expect(embla.api.scrollPrev).toHaveBeenCalled();
+  });
+
+  it("annonce la rangée contrôlée et ignore les cartes sorties du cadre", () => {
+    renderCarousel({ games: makeGames(4), label: "Nouveautés" });
+    const list = screen.getByRole("list", { name: "Nouveautés" });
+    const next = screen.getByRole("button", { name: /Suivant.*Nouveautés/ });
+    expect(next).toHaveAttribute("aria-controls", list.id);
+    const slides = screen.getAllByRole("listitem");
+    embla.api.visible = [0, 1];
+    act(() => embla.api.emit("slidesInView"));
+    expect(slides[0]).not.toHaveAttribute("inert");
+    expect(slides[2]).toHaveAttribute("inert");
+    embla.api.visible = [2, 3];
+    act(() => embla.api.emit("slidesInView"));
+    expect(slides[0]).toHaveAttribute("inert");
+    expect(slides[2]).not.toHaveAttribute("inert");
+  });
+
+  it("fait apparaître la carte ciblée avec les flèches, Début et Fin", async () => {
+    const user = userEvent.setup();
+    renderCarousel({ games: makeGames(4) });
+    const links = screen.getAllByRole("link");
+    embla.api.visible = [0, 1];
+    act(() => embla.api.emit("slidesInView"));
+    links[1]?.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(links[2]).toHaveFocus();
+    expect(links[2]?.closest("li")).not.toHaveAttribute("inert");
+    expect(embla.api.scrollTo).toHaveBeenCalledWith(1, true);
+    await user.keyboard("{End}");
+    expect(links[3]).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(links[2]).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(links[0]).toHaveFocus();
+    await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+    expect(links[0]).toHaveFocus();
+  });
+
+  it("garde le focus sur la commande en butée jusqu'à la tabulation vers les cartes", async () => {
+    const user = userEvent.setup();
+    renderCarousel({ games: makeGames(4) });
+    const next = screen.getByRole("button", { name: "Suivant" });
+    await user.click(next);
+    embla.api.canNext = false;
+    act(() => embla.api.emit("select"));
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(embla.api.scrollNext).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(screen.getAllByRole("link")[0]).toHaveFocus();
+    expect(next).toBeDisabled();
   });
 });
 

@@ -85,6 +85,7 @@ function FilteredRowContent({ filters, title, to, featured }: FilteredRowProps) 
     <section className="mb-9">
       <RowHeading title={title} to={to} featured={featured} />
       <Carousel
+        label={title}
         games={games}
         isLoading={isLoading}
         onLoadMore={onLoadMore}
