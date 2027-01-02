@@ -31,7 +31,11 @@ export function useGamesFilters(single: boolean, defaultSort: GamesSort) {
   );
 
   const search = single ? "" : (params.get("search") ?? "").trim();
+  // Une navigation peut rouvrir la même fiche sans démonter la barre de recherche.
   const [input, setInput] = useState(search);
+  useEffect(() => {
+    setInput((value) => (value.trim() === search ? value : search));
+  }, [search]);
   useEffect(() => {
     if (single || search === input.trim()) return;
     const timer = setTimeout(() => update({ search: input.trim() }), 250);

@@ -10,7 +10,7 @@
 
 import { taxonomyHubs } from "@gamestackr/api-client";
 import { HydrationBoundary } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Outlet } from "react-router";
@@ -123,6 +123,27 @@ describe("Pagination des jeux", () => {
     });
     expect(await screen.findByRole("link", { name: /Elden Ring/ })).toBeInTheDocument();
     expect(requests).toEqual(["?franchise=42&ordering=first_release_year"]);
+  });
+
+  it("efface la recherche quand un lien rouvre la même franchise sans filtre", async () => {
+    server.use(
+      http.get("*/v1/franchises/serie/", () =>
+        HttpResponse.json({ id: 42, name: "Série", games_count: 2 }),
+      ),
+      http.get("*/v1/games/", () => HttpResponse.json(fakeGamesByGenre)),
+    );
+    const { router } = renderRoute([{ path: "/franchises/:slug", Component: FranchiseHubRoute }], {
+      initialEntries: ["/franchises/serie?search=elden"],
+    });
+    await screen.findByRole("link", { name: /Elden Ring/ });
+    const search = screen.getByRole("searchbox", { name: /franchise/ });
+    expect(search).toHaveValue("elden");
+    expect(screen.queryByRole("link", { name: /Witcher/ })).not.toBeInTheDocument();
+    await act(async () => {
+      await router.navigate("/franchises/serie");
+    });
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("link", { name: /Witcher/ })).toBeInTheDocument();
   });
 
   it("cherche au-delà de la première page et suit le curseur filtré en vue liste", async () => {

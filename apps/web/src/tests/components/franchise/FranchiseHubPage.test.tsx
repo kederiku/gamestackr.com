@@ -224,6 +224,16 @@ describe("FranchiseHubPage — section jeux", () => {
     expect(screen.queryByText("Aucun jeu pour le moment")).not.toBeInTheDocument();
   });
 
+  it("hors connexion, propose de réessayer au lieu d’annoncer un catalogue vide", async () => {
+    const user = userEvent.setup();
+    const gamesQuery = { ...gamesPage(), data: undefined, isPaused: true };
+    renderHub({ gamesQuery });
+    expect(screen.getByRole("alert")).toHaveTextContent("Connexion interrompue");
+    expect(screen.queryByText("Aucun jeu pour le moment")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(gamesQuery.refetch).toHaveBeenCalledOnce();
+  });
+
   it("games vides (et pas d'erreur) → EmptyState 'Aucun jeu pour le moment'", () => {
     renderHub({ gamesQuery: gamesPage() });
     expect(screen.getByText("Aucun jeu pour le moment")).toBeInTheDocument();

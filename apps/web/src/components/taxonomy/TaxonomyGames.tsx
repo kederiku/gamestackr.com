@@ -19,7 +19,7 @@ import { QueryError } from "@/components/QueryError";
 export type TaxonomyGamesQuery = Pick<
   UseQueryResult<PaginatedGames>,
   "data" | "isLoading" | "isError" | "refetch"
->;
+> & { isPaused?: boolean };
 
 interface TaxonomyGamesProps {
   query: TaxonomyGamesQuery;
@@ -40,11 +40,15 @@ export function TaxonomyGames({
 }: TaxonomyGamesProps) {
   if (query.isLoading)
     return <GameResultsSkeleton viewMode={viewMode} count={total || undefined} />;
-  if (query.isError && !query.data)
+  if ((query.isError || query.isPaused) && !query.data)
     return (
       <QueryError
-        title="Erreur de chargement"
-        description="Impossible de récupérer les jeux pour l’instant."
+        title={query.isPaused ? "Connexion interrompue" : "Erreur de chargement"}
+        description={
+          query.isPaused
+            ? "Vérifie ta connexion pour charger les jeux."
+            : "Impossible de récupérer les jeux pour l’instant."
+        }
         onRetry={query.refetch}
       />
     );
