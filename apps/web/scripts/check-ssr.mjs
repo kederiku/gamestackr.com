@@ -64,6 +64,16 @@ async function page(path, status) {
     // Vérifier le HTML visible, au-delà de l'état sérialisé par le routeur.
     const body = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
     assert.match(body, /<h1\b[^>]*>[\s\S]*?Jeu de test/);
+    const head = html.slice(0, html.indexOf("</head>"));
+    const fonts = [...head.matchAll(/<link[^>]*as="font"[^>]*>/g)].map(([tag]) => tag);
+    assert.equal(fonts.length, 2, "Les deux polices du premier écran sont annoncées dans le HTML");
+    for (const font of fonts) {
+      assert.match(font, /rel="preload"/);
+      assert.match(font, /crossorigin=""/i);
+      assert.match(font, /href="\/assets\/[^"]+\.woff2"/);
+    }
+    assert(fonts.some((font) => font.includes("geist-latin-wght")));
+    assert(fonts.some((font) => font.includes("barlow-condensed-latin-800")));
     if (path === "/") {
       assert(body.includes(detail.description));
       assert(body.includes('href="/games/jeu-test"'));

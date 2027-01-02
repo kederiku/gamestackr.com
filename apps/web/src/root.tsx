@@ -7,6 +7,8 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/globals.css";
 
+import displayFont from "@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2?url";
+import textFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import { retryPolicy } from "@gamestackr/api-client";
 import { STALE_TIMES } from "@gamestackr/constants";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -44,6 +46,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        {/* Révéler les styles et les deux polices du premier écran avant le JSON-LD. */}
+        <Links />
+        <link rel="preload" href={textFont} as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href={displayFont} as="font" type="font/woff2" crossOrigin="" />
         <meta name="theme-color" content="#0c0f14" />
 
         {/* Resource hints : connexion API (prod, cross-origin credentialé) +
@@ -63,7 +69,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta property="og:locale" content="fr_FR" />
 
         <Meta />
-        <Links />
       </head>
       <body>
         {children}
