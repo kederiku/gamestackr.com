@@ -28,6 +28,15 @@ describe("CreatorPlaylistsSection — autocomplete + sort", () => {
     onLoadMore: () => {},
   };
 
+  it("réserve la hauteur d’une seule carte si le créateur n’a qu’une playlist", () => {
+    render(
+      withQueryClientAndRouter(<CreatorPlaylistsSection {...baseProps} totalCount={1} isLoading />),
+    );
+    const list = screen.getByRole("status", { name: "Chargement des playlists" });
+    expect(list.children).toHaveLength(1);
+    expect(list.firstElementChild).toHaveClass("h-[98px]", "sm:h-[118px]");
+  });
+
   it("rend toolbar avec 3 sort buttons + autocomplete", () => {
     render(withQueryClientAndRouter(<CreatorPlaylistsSection {...baseProps} />));
     expect(screen.getByRole("button", { name: /récents/i })).toBeInTheDocument();

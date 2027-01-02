@@ -159,7 +159,10 @@ function CreatorContent() {
   // compte du filtre `?game=`). Le header "Playlists (N)" affiche ce
   // total — quand un filtre est actif, c'est le total *filtré* (ce que
   // le banner reflète déjà).
-  const totalCount = playlistsData?.pages[0]?.count ?? playlists.length;
+  const totalCount =
+    playlistsData?.pages[0]?.count ??
+    (gameFilter === null ? creator?.playlists_count : undefined) ??
+    playlists.length;
 
   const empty =
     !hasPlaylists ||

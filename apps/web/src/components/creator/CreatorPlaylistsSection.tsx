@@ -120,8 +120,9 @@ export function CreatorPlaylistsSection({
         <QueryError title="Impossible de charger les playlists" onRetry={onRetry} />
       ) : isLoading && playlists.length === 0 ? (
         <div role="status" aria-label="Chargement des playlists" className="space-y-3">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-24 w-full" />
+          {/* Format 2:3 de la jaquette, rembourrage et bordure de PlaylistAccordion. */}
+          <Skeleton className="h-[98px] w-full sm:h-[118px]" />
+          {totalCount !== 1 && <Skeleton className="h-[98px] w-full sm:h-[118px]" />}
         </div>
       ) : (
         <PlaylistInfiniteList
