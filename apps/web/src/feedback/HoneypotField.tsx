@@ -22,7 +22,7 @@ interface HoneypotFieldProps {
 export function HoneypotField({ value, onChange }: HoneypotFieldProps) {
   const id = useId();
   return (
-    <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+    <div inert aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
       <label htmlFor={id}>Ne pas remplir ce champ</label>
       <input
         id={id}

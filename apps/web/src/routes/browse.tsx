@@ -140,6 +140,7 @@ export default function BrowseRoute() {
         {failed && !isFetching && (
           <RetryNotice message="Impossible d’actualiser les jeux." onRetry={refetch} />
         )}
+        <h2 className="sr-only">Résultats du catalogue</h2>
         <GameResults games={games} viewMode={viewMode} />
         {hasNextPage && (
           <LoadMore

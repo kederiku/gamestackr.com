@@ -273,6 +273,11 @@ describe("BrowseRoute — empty state branches", () => {
       expect(screen.getByRole("button", { name: /affichage en liste/i })).toBeInTheDocument(),
     );
     await user.click(screen.getByRole("button", { name: /affichage en liste/i }));
+    const results = within(screen.getByRole("region", { name: "Résultats du catalogue" }));
+    expect(await results.findByRole("heading", { name: "Hollow Knight", level: 3 })).toBeVisible();
+    expect(
+      results.getByRole("heading", { name: "Résultats du catalogue", level: 2 }),
+    ).toBeInTheDocument();
     // Le bouton reste rendu avec aria-pressed=true → mode liste actif.
     expect(
       screen.getByRole("button", { name: /affichage en liste/i }).getAttribute("aria-pressed"),

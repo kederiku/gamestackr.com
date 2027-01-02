@@ -65,6 +65,7 @@ describe("ContactRoute", () => {
     // Conteneur hors viewport + invisible aux lecteurs d'écran (PAS display:none).
     const wrapper = honeypot?.parentElement;
     expect(wrapper).toHaveAttribute("aria-hidden", "true");
+    expect(wrapper).toHaveAttribute("inert");
     expect(wrapper?.className).toContain("absolute");
     expect(wrapper?.className).toContain("left-[-9999px]");
   });
