@@ -166,11 +166,50 @@ describe("StudiosIndexPage — recherche client-side", () => {
     expect(screen.getByRole("link", { name: /Éclipse/ })).toBeVisible();
   });
 
+  it("conserve l’annonce des résultats, y compris au retour à la liste complète", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+    const status = screen.getByRole("status");
+    const search = screen.getByRole("searchbox");
+    expect(status).toHaveTextContent("4 résultats");
+    await user.type(search, "Atlus");
+    expect(status).toHaveTextContent("1 résultat pour « Atlus »");
+    expect(screen.getByRole("heading", { name: "A 1 studio", level: 2 })).toHaveAttribute(
+      "id",
+      "section-A",
+    );
+    expect(screen.queryByRole("link", { name: /Naughty Dog/ })).not.toBeInTheDocument();
+    await user.type(search, "x");
+    expect(status).toHaveTextContent("0 résultat");
+    await user.keyboard("{Escape}");
+    expect(status).toHaveTextContent("4 résultats");
+    expect(search).toHaveFocus();
+  });
+
+  it("permet de sauter l’alphabet ou de parcourir les seules lettres disponibles", async () => {
+    const user = userEvent.setup();
+    renderStudiosPage({});
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "Japon");
+    const nav = screen.getByRole("navigation", { name: /alphabétique/i });
+    const skip = within(nav).getByRole("link", { name: "Aller aux résultats" });
+    expect(skip).toHaveAttribute("href", "#section-A");
+    const a = within(nav).getByRole("link", { name: "A" });
+    const f = within(nav).getByRole("link", { name: "F" });
+    a.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(f).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(a).toHaveFocus();
+    await user.type(input, "x");
+    expect(skip).not.toBeInTheDocument();
+  });
+
   it("permet d’atteindre la dernière lettre disponible depuis le sélecteur compact", async () => {
     const user = userEvent.setup();
     renderStudiosPage({ items: [...defaultStudios, makeStudio({ id: 5, name: "Zénith" })] });
     const nav = screen.getByRole("navigation", { name: /alphabétique/i });
-    const picker = within(nav).getByRole("button", { name: "Aller à la lettre" });
+    const picker = within(nav).getByRole("button", { name: /Aller à la lettre.*A–Z/ });
     await user.click(picker);
     expect(picker).toHaveAttribute("aria-expanded", "true");
     await user.tab();
@@ -178,14 +217,19 @@ describe("StudiosIndexPage — recherche client-side", () => {
     expect(picker).toHaveFocus();
     expect(picker).toHaveAttribute("aria-expanded", "false");
     await user.click(picker);
-    const section = document.getElementById("section-Z");
-    if (!section) throw new Error("Section Z manquante");
+    const section = screen.getByRole("heading", { name: "Z 1 studio", level: 3 });
+    expect(section).toHaveAttribute("id", "section-Z");
     section.scrollIntoView = vi.fn();
     expect(within(nav).getByRole("button", { name: "Y" })).toBeDisabled();
-    await user.click(within(nav).getByRole("button", { name: "Z" }));
+    await user.tab();
+    await user.keyboard("{End}");
+    expect(within(nav).getByRole("button", { name: "Z" })).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(picker).toHaveAttribute("aria-expanded", "false");
     expect(section.scrollIntoView).toHaveBeenCalled();
     expect(section).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: /Zénith/ })).toHaveFocus();
     expect(within(nav).getByRole("link", { name: "Z" })).toHaveAttribute("href", "#section-Z");
   });
 
@@ -216,20 +260,17 @@ describe("StudiosIndexPage — recherche client-side", () => {
     await user.type(searchInput, "atlus");
 
     await waitFor(() => {
-      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/résultats? pour/i);
     });
 
     // "Atlus" doit être visible
     const atlusCard = screen.getByText("Atlus");
     expect(atlusCard).toBeVisible();
 
-    // "Naughty Dog" doit être dans le DOM mais invisible (classe `hidden`)
+    // "Naughty Dog" doit être dans le DOM mais invisible.
     const naughtyCard = screen.getByText("Naughty Dog");
     expect(naughtyCard).toBeInTheDocument();
-    // L'élément <li> parent porte la classe `hidden`
-    const listItem = naughtyCard.closest("li");
-    expect(listItem).not.toBeNull();
-    expect(listItem).toHaveClass("hidden");
+    expect(naughtyCard).not.toBeVisible();
   });
 
   // Cas 3 — match sur le pays
@@ -241,7 +282,7 @@ describe("StudiosIndexPage — recherche client-side", () => {
     await user.type(searchInput, "japon");
 
     await waitFor(() => {
-      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/résultats? pour/i);
     });
 
     // Les deux studios japonais doivent être visibles
@@ -249,8 +290,7 @@ describe("StudiosIndexPage — recherche client-side", () => {
     expect(screen.getByText("Atlus")).toBeVisible();
 
     // Les studios non-japonais doivent être cachés
-    const ndItem = screen.getByText("Naughty Dog").closest("li");
-    expect(ndItem).toHaveClass("hidden");
+    expect(screen.getByText("Naughty Dog")).not.toBeVisible();
   });
 
   // Cas 4 — zéro match → EmptyState
@@ -280,7 +320,7 @@ describe("StudiosIndexPage — recherche client-side", () => {
     await user.type(searchInput, "atlus");
 
     await waitFor(() => {
-      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/résultats? pour/i);
     });
 
     // "Top studios" (eyebrow de IndexTopPanel) ne doit pas être présent pendant
@@ -300,7 +340,7 @@ describe("StudiosIndexPage — recherche client-side", () => {
     await user.type(searchInput, "atlus");
 
     await waitFor(() => {
-      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/résultats? pour/i);
     });
 
     // Après recherche : le header disparaît (conditionné par !deferredSearch dans le JSX)
@@ -319,7 +359,7 @@ describe("StudiosIndexPage — recherche client-side", () => {
     await user.type(searchInput, "atlus");
 
     await waitFor(() => {
-      expect(screen.getByText(/résultat/i)).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(/résultats? pour/i);
     });
 
     // La lettre "N" (Naughty Dog) ne doit plus être un lien dans la nav alphabétique

@@ -1,6 +1,7 @@
 import { pluralize } from "@gamestackr/utils";
 import { TaxonomyLetterNav } from "@/components/TaxonomyLetterNav";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 
 interface IndexStickyBarProps {
   /** Valeur brute de l'input (contrôlé par le parent). */
@@ -37,11 +38,14 @@ export function IndexStickyBar({
           />
           <TaxonomyLetterNav availableLetters={availableLetters} />
         </div>
-        {deferredSearch ? (
-          <p aria-live="polite" className="text-meta mt-1 truncate">
-            {matchCount} {pluralize(matchCount, "résultat")} pour «&nbsp;{searchInput}&nbsp;»
-          </p>
-        ) : null}
+        <p
+          role="status"
+          aria-busy={deferredSearch !== normalizeSearch(searchInput)}
+          className={deferredSearch ? "text-meta mt-1 truncate" : "sr-only"}
+        >
+          {matchCount} {pluralize(matchCount, "résultat")}
+          {deferredSearch && ` pour « ${searchInput} »`}
+        </p>
       </div>
     </div>
   );

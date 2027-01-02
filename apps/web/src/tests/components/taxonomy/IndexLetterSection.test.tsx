@@ -59,14 +59,15 @@ describe("IndexLetterSection", () => {
     // Le compteur reflète les matchs (1), pas le total.
     expect(screen.getByText("1 studio")).toBeInTheDocument();
     // Les deux liens restent dans le DOM ; le non-matché porte la classe `hidden`.
-    const naughty = screen.getByRole("link", { name: /Naughty Dog/ });
+    const naughty = screen.getByText("Naughty Dog");
     const nintendo = screen.getByRole("link", { name: /Nintendo/ });
-    expect(naughty.closest("li")).toHaveClass("hidden");
-    expect(nintendo.closest("li")).not.toHaveClass("hidden");
+    expect(naughty.closest("li")).not.toBeVisible();
+    expect(screen.queryByRole("link", { name: /Naughty Dog/ })).not.toBeInTheDocument();
+    expect(nintendo).toBeVisible();
   });
 
   it("masque toute la section quand une recherche ne matche aucun item du groupe", () => {
-    const { container } = render(
+    render(
       withQueryClientAndRouter(
         <IndexLetterSection
           letter="N"
@@ -79,7 +80,7 @@ describe("IndexLetterSection", () => {
       ),
     );
     expect(screen.getByText("0 studio")).toBeInTheDocument();
-    // Le wrapper de section porte `hidden`.
-    expect(container.querySelector("[id]")).toHaveClass("hidden");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

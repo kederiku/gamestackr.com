@@ -120,7 +120,7 @@ describe("IndexLetterSection (variante franchises)", () => {
   });
 
   it("masque la section si zéro match dans le groupe avec hasSearch=true", () => {
-    const { container } = render(
+    render(
       withQueryClientAndRouter(
         <IndexLetterSection
           letter="H"
@@ -132,7 +132,8 @@ describe("IndexLetterSection (variante franchises)", () => {
         />,
       ),
     );
-    expect(container.querySelector(".hidden")).toBeTruthy();
+    expect(screen.getByText("Halo")).not.toBeVisible();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 
