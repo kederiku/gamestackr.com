@@ -60,13 +60,21 @@
     color-scheme: dark;
     scroll-behavior: smooth;
     scroll-padding-top: 8rem;
+    scroll-padding-bottom: calc(var(--notice-height, env(safe-area-inset-bottom)) + 1rem);
     scrollbar-color: var(--color-text-faint) var(--color-bg);
     scrollbar-width: thin;
     scrollbar-gutter: stable;
     accent-color: var(--color-accent);
     caret-color: var(--color-accent);
   }
+  @media (min-width: 48rem) {
+    html:has(#catalogue-results) { scroll-padding-top: 12rem; }
+  }
+  html:has(#catalogue-results) {
+    scroll-padding-bottom: calc(var(--notice-height, calc(4.5rem + env(safe-area-inset-bottom))) + 1rem);
+  }
   body {
+    padding-bottom: var(--notice-height, 0px);
     min-height: 100dvh;
     background: var(--color-bg);
     color: var(--color-text);

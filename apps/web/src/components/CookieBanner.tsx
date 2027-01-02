@@ -18,8 +18,9 @@ export function CookieBanner() {
 
   return (
     <section
+      ref={reserveBannerSpace}
       aria-label="Information sur les cookies"
-      className="fixed inset-x-0 bottom-0 z-40 border-bg-divider border-t bg-bg-elevated"
+      className="fixed inset-x-0 bottom-0 z-40 border-bg-divider border-t bg-bg-elevated pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex max-w-3xl items-center justify-center gap-4 px-4 py-2.5 sm:gap-6">
         <p className="text-text-muted text-xs sm:text-sm">
@@ -32,10 +33,31 @@ export function CookieBanner() {
           </Link>
           .
         </p>
-        <button type="button" onClick={dismiss} className="action-secondary min-h-10 px-4">
+        <button
+          type="button"
+          onClick={(event) => {
+            if (event.detail === 0) document.querySelector<HTMLElement>("footer a")?.focus();
+            dismiss();
+          }}
+          className="action-secondary min-h-10 px-4"
+        >
           Compris
         </button>
       </div>
     </section>
   );
+}
+
+// La hauteur dépend aussi du zoom du texte et de la zone sûre du téléphone.
+function reserveBannerSpace(node: HTMLElement | null) {
+  if (!node) return;
+  const root = document.documentElement;
+  const measure = () => root.style.setProperty("--notice-height", `${node.offsetHeight}px`);
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(node);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty("--notice-height");
+  };
 }

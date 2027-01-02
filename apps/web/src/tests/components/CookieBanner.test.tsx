@@ -46,6 +46,21 @@ describe("CookieBanner", () => {
     expect(screen.queryByRole("region", { name: /cookies/i })).not.toBeInTheDocument();
   });
 
+  it("continue sur le pied de page quand le bouton est retiré au clavier", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <CookieBanner />
+        <footer>
+          <a href="/">Accueil</a>
+        </footer>
+      </MemoryRouter>,
+    );
+    screen.getByRole("button", { name: "Compris" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("link", { name: "Accueil" })).toHaveFocus();
+  });
+
   it("reste masqué si déjà dismissed", () => {
     useCookieNoticeStore.setState({ dismissed: true });
     renderBanner();
