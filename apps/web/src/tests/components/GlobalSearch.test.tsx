@@ -11,7 +11,7 @@
  * résolution du chunk dynamique.
  */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GlobalSearch } from "@/components/GlobalSearch";
@@ -177,17 +177,10 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
     const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "hollow");
 
-    // Attendre les résultats. "Hollow Knight" apparaît à la fois dans la
-    // section Jeux et dans Franchises (cf. MSW handlers), donc on a 2+
-    // options avec ce nom. On click la première (le jeu).
-    await waitFor(
-      () =>
-        expect(screen.getAllByRole("option", { name: /hollow knight/i }).length).toBeGreaterThan(0),
-      { timeout: 3000 },
-    );
-
-    const firstOption = screen.getAllByRole("option", { name: /hollow knight/i })[0];
-    if (firstOption) await user.click(firstOption);
+    // La franchise et le jeu portent le même nom. Choisir le jeu explicitement.
+    const game = await screen.findByRole("option", { name: /hollow knight.*jeu/i });
+    await act(async () => user.click(game));
+    expect(await screen.findByText("Page jeu")).toBeVisible();
 
     // Le modal doit se fermer après navigation (close() interne).
     await waitFor(
@@ -319,7 +312,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const results = await screen.findByRole("region", { name: "Résultats du catalogue" });
     await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
     const input = await screen.findByRole("combobox", { name: /recherche globale/i });
-    await user.type(input, "hollow{Enter}");
+    await user.type(input, "hollow");
+    await act(async () => user.keyboard("{Enter}"));
     await waitFor(() => expect(results).toHaveFocus());
   });
   /**
@@ -387,7 +381,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const selected = screen.getByRole("option", { selected: true });
     expect(selected).toHaveAccessibleName("Team Cherry");
     expect(input).toHaveAttribute("aria-activedescendant", selected.id);
-    await user.keyboard("{Enter}");
+    await act(async () => user.keyboard("{Enter}"));
     expect(await screen.findByText("Page studio")).toBeVisible();
     expect(router.state.location.pathname).toBe("/studios/team-cherry");
   });
@@ -477,7 +471,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     });
 
     // Enter → navigateTo() → close() + navigate(). Le modal doit se fermer.
-    await user.keyboard("{Enter}");
+    await act(async () => user.keyboard("{Enter}"));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: /recherche globale/i })).not.toBeInTheDocument();
     });
@@ -508,7 +502,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     });
 
     // idx=-1 (pas de ArrowDown) → Enter soumet la recherche globale.
-    await user.keyboard("{Enter}");
+    await act(async () => user.keyboard("{Enter}"));
 
     // Le modal se ferme.
     await waitFor(() => {
@@ -540,7 +534,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
       timeout: 3000,
     });
 
-    await user.keyboard("{Enter}");
+    await act(async () => user.keyboard("{Enter}"));
 
     // La query doit être persistée dans le localStorage (useRecentSearches).
     await waitFor(() => {
@@ -563,7 +557,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     await user.type(input, "hollow");
 
     const voirBtn = await screen.findByRole("button", { name: /voir tous les résultats/i });
-    await user.click(voirBtn);
+    await act(async () => user.click(voirBtn));
 
     // Le modal se ferme après navigate + onClose().
     await waitFor(() => {
