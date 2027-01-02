@@ -3,7 +3,7 @@ import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { Link, type ShouldRevalidateFunction, useParams } from "react-router";
 import { api } from "@/api/queries";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
@@ -29,6 +29,23 @@ type CompanyDetail = components["schemas"]["CompanyDetail"];
 /** Loader — prefetch le studio au build + déshydrate. */
 export const loader = ({ params }: Route.LoaderArgs) =>
   prefetchDetail<CompanyDetail>(queryKeys.companies.detail, "companies", params.slug);
+
+/** Seul le slug détermine la fiche. Les filtres interrogent le catalogue côté client. */
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}) => {
+  if (
+    !formMethod &&
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search
+  ) {
+    return false;
+  }
+  return defaultShouldRevalidate;
+};
 
 /** Head au build : Organization + BreadcrumbList JSON-LD. */
 export function meta({ data }: Route.MetaArgs) {

@@ -1,6 +1,6 @@
-import { useDebounced } from "@gamestackr/api-client";
 import { pluralize } from "@gamestackr/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameResultsSkeleton } from "@/components/GameResults";
@@ -8,7 +8,7 @@ import { RetryNotice } from "@/components/LoadMore";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { useDisplayPrefsStore } from "@/prefs/store";
 import { StudioGamesDecadeBlock, StudioGamesList } from "./StudioGamesDecadeBlock";
-import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
+import { StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
 type Role = "DEVELOPER" | "PUBLISHER";
 type Decade = { decade: number; count: number };
@@ -60,22 +60,60 @@ function StudioGamesHeading({
   );
 }
 
+/** Le retour depuis un jeu retrouve la sélection sans ajouter une entrée par frappe. */
+function useStudioFilters(single: boolean) {
+  const [params, setParams] = useSearchParams();
+  // Deux gestes rapides peuvent précéder le rendu de la première navigation.
+  // Construire alors la seconde adresse à partir du dernier choix demandé.
+  const pending = useRef(params);
+  useEffect(() => {
+    pending.current = params;
+  }, [params]);
+  const update = useCallback(
+    (changes: Partial<Record<"role" | "sort" | "decade" | "search", string | null>>) => {
+      const next = new URLSearchParams(pending.current);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      if (next.toString() !== pending.current.toString()) {
+        pending.current = next;
+        setParams(next, { replace: true, preventScrollReset: true });
+      }
+    },
+    [setParams],
+  );
+
+  const search = single ? "" : (params.get("search") ?? "").trim();
+  const [input, setInput] = useState(search);
+  useEffect(() => {
+    if (single || search === input.trim()) return;
+    const timer = setTimeout(() => update({ search: input.trim() }), 250);
+    return () => clearTimeout(timer);
+  }, [input, search, single, update]);
+
+  const ordering = params.get("sort");
+  return {
+    input,
+    setInput,
+    search,
+    update,
+    publisher: params.get("role") === "publisher",
+    sort: ordering === "oldest" || ordering === "alpha" ? ordering : "recent",
+    decade: Number(params.get("decade")),
+  } as const;
+}
+
 /** Une seule liste active. Le tri, la vue et la recherche restent communs aux deux rôles. */
 export function StudioGamesSection({
   slug,
   developedCount,
   publishedCount,
 }: StudioGamesSectionProps) {
-  const [preferredRole, setPreferredRole] = useState<Role>("DEVELOPER");
-  const role =
-    developedCount && (!publishedCount || preferredRole === "DEVELOPER")
-      ? "DEVELOPER"
-      : "PUBLISHER";
+  const single = Math.max(developedCount, publishedCount) <= 1;
+  const { input, setInput, search, update, publisher, sort, decade } = useStudioFilters(single);
+  const role = developedCount && (!publishedCount || !publisher) ? "DEVELOPER" : "PUBLISHER";
   const totalCount = role === "DEVELOPER" ? developedCount : publishedCount;
-  const [sort, setSort] = useState<StudioGamesSort>("recent");
-  const [searchInput, setSearchInput] = useState("");
-  const search = useDebounced(searchInput.trim(), 250);
-  const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
   const viewMode = useDisplayPrefsStore((s) => s.studioGamesViewMode);
   const setViewMode = useDisplayPrefsStore((s) => s.setStudioGamesViewMode);
   const { data, isError, refetch } = api.useCompanyGamesDecades(totalCount > 1 ? slug : undefined);
@@ -87,7 +125,7 @@ export function StudioGamesSection({
   }, [data, role, sort]);
 
   if (!totalCount) return null;
-  const selected = decades.find((d) => d.decade === decadeFilter);
+  const selected = decades.length > 1 ? decades.find((d) => d.decade === decade) : undefined;
   // L'index des décennies ne compte pas les titres sans année. La liste
   // globale les inclut et sait aussi trier les titres de A à Z entre périodes.
   const datedCount = decades.reduce((sum, d) => sum + d.count, 0);
@@ -109,13 +147,13 @@ export function StudioGamesSection({
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         sort={sort}
-        onSortChange={setSort}
-        search={searchInput}
-        onSearchChange={setSearchInput}
+        onSortChange={(value) => update({ sort: value === "recent" ? null : value })}
+        search={input}
+        onSearchChange={setInput}
         decadeFilter={selected?.decade ?? null}
-        onDecadeFilterChange={setDecadeFilter}
+        onDecadeFilterChange={(value) => update({ decade: value?.toString() ?? null })}
         availableDecades={decades}
-        single={Math.max(developedCount, publishedCount) === 1}
+        single={single}
       >
         <StudioGamesHeading
           developedCount={developedCount}
@@ -123,8 +161,7 @@ export function StudioGamesSection({
           selected={role}
           onChange={(value) => {
             if (value !== role) {
-              setDecadeFilter(null);
-              setPreferredRole(value);
+              update({ role: value === "PUBLISHER" ? "publisher" : null, decade: null });
             }
           }}
         />

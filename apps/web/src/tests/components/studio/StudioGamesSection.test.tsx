@@ -17,14 +17,14 @@
  * sous-requêtes fetch en utilisant MSW.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { server } from "../../msw/server";
-import { mockLocalStorageFailure, withQueryClient, withQueryClientAndRouter } from "../../utils";
+import { mockLocalStorageFailure, renderRoute, withQueryClientAndRouter } from "../../utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures MSW
@@ -67,7 +67,7 @@ describe("StudioGamesSection — chargement des décennies", () => {
     const user = userEvent.setup();
     mockDecades();
     server.use(http.get(endpoint, () => HttpResponse.error(), { once: true }));
-    render(withQueryClient(section));
+    render(withQueryClientAndRouter(section));
     const title = screen.getByRole("heading", { name: /Jeux développés/i });
     expect(screen.getByRole("status", { name: /chargement des jeux/i })).toBeVisible();
     await user.click(await screen.findByRole("button", { name: "Réessayer" }));
@@ -98,7 +98,7 @@ describe("StudioGamesSection — chargement des décennies", () => {
     mockDecades();
     const restore = mockLocalStorageFailure();
     try {
-      render(withQueryClient(section));
+      render(withQueryClientAndRouter(section));
       expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
     } finally {
       restore();
@@ -114,7 +114,7 @@ describe("StudioGamesSection — totalCount===0", () => {
   it("ne rend rien quand totalCount est 0", () => {
     mockDecades();
     const { container } = render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={0} />,
       ),
     );
@@ -131,7 +131,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
     const user = userEvent.setup();
     mockDecades();
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -153,7 +153,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
     mockDecades();
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -178,7 +178,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
     mockDecades();
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={3} />,
       ),
     );
@@ -202,7 +202,7 @@ describe("StudioGamesSection — ouverture par défaut", () => {
     mockDecades();
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -232,7 +232,7 @@ describe("StudioGamesSection — persistance localStorage", () => {
     mockDecades();
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -264,7 +264,7 @@ describe("StudioGamesSection — persistance localStorage", () => {
     localStorage.setItem(key, JSON.stringify({ 2010: true, 2020: false }));
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -297,7 +297,7 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
     // Le mount ne doit pas lancer d'exception — loadDecadeState retourne {} sur erreur
     expect(() => {
       render(
-        withQueryClient(
+        withQueryClientAndRouter(
           <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
         ),
       );
@@ -321,7 +321,7 @@ describe("StudioGamesSection — recherche", () => {
       }),
     );
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -344,7 +344,7 @@ describe("StudioGamesSection — recherche", () => {
     const user = userEvent.setup();
     mockDecades();
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -364,7 +364,7 @@ describe("StudioGamesSection — decadeFilter", () => {
     mockDecades();
 
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
@@ -401,7 +401,7 @@ describe("Un seul catalogue par studio", () => {
       }),
     );
     render(
-      withQueryClient(
+      withQueryClientAndRouter(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={3} />,
       ),
     );
@@ -469,4 +469,74 @@ describe("Un seul catalogue par studio", () => {
     expect(await screen.findByRole("link", { name: /Hades/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /années/i })).toBeNull();
   });
+});
+
+it("restaure le rôle, la période, le tri et la recherche en revenant d’un jeu", async () => {
+  mockDecades();
+  const user = userEvent.setup();
+  const { router } = renderRoute(
+    [
+      {
+        path: "/studios/:slug",
+        element: <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={3} />,
+      },
+      { path: "/games/:slug", element: <p>Fiche du jeu</p> },
+    ],
+    { initialEntries: ["/studios/team-cherry?source=test"] },
+  );
+  await user.click(screen.getByRole("button", { name: /Édités 3/ }));
+  await user.click(await screen.findByRole("button", { name: /^2000/ }));
+  await user.click(screen.getByRole("button", { name: "Anciens" }));
+  await user.type(screen.getByRole("searchbox"), "hollow");
+  await waitFor(() => expect(router.state.location.search).toContain("search=hollow"));
+  expect(router.state.location.search).toContain("source=test");
+  expect(router.state.historyAction).toBe("REPLACE");
+  await act(async () => {
+    await router.navigate("/games/hollow-knight");
+  });
+  await act(async () => {
+    await router.navigate(-1);
+  });
+  expect(await screen.findByRole("button", { name: /Édités 3/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: /^2000/ })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Anciens" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("searchbox")).toHaveValue("hollow");
+  await user.click(screen.getByRole("button", { name: /Développés 8/ }));
+  expect(router.state.location.search).not.toContain("decade=");
+  expect(screen.getByRole("searchbox")).toHaveValue("hollow");
+});
+
+it("combine deux sélections rapides avant la fin de la navigation", async () => {
+  mockDecades();
+  const { router } = renderRoute([
+    {
+      path: "/",
+      element: <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
+    },
+  ]);
+  const period = await screen.findByRole("combobox", { name: "Filtrer par décennie" });
+  const sort = screen.getByRole("combobox", { name: "Trier les jeux" });
+  act(() => {
+    fireEvent.change(period, { target: { value: "2010" } });
+    fireEvent.change(sort, { target: { value: "oldest" } });
+  });
+  await waitFor(() => expect(router.state.location.search).toContain("sort=oldest"));
+  expect(router.state.location.search).toContain("decade=2010");
+});
+
+it("ignore les filtres inapplicables sur la fiche d’un seul jeu", async () => {
+  renderRoute(
+    [
+      {
+        path: "/",
+        element: <StudioGamesSection slug="team-cherry" developedCount={1} publishedCount={0} />,
+      },
+    ],
+    { initialEntries: ["/?role=publisher&search=inconnu&decade=1990"] },
+  );
+  expect(await screen.findByText("Aucun jeu à afficher.")).toBeVisible();
+  expect(screen.getByRole("heading", { name: /jeu développé/i })).toBeVisible();
 });
