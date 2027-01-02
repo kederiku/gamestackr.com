@@ -72,7 +72,9 @@ it("permet de relancer les jeux même si les catégories ont répondu", async ()
   );
   renderRoute([{ path: "/", Component: HomeRoute }]);
   expect(await screen.findByText(/impossible de charger les jeux/i)).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Accueil");
   down = false;
   await user.click(screen.getByRole("button", { name: "Réessayer" }));
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Hollow Knight/i);
+  expect(await screen.findByRole("heading", { level: 1, name: /Hollow Knight/i })).toBeVisible();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 });

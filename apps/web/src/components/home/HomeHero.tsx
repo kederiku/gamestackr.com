@@ -38,14 +38,19 @@ export function HomeHero({ onRetry }: { onRetry?: () => void }) {
   const { data: currentDetail, isLoading: loadingDetail } = api.useGame(currentSlug);
   const primaryFranchise = currentDetail?.franchises?.[0];
 
-  if (query.isLoading) return <HomeHeroSkeleton />;
-  if (!query.data && (query.isError || query.isPaused) && onRetry) {
-    return <QueryError title="Impossible de charger les jeux" onRetry={onRetry} />;
-  }
-  if (slides.length === 0) return null;
-
   const current = slides[index];
-  if (!current) return null;
+  // Le jeu en vedette fournit le h1. Conserver un repère quand il est absent.
+  if (!current) {
+    return (
+      <>
+        <h1 className="sr-only">Accueil</h1>
+        {query.isLoading && <HomeHeroSkeleton />}
+        {!query.data && (query.isError || query.isPaused) && onRetry && (
+          <QueryError title="Impossible de charger les jeux" onRetry={onRetry} />
+        )}
+      </>
+    );
+  }
 
   // Studio principal = 1ère company DEVELOPER, fallback sur la 1ère company.
   const developer =

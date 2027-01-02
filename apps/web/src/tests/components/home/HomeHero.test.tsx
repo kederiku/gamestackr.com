@@ -167,14 +167,17 @@ describe("HomeHero — rendu et carrousel", () => {
     expect(screen.queryByRole("button", { name: /pause le carrousel/i })).not.toBeInTheDocument();
   });
 
-  it("retire le panorama une fois la liste vide reçue", async () => {
+  it("garde un titre de page au chargement et quand le panorama est vide", async () => {
     server.use(
       http.get("*/v1/games/", () =>
         HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
       ),
     );
-    const { container } = renderRoute([{ path: "/", element: <HomeHero /> }]);
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    renderRoute([{ path: "/", element: <HomeHero /> }]);
+    expect(screen.getByRole("heading", { name: "Accueil", level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    expect(screen.queryByRole("region", { name: "Jeux à découvrir" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Accueil", level: 1 })).toBeInTheDocument();
   });
 });
 

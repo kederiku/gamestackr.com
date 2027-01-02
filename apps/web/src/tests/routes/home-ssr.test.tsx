@@ -8,7 +8,7 @@
  *   (`useGamesInfinite({ ordering: "-created_at" })`) : on prefetch, on CASSE le
  *   refetch côté client (500), puis on rend `<HomeHero>` avec l'état hydraté — si
  *   la clé du loader divergeait de celle du hook, le hero n'aurait aucune donnée
- *   en cache et afficherait son skeleton (pas de heading) au lieu du jeu.
+ *   en cache et afficherait son squelette de chargement au lieu du jeu.
  */
 
 import { HydrationBoundary } from "@tanstack/react-query";
