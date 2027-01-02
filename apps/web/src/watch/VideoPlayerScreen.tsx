@@ -169,19 +169,17 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
             videoTitle={currentVideo.title}
             beaconVideoId={currentVideo.id}
             {...playerProps}
-          />
+          >
+            <p className="text-xs text-text-dim leading-relaxed">
+              La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
+              <Link to={`${LEGAL_PATHS.privacy}#youtube`} className="underline hover:text-accent">
+                En savoir plus
+              </Link>
+              .
+            </p>
+          </VideoEmbed>
 
-          {/* Transparence RGPD : la lecture charge du contenu hébergé par
-           *  YouTube (Google). Mode nocookie côté embed (cf. VideoEmbed). */}
-          <p className="mt-2 text-xs text-text-dim leading-relaxed">
-            La vidéo est hébergée par YouTube (Google) et chargée à la lecture.{" "}
-            <Link to={`${LEGAL_PATHS.privacy}#youtube`} className="underline hover:text-accent">
-              En savoir plus
-            </Link>
-            .
-          </p>
-
-          <div className="mt-5">
+          <div className="mt-1">
             <h1 className="h-display-lg">{currentVideo.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
               <Link to={gameUrl} className="font-medium text-accent hover:underline">

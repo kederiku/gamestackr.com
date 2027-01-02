@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { cn } from "@/lib/cn";
 import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
@@ -7,6 +7,8 @@ import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
 interface VideoEmbedProps {
   youtubeId: string;
   videoTitle?: string;
+  /** Mention d’hébergement sous le lecteur, visible même en cas d’erreur. */
+  children?: ReactNode;
   className?: string;
   /** Callback de progression filtré (seuil 15 s + delta ≥ 15 s). Si non
    *  fourni, aucun polling — l'iframe reste en mode embed passif. */
@@ -27,6 +29,31 @@ interface VideoEmbedProps {
 
 const subscribe = () => () => {};
 
+/** Réserver la ligne d’état et la largeur de la relance dès le rendu serveur.
+ * Si seul le script API échoue, l’iframe peut rester utilisable. */
+function PlayerCaption({ children, onRetry }: { children?: ReactNode; onRetry?: () => void }) {
+  return (
+    <div className="mt-2 grid min-h-11 grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+      <div>
+        {children}
+        <div className="min-h-5">
+          {onRetry && (
+            <p role="status" className="text-sm text-status-warning">
+              Le lecteur ne répond pas.
+            </p>
+          )}
+        </div>
+      </div>
+      {onRetry && (
+        <button type="button" className="action-secondary px-0 sm:px-2" onClick={onRetry}>
+          <RefreshCw size={16} aria-hidden />
+          <span className="max-sm:sr-only">Relancer le lecteur</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Le HTML partagé du serveur ne connaît pas l'origine du navigateur.
  * Réserver le format 16:9 et ne démarrer le lecteur qu'une fois, après hydratation. */
 export function VideoEmbed(props: VideoEmbedProps) {
@@ -38,14 +65,17 @@ export function VideoEmbed(props: VideoEmbedProps) {
   );
   if (!origin)
     return (
-      <div
-        className={cn(
-          "grid aspect-video w-full place-items-center rounded-card bg-black",
-          props.className,
-        )}
-      >
-        <LoadingSpinner label="Chargement du lecteur YouTube" />
-      </div>
+      <>
+        <div
+          className={cn(
+            "grid aspect-video w-full place-items-center rounded-card bg-black",
+            props.className,
+          )}
+        >
+          <LoadingSpinner label="Chargement du lecteur YouTube" />
+        </div>
+        <PlayerCaption>{props.children}</PlayerCaption>
+      </>
     );
   // Seule une relance explicite recrée le lecteur. La progression et les commandes
   // appartiennent à l’écran, qui reste monté pendant la tentative.
@@ -64,6 +94,7 @@ function YouTubeFrame({
   origin,
   youtubeId,
   videoTitle,
+  children,
   className,
   retrying,
   onRetry,
@@ -102,16 +133,7 @@ function YouTubeFrame({
           className="size-full border-0"
         />
       </div>
-      {unavailable && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-warning/30 bg-bg-elevated p-3 sm:p-4">
-          <p role="status" className="min-w-0 flex-[1_1_16rem] text-sm text-status-warning">
-            Le lecteur ne répond pas. Si la vidéo ne démarre pas, ouvre-la sur YouTube.
-          </p>
-          <button type="button" className="action-secondary" onClick={onRetry}>
-            <RefreshCw size={16} aria-hidden /> Relancer le lecteur
-          </button>
-        </div>
-      )}
+      <PlayerCaption onRetry={unavailable ? onRetry : undefined}>{children}</PlayerCaption>
     </>
   );
 }
