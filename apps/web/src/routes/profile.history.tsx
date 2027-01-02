@@ -100,13 +100,13 @@ export default function ProfileHistoryRoute() {
       <header className="mb-4 flex items-center justify-between gap-2 sm:mb-6">
         <div>
           <h1 className="h-display-xl">Mon historique</h1>
-          {isLoading || total > 0 ? (
-            <p role="status" className="mt-1 text-meta">
-              {isLoading
-                ? "Chargement de ton historique…"
-                : `${total} ${pluralize(total, "session")} de visionnage`}
-            </p>
-          ) : null}
+          <p role="status" className="mt-1 min-h-5 text-meta">
+            {isLoading
+              ? "Chargement de ton historique…"
+              : total > 0
+                ? `${total} ${pluralize(total, "session")} de visionnage`
+                : null}
+          </p>
         </div>
         {total > 0 && (
           <button

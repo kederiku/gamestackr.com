@@ -90,7 +90,7 @@ export function Header() {
 
   const checking = (
     <div role="status" aria-label="Vérification de ta session">
-      <Skeleton className="h-10 w-full lg:size-10 lg:rounded-full" />
+      <Skeleton className="h-11 w-full lg:size-11 lg:rounded-full" />
     </div>
   );
   const retry = (

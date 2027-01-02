@@ -27,6 +27,17 @@ function renderProtectedSettings() {
   return client;
 }
 
+it("garde le même emplacement pour la page pendant le contrôle de session et après", async () => {
+  renderProtectedSettings();
+  const slot = screen
+    .getByRole("status", { name: "Vérification de ta session" })
+    .closest(".personal-page");
+  expect(slot).not.toBeNull();
+  expect((await screen.findByLabelText("Mot de passe actuel")).closest(".personal-page")).toBe(
+    slot,
+  );
+});
+
 it("conserve les codes de secours si la relecture du profil échoue après activation", async () => {
   const user = userEvent.setup();
   const account = { id: 1, username: "admin", two_factor_enabled: false };

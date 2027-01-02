@@ -77,7 +77,7 @@ export default function FavoritesRoute() {
   }, [items.length, isLoading]);
 
   return (
-    <div ref={page} className="page-shell py-8 sm:py-12">
+    <div ref={page} className="page-shell personal-page py-8 sm:py-12">
       <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-bg-divider border-b pb-4 sm:mb-8 sm:pb-6">
         <h1 className="h-display-xl">Ma file</h1>
         {isLoading || items.length > 0 ? (

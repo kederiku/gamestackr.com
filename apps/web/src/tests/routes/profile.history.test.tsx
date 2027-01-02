@@ -50,9 +50,13 @@ function renderHistory() {
 it("annonce le chargement puis propose de découvrir des jeux dans chaque onglet vide", async () => {
   mockEmptyHistory();
   renderHistory();
-  expect(screen.getByRole("status")).toHaveTextContent(/chargement de ton historique/i);
+  const count = screen.getByRole("status");
+  expect(count).toHaveTextContent(/chargement de ton historique/i);
   expect(screen.queryByText(/aucune vidéo/i)).toBeNull();
   expect(await screen.findByText("Aucune vidéo en cours")).toBeVisible();
+  expect(count).toBeInTheDocument();
+  expect(count).toHaveClass("min-h-5");
+  expect(count).toBeEmptyDOMElement();
   expect(screen.getByRole("link", { name: /explorer le catalogue/i })).toHaveAttribute(
     "href",
     "/browse",

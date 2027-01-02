@@ -110,6 +110,9 @@
 }
 
 @layer components {
+  /* La session et les listes arrivent en deux temps. Garder le pied de page
+     sous la fenêtre initiale, moins l’en-tête et la marge du pied de page. */
+  .personal-page { min-height: calc(100svh - 8rem); }
   .page-shell { @apply mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-8; }
   .action-primary, .action-secondary, .action-icon, .action-danger {
     @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-button px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50;

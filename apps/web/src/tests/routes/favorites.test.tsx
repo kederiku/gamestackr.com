@@ -69,9 +69,11 @@ beforeEach(() => {
 describe("FavoritesRoute (anonyme)", () => {
   it("réserve la grille avant de savoir si la file est vide", async () => {
     renderPage();
+    const slot = screen.getByRole("status").closest(".personal-page");
+    expect(slot).not.toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(/chargement de ta file/i);
     expect(screen.queryByText(/ta file est vide/i)).not.toBeInTheDocument();
-    expect(await screen.findByText(/ta file est vide/i)).toBeInTheDocument();
+    expect((await screen.findByText(/ta file est vide/i)).closest(".personal-page")).toBe(slot);
     expect(screen.queryByRole("link", { name: /aller aux let's play/i })).toBeNull();
   });
 

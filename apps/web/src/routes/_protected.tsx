@@ -10,6 +10,14 @@ import { privateNoCacheHeaders } from "@/lib/routeHeaders";
 export const headers = privateNoCacheHeaders;
 
 export default function ProtectedRoute() {
+  return (
+    <div className="personal-page">
+      <SessionGate />
+    </div>
+  );
+}
+
+function SessionGate() {
   const location = useLocation();
   const session = api.useMe();
 
