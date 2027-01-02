@@ -1,5 +1,5 @@
 import { pluralize } from "@gamestackr/utils";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TaxonomySearchField } from "@/components/TaxonomySearchField";
 import { normalizeSearch } from "@/lib/useIndexSearch";
 import { FilterSection } from "../FilterSection";
@@ -24,14 +24,29 @@ interface CheckboxListSectionProps {
 
 const DEFAULT_PAGE_SIZE = 10;
 
-export function CheckboxListSection({
+export function CheckboxListSection(props: CheckboxListSectionProps) {
+  const { title, items, selectedIds } = props;
+  if (!items?.length) return null;
+
+  return (
+    <FilterSection
+      title={title}
+      selectedCount={selectedIds.length}
+      defaultOpen={selectedIds.length > 0}
+    >
+      <CheckboxOptions {...props} items={items} />
+    </FilterSection>
+  );
+}
+
+const CheckboxOptions = memo(function CheckboxOptions({
   title,
   items,
   selectedIds,
   onToggle,
   searchPlaceholder = "Chercher",
   pageSize = DEFAULT_PAGE_SIZE,
-}: CheckboxListSectionProps) {
+}: CheckboxListSectionProps & { items: Item[] }) {
   const [query, setQuery] = useState("");
   const [showCount, setShowCount] = useState(pageSize);
   const list = useRef<HTMLUListElement>(null);
@@ -48,29 +63,28 @@ export function CheckboxListSection({
 
   const search = normalizeSearch(query);
   const sorted = useMemo(
-    () => (items ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    () =>
+      items
+        .map(({ id, name }) => ({ id, name, searchName: normalizeSearch(name) }))
+        .sort((a, b) => a.name.localeCompare(b.name, "fr")),
     [items],
   );
   const filtered = useMemo(
-    () => (search ? sorted.filter((it) => normalizeSearch(it.name).includes(search)) : sorted),
+    () => (search ? sorted.filter((it) => it.searchName.includes(search)) : sorted),
     [sorted, search],
   );
 
-  const isSearching = search.length > 0;
-  const visibleItems = isSearching ? filtered : filtered.slice(0, showCount);
-  const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleItems.length);
-
-  if (!items || items.length === 0) return null;
+  const visibleItems = filtered.slice(0, showCount);
+  const remaining = filtered.length - visibleItems.length;
 
   return (
-    <FilterSection
-      title={title}
-      selectedCount={selectedIds.length}
-      defaultOpen={selectedIds.length > 0}
-    >
+    <>
       <TaxonomySearchField
         value={query}
-        onChange={setQuery}
+        onChange={(value) => {
+          setQuery(value);
+          setShowCount(pageSize);
+        }}
         placeholder={searchPlaceholder}
         ariaLabel={searchPlaceholder}
         className="mb-2 max-w-none lg:[&_input]:text-sm"
@@ -109,6 +123,6 @@ export function CheckboxListSection({
           Afficher plus ({remaining})
         </button>
       ) : null}
-    </FilterSection>
+    </>
   );
-}
+});

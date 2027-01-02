@@ -20,12 +20,23 @@ interface FilterSidebarProps {
   showHeader?: boolean;
 }
 
+/** Même hauteur que le résumé fermé (min-h-13 et sa bordure). */
+function FilterSkeleton() {
+  return (
+    <div className="border-bg-divider border-b py-1.5">
+      <Skeleton className="h-10 w-full rounded-button" />
+    </div>
+  );
+}
+
 export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const genres = api.useGenres();
   const tags = api.useTags();
   const companies = api.useCompanies();
-  const queries = [genres, tags, companies, api.usePlatforms(), api.useGameYearRange()];
+  const platforms = api.usePlatforms();
+  const years = api.useGameYearRange();
+  const queries = [genres, tags, companies, platforms, years];
   const errors = queries.filter((q) => q.isError && !q.data);
 
   return (
@@ -61,13 +72,10 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
           }}
         />
       )}
-      {queries.every((q) => q.isLoading) && (
-        <div aria-label="Chargement des filtres" role="status" className="space-y-3 py-3">
-          {[0, 1, 2, 3, 4].map((key) => (
-            <Skeleton key={key} className="h-10 w-full rounded-button" />
-          ))}
-        </div>
+      {queries.some((q) => q.isLoading) && (
+        <div aria-label="Chargement des filtres" role="status" className="sr-only" />
       )}
+      {genres.isLoading && <FilterSkeleton />}
       <CheckboxListSection
         title="Genre"
         items={genres.data}
@@ -75,10 +83,12 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
         onToggle={filters.toggleGenre}
         searchPlaceholder="Chercher un genre"
       />
+      {platforms.isLoading && <FilterSkeleton />}
       <PlatformCheckboxSection
         selectedIds={filters.applied.platformIds}
         onToggle={filters.togglePlatform}
       />
+      {tags.isLoading && <FilterSkeleton />}
       <CheckboxListSection
         title="Tag"
         items={tags.data}
@@ -86,11 +96,13 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
         onToggle={filters.toggleTag}
         searchPlaceholder="Chercher un tag"
       />
+      {years.isLoading && <FilterSkeleton />}
       <YearRangeSection
         yearMin={filters.applied.yearMin}
         yearMax={filters.applied.yearMax}
         onChange={filters.setYearRange}
       />
+      {companies.isLoading && <FilterSkeleton />}
       <CheckboxListSection
         title="Studio / Éditeur"
         items={companies.data}

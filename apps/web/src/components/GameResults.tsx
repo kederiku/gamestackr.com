@@ -1,5 +1,5 @@
 import type { Game } from "@gamestackr/api-client";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { GameCardList } from "./browse/GameCardList";
 import type { BrowseViewMode } from "./browse/ViewModeToggle";
 import { GameCardGrid } from "./GameCardGrid";
@@ -13,7 +13,10 @@ interface GameResultsProps {
 }
 
 /** Les deux présentations gardent le même ordre et les mêmes couvertures. */
-export function GameResults({ games, viewMode = "grid" }: GameResultsProps) {
+export const GameResults = memo(function GameResults({
+  games,
+  viewMode = "grid",
+}: GameResultsProps) {
   const covers = useMemo(() => coverIndices(games), [games]);
   if (viewMode === "list") {
     return (
@@ -39,7 +42,7 @@ export function GameResults({ games, viewMode = "grid" }: GameResultsProps) {
       ))}
     </GameGrid>
   );
-}
+});
 
 /** Même emplacement de couverture et même vue que les jeux demandés. */
 export function GameResultsSkeleton({ viewMode = "grid" }: Pick<GameResultsProps, "viewMode">) {

@@ -5,6 +5,7 @@
  */
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { YearRangeSection } from "@/components/browse/sections/YearRangeSection";
@@ -20,6 +21,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={() => {}} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     expect(await screen.findByLabelText("Année minimum")).toBeInTheDocument();
     expect(screen.getByText("Toutes les années")).toBeInTheDocument();
   });
@@ -51,6 +53,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={onChange} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     const minInput = await screen.findByLabelText("Année minimum");
     fireEvent.change(minInput, { target: { value: "2005" } });
     fireEvent.mouseUp(minInput);
@@ -65,6 +68,7 @@ describe("YearRangeSection", () => {
         <YearRangeSection yearMin={undefined} yearMax={undefined} onChange={onChange} />,
       ),
     );
+    await userEvent.setup().click(await screen.findByText("Année"));
     const maxInput = await screen.findByLabelText("Année maximum");
     fireEvent.change(maxInput, { target: { value: "2015" } });
     fireEvent.mouseUp(maxInput);

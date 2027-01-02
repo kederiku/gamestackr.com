@@ -13,6 +13,34 @@ import { server } from "../msw/server";
 import { mockApiError, renderRoute } from "../utils";
 
 describe("BrowseRoute — pagination", () => {
+  it("réserve la ligne d’un filtre lent pendant que les autres deviennent utilisables", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.get("*/v1/companies/", async () => {
+        await pending;
+        return HttpResponse.json({ results: [{ id: 1, name: "Team Cherry" }], next: null });
+      }),
+    );
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], { initialEntries: ["/browse"] });
+    const sidebar = within(screen.getByRole("complementary", { name: "Filtres" }));
+    try {
+      const genre = await sidebar.findByText("Genre");
+      const status = sidebar.queryByRole("status", { name: "Chargement des filtres" });
+      expect(status).toBeInTheDocument();
+      expect(sidebar.queryByText("Studio / Éditeur")).toBeNull();
+      await userEvent.setup().click(genre);
+      expect(await sidebar.findByRole("searchbox", { name: "Chercher un genre" })).toBeVisible();
+    } finally {
+      finish();
+    }
+    await sidebar.findByText("Studio / Éditeur");
+    expect(sidebar.queryByRole("status", { name: "Chargement des filtres" })).toBeNull();
+    expect(sidebar.getByRole("searchbox", { name: "Chercher un genre" })).toBeVisible();
+  });
+
   it("annonce les jeux en attente sans signaler de résultat vide", async () => {
     server.use(http.get("*/v1/games/", () => HttpResponse.json({ results: [], next: null })));
     renderRoute([{ path: "/browse", Component: BrowseRoute }], { initialEntries: ["/browse"] });

@@ -1,5 +1,5 @@
 import type { Platform } from "@gamestackr/api-client";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { api } from "@/api/queries";
 import { FilterSection } from "../FilterSection";
 import { CheckboxRow } from "./CheckboxRow";
@@ -23,8 +23,6 @@ const OTHER_LABEL = "Autre";
 export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheckboxSectionProps) {
   const { data: platforms } = api.usePlatforms();
 
-  const groups = useMemo<PlatformGroup[]>(() => groupPlatforms(platforms ?? []), [platforms]);
-
   if (!platforms || platforms.length === 0) return null;
 
   return (
@@ -33,29 +31,40 @@ export function PlatformCheckboxSection({ selectedIds, onToggle }: PlatformCheck
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
-      <div className="space-y-4">
-        {groups.map((group) => (
-          <div key={group.key}>
-            <h3 className="mb-1.5 font-medium text-text-dim text-xs uppercase tracking-wider">
-              {group.label}
-            </h3>
-            <ul className="space-y-0.5">
-              {group.items.map((p) => (
-                <li key={p.id}>
-                  <CheckboxRow
-                    name={p.name}
-                    checked={selectedIds.includes(p.id)}
-                    onToggle={() => onToggle(p.id)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <PlatformOptions platforms={platforms} selectedIds={selectedIds} onToggle={onToggle} />
     </FilterSection>
   );
 }
+
+const PlatformOptions = memo(function PlatformOptions({
+  platforms,
+  selectedIds,
+  onToggle,
+}: PlatformCheckboxSectionProps & { platforms: Platform[] }) {
+  const groups = useMemo(() => groupPlatforms(platforms), [platforms]);
+  return (
+    <div className="space-y-4">
+      {groups.map((group) => (
+        <div key={group.key}>
+          <h3 className="mb-1.5 font-medium text-text-dim text-xs uppercase tracking-wider">
+            {group.label}
+          </h3>
+          <ul className="space-y-0.5">
+            {group.items.map((p) => (
+              <li key={p.id}>
+                <CheckboxRow
+                  name={p.name}
+                  checked={selectedIds.includes(p.id)}
+                  onToggle={() => onToggle(p.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+});
 
 // --------------------------------------------------------------------------
 // Helpers

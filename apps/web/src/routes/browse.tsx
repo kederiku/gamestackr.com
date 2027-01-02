@@ -165,7 +165,7 @@ export default function BrowseRoute() {
           >
             Catalogue
           </h1>
-          <p className="text-meta" aria-live={sheetOpen ? "off" : "polite"}>
+          <p className="text-meta min-h-5" aria-live={sheetOpen ? "off" : "polite"}>
             {resultCount}
           </p>
         </div>

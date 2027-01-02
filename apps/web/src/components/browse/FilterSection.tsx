@@ -16,12 +16,15 @@ export function FilterSection({
   defaultOpen = false,
   children,
 }: FilterSectionProps) {
-  // Décocher la dernière case ne doit pas refermer la section qui a le focus.
-  const [open, setOpen] = useState(defaultOpen);
+  // Ne monter les options qu'à la première ouverture. Ensuite, les conserver
+  // pour retrouver la recherche et la page, même après avoir tout décoché.
+  const [state, setState] = useState<"initial" | "open" | "closed">(
+    defaultOpen ? "open" : "initial",
+  );
   return (
     <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      open={state === "open"}
+      onToggle={(event) => setState(event.currentTarget.open ? "open" : "closed")}
       className="group border-bg-divider border-b last:border-b-0"
     >
       {/* Le piège de focus du panneau mobile repère les éléments avec tabindex. */}
@@ -44,7 +47,7 @@ export function FilterSection({
           aria-hidden="true"
         />
       </summary>
-      <div className="popover-in pt-1 pb-3">{children}</div>
+      {state !== "initial" && <div className="popover-in pt-1 pb-3">{children}</div>}
     </details>
   );
 }
