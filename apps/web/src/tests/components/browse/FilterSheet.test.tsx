@@ -120,6 +120,21 @@ describe("FilterSheet — open/close (P1)", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it("Échap efface d’abord la recherche locale puis referme le panneau", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(withQueryClientAndRouter(<FilterSheet filters={noopFilters} open onClose={onClose} />));
+    await user.click(await screen.findByText("Genre"));
+    const input = screen.getByLabelText("Chercher un genre");
+    await user.type(input, "met");
+    await user.keyboard("{Escape}");
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("la tabulation entre dans une section ouverte et boucle après la dernière action", async () => {
     const user = userEvent.setup();
     render(
@@ -131,7 +146,7 @@ describe("FilterSheet — open/close (P1)", () => {
     await waitFor(() => expect(close).toHaveFocus());
     await user.click(await screen.findByText("Genre"));
     await user.tab();
-    expect(screen.getByRole("textbox", { name: "Chercher un genre" })).toHaveFocus();
+    expect(screen.getByRole("searchbox", { name: "Chercher un genre" })).toHaveFocus();
     screen.getByRole("button", { name: /voir les jeux/i }).focus();
     await user.tab();
     expect(close).toHaveFocus();

@@ -43,6 +43,46 @@ describe("CheckboxListSection — branches + functions", () => {
     expect(screen.getByText(/afficher plus \(5\)/i)).toBeInTheDocument();
   });
 
+  it("au clavier, place le focus sur la première case ajoutée même à la dernière page", async () => {
+    const user = userEvent.setup();
+    render(
+      <CheckboxListSection title="Genres" items={items} selectedIds={[1]} onToggle={vi.fn()} />,
+    );
+    const more = screen.getByRole("button", { name: /afficher plus/i });
+    more.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("checkbox", { name: "Item K10" })).toHaveFocus();
+    more.focus();
+    await user.keyboard("[Space]");
+    expect(screen.getByRole("checkbox", { name: "Item U20" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /afficher plus/i })).not.toBeInTheDocument();
+  });
+
+  it("annonce les résultats et accepte les recherches sans accents", async () => {
+    const user = userEvent.setup();
+    render(
+      <CheckboxListSection
+        title="Genres"
+        items={[
+          { id: 1, name: "Réflexion" },
+          { id: 2, name: "Action" },
+        ]}
+        selectedIds={[1]}
+        onToggle={vi.fn()}
+      />,
+    );
+    const input = screen.getByPlaceholderText("Chercher");
+    const status = screen.getByRole("status");
+    await user.type(input, "refl");
+    expect(status).toHaveTextContent("1 résultat");
+    expect(screen.getByRole("checkbox", { name: "Réflexion" })).toBeVisible();
+    await user.type(input, "z");
+    expect(status).toHaveTextContent("Aucun résultat");
+    await user.keyboard("{Escape}");
+    expect(input).toHaveFocus();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+  });
+
   it("search réduit la liste + masque 'Afficher plus'", async () => {
     const user = userEvent.setup();
     render(

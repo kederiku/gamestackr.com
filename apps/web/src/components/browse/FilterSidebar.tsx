@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "react-router";
 import { api } from "@/api/queries";
 import { RetryNotice } from "@/components/LoadMore";
@@ -20,6 +21,7 @@ interface FilterSidebarProps {
 }
 
 export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const genres = api.useGenres();
   const tags = api.useTags();
   const companies = api.useCompanies();
@@ -30,11 +32,20 @@ export function FilterSidebar({ filters, showHeader = false }: FilterSidebarProp
     <div className="px-4 py-2">
       {showHeader ? (
         <div className="flex min-h-12 items-center justify-between border-bg-divider border-b">
-          <h2 className="font-semibold">Filtres</h2>
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="rounded font-semibold focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          >
+            Filtres
+          </h2>
           {filters.hasActiveFilters ? (
             <button
               type="button"
-              onClick={filters.clearAll}
+              onClick={(event) => {
+                if (event.detail === 0) heading.current?.focus();
+                filters.clearAll();
+              }}
               className="min-h-11 text-accent text-sm hover:underline"
             >
               Réinitialiser

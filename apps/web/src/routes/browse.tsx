@@ -2,7 +2,7 @@ import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 
 import { SearchX, SlidersHorizontal } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -37,6 +37,17 @@ export default function BrowseRoute() {
   const filters = useBrowseFilters();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const resultsRef = useRef<HTMLElement>(null);
+  const focusResultsOnClose = useRef(false);
+
+  // Attendre que le dialogue ait libéré le focus. Échap et la croix, eux,
+  // conservent le retour au bouton qui a ouvert les filtres.
+  useLayoutEffect(() => {
+    if (sheetOpen || !focusResultsOnClose.current) return;
+    focusResultsOnClose.current = false;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView?.({ block: "start" });
+  }, [sheetOpen]);
 
   // Mode d'affichage (grille vs liste). Préférence UI persistée via le store
   // `prefs` (Zustand persist, garde mode privé incluse) — pas un filtre URL
@@ -73,6 +84,7 @@ export default function BrowseRoute() {
 
   const failed = (isError || isPaused) && !isFetchNextPageError;
   const visibleCount = data ? games.length : undefined;
+  const resultCount = visibleCount != null ? formatGameCount(visibleCount, hasNextPage) : undefined;
 
   function renderResults() {
     if (isLoading) return <GameResultsSkeleton viewMode={viewMode} />;
@@ -134,11 +146,15 @@ export default function BrowseRoute() {
     <div className="page-shell pb-24 md:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-bg-divider border-b bg-bg py-4 md:sticky md:top-16 md:z-20 md:py-5">
         <div className="flex min-w-0 flex-col gap-x-4 gap-y-1 min-[370px]:flex-row min-[370px]:items-center">
-          <h1 ref={titleRef} tabIndex={-1} className="h-display-xl">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="h-display-xl rounded-button focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          >
             Catalogue
           </h1>
-          <p className="text-meta" aria-live="polite">
-            {visibleCount != null && formatGameCount(visibleCount, hasNextPage)}
+          <p className="text-meta" aria-live={sheetOpen ? "off" : "polite"}>
+            {resultCount}
           </p>
         </div>
         <SurpriseMeButton games={games} className="md:ml-auto" />
@@ -163,6 +179,12 @@ export default function BrowseRoute() {
           aria-label="Filtres"
           className="sticky top-48 hidden h-fit max-h-[calc(100dvh-13rem)] w-60 shrink-0 overflow-y-auto rounded-card border border-bg-divider bg-bg-elevated lg:block xl:w-64"
         >
+          <a
+            href="#catalogue-results"
+            className="action-primary pointer-events-none absolute top-2 left-4 z-10 opacity-0 focus:pointer-events-auto focus:opacity-100"
+          >
+            Aller aux jeux
+          </a>
           <FilterSidebar filters={filters} showHeader />
         </aside>
         <div className="min-w-0 flex-1">
@@ -170,12 +192,29 @@ export default function BrowseRoute() {
             <ActiveFiltersBar filters={filters} onEmpty={() => titleRef.current?.focus()} />
           ) : null}
           {showContinueWatching ? <ContinueWatching /> : null}
-          {renderResults()}
+          <section
+            id="catalogue-results"
+            ref={resultsRef}
+            tabIndex={-1}
+            aria-label="Résultats du catalogue"
+            className="scroll-mt-12 rounded-card focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+          >
+            {renderResults()}
+          </section>
         </div>
       </div>
 
       {/* Bottom-sheet mobile (s'auto-cache sur lg+). */}
-      <FilterSheet filters={filters} open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <FilterSheet
+        filters={filters}
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        resultCount={resultCount}
+        onViewResults={() => {
+          focusResultsOnClose.current = true;
+          setSheetOpen(false);
+        }}
+      />
 
       {/* Mobile bottom sticky bar : visible après ~240px de scroll, donne
        *  accès au compteur et au bouton Filtres sans devoir remonter en

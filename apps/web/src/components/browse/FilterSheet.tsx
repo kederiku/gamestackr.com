@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { DialogSurface } from "@/components/DialogSurface";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { FilterSidebar } from "./FilterSidebar";
@@ -10,17 +10,29 @@ interface FilterSheetProps {
   filters: FiltersHook;
   open: boolean;
   onClose: () => void;
+  onViewResults?: () => void;
+  resultCount?: string;
 }
 
-export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
+export function FilterSheet({
+  filters,
+  open,
+  onClose,
+  onViewResults,
+  resultCount,
+}: FilterSheetProps) {
   const titleId = useId();
+  const resultsButton = useRef<HTMLButtonElement>(null);
   if (!open) return null;
   return (
     <DialogSurface titleId={titleId} onDismiss={onClose} variant="sheet">
-      <div className="flex shrink-0 items-center justify-between border-bg-divider border-b px-4 py-3">
+      <div className="flex shrink-0 items-center gap-3 border-bg-divider border-b px-4 py-3">
         <h2 id={titleId} className="h-display-lg">
           Filtres
         </h2>
+        <p role="status" aria-label="Jeux trouvés" className="text-meta mr-auto">
+          {resultCount}
+        </p>
         <button
           type="button"
           onClick={onClose}
@@ -35,11 +47,23 @@ export function FilterSheet({ filters, open, onClose }: FilterSheetProps) {
       </div>
       <div className="flex items-center gap-3 border-bg-divider border-t p-4">
         {filters.hasActiveFilters ? (
-          <button type="button" className="action-secondary px-3" onClick={filters.clearAll}>
+          <button
+            type="button"
+            className="action-secondary px-3"
+            onClick={(event) => {
+              if (event.detail === 0) resultsButton.current?.focus();
+              filters.clearAll();
+            }}
+          >
             Réinitialiser
           </button>
         ) : null}
-        <button type="button" onClick={onClose} className="action-primary flex-1 px-2">
+        <button
+          ref={resultsButton}
+          type="button"
+          onClick={onViewResults ?? onClose}
+          className="action-primary flex-1 px-2"
+        >
           Voir les jeux
         </button>
       </div>

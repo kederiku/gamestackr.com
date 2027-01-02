@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 interface FilterSectionProps {
   title: string;
@@ -16,8 +16,14 @@ export function FilterSection({
   defaultOpen = false,
   children,
 }: FilterSectionProps) {
+  // Décocher la dernière case ne doit pas refermer la section qui a le focus.
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <details open={defaultOpen} className="group border-bg-divider border-b last:border-b-0">
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group border-bg-divider border-b last:border-b-0"
+    >
       {/* Le piège de focus du panneau mobile repère les éléments avec tabindex. */}
       <summary
         tabIndex={0}

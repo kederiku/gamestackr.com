@@ -1,5 +1,7 @@
-import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { pluralize } from "@gamestackr/utils";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { TaxonomySearchField } from "@/components/TaxonomySearchField";
+import { normalizeSearch } from "@/lib/useIndexSearch";
 import { FilterSection } from "../FilterSection";
 import { CheckboxRow } from "./CheckboxRow";
 
@@ -32,15 +34,29 @@ export function CheckboxListSection({
 }: CheckboxListSectionProps) {
   const [query, setQuery] = useState("");
   const [showCount, setShowCount] = useState(pageSize);
+  const list = useRef<HTMLUListElement>(null);
+  const focusNewPage = useRef(false);
 
-  const filtered = useMemo(() => {
-    const all = (items ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
-    const q = query.trim().toLowerCase();
-    if (q.length === 0) return all;
-    return all.filter((it) => it.name.toLowerCase().includes(q));
-  }, [items, query]);
+  useLayoutEffect(() => {
+    if (!focusNewPage.current) return;
+    focusNewPage.current = false;
+    list.current?.children
+      .item(showCount - pageSize)
+      ?.querySelector("input")
+      ?.focus();
+  }, [showCount, pageSize]);
 
-  const isSearching = query.trim().length > 0;
+  const search = normalizeSearch(query);
+  const sorted = useMemo(
+    () => (items ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    [items],
+  );
+  const filtered = useMemo(
+    () => (search ? sorted.filter((it) => normalizeSearch(it.name).includes(search)) : sorted),
+    [sorted, search],
+  );
+
+  const isSearching = search.length > 0;
   const visibleItems = isSearching ? filtered : filtered.slice(0, showCount);
   const remaining = isSearching ? 0 : Math.max(0, filtered.length - visibleItems.length);
 
@@ -52,27 +68,23 @@ export function CheckboxListSection({
       selectedCount={selectedIds.length}
       defaultOpen={selectedIds.length > 0}
     >
-      <div className="relative mb-2">
-        <Search
-          size={14}
-          strokeWidth={2}
-          className="-translate-y-1/2 absolute top-1/2 left-3 text-text-muted"
-          aria-hidden="true"
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-          className="field-control h-11 pr-2 pl-9 lg:text-sm"
-        />
-      </div>
-
-      {visibleItems.length === 0 ? (
-        <p className="px-3 py-2 text-text-muted text-xs">Aucun résultat</p>
-      ) : (
-        <ul className="space-y-0.5">
+      <TaxonomySearchField
+        value={query}
+        onChange={setQuery}
+        placeholder={searchPlaceholder}
+        ariaLabel={searchPlaceholder}
+        className="mb-2 max-w-none lg:[&_input]:text-sm"
+      />
+      <p
+        role="status"
+        className={filtered.length ? "sr-only" : "px-3 py-2 text-text-muted text-sm"}
+      >
+        {filtered.length
+          ? `${filtered.length} ${pluralize(filtered.length, "résultat")}`
+          : "Aucun résultat"}
+      </p>
+      {visibleItems.length > 0 && (
+        <ul ref={list} aria-label={title} className="space-y-0.5">
           {visibleItems.map((item) => (
             <li key={item.id}>
               <CheckboxRow
@@ -88,7 +100,10 @@ export function CheckboxListSection({
       {remaining > 0 ? (
         <button
           type="button"
-          onClick={() => setShowCount((c) => c + pageSize)}
+          onClick={(event) => {
+            focusNewPage.current = event.detail === 0;
+            setShowCount((c) => c + pageSize);
+          }}
           className="mt-2 min-h-11 w-full rounded-md py-1.5 text-center font-medium text-sm text-accent transition-colors hover:bg-bg-chip/60"
         >
           Afficher plus ({remaining})

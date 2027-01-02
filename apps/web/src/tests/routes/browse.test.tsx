@@ -3,7 +3,7 @@
  * + toggle viewMode + ouverture du FilterSheet mobile.
  */
 
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -92,6 +92,78 @@ describe("BrowseRoute — pagination", () => {
       releaseRetry();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("BrowseRoute — filtres au clavier", () => {
+  it("permet de passer les filtres pour atteindre les résultats du catalogue", async () => {
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?genre=1"],
+    });
+    const skip = screen.getByRole("link", { name: "Aller aux jeux" });
+    const results = screen.getByRole("region", { name: "Résultats du catalogue" });
+    expect(results).toHaveAttribute("tabindex", "-1");
+    expect(skip).toHaveAttribute("href", `#${results.id}`);
+    expect(await within(results).findByRole("link", { name: /hollow knight/i })).toBeVisible();
+  });
+
+  it("conserve le volet et le focus quand on décoche le dernier genre", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?genre=1"],
+    });
+    const genre = await screen.findByRole("checkbox", { name: "Metroidvania" });
+    genre.focus();
+    await user.keyboard("[Space]");
+    await waitFor(() => expect(genre).not.toBeChecked());
+    expect(genre).toBeVisible();
+    expect(genre).toHaveFocus();
+  });
+
+  it("réinitialise les filtres sans quitter la barre latérale", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?genre=1"],
+    });
+    const sidebar = within(screen.getByRole("complementary", { name: "Filtres" }));
+    const reset = sidebar.getByRole("button", { name: "Réinitialiser" });
+    reset.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(reset).not.toBeInTheDocument());
+    expect(sidebar.getByRole("heading", { name: "Filtres" })).toHaveFocus();
+  });
+
+  it("dans le panneau mobile, réinitialiser laisse le focus sur Voir les jeux", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?genre=1"],
+    });
+    await user.click(screen.getByRole("button", { name: "Filtres" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const reset = dialog.getByRole("button", { name: "Réinitialiser" });
+    reset.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(reset).not.toBeInTheDocument());
+    expect(dialog.getByRole("button", { name: "Voir les jeux" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Résultats du catalogue" })).toHaveFocus(),
+    );
+    await user.tab();
+    expect(screen.getByRole("link", { name: /hollow knight/i })).toHaveFocus();
+  });
+
+  it("affiche le nombre de jeux dans le panneau mobile et le met à jour après effacement", async () => {
+    const user = userEvent.setup();
+    renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse?search=celeste"],
+    });
+    await user.click(screen.getByRole("button", { name: "Filtres" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const count = dialog.getByRole("status", { name: "Jeux trouvés" });
+    await waitFor(() => expect(count).toHaveTextContent("1 jeu"));
+    await user.click(dialog.getByRole("button", { name: "Réinitialiser" }));
+    await waitFor(() => expect(count).toHaveTextContent("2 jeux"));
   });
 });
 
