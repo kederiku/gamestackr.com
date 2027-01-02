@@ -47,6 +47,10 @@ describe("CreatorRow", () => {
       },
     ]);
     const list = await screen.findByRole("list", { name: "Let's Play de Alice" });
+    expect.soft(list.closest(".page-shell")).toBeNull();
+    const covers = list.querySelectorAll<HTMLImageElement>('img[src^="/art/cover-"]');
+    expect.soft(covers).toHaveLength(8);
+    expect.soft(covers.item(0).sizes).toContain("132px");
     const heading = screen.getByRole("heading", { name: "Alice", level: 2 });
     const profile = screen.getByRole("link", { name: /Alice.*Voir le créateur/i });
     expect(profile).toContainElement(heading);

@@ -1,5 +1,10 @@
 import type { PlaylistRow } from "@gamestackr/api-client";
-import { CarouselTrack } from "@/components/CarouselTrack";
+import {
+  CarouselSkeleton,
+  CarouselTrack,
+  carouselImageProps,
+  POSTER_SLIDE_CLASS,
+} from "@/components/CarouselTrack";
 import { LetsPlayCard } from "@/components/LetsPlayCard";
 import { coverIndices } from "@/components/PlaceholderImage";
 
@@ -11,18 +16,16 @@ export function PlaylistCarousel({
   playlists: PlaylistRow[];
   label: string;
 }) {
-  if (!playlists.length) return <div aria-hidden className="min-h-[280px] flex-1" />;
+  if (!playlists.length) return <CarouselSkeleton />;
   const covers = coverIndices(playlists.map((p) => p.game));
   return (
-    <CarouselTrack label={label} inset>
+    <CarouselTrack label={label}>
       {playlists.map((p, i) => {
         if (!p.first_video_youtube_id || !p.game.slug) return null;
         return (
-          <li
-            key={p.id}
-            className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
-          >
+          <li key={p.id} className={POSTER_SLIDE_CLASS}>
             <LetsPlayCard
+              {...carouselImageProps(i)}
               slug={p.game.slug}
               name={p.game.name}
               assets={p.game.assets}

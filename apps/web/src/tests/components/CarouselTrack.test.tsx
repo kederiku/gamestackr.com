@@ -32,8 +32,10 @@ it("une seule initialisation au montage puis une seule mesure par page ajoutée"
   expect(starts).toHaveBeenCalledOnce();
 });
 
-it("ne démarre pas Embla tant qu’une rangée attend ses playlists", () => {
+it("réserve la place des jaquettes sans démarrer Embla en attendant les playlists", () => {
   const starts = watchCarousel();
-  render(<PlaylistCarousel playlists={[]} label="Tendances" />);
+  const { container } = render(<PlaylistCarousel playlists={[]} label="Tendances" />);
   expect(starts).not.toHaveBeenCalled();
+  expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
+  expect(container.querySelectorAll('[class~="aspect-[2/3]"]')).toHaveLength(6);
 });

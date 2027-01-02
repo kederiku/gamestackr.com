@@ -2,10 +2,14 @@ import { hasSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { useMemo } from "react";
 import type { UseEmblaRowOptions } from "@/lib/useEmblaRow";
-import { CarouselTrack } from "./CarouselTrack";
+import {
+  CarouselSkeleton,
+  CarouselTrack,
+  carouselImageProps,
+  POSTER_SLIDE_CLASS,
+} from "./CarouselTrack";
 import { GameCard } from "./GameCard";
 import { coverIndices } from "./PlaceholderImage";
-import { SkeletonCard } from "./Skeleton";
 
 type Game = components["schemas"]["Game"];
 
@@ -47,18 +51,8 @@ export function Carousel({
   // que de throw au rendu (le slug est read-only DRF, donc présent en pratique).
   const slides = useMemo(() => games.filter(hasSlug), [games]);
 
-  // La première rangée de 8 jaquettes tient sur 1 584 px. Même hors écran,
-  // les autres cartes gardent leurs dimensions, leurs liens et leurs titres.
   const covers = useMemo(() => coverIndices(slides), [slides]);
-  if (isLoading && games.length === 0) {
-    return (
-      <div aria-hidden className="flex gap-3 overflow-hidden px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <SkeletonCard key={i} className="w-[132px] shrink-0 sm:w-[164px] xl:w-[184px]" />
-        ))}
-      </div>
-    );
-  }
+  if (isLoading && games.length === 0) return <CarouselSkeleton />;
 
   return (
     <CarouselTrack
@@ -69,13 +63,9 @@ export function Carousel({
       isFetchingNextPage={isFetchingNextPage}
     >
       {slides.map((game, i) => (
-        <li
-          key={game.id}
-          className="min-w-0 shrink-0 grow-0 basis-[132px] sm:basis-[164px] xl:basis-[184px]"
-        >
+        <li key={game.id} className={POSTER_SLIDE_CLASS}>
           <GameCard
-            deferImage={i >= 8}
-            sizes="(min-width: 1280px) 184px, (min-width: 640px) 164px, 132px"
+            {...carouselImageProps(i)}
             slug={game.slug}
             illustrationIndex={covers[i]}
             name={game.name}

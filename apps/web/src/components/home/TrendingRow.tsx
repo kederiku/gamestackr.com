@@ -30,12 +30,10 @@ export function TrendingRowContent() {
     <section className="mb-9">
       <RowHeading title="Les Let's Play les plus regardés cette semaine" />
 
-      <div className="page-shell">
-        <PlaylistCarousel
-          playlists={playlists}
-          label="Les Let's Play les plus regardés cette semaine"
-        />
-      </div>
+      <PlaylistCarousel
+        playlists={playlists}
+        label="Les Let's Play les plus regardés cette semaine"
+      />
     </section>
   );
 }

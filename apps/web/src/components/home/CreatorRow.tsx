@@ -47,9 +47,7 @@ export function CreatorRowContent({ slug, title, avatarUrl, playlistsCount }: Cr
         to={`/creators/${slug}`}
         linkLabel="Voir le créateur"
       />
-      <div className="page-shell">
-        <PlaylistCarousel playlists={playlists} label={`Let's Play de ${title}`} />
-      </div>
+      <PlaylistCarousel playlists={playlists} label={`Let's Play de ${title}`} />
     </section>
   );
 }
