@@ -95,6 +95,8 @@ function StudioContent() {
   }
 
   const officialLink = company.external_links.find((link) => link.kind === "OFFICIAL");
+  const otherLinks = company.external_links.filter((link) => link !== officialLink);
+  const hasRelatedInfo = Boolean(company.parent || company.children.length || otherLinks.length);
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
     // Niveau intermédiaire "Studios" — cohérent avec Game (Explorer >
@@ -135,12 +137,18 @@ function StudioContent() {
         ) : null}
 
         <StudioLogoEvolution company={company} />
-        <StudioTimeline events={company.events} />
-        {/* biome-ignore lint/correctness/noChildrenProp: liste des filiales du studio */}
-        <StudioFamily parent={company.parent} children={company.children} />
-        <StudioExternalLinks
-          links={company.external_links.filter((link) => link !== officialLink)}
-        />
+        {(company.events.length > 0 || hasRelatedInfo) && (
+          <div className="grid items-start gap-8 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] lg:gap-12">
+            <StudioTimeline events={company.events} />
+            {hasRelatedInfo && (
+              <div className="min-w-0 space-y-8">
+                {/* biome-ignore lint/correctness/noChildrenProp: liste des filiales du studio */}
+                <StudioFamily parent={company.parent} children={company.children} />
+                <StudioExternalLinks links={otherLinks} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

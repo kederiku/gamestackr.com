@@ -30,7 +30,7 @@ function StudioGamesHeading({
     return (
       <h2 className="h-display-lg">
         {pluralize(count, "Jeu", "Jeux")} {pluralize(count, developedCount ? "développé" : "édité")}
-        <span className="text-meta ml-2 font-sans font-normal">{count}</span>
+        {count > 1 && <span className="text-meta ml-2 font-sans font-normal"> {count}</span>}
       </h2>
     );
   }

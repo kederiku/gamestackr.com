@@ -90,6 +90,30 @@ describe("StudioTimeline", () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it("conserve les dates sans répéter un libellé générique ou déjà inclus dans le titre", () => {
+    const event = {
+      id: 2,
+      year: 1983,
+      kind: "OTHER",
+      title: "Sortie de la Famicom",
+      description: "",
+      related_company: null,
+      logo_history: null,
+    } as const;
+    render(
+      <StudioTimeline
+        events={[
+          { ...event, id: 1, kind: "FOUNDED", year: 1889, title: "Fondation à Kyoto" },
+          event,
+        ]}
+      />,
+    );
+    expect(screen.getByText("1983")).toBeVisible();
+    expect(screen.getByRole("heading", { name: event.title })).toBeVisible();
+    expect(screen.queryByText("Événement")).toBeNull();
+    expect(screen.queryByText("Fondation")).toBeNull();
+  });
+
   it("rend les events avec année + kind + titre", () => {
     const events = [
       {

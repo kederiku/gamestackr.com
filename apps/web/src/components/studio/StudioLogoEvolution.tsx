@@ -100,7 +100,7 @@ export function StudioLogoEvolution({ company }: StudioLogoEvolutionProps) {
         // Scrollable horizontal en mobile (- snap subtil), grille à partir
         // de sm. `-mx-4 px-4` permet au scroll de "déborder" jusqu'au bord
         // visuel sans casser l'alignement éditorial.
-        className="-mx-4 pt-2 flex snap-x snap-mandatory gap-4 no-scrollbar overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
+        className="-mx-4 pt-2 flex scroll-px-4 snap-x snap-mandatory gap-4 no-scrollbar overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
       >
         {items.map((item) => (
           <LogoCell
