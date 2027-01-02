@@ -1,4 +1,4 @@
-import { ArrowDownAZ, Hourglass, Search, Sparkles, X } from "lucide-react";
+import { ArrowDownAZ, ChevronDown, Hourglass, Search, Sparkles, X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { type BrowseViewMode, ViewModeToggle } from "@/components/browse/ViewModeToggle";
 import { Chip } from "@/components/Chip";
@@ -19,6 +19,12 @@ export function sortToOrdering(sort: StudioGamesSort): string {
       return "-first_release_year";
   }
 }
+
+const sorts = [
+  { value: "recent", label: "Récents", icon: Sparkles },
+  { value: "oldest", label: "Anciens", icon: Hourglass },
+  { value: "alpha", label: "A → Z", icon: ArrowDownAZ },
+] as const;
 
 interface DecadeChipMeta {
   decade: number;
@@ -56,6 +62,12 @@ export function StudioGamesToolbar({
   availableDecades,
 }: StudioGamesToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const periods = availableDecades.map(({ decade, count }) => ({
+    value: decade,
+    label: `${decade}–${decade + 9}`,
+    count,
+  }));
 
   return (
     <div className="space-y-3">
@@ -107,45 +119,97 @@ export function StudioGamesToolbar({
       </div>
 
       {!single && (
-        <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-center lg:gap-6">
-          <SegmentedControl
-            label="Trier les jeux"
-            value={sort}
-            onChange={onSortChange}
-            options={[
-              { value: "recent", label: "Récents", icon: Sparkles },
-              { value: "oldest", label: "Anciens", icon: Hourglass },
-              { value: "alpha", label: "A → Z", icon: ArrowDownAZ },
-            ]}
-          />
-
-          {availableDecades.length > 1 ? (
-            // biome-ignore lint/a11y/useSemanticElements: `role="group"` sur <div> est valide ARIA — fieldset apporterait un styling indésirable
-            <div
-              className="-mx-4 flex min-w-0 scroll-px-4 gap-2 no-scrollbar overflow-x-auto px-4 py-1.5 sm:mx-0 sm:flex-wrap sm:overflow-x-visible sm:px-0"
-              role="group"
-              aria-label="Filtrer par décennie"
-            >
-              <Chip
-                label="Toutes"
-                active={decadeFilter === null}
-                onClick={() => onDecadeFilterChange(null)}
-                className="min-h-11 shrink-0"
+        <>
+          <div className="flex gap-2 sm:hidden">
+            <CompactSelect
+              label="Trier les jeux"
+              value={sort}
+              onChange={onSortChange}
+              options={sorts}
+            />
+            {periods.length > 1 && (
+              <CompactSelect
+                label="Filtrer par décennie"
+                value={decadeFilter}
+                onChange={onDecadeFilterChange}
+                options={[{ value: null, label: "Toutes dates" }, ...periods]}
               />
-              {availableDecades.map((d) => (
+            )}
+          </div>
+          <div className="hidden min-w-0 flex-col gap-3 sm:flex lg:flex-row lg:items-center lg:gap-6">
+            <SegmentedControl
+              label="Trier les jeux"
+              value={sort}
+              onChange={onSortChange}
+              options={sorts}
+            />
+
+            {periods.length > 1 ? (
+              // biome-ignore lint/a11y/useSemanticElements: `role="group"` sur <div> est valide ARIA — fieldset apporterait un styling indésirable
+              <div
+                className="flex min-w-0 flex-wrap gap-2"
+                role="group"
+                aria-label="Filtrer par décennie"
+              >
                 <Chip
-                  key={d.decade}
-                  label={`${d.decade}–${d.decade + 9}`}
-                  trailing={<span className="tabular-nums">({d.count})</span>}
-                  active={decadeFilter === d.decade}
-                  onClick={() => onDecadeFilterChange(d.decade)}
+                  label="Toutes"
+                  active={decadeFilter === null}
+                  onClick={() => onDecadeFilterChange(null)}
                   className="min-h-11 shrink-0"
                 />
-              ))}
-            </div>
-          ) : null}
-        </div>
+                {periods.map((d) => (
+                  <Chip
+                    key={d.value}
+                    label={d.label}
+                    trailing={<span className="tabular-nums">({d.count})</span>}
+                    active={decadeFilter === d.value}
+                    onClick={() => onDecadeFilterChange(d.value)}
+                    className="min-h-11 shrink-0"
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </>
       )}
     </div>
+  );
+}
+
+/** Le sélecteur natif garde toutes les périodes accessibles sans défilement horizontal. */
+function CompactSelect<T extends string | number | null>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <label className="relative min-w-0 flex-1">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value ?? ""}
+        onChange={(event) => {
+          const option = options[event.currentTarget.selectedIndex];
+          if (option) onChange(option.value);
+        }}
+        className="h-11 w-full appearance-none rounded-button bg-bg-chip pr-8 pl-3 font-medium text-sm text-text"
+      >
+        {options.map((option) => (
+          <option key={option.value ?? ""} value={option.value ?? ""}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden
+        size={16}
+        className="pointer-events-none absolute top-3.5 right-3 text-text-muted"
+      />
+    </label>
   );
 }

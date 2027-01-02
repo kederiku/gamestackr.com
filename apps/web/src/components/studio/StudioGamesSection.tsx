@@ -92,7 +92,9 @@ export function StudioGamesSection({
   // globale les inclut et sait aussi trier les titres de A à Z entre périodes.
   const datedCount = decades.reduce((sum, d) => sum + d.count, 0);
   const grouped =
-    decades.length > 1 && (Boolean(selected) || (sort !== "alpha" && datedCount === totalCount));
+    !search &&
+    decades.length > 1 &&
+    (Boolean(selected) || (sort !== "alpha" && datedCount === totalCount));
   const listProps = {
     slug,
     viewMode,
@@ -141,7 +143,12 @@ export function StudioGamesSection({
       ) : grouped ? (
         <StudioDecades key={role} {...listProps} decades={decades} selected={selected} />
       ) : (
-        <StudioGamesList key={role} {...listProps} count={totalCount} />
+        <StudioGamesList
+          key={role}
+          {...listProps}
+          decade={selected?.decade}
+          count={selected?.count ?? totalCount}
+        />
       )}
     </section>
   );
@@ -163,7 +170,6 @@ function StudioDecades({
   studioRole,
   decades,
   selected,
-  search,
   ordering,
   viewMode,
 }: {
@@ -171,7 +177,6 @@ function StudioDecades({
   studioRole: Role;
   decades: Decade[];
   selected?: Decade;
-  search: string;
   ordering: string;
   viewMode: BrowseViewMode;
 }) {
@@ -185,11 +190,11 @@ function StudioDecades({
     }
   }, [openMap, openKey]);
 
-  const filtered = search !== "" || Boolean(selected);
+  const filtered = Boolean(selected);
   const [filteredOpen, setFilteredOpen] = useState<Record<number, boolean>>({});
   useEffect(() => {
-    if (search || selected) setFilteredOpen({});
-  }, [search, selected]);
+    if (selected) setFilteredOpen({});
+  }, [selected]);
 
   const [open, update] = filtered ? [filteredOpen, setFilteredOpen] : [openMap, setOpenMap];
   return (
@@ -204,7 +209,7 @@ function StudioDecades({
             decade={decade}
             count={count}
             ordering={ordering}
-            search={search}
+            search=""
             viewMode={viewMode}
             isOpen={isOpen}
             onToggle={() => update((prev) => ({ ...prev, [decade]: !isOpen }))}

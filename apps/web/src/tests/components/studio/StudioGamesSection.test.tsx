@@ -9,7 +9,7 @@
  *  4. Persistance localStorage : toggle d'une décennie → la clé studioGamesDecadesKey
  *     contient le nouvel état
  *  5. loadDecadeState ne crashe pas sur JSON corrompu (branche try/catch → {})
- *  6. Recherche active → toutes les décennies ouvertes, repliables sans persistance
+ *  6. Recherche sur tout le catalogue sans modifier les préférences
  *  7. decadeFilter actif → seule cette décennie est rendue
  *
  * Stratégie : le vrai StudioGamesDecadeBlock est rendu. On l'identifie via les
@@ -306,56 +306,51 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Cas 6 — recherche active → toutes les décennies ouvertes par défaut
-// ---------------------------------------------------------------------------
+// Cas 6 — une seule requête, même en présence de plusieurs décennies.
 
 describe("StudioGamesSection — recherche", () => {
-  it("ouvre les décennies et permet de les replier sans écraser les préférences", async () => {
+  it("annonce une seule fois les recherches vides et restitue les décennies à l’effacement", async () => {
     const user = userEvent.setup();
     mockDecades();
-
+    const searches: string[] = [];
+    server.use(
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get("q")) searches.push(params.get("decade") ?? "toutes");
+        return HttpResponse.json({ count: 0, results: [], next: null, previous: null });
+      }),
+    );
     render(
       withQueryClient(
         <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
-
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /années 2010/i })).toBeInTheDocument();
-    });
-
-    // Avant search : 2020 ouverte, 2010 fermée
-    expect(screen.getByRole("button", { name: /années 2010/i }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
-
-    // Saisir dans le champ de recherche
-    const searchInput = screen.getByRole("searchbox", {
-      name: "Rechercher dans les jeux du studio",
-    });
-    await user.type(searchInput, "hollow");
-
-    // Après debounce (250ms) : les deux décennies doivent être ouvertes
-    await waitFor(
-      () => {
-        expect(
-          screen.getByRole("button", { name: /années 2010/i }).getAttribute("aria-expanded"),
-        ).toBe("true");
-      },
-      { timeout: 2000 },
-    );
-
-    const latest = screen.getByRole("button", { name: /années 2020/i });
-    expect(latest).toHaveAttribute("aria-expanded", "true");
-    await user.click(latest);
-    expect(latest).toHaveAttribute("aria-expanded", "false");
+    const decade = await screen.findByRole("button", { name: /Années 2010/ });
+    await user.click(decade);
+    const input = screen.getByRole("searchbox", { name: "Rechercher dans les jeux du studio" });
+    await user.type(input, "hollow");
+    await screen.findByText("Aucun jeu ne correspond à « hollow ».");
+    expect(searches).toEqual(["toutes"]);
+    expect(screen.queryByRole("button", { name: /Années 2010/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
-    expect(searchInput).toHaveFocus();
-    await waitFor(() => expect(latest).toHaveAttribute("aria-expanded", "true"));
-    expect(screen.getByRole("button", { name: /années 2010/i })).toHaveAttribute(
+    expect(input).toHaveFocus();
+    expect(await screen.findByRole("button", { name: /Années 2010/ })).toHaveAttribute(
       "aria-expanded",
-      "false",
+      "true",
     );
+  });
+
+  it("limite la recherche à la période choisie", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    render(
+      withQueryClient(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
+      ),
+    );
+    await user.click(await screen.findByRole("button", { name: /^2010/ }));
+    await user.type(screen.getByRole("searchbox"), "silk");
+    expect(await screen.findByText(/« silk » dans cette décennie/)).toBeVisible();
   });
 });
 

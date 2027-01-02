@@ -1,4 +1,5 @@
 import { hasSlug } from "@gamestackr/api-client";
+import { pluralize } from "@gamestackr/utils";
 import { useMemo } from "react";
 import { api } from "@/api/queries";
 import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
@@ -63,7 +64,9 @@ export function StudioGamesDecadeBlock({
           className="min-h-12 flex-wrap gap-2 rounded-button py-3 hover:text-accent sm:min-h-14 sm:gap-3"
         >
           <span className="font-semibold">Années {decade}</span>
-          <span className="text-meta tabular-nums">{count}</span>
+          <span className="text-meta tabular-nums">
+            {count} {pluralize(count, "jeu", "jeux")}
+          </span>
         </DisclosureButton>
       </h3>
       <DisclosurePanel {...disclosure} className="pt-1.5 pb-6 sm:pb-8">

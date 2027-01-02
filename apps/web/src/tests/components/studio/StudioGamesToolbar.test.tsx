@@ -71,4 +71,28 @@ describe("StudioGamesToolbar — interactions", () => {
     await user.type(input, "h");
     expect(onSearchChange).toHaveBeenCalled();
   });
+
+  it("propose le même tri et toutes les périodes dans les sélecteurs mobiles", async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    const onDecadeFilterChange = vi.fn();
+    render(
+      <StudioGamesToolbar
+        {...baseProps}
+        onSortChange={onSortChange}
+        onDecadeFilterChange={onDecadeFilterChange}
+        availableDecades={[
+          { decade: 2020, count: 6 },
+          { decade: 2010, count: 2 },
+        ]}
+      />,
+    );
+    await user.selectOptions(screen.getByRole("combobox", { name: "Trier les jeux" }), "alpha");
+    expect(onSortChange).toHaveBeenCalledWith("alpha");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filtrer par décennie" }),
+      "2010",
+    );
+    expect(onDecadeFilterChange).toHaveBeenCalledWith(2010);
+  });
 });
