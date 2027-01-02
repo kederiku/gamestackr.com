@@ -107,6 +107,24 @@ describe("Pagination des jeux", () => {
     expect(screen.queryByRole("button", { name: /Voir plus de jeux/ })).not.toBeInTheDocument();
   });
 
+  it("ordonne la franchise par année de sortie dès la première requête", async () => {
+    const requests: string[] = [];
+    server.use(
+      http.get("*/v1/franchises/serie/", () =>
+        HttpResponse.json({ id: 42, name: "Série", games_count: 2 }),
+      ),
+      http.get("*/v1/games/", ({ request }) => {
+        requests.push(new URL(request.url).search);
+        return HttpResponse.json(fakeGamesByGenre);
+      }),
+    );
+    renderRoute([{ path: "/franchises/:slug", Component: FranchiseHubRoute }], {
+      initialEntries: ["/franchises/serie"],
+    });
+    expect(await screen.findByRole("link", { name: /Elden Ring/ })).toBeInTheDocument();
+    expect(requests).toEqual(["?franchise=42&ordering=first_release_year"]);
+  });
+
   it("garde la grille de franchise en cas d'échec et relance uniquement la page manquante", async () => {
     const user = userEvent.setup();
     const cursors: (string | null)[] = [];
@@ -119,7 +137,7 @@ describe("Pagination des jeux", () => {
         cursors.push(cursor);
         if (!cursor)
           return HttpResponse.json({
-            next: "/v1/games/?franchise=42&ordering=-created_at&cursor=suite",
+            next: "/v1/games/?franchise=42&ordering=first_release_year&cursor=suite",
             results: [fakeGamesByGenre.results[0]],
           });
         if (cursors.length === 2) return new HttpResponse(null, { status: 503 });

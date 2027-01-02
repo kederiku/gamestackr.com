@@ -1,9 +1,9 @@
-import { taxonomyHubs } from "@gamestackr/api-client";
-import { HydrationBoundary } from "@tanstack/react-query";
+import { HydrationBoundary, useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { ApiError } from "@/api/client";
+import { ApiError, apiFetch } from "@/api/client";
 import { api } from "@/api/queries";
 import { FranchiseHubPage } from "@/components/franchise/FranchiseHubPage";
+import { franchiseHub } from "@/lib/franchiseHub";
 import { prefetchTaxonomyHub } from "@/lib/routeData";
 import { taxonomyHubMeta } from "@/lib/taxonomyHub";
 import type { Route } from "./+types/franchises.$slug";
@@ -11,7 +11,7 @@ import type { Route } from "./+types/franchises.$slug";
 export { publicCacheHeaders as headers } from "@/lib/routeHeaders";
 
 export const loader = ({ params }: Route.LoaderArgs) =>
-  prefetchTaxonomyHub(taxonomyHubs.franchises, params.slug);
+  prefetchTaxonomyHub(franchiseHub, params.slug);
 
 /** Head au build : CollectionPage + ItemList + BreadcrumbList JSON-LD. */
 export function meta({ data, params }: Route.MetaArgs) {
@@ -28,7 +28,7 @@ export function meta({ data, params }: Route.MetaArgs) {
 
 /**
  * Page hub d'une franchise `/franchises/:slug`. Prérendue au build via
- * loader/meta ; layout dédié `FranchiseHubPage` (badge gradient + frise).
+ * loader/meta ; layout dédié `FranchiseHubPage`.
  */
 function FranchiseHubContent() {
   const { slug } = useParams<{ slug: string }>();
@@ -40,7 +40,10 @@ function FranchiseHubContent() {
     error,
     refetch,
   } = api.useFranchise(slug);
-  const gamesQuery = api.useGamesByFranchise(franchise?.id);
+  const gamesQuery = useQuery({
+    ...franchiseHub.games(apiFetch, franchise?.id),
+    enabled: franchise?.id != null,
+  });
 
   return (
     <FranchiseHubPage

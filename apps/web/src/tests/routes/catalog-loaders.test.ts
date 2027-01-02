@@ -46,7 +46,7 @@ describe("Contrat des chargements publics du catalogue", () => {
       "franchises",
       "franchise",
       queryKeys.franchises.detail,
-      queryKeys.games.byFranchise,
+      (id: number) => [...queryKeys.games.byFranchise(id), { ordering: "first_release_year" }],
     ],
     [rating, "age-ratings", "age_rating", queryKeys.ageRatings.detail, queryKeys.games.byAgeRating],
   ] as const)("associe le détail %s de %s au filtre %s", async (loader, entity, param, detailKey, gamesKey) => {
@@ -69,7 +69,8 @@ describe("Contrat des chargements publics du catalogue", () => {
       context: {},
     });
     expect(games).toEqual([{ id: 2 }]);
-    expect(calls).toEqual([`/v1/${entity}/test/`, `/v1/games/?${param}=42&ordering=-created_at`]);
+    const ordering = param === "franchise" ? "first_release_year" : "-created_at";
+    expect(calls).toEqual([`/v1/${entity}/test/`, `/v1/games/?${param}=42&ordering=${ordering}`]);
     expect(dehydratedState.queries.map((q) => q.queryKey)).toEqual([
       detailKey("test"),
       gamesKey(42),
