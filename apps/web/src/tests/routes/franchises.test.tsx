@@ -9,7 +9,8 @@
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { FranchisesIndexPage } from "@/components/FranchisesIndexPage";
 import { FranchisesIndexListCard } from "@/components/franchise/FranchisesIndexListCard";
 import { FranchisesIndexTopCard } from "@/components/franchise/FranchisesIndexTopCard";
@@ -138,13 +139,70 @@ describe("IndexLetterSection (variante franchises)", () => {
 });
 
 describe("FranchisesIndexPage — orchestrator", () => {
-  it("loading state affiche un spinner", () => {
+  it("réutilise les fiches et les statistiques pendant une recherche, même sans résultat", async () => {
+    const user = userEvent.setup();
+    const readYear = vi.fn(() => 2000);
+    const items = Array.from({ length: 200 }, (_, id) => ({
+      id,
+      slug: `serie-${id}`,
+      name: `Série ${id}`,
+      games_count: 1,
+      get first_release_year() {
+        return readYear();
+      },
+      last_release_year: 2020,
+    }));
     render(
       withQueryClientAndRouter(
-        <FranchisesIndexPage items={undefined} isLoading={true} isError={false} />,
+        <FranchisesIndexPage items={items} isLoading={false} isError={false} />,
       ),
     );
-    expect(screen.getByRole("status", { name: /chargement/i })).toBeInTheDocument();
+    const last = screen.getByText("Série 199").closest("a");
+    readYear.mockClear();
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "199");
+    expect(screen.getByRole("status")).toHaveTextContent("1 résultat");
+    expect(readYear).toHaveBeenCalledTimes(0);
+    await user.type(input, "x");
+    expect(screen.getByText("Aucune franchise trouvée")).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(input).toHaveFocus();
+    expect(screen.getByText("Série 199").closest("a")).toBe(last);
+    expect(last).toBeVisible();
+  });
+
+  it("réserve la hauteur du répertoire au chargement, même pour une seule fiche", () => {
+    const { container, rerender } = render(
+      withQueryClientAndRouter(<FranchisesIndexPage items={undefined} isLoading isError={false} />),
+    );
+    const loading = screen.getByRole("status", { name: /chargement/i });
+    expect(loading).toHaveClass("min-h-[65svh]");
+    expect(loading.querySelectorAll(".rounded-card")).toHaveLength(3);
+    rerender(
+      withQueryClientAndRouter(
+        <FranchisesIndexPage items={[buildFranchise()]} isLoading={false} isError={false} />,
+      ),
+    );
+    expect(container.firstElementChild).toHaveClass("min-h-[65svh]");
+    expect(screen.getByRole("link", { name: /Hollow Knight/ })).toBeVisible();
+  });
+
+  it("rend toutes les ancres et les liens des fiches en HTML avant l’hydratation", () => {
+    const items = [
+      buildFranchise({ name: "Éclipse", slug: "eclipse" }),
+      buildFranchise({ id: 2, name: "2 étoiles", slug: "2-etoiles" }),
+    ];
+    const html = renderToString(
+      withQueryClientAndRouter(
+        <FranchisesIndexPage items={items} isLoading={false} isError={false} />,
+      ),
+    );
+    for (const id of ["section-num", "section-E"]) {
+      expect(html).toContain(`href="#${id}"`);
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html).toContain('href="/franchises/eclipse"');
+    expect(html).toContain('href="/franchises/2-etoiles"');
   });
 
   it("error state affiche EmptyState", () => {

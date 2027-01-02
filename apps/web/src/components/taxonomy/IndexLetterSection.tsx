@@ -1,5 +1,5 @@
 import { pluralize } from "@gamestackr/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { letterToSectionId } from "@/components/TaxonomyLetterNav";
 import { cn } from "@/lib/cn";
 
@@ -22,7 +22,18 @@ export function IndexLetterSection<T extends { id: number }>({
   countLabel,
   renderCard,
 }: IndexLetterSectionProps<T>) {
-  const visibleCount = hasSearch ? items.filter(matchesSearch).length : items.length;
+  // Les liens SSR gardent leur place dans le DOM. Seule leur visibilité change.
+  const cards = useMemo(() => items.map(renderCard), [items, renderCard]);
+  let visibleCount = 0;
+  const rows = items.map((item, index) => {
+    const show = !hasSearch || matchesSearch(item);
+    if (show) visibleCount++;
+    return (
+      <li key={item.id} hidden={!show}>
+        {cards[index]}
+      </li>
+    );
+  });
   const Heading = hasSearch ? "h2" : "h3";
   return (
     <div hidden={visibleCount === 0} className="mb-8">
@@ -41,13 +52,7 @@ export function IndexLetterSection<T extends { id: number }>({
           {visibleCount} {pluralize(visibleCount, countLabel)}
         </span>
       </Heading>
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
-          <li key={item.id} hidden={hasSearch && !matchesSearch(item)}>
-            {renderCard(item)}
-          </li>
-        ))}
-      </ul>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{rows}</ul>
     </div>
   );
 }

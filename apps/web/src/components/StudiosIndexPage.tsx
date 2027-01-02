@@ -1,13 +1,12 @@
 import type { components } from "@gamestackr/api-types";
 import { Building2 } from "lucide-react";
+import { useMemo } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { StudiosIndexListCard } from "@/components/studio/StudiosIndexListCard";
 import { StudiosIndexTopCard } from "@/components/studio/StudiosIndexTopCard";
-import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
-import { DirectoryIndex } from "@/components/taxonomy/DirectoryIndex";
+import { DirectoryIndex, DirectorySkeleton } from "@/components/taxonomy/DirectoryIndex";
 import { HeroStat } from "@/components/taxonomy/HeroStat";
 import { IndexLoadError } from "@/components/taxonomy/IndexLoadError";
-import { normalizeSearch } from "@/lib/useIndexSearch";
 import { useTaxonomyIndexFilter } from "@/lib/useTaxonomyIndexFilter";
 
 type Company = components["schemas"]["Company"];
@@ -20,19 +19,27 @@ interface StudiosIndexPageProps {
 }
 
 const TOP_COUNT = 12;
-const matchStudio = (s: Company & { slug: string }, q: string): boolean =>
-  normalizeSearch(s.name).includes(q) || normalizeSearch(s.country?.name ?? "").includes(q);
+const countryName = (studio: Company) => studio.country?.name;
+const renderRanked = (studio: Company & { slug: string }) => (
+  <StudiosIndexTopCard key={studio.id} studio={studio} />
+);
+const renderCard = (studio: Company & { slug: string }) => <StudiosIndexListCard studio={studio} />;
 
 export function StudiosIndexPage({ items, isLoading, isError, onRetry }: StudiosIndexPageProps) {
-  const index = useTaxonomyIndexFilter<Company>(items, TOP_COUNT, matchStudio);
-  if (isLoading) return <CatalogSkeleton />;
-  if (isError && !items?.length) return <IndexLoadError kind="studios" onRetry={onRetry} />;
-
+  const index = useTaxonomyIndexFilter<Company>(items, TOP_COUNT, countryName);
   const { sorted } = index;
-  const totalGames = sorted.reduce((a, s) => a + (s.games_count ?? 0), 0);
-  const uniqueCountries = new Set(
-    sorted.map((s) => s.country?.slug).filter((slug): slug is string => Boolean(slug)),
-  ).size;
+  const { totalGames, uniqueCountries } = useMemo(() => {
+    let totalGames = 0;
+    const countries = new Set<string>();
+    for (const studio of sorted) {
+      totalGames += studio.games_count ?? 0;
+      const country = studio.country?.slug;
+      if (country) countries.add(country);
+    }
+    return { totalGames, uniqueCountries: countries.size };
+  }, [sorted]);
+  if (isLoading) return <DirectorySkeleton />;
+  if (isError && !items?.length) return <IndexLoadError kind="studios" onRetry={onRetry} />;
 
   return (
     <DirectoryIndex
@@ -59,8 +66,8 @@ export function StudiosIndexPage({ items, isLoading, isError, onRetry }: Studios
           {uniqueCountries > 0 ? <HeroStat value={uniqueCountries} label="Pays" /> : null}
         </>
       }
-      renderRanked={(studio) => <StudiosIndexTopCard key={studio.id} studio={studio} />}
-      renderCard={(studio) => <StudiosIndexListCard studio={studio} />}
+      renderRanked={renderRanked}
+      renderCard={renderCard}
     />
   );
 }

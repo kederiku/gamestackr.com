@@ -148,6 +148,27 @@ describe("StudiosIndexPage — stats hero", () => {
 // ---------------------------------------------------------------------------
 
 describe("StudiosIndexPage — recherche client-side", () => {
+  it("ne relit pas les pays de tout le répertoire à chaque frappe", async () => {
+    const user = userEvent.setup();
+    const readCountry = vi.fn(() => studioAtlus.country);
+    const items = Array.from({ length: 100 }, (_, id) => ({
+      ...makeStudio({ id, name: `Développeur ${id}` }),
+      get country() {
+        return readCountry();
+      },
+    }));
+    renderStudiosPage({ items });
+    readCountry.mockClear();
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "japon");
+    expect(screen.getByRole("status")).toHaveTextContent("100 résultats");
+    expect(readCountry).toHaveBeenCalledTimes(0);
+    expect(screen.getByRole("link", { name: "Aller aux résultats" })).toHaveAttribute(
+      "href",
+      "#section-D",
+    );
+  });
+
   it("range É sous E et retrouve les noms et pays avec ou sans accents", async () => {
     const user = userEvent.setup();
     const studio = makeStudio({
