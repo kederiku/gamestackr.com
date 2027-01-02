@@ -50,7 +50,7 @@ export function Carousel({
   const covers = useMemo(() => coverIndices(slides), [slides]);
   if (isLoading && games.length === 0) {
     return (
-      <div aria-hidden className="flex gap-3 overflow-hidden px-4 sm:px-6 lg:px-8">
+      <div aria-hidden className="flex gap-3 overflow-hidden px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <SkeletonCard key={i} className="w-[132px] shrink-0 sm:w-[164px] xl:w-[184px]" />
         ))}
