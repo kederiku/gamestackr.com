@@ -16,6 +16,7 @@ describe("PlaceholderImage", () => {
     expect(image).toHaveAttribute("loading", "lazy");
     expect(image?.sizes).not.toContain("auto");
     expect(image?.sizes).toContain("(max-width: 400px) 168px");
+    expect(image?.srcset).toContain("/art/cover-4-96.webp 96w");
     expect(image?.srcset).toContain("/art/cover-4-168.webp 168w");
     expect(image?.srcset).toContain("/art/cover-4-284.webp 284w");
   });
@@ -52,7 +53,7 @@ describe("PlaceholderImage", () => {
         />,
       );
       const image = container.querySelector("img");
-      expect(image?.srcset.split(", ")).toHaveLength(i < 24 ? 2 : 3);
+      expect(image?.srcset.split(", ")).toHaveLength(3);
       for (const src of image?.srcset.split(", ") ?? []) {
         const url = src.split(" ")[0];
         expect(existsSync(`public${url}`), url).toBe(true);

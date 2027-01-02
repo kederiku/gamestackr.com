@@ -120,7 +120,7 @@ export function PlaceholderImage({
   // Un seul img pour que le preload généré en SSR reprenne les mêmes candidats.
   const srcSet = landscape
     ? `${base}-720.webp 720w, ${base}-1280.webp 1280w, ${base}.jpg ${width}w`
-    : `${base}-168.webp 168w, ${base}-284.webp 284w`;
+    : `${base}-96.webp 96w, ${base}-168.webp 168w, ${base}-284.webp 284w`;
 
   return (
     <div
