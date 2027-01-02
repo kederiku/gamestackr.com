@@ -1,7 +1,6 @@
 import { ApiError, queryKeys } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { canonicalUrl } from "@gamestackr/constants";
-import { pluralize } from "@gamestackr/utils";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -114,29 +113,12 @@ function StudioContent() {
 
       <div className="space-y-6 wrap-anywhere sm:space-y-8">
         <StudioHero company={company} />
-        {/* Jeux développés — groupage par décennie + toolbar (sort,
-         *  recherche, view-mode, chips). Le composant fetch lui-même
-         *  ses jeux via slug+role (lazy par décennie ouverte). */}
-        {company.developed_count > 0 ? (
-          // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
-          <StudioGamesSection
-            slug={company.slug ?? ""}
-            role="DEVELOPER"
-            title={`${pluralize(company.developed_count, "Développé")} par ${company.name}`}
-            totalCount={company.developed_count}
-          />
-        ) : null}
-
-        {/* Jeux édités — même UX que développés. */}
-        {company.published_count > 0 ? (
-          // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
-          <StudioGamesSection
-            slug={company.slug ?? ""}
-            role="PUBLISHER"
-            title={`${pluralize(company.published_count, "Édité")} par ${company.name}`}
-            totalCount={company.published_count}
-          />
-        ) : null}
+        <StudioGamesSection
+          key={company.slug}
+          slug={company.slug ?? ""}
+          developedCount={company.developed_count}
+          publishedCount={company.published_count}
+        />
 
         {/* Empty state global : aucun jeu lié au studio. */}
         {company.developed_count === 0 && company.published_count === 0 ? (

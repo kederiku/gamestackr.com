@@ -5,7 +5,6 @@ import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { DisclosureButton, DisclosurePanel, useDisclosure } from "@/components/Disclosure";
 import { GameResults, GameResultsSkeleton } from "@/components/GameResults";
 import { LoadMore, RetryNotice } from "@/components/LoadMore";
-import { cn } from "@/lib/cn";
 
 type Role = "DEVELOPER" | "PUBLISHER";
 
@@ -57,25 +56,17 @@ export function StudioGamesDecadeBlock({
   const disclosure = useDisclosure(`decade-${decade}-${role}`, isOpen, onToggle);
 
   return (
-    <section
-      className={cn(
-        "rounded-card border bg-bg-elevated transition-colors",
-        isOpen ? "border-accent-ring" : "border-bg-divider",
-      )}
-    >
+    <section>
       <h3>
         <DisclosureButton
           {...disclosure}
-          className="min-h-11 flex-wrap gap-2 rounded-card p-3 hover:bg-bg-card active:bg-bg-chip sm:gap-3 sm:p-4"
+          className="min-h-12 flex-wrap gap-2 rounded-button py-3 hover:text-accent sm:min-h-14 sm:gap-3"
         >
           <span className="font-semibold">Années {decade}</span>
-          <span className="text-meta">({count})</span>
-          <span className="text-meta hidden sm:inline">
-            {decade}–{decade + 9}
-          </span>
+          <span className="text-meta tabular-nums">{count}</span>
         </DisclosureButton>
       </h3>
-      <DisclosurePanel {...disclosure} className="border-bg-divider border-t p-3 sm:p-5">
+      <DisclosurePanel {...disclosure} className="pt-1.5 pb-6 sm:pb-8">
         <StudioGamesList
           slug={slug}
           studioRole={role}

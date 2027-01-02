@@ -1,32 +1,151 @@
 import { useDebounced } from "@gamestackr/api-client";
+import { pluralize } from "@gamestackr/utils";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/queries";
+import type { BrowseViewMode } from "@/components/browse/ViewModeToggle";
 import { GameResultsSkeleton } from "@/components/GameResults";
 import { RetryNotice } from "@/components/LoadMore";
-import { Skeleton } from "@/components/Skeleton";
 import { studioGamesDecadesKey } from "@/lib/storageKeys";
 import { useDisplayPrefsStore } from "@/prefs/store";
 import { StudioGamesDecadeBlock, StudioGamesList } from "./StudioGamesDecadeBlock";
 import { type StudioGamesSort, StudioGamesToolbar, sortToOrdering } from "./StudioGamesToolbar";
 
 type Role = "DEVELOPER" | "PUBLISHER";
+type Decade = { decade: number; count: number };
 
 interface StudioGamesSectionProps {
-  /** Slug du studio (résolution backend + queryKey hooks). */
   slug: string;
-  role: Role;
-  /** Titre de la section : "Développés par X" / "Édités par X". */
-  title: string;
-  /** Total servi par l'annotation backend (developed_count /
-   *  published_count sur CompanyDetail) — affiché dans le header H2 même
-   *  avant fetch des décennies. */
-  totalCount: number;
+  developedCount: number;
+  publishedCount: number;
 }
 
-/** Clé localStorage du state des décennies par slug+role (workflow différent
- *  par studio) — centralisée dans `lib/storageKeys`. Le view-mode (global,
- *  toutes fiches studios) vit dans `useDisplayPrefsStore`. */
-const decadeStateKey = (slug: string, role: Role) => studioGamesDecadesKey(slug, role);
+function StudioGamesHeading({
+  developedCount,
+  publishedCount,
+  selected,
+  onChange,
+}: Omit<StudioGamesSectionProps, "slug"> & { selected: Role; onChange: (value: Role) => void }) {
+  if (!developedCount || !publishedCount) {
+    const count = developedCount || publishedCount;
+    return (
+      <h2 className="h-display-lg">
+        {pluralize(count, "Jeu", "Jeux")} {pluralize(count, developedCount ? "développé" : "édité")}
+        <span className="text-meta ml-2 font-sans font-normal">{count}</span>
+      </h2>
+    );
+  }
+  const roles = [
+    { value: "DEVELOPER", label: pluralize(developedCount, "Développé"), count: developedCount },
+    { value: "PUBLISHER", label: pluralize(publishedCount, "Édité"), count: publishedCount },
+  ] as const;
+  return (
+    <div>
+      <h2 className="sr-only">Jeux du studio</h2>
+      <fieldset className="flex flex-wrap gap-x-5 sm:gap-x-8">
+        <legend className="sr-only">Rôle du studio</legend>
+        {roles.map(({ value, label, count }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={selected === value}
+            className="nav-indicator flex min-h-11 items-center gap-2 pb-2 text-text-muted transition-colors hover:text-text aria-pressed:text-text aria-pressed:after:scale-100"
+            onClick={() => onChange(value)}
+          >
+            <span className="h-display-lg">{label}</span>
+            <span className="text-sm text-text-muted tabular-nums">{count}</span>
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+/** Une seule liste active. Le tri, la vue et la recherche restent communs aux deux rôles. */
+export function StudioGamesSection({
+  slug,
+  developedCount,
+  publishedCount,
+}: StudioGamesSectionProps) {
+  const [preferredRole, setPreferredRole] = useState<Role>("DEVELOPER");
+  const role =
+    developedCount && (!publishedCount || preferredRole === "DEVELOPER")
+      ? "DEVELOPER"
+      : "PUBLISHER";
+  const totalCount = role === "DEVELOPER" ? developedCount : publishedCount;
+  const [sort, setSort] = useState<StudioGamesSort>("recent");
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebounced(searchInput.trim(), 250);
+  const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
+  const viewMode = useDisplayPrefsStore((s) => s.studioGamesViewMode);
+  const setViewMode = useDisplayPrefsStore((s) => s.setStudioGamesViewMode);
+  const { data, isError, refetch } = api.useCompanyGamesDecades(totalCount > 1 ? slug : undefined);
+  const decades = useMemo(() => {
+    const direction = sort === "oldest" ? 1 : -1;
+    return (data ?? [])
+      .filter((d) => d.role === role)
+      .sort((a, b) => direction * (a.decade - b.decade));
+  }, [data, role, sort]);
+
+  if (!totalCount) return null;
+  const selected = decades.find((d) => d.decade === decadeFilter);
+  // L'index des décennies ne compte pas les titres sans année. La liste
+  // globale les inclut et sait aussi trier les titres de A à Z entre périodes.
+  const datedCount = decades.reduce((sum, d) => sum + d.count, 0);
+  const grouped =
+    decades.length > 1 && (Boolean(selected) || (sort !== "alpha" && datedCount === totalCount));
+  const listProps = {
+    slug,
+    viewMode,
+    ordering: sortToOrdering(sort),
+    search,
+    studioRole: role,
+  } as const;
+
+  return (
+    <section className="space-y-4">
+      <StudioGamesToolbar
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        sort={sort}
+        onSortChange={setSort}
+        search={searchInput}
+        onSearchChange={setSearchInput}
+        decadeFilter={selected?.decade ?? null}
+        onDecadeFilterChange={setDecadeFilter}
+        availableDecades={decades}
+        single={Math.max(developedCount, publishedCount) === 1}
+      >
+        <StudioGamesHeading
+          developedCount={developedCount}
+          publishedCount={publishedCount}
+          selected={role}
+          onChange={(value) => {
+            if (value !== role) {
+              setDecadeFilter(null);
+              setPreferredRole(value);
+            }
+          }}
+        />
+      </StudioGamesToolbar>
+
+      {totalCount > 1 && !data ? (
+        isError ? (
+          <RetryNotice message="Impossible de charger les jeux du studio." onRetry={refetch} />
+        ) : (
+          <GameResultsSkeleton
+            label="Chargement des jeux du studio"
+            viewMode={viewMode}
+            count={totalCount}
+          />
+        )
+      ) : grouped ? (
+        <StudioDecades key={role} {...listProps} decades={decades} selected={selected} />
+      ) : (
+        <StudioGamesList key={role} {...listProps} count={totalCount} />
+      )}
+    </section>
+  );
+}
 
 function loadDecadeState(key: string): Record<number, boolean> {
   if (typeof window === "undefined") return {};
@@ -38,38 +157,26 @@ function loadDecadeState(key: string): Record<number, boolean> {
   }
 }
 
-/**
- * Section orchestrateur des jeux d'un studio — par rôle (DEVELOPER / PUBLISHER).
- *
- * WHY : agrège la toolbar (sort + recherche + view-mode + chips décennies)
- *   et la liste de `StudioGamesDecadeBlock`. Une fiche studio peut avoir
- *   2 instances de cette section : une pour les jeux développés, une pour
- *   les jeux édités. Première décennie du tri
- *   ouverte par défaut, résultats filtrés ouverts à chaque recherche.
- * STRUCTURE :
- *   - Header h2 "Développés par X" / "Édités par X" + count
- *   - `StudioGamesToolbar` (sort + recherche debouncée + view-mode + chips)
- *   - Liste de `StudioGamesDecadeBlock` (chaque block fetch lazy)
- *   - viewMode (global) : `useDisplayPrefsStore` ; openMap (par slug+role) :
- *     localStorage
- * DEPS :
- *   - `api.useCompanyGamesDecades(slug)` (TanStack Query — counts par décennie)
- *   - `useDebounced` (api-client)
- *   - Sous-composants : `StudioGamesToolbar`, `StudioGamesDecadeBlock`
- */
-export function StudioGamesSection({ slug, role, title, totalCount }: StudioGamesSectionProps) {
-  const [sort, setSort] = useState<StudioGamesSort>("recent");
-  const [searchInput, setSearchInput] = useState("");
-  const search = useDebounced(searchInput.trim(), 250);
-  const [decadeFilter, setDecadeFilter] = useState<number | null>(null);
-  // View-mode global (toutes fiches studios) — store prefs persistant,
-  // selectors ciblés.
-  const viewMode = useDisplayPrefsStore((s) => s.studioGamesViewMode);
-  const setViewMode = useDisplayPrefsStore((s) => s.setStudioGamesViewMode);
-  const openKey = decadeStateKey(slug, role);
-  const [openMap, setOpenMap] = useState<Record<number, boolean>>(() => loadDecadeState(openKey));
-
-  // Persiste openMap (par slug+role) à chaque change.
+/** Le changement de rôle remonte les panneaux avec leurs propres préférences. */
+function StudioDecades({
+  slug,
+  studioRole,
+  decades,
+  selected,
+  search,
+  ordering,
+  viewMode,
+}: {
+  slug: string;
+  studioRole: Role;
+  decades: Decade[];
+  selected?: Decade;
+  search: string;
+  ordering: string;
+  viewMode: BrowseViewMode;
+}) {
+  const openKey = studioGamesDecadesKey(slug, studioRole);
+  const [openMap, setOpenMap] = useState(() => loadDecadeState(openKey));
   useEffect(() => {
     try {
       window.localStorage.setItem(openKey, JSON.stringify(openMap));
@@ -78,104 +185,32 @@ export function StudioGamesSection({ slug, role, title, totalCount }: StudioGame
     }
   }, [openMap, openKey]);
 
-  const { data: decadesData, isError, refetch } = api.useCompanyGamesDecades(slug);
-
-  // L’ordre des blocs et des filtres suit celui des jeux. Seuls les choix
-  // explicites sont mémorisés, la première décennie s’ouvre par défaut.
-  const availableDecades = useMemo(() => {
-    const filtered = (decadesData ?? []).filter((d) => d.role === role);
-    const direction = sort === "oldest" ? 1 : -1;
-    return filtered.sort((a, b) => direction * (a.decade - b.decade));
-  }, [decadesData, role, sort]);
-  const firstDecade = availableDecades[0]?.decade;
-
-  // Une actualisation du catalogue peut faire disparaître la décennie sélectionnée.
-  const selected = availableDecades.find((d) => d.decade === decadeFilter);
-  const decadesToShow = selected ? [selected] : availableDecades;
-
-  // Les résultats filtrés s’ouvrent par défaut. Les replier ne modifie pas
-  // la préférence mémorisée pour la liste complète.
   const filtered = search !== "" || Boolean(selected);
   const [filteredOpen, setFilteredOpen] = useState<Record<number, boolean>>({});
   useEffect(() => {
     if (search || selected) setFilteredOpen({});
   }, [search, selected]);
 
-  const isDecadeOpen = (decade: number) =>
-    filtered ? (filteredOpen[decade] ?? true) : (openMap[decade] ?? decade === firstDecade);
-
-  const toggleDecade = (decade: number) => {
-    const update = filtered ? setFilteredOpen : setOpenMap;
-    update((prev) => ({
-      ...prev,
-      [decade]: !(prev[decade] ?? (filtered || decade === firstDecade)),
-    }));
-  };
-
-  // Empty state quand le studio n'a aucun jeu pour ce rôle.
-  if (totalCount === 0) return null;
-
-  const listProps = { slug, viewMode, ordering: sortToOrdering(sort), search };
-
+  const [open, update] = filtered ? [filteredOpen, setFilteredOpen] : [openMap, setOpenMap];
   return (
-    <section>
-      <header className="mb-4">
-        <h2 className="h-display-lg">
-          {title} <span className="text-meta ml-1.5 font-sans font-normal">({totalCount})</span>
-        </h2>
-      </header>
-
-      {!decadesData ? (
-        isError ? (
-          <RetryNotice message="Impossible de charger les jeux du studio." onRetry={refetch} />
-        ) : (
-          <div className="space-y-3">
-            <div className="flex flex-col justify-between gap-3 md:flex-row">
-              <Skeleton className="h-11 w-full max-w-sm rounded-button" />
-              <Skeleton className="h-11 w-full max-w-sm rounded-button" />
-            </div>
-            <div className="rounded-card border border-bg-divider bg-bg-elevated">
-              <Skeleton className="h-12 w-full rounded-card sm:h-14" />
-              <div className="border-bg-divider border-t p-3 sm:p-5">
-                <GameResultsSkeleton
-                  label="Chargement des jeux du studio"
-                  viewMode={viewMode}
-                  count={Math.min(totalCount, 2)}
-                />
-              </div>
-            </div>
-          </div>
-        )
-      ) : (
-        <div className="space-y-3">
-          <StudioGamesToolbar
+    <div className="divide-y divide-bg-divider border-y border-bg-divider">
+      {(selected ? [selected] : decades).map(({ decade, count }, i) => {
+        const isOpen = open[decade] ?? (filtered || i === 0);
+        return (
+          <StudioGamesDecadeBlock
+            key={decade}
+            slug={slug}
+            role={studioRole}
+            decade={decade}
+            count={count}
+            ordering={ordering}
+            search={search}
             viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            sort={sort}
-            onSortChange={setSort}
-            search={searchInput}
-            onSearchChange={setSearchInput}
-            decadeFilter={selected?.decade ?? null}
-            onDecadeFilterChange={setDecadeFilter}
-            availableDecades={availableDecades}
+            isOpen={isOpen}
+            onToggle={() => update((prev) => ({ ...prev, [decade]: !isOpen }))}
           />
-          {/* Les jeux sans année de sortie ne figurent pas dans l’index par décennie. */}
-          {availableDecades.length === 0 && (
-            <StudioGamesList {...listProps} studioRole={role} count={totalCount} />
-          )}
-          {decadesToShow.map((d) => (
-            <StudioGamesDecadeBlock
-              key={d.decade}
-              {...listProps}
-              role={role}
-              decade={d.decade}
-              count={d.count}
-              isOpen={isDecadeOpen(d.decade)}
-              onToggle={() => toggleDecade(d.decade)}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+        );
+      })}
+    </div>
   );
 }

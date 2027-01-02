@@ -60,17 +60,15 @@ beforeEach(() => {
 });
 
 describe("StudioGamesSection — chargement des décennies", () => {
-  const section = (
-    // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
-    <StudioGamesSection slug="team-cherry" role="DEVELOPER" title="Développés" totalCount={1} />
-  );
+  const section = <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />;
   const endpoint = "*/v1/companies/team-cherry/games-decades/";
 
   it("annonce le chargement, puis permet de réessayer sans perdre la section", async () => {
     const user = userEvent.setup();
+    mockDecades();
     server.use(http.get(endpoint, () => HttpResponse.error(), { once: true }));
     render(withQueryClient(section));
-    const title = screen.getByRole("heading", { name: /Développés/ });
+    const title = screen.getByRole("heading", { name: /Jeux développés/i });
     expect(screen.getByRole("status", { name: /chargement des jeux/i })).toBeVisible();
     await user.click(await screen.findByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("button", { name: /Années 2010/ })).toBeVisible();
@@ -97,6 +95,7 @@ describe("StudioGamesSection — chargement des décennies", () => {
   });
 
   it("laisse les décennies consultables quand le stockage est bloqué", async () => {
+    mockDecades();
     const restore = mockLocalStorageFailure();
     try {
       render(withQueryClient(section));
@@ -116,13 +115,7 @@ describe("StudioGamesSection — totalCount===0", () => {
     mockDecades();
     const { container } = render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés par Team Cherry"
-          totalCount={0}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={0} />,
       ),
     );
     expect(container.firstChild).toBeNull();
@@ -139,13 +132,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
     mockDecades();
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: rôle métier du studio
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
     const latest = await screen.findByRole("button", { name: /Années 2020/ });
@@ -167,13 +154,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -198,8 +179,7 @@ describe("StudioGamesSection — filtre par rôle et tri DESC", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection slug="team-cherry" role="PUBLISHER" title="Édités" totalCount={3} />,
+        <StudioGamesSection slug="team-cherry" developedCount={0} publishedCount={3} />,
       ),
     );
 
@@ -223,13 +203,7 @@ describe("StudioGamesSection — ouverture par défaut", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -259,13 +233,7 @@ describe("StudioGamesSection — persistance localStorage", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -297,13 +265,7 @@ describe("StudioGamesSection — persistance localStorage", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -336,13 +298,7 @@ describe("StudioGamesSection — JSON corrompu en localStorage", () => {
     expect(() => {
       render(
         withQueryClient(
-          // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-          <StudioGamesSection
-            slug="team-cherry"
-            role="DEVELOPER"
-            title="Développés"
-            totalCount={8}
-          />,
+          <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
         ),
       );
     }).not.toThrow();
@@ -360,13 +316,7 @@ describe("StudioGamesSection — recherche", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -420,13 +370,7 @@ describe("StudioGamesSection — decadeFilter", () => {
 
     render(
       withQueryClient(
-        // biome-ignore lint/a11y/useValidAriaRole: `role` est un prop custom typé (DEVELOPER|PUBLISHER), pas un rôle ARIA HTML
-        <StudioGamesSection
-          slug="team-cherry"
-          role="DEVELOPER"
-          title="Développés"
-          totalCount={8}
-        />,
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={0} />,
       ),
     );
 
@@ -447,5 +391,87 @@ describe("StudioGamesSection — decadeFilter", () => {
     expect(decade).toHaveAttribute("aria-expanded", "false");
     await user.click(filter);
     expect(decade).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+describe("Un seul catalogue par studio", () => {
+  it("partage les outils, charge uniquement le rôle actif et sépare les préférences", async () => {
+    const user = userEvent.setup();
+    mockDecades();
+    const requests: string[] = [];
+    server.use(
+      http.get("*/v1/companies/team-cherry/published-games/", ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get("decade") ?? "toutes");
+        return HttpResponse.json({ count: 0, results: [], next: null, previous: null });
+      }),
+    );
+    render(
+      withQueryClient(
+        <StudioGamesSection slug="team-cherry" developedCount={8} publishedCount={3} />,
+      ),
+    );
+    const developed = screen.getByRole("button", { name: /Développés.*8/i });
+    const published = screen.getByRole("button", { name: /Édités.*3/i });
+    expect(developed).toHaveAttribute("aria-pressed", "true");
+    const newest = await screen.findByRole("button", { name: /années 2020/i });
+    await user.click(newest);
+    expect(requests).toEqual([]);
+    await user.click(published);
+    expect(published).toHaveFocus();
+    expect(published).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(requests).toEqual(["2010"]));
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /années 2020/i })).toBeNull();
+    await user.click(developed);
+    expect(screen.getByRole("button", { name: /années 2020/i })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("un titre unique se consulte directement sans tri, recherche ni décennie", async () => {
+    mockDecades();
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={1} publishedCount={0} />,
+      ),
+    );
+    expect(screen.getByRole("heading", { name: /jeu développé/i })).toBeVisible();
+    expect(await screen.findByText("Aucun jeu à afficher.")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /récents|années/i })).toBeNull();
+  });
+
+  it.each([
+    { count: 9, sort: false },
+    { count: 8, sort: true },
+  ])("inclut les jeux sans année ou trie tout le catalogue (total $count)", async ({
+    count,
+    sort,
+  }) => {
+    const user = userEvent.setup();
+    mockDecades();
+    server.use(
+      http.get("*/v1/companies/team-cherry/developed-games/", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const global = !params.has("decade") && (!sort || params.get("ordering") === "name");
+        return HttpResponse.json({
+          count: 1,
+          next: null,
+          previous: null,
+          results: global
+            ? [{ id: 9, name: "Hades", slug: "hades", assets: [], first_release_year: null }]
+            : [],
+        });
+      }),
+    );
+    render(
+      withQueryClientAndRouter(
+        <StudioGamesSection slug="team-cherry" developedCount={count} publishedCount={0} />,
+      ),
+    );
+    if (sort) await user.click(await screen.findByRole("button", { name: "A → Z" }));
+    expect(await screen.findByRole("link", { name: /Hades/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /années/i })).toBeNull();
   });
 });
