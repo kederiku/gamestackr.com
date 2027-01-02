@@ -9,12 +9,11 @@ import "./styles/globals.css";
 
 import displayFont from "@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2?url";
 import textFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
-import { retryPolicy } from "@gamestackr/api-client";
-import { STALE_TIMES } from "@gamestackr/constants";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { Toaster } from "sonner";
+import { createWebQueryClient } from "@/api/queryClient";
 import { RouteError, routeErrorContent } from "@/components/RouteError";
 import { pageMeta } from "@/lib/routeMeta";
 
@@ -89,20 +88,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
  *   évite tout partage de cache entre pages prérendues).
  */
 export default function Root() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          // `retryPolicy` partagée (api-client) : pas de retry sur les 4xx
-          // (déterministes — l'ancien `retry: 1` re-tentait même les 404),
-          // 2 tentatives max sur erreurs réseau / 5xx. Alignée avec le mobile.
-          queries: { retry: retryPolicy, staleTime: STALE_TIMES.user, refetchOnWindowFocus: false },
-          // Une action explicite doit échouer immédiatement hors ligne. La relancer
-          // à la reconnexion pourrait envoyer un formulaire déjà abandonné.
-          mutations: { networkMode: "always", retry: false },
-        },
-      }),
-  );
+  const [queryClient] = useState(createWebQueryClient);
 
   return (
     <QueryClientProvider client={queryClient}>
