@@ -12,18 +12,18 @@ interface SectionWrapperProps {
 
 export function SectionWrapper({ title, icon: Icon, count, children }: SectionWrapperProps) {
   return (
-    <div className="border-bg-divider/40 border-b last:border-b-0">
-      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+    <fieldset className="min-w-0 border-bg-divider/40 border-b last:border-b-0">
+      <legend className="flex items-center gap-2 px-4 pt-3.5 pb-2">
         <Icon size={12} strokeWidth={2.25} aria-hidden="true" className="text-accent" />
-        <h3 className="font-semibold text-sm text-text">
+        <h2 className="font-semibold text-sm text-text">
           {title}
           {count != null ? (
             <span className="ml-1.5 font-normal text-text-dim tabular-nums">({count})</span>
           ) : null}
-        </h3>
-      </div>
+        </h2>
+      </legend>
       <div className="pb-1.5">{children}</div>
-    </div>
+    </fieldset>
   );
 }
 

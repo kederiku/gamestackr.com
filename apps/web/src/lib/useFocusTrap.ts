@@ -40,6 +40,8 @@ function tabStops(container: HTMLElement) {
 interface FocusTrapOptions {
   onEscape?: () => void;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Cible de repli quand le déclencheur initial a disparu entre-temps. */
+  fallbackFocus?: RefObject<HTMLElement | null>;
   /** Libère la page dès le début de l’animation de sortie du dialogue. */
   active?: boolean;
 }
@@ -49,6 +51,7 @@ interface FocusTrapOptions {
 export function useFocusTrap<T extends HTMLElement>({
   onEscape,
   initialFocus,
+  fallbackFocus,
   active = true,
 }: FocusTrapOptions = {}): RefObject<T | null> {
   const containerRef = useRef<T>(null);
@@ -103,15 +106,18 @@ export function useFocusTrap<T extends HTMLElement>({
       document.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("keydown", onKeyDown);
       dialogs.splice(dialogs.indexOf(node), 1);
-      if (
-        previousActive instanceof HTMLElement &&
-        previousActive.isConnected &&
-        (document.activeElement === document.body || node.contains(document.activeElement))
-      ) {
-        previousActive.focus({ preventScroll: true });
+      if (document.activeElement === document.body || node.contains(document.activeElement)) {
+        const origin =
+          previousActive instanceof HTMLElement &&
+          previousActive !== document.body &&
+          previousActive.isConnected &&
+          canFocus(previousActive)
+            ? previousActive
+            : fallbackFocus?.current;
+        origin?.focus({ preventScroll: true });
       }
     };
-  }, [active]);
+  }, [active, fallbackFocus]);
 
   // Pendant l’envoi, toutes les actions peuvent être désactivées en même temps.
   useEffect(() => {

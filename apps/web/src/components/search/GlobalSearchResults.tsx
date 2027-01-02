@@ -39,12 +39,7 @@ export function GlobalSearchResults({
   const covers = coverIndices(results.games);
   let cursor = 0;
 
-  /** Generic renderSection : un item doit avoir au moins `slug?` + `name`.
-   *  `slug?` (optionnel) au lieu de `slug` (requis) pour matcher
-   *  GameListSerializer où le slug est techniquement nullable côté
-   *  OpenAPI. Pour les autres types (Company/Creator/Franchise) le slug
-   *  est requis donc compatible. */
-  const renderSection = <T extends { slug?: string; name: string }>(
+  const renderSection = <T extends { slug: string; name: string }>(
     title: string,
     icon: typeof Library,
     items: T[],
@@ -60,19 +55,23 @@ export function GlobalSearchResults({
         {items.map((item, i) => {
           const idx = baseCursor + i;
           const isHighlighted = idx === highlightedIdx;
-          const slug = item.slug ?? "";
+          const { slug } = item;
           return (
             <button
               key={`${kind}-${slug}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={isHighlighted}
               id={`${listboxId}-option-${idx}`}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => onNavigate(kind, slug)}
-              onMouseEnter={() => onHover(idx)}
+              onMouseMove={() => {
+                if (!isHighlighted) onHover(idx);
+              }}
               className={cn(
                 "group/item flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors",
-                isHighlighted && "bg-bg-chip/80",
+                isHighlighted && "bg-bg-chip outline-2 -outline-offset-2 outline-accent",
               )}
             >
               {renderVisual ? renderVisual(item, i) : <InitialBadge name={item.name} kind={kind} />}
@@ -114,7 +113,7 @@ export function GlobalSearchResults({
           >
             <GameImage
               illustrationIndex={covers[index]}
-              slug={game.slug ?? ""}
+              slug={game.slug}
               name={game.name}
               assets={game.assets}
               preferredType="LIBRARY"

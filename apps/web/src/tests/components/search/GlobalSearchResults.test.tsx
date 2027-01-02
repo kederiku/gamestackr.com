@@ -10,9 +10,9 @@
  *   (2) highlightedIdx positionne aria-selected sur le bon item cross-sections
  *   (3) Section vide → pas de header et pas de décalage d'index
  *   (4) onClick → onNavigate(kind, slug)
- *   (5) onMouseEnter → onHover(idx)
+ *   (5) onMouseMove → onHover(idx)
  *   (6) Meta jeux : année+catégorie, année seule, catégorie seule, aucune
- *   (7) slug null sur un game → onNavigate reçoit "" (pas de crash)
+ *   (7) la souris ne retire pas le focus du champ de recherche
  *   (8) InitialBadge : nom commençant par un symbole → initiale via regex
  *       \\p{L}\\p{N}, nom vide → "?", forme et contraste selon le type
  */
@@ -39,17 +39,17 @@ function makeResults(overrides: Partial<SearchResults> = {}): SearchResults {
   };
 }
 
-/** Game minimal compatible avec GameListSerializer (slug nullable). */
+/** Les jeux sans fiche sont filtrés avant le rendu des options. */
 function makeGame(
   id: number,
   name: string,
-  slug: string | null | undefined,
+  slug: string,
   opts: { year?: number; category?: string } = {},
 ) {
   return {
     id,
     name,
-    slug: slug ?? undefined,
+    slug,
     first_release_year: opts.year ?? null,
     category: opts.category ?? null,
     assets: [],
@@ -210,7 +210,7 @@ describe("GlobalSearchResults — callbacks souris", () => {
     expect(onNavigate).toHaveBeenCalledWith("company", "studio-x");
   });
 
-  it("onMouseEnter sur un item → onHover(idx) appelé avec l'index correct", () => {
+  it("seul un mouvement de souris déplace la sélection, même si la liste défile", () => {
     const onHover = vi.fn();
     const results = makeResults({
       games: [makeGame(1, "Jeu A", "jeu-a")],
@@ -222,7 +222,8 @@ describe("GlobalSearchResults — callbacks souris", () => {
     // L'item company est à l'index 1 (après le game).
     const option1 = document.getElementById(`${listboxId}-option-1`);
     fireEvent.mouseEnter(option1 as Element);
-
+    expect(onHover).not.toHaveBeenCalled();
+    fireEvent.mouseMove(option1 as Element);
     expect(onHover).toHaveBeenCalledWith(1);
   });
 });
@@ -287,22 +288,11 @@ describe("GlobalSearchResults — meta des jeux", () => {
   });
 });
 
-describe("GlobalSearchResults — slug null sur un game", () => {
-  it("slug null → onNavigate reçoit '' (pas de crash ni de TypeError)", () => {
-    const onNavigate = vi.fn();
-    const results = makeResults({
-      // slug absent → sera transformé en "" par `item.slug ?? ""`
-      games: [makeGame(1, "Jeu Sans Slug", null)],
-    });
-
-    renderResults(results, { onNavigate });
-
-    const option = document.getElementById(`${listboxId}-option-0`);
-    expect(option).not.toBeNull();
-    fireEvent.click(option as Element);
-
-    expect(onNavigate).toHaveBeenCalledWith("game", "");
-  });
+it("une pression sur une suggestion préserve le focus dans le champ de recherche", () => {
+  renderResults(makeResults({ games: [makeGame(1, "Jeu A", "jeu-a")] }));
+  const option = screen.getByRole("option");
+  expect(option).toHaveAttribute("tabindex", "-1");
+  expect(fireEvent.mouseDown(option)).toBe(false);
 });
 
 describe("InitialBadge — initiale et forme", () => {

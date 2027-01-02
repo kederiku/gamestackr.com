@@ -28,7 +28,7 @@
 import { useDebounced } from "@gamestackr/api-client";
 import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { ChevronRight, Loader2, Search, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { RetryNotice } from "@/components/LoadMore";
@@ -42,36 +42,38 @@ import { useScrollLock } from "@/lib/useScrollLock";
 import { GlobalSearchEmptyState } from "./GlobalSearchEmptyState";
 import { GlobalSearchResults } from "./GlobalSearchResults";
 import { GlobalSearchNoResults, KbdHint, SearchPending } from "./internals";
-import { useGlobalSearchData } from "./useGlobalSearchData";
+import { type FlatItem, useGlobalSearchData } from "./useGlobalSearchData";
 
 const MIN_QUERY_LENGTH = 2;
 
-interface GlobalSearchPanelProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export function GlobalSearchPanel({ open, onClose }: GlobalSearchPanelProps) {
-  return <AnimatePresence>{open ? <GlobalSearchModal onClose={onClose} /> : null}</AnimatePresence>;
-}
-
 interface GlobalSearchModalProps {
   onClose: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
-function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
+interface GlobalSearchPanelProps extends GlobalSearchModalProps {
+  open: boolean;
+}
+
+export function GlobalSearchPanel({ open, ...props }: GlobalSearchPanelProps) {
+  return <AnimatePresence>{open ? <GlobalSearchModal {...props} /> : null}</AnimatePresence>;
+}
+
+function GlobalSearchModal({ onClose, triggerRef }: GlobalSearchModalProps) {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
-  const [highlightedIdx, setHighlightedIdx] = useState(-1);
+  const [highlighted, setHighlighted] = useState<FlatItem>();
   const inputRef = useRef<HTMLInputElement>(null);
   const present = useIsPresent();
   const containerRef = useFocusTrap<HTMLDivElement>({
     initialFocus: inputRef,
+    fallbackFocus: triggerRef,
     onEscape: onClose,
     active: present,
   });
   const listboxId = useId();
+  const hintId = useId();
   const trimmedQuery = query.trim();
   const debouncedQuery = useDebounced(trimmedQuery, 250);
   const { items: recentSearches, add: addRecent, remove: removeRecent } = useRecentSearches();
@@ -88,16 +90,20 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   const { results, flatItems, isFetching, isError, hasAnyResult, firstQueryHasData, retryFailed } =
     useGlobalSearchData(debouncedQuery, settled);
 
-  // Reset highlight quand la requête (donc la liste de résultats) change
-  // (pattern React "ajuster un state pendant le render" plutôt qu'un effet —
-  // évite un render supplémentaire et la dep "extra" signalée par Biome) :
-  // sinon highlightedIdx reste sur l'ancien index quand l'utilisateur affine
-  // sa requête → Enter navigue vers le mauvais résultat + aria-activedescendant
-  // pointe sur une option obsolète. `debouncedQuery` est un primitif stable.
-  const [prevQuery, setPrevQuery] = useState(debouncedQuery);
-  if (debouncedQuery !== prevQuery) {
-    setPrevQuery(debouncedQuery);
-    setHighlightedIdx(-1);
+  const pending = isSearching && (!settled || (isFetching && !hasAnyResult));
+  const showResults = settled && hasAnyResult;
+  // Les quatre rubriques arrivent séparément. Si des jeux s’insèrent avant le
+  // studio choisi, Entrée doit toujours ouvrir ce studio.
+  const highlightedIdx =
+    showResults && highlighted
+      ? flatItems.findIndex(
+          ({ kind, slug }) => kind === highlighted.kind && slug === highlighted.slug,
+        )
+      : -1;
+
+  function changeQuery(value: string) {
+    setQuery(value);
+    setHighlighted(undefined);
   }
 
   const navigateTo = useCallback(
@@ -139,11 +145,20 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
   // Les boutons gardent le comportement natif d’Entrée. Les flèches ne
   // pilotent la sélection que dans le champ et hors composition de texte.
   function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!showResults) return;
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
-      setHighlightedIdx((index) => Math.max(-1, Math.min(index + direction, flatItems.length - 1)));
+      const next = Math.min(highlightedIdx + direction, flatItems.length - 1);
+      setHighlighted(flatItems[next]);
     } else if (event.key === "Enter") {
       event.preventDefault();
       const target = flatItems[highlightedIdx];
@@ -152,11 +167,9 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
     }
   }
 
-  const pending = isSearching && (!settled || (isFetching && !hasAnyResult));
-  const showResults = settled && hasAnyResult;
   function retrySearch() {
     inputRef.current?.focus();
-    setHighlightedIdx(-1);
+    setHighlighted(undefined);
     retryFailed();
   }
 
@@ -217,25 +230,34 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
           <input
             ref={inputRef}
             onKeyDown={onInputKeyDown}
-            type="search"
+            type="text"
+            role="combobox"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
+            onBlur={(event) => {
+              if (containerRef.current?.contains(event.relatedTarget)) setHighlighted(undefined);
+            }}
             placeholder="Jeu, studio, créateur…"
             aria-label="Recherche globale"
+            aria-describedby={hintId}
             aria-autocomplete="list"
+            aria-expanded={showResults}
             aria-controls={showResults ? listboxId : undefined}
             aria-activedescendant={
               showResults && highlightedIdx >= 0
                 ? `${listboxId}-option-${highlightedIdx}`
                 : undefined
             }
-            className="h-10 min-w-0 flex-1 text-ellipsis rounded bg-transparent px-1 text-base text-text placeholder:text-text-dim [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 min-w-0 flex-1 text-ellipsis rounded bg-transparent px-1 text-base text-text placeholder:text-text-dim"
           />
           {query.length > 0 ? (
             <button
               type="button"
               onClick={() => {
-                setQuery("");
+                changeQuery("");
                 inputRef.current?.focus();
               }}
               aria-label="Effacer la recherche"
@@ -257,6 +279,16 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
           </button>
         </div>
 
+        <p id={hintId} className="sr-only">
+          Tape au moins {MIN_QUERY_LENGTH} caractères. Utilise les flèches haut et bas pour choisir
+          une suggestion, puis Entrée pour l’ouvrir.
+        </p>
+        <p role="status" className="sr-only">
+          {showResults && !isFetching
+            ? `${flatItems.length} suggestion${flatItems.length > 1 ? "s" : ""}`
+            : null}
+        </p>
+
         {/* Body */}
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           {!isSearching ? (
@@ -264,7 +296,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
               recentSearches={recentSearches}
               recentlyViewed={recentlyViewed}
               onPickQuery={(q) => {
-                setQuery(q);
+                changeQuery(q);
                 inputRef.current?.focus();
               }}
               onRemoveRecent={(q) => {
@@ -295,7 +327,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
                   results={results}
                   query={debouncedQuery}
                   highlightedIdx={highlightedIdx}
-                  onHover={setHighlightedIdx}
+                  onHover={(index) => setHighlighted(flatItems[index])}
                   onNavigate={navigateTo}
                   listboxId={listboxId}
                 />
@@ -315,7 +347,7 @@ function GlobalSearchModal({ onClose }: GlobalSearchModalProps) {
             <button
               type="button"
               onClick={submitGlobalSearch}
-              className="ml-auto inline-flex min-h-11 items-center gap-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover"
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-button px-1 font-medium text-accent text-xs transition-colors hover:text-accent-hover focus-visible:-outline-offset-2"
             >
               Voir tous les résultats
               <ChevronRight size={12} strokeWidth={2.5} aria-hidden="true" />

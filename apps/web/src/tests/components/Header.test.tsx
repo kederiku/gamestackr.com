@@ -288,3 +288,29 @@ it("ferme la navigation mobile quand Tab passe au contenu sans reprendre le focu
   expect(screen.getByRole("button", { name: "Suite" })).toHaveFocus();
   expect(menu).toHaveAttribute("aria-expanded", "false");
 });
+
+it("rend le focus à la recherche si Ctrl+K a fermé le menu contenant le lien d’origine", async () => {
+  const user = userEvent.setup();
+  render(withQueryClientAndRouter(<Header />));
+  const trigger = screen.getByRole("button", { name: /rechercher un jeu/i });
+  const account = await screen.findByRole("button", { name: "Menu utilisateur" });
+  await user.click(account);
+  await user.tab();
+  expect(screen.getByRole("link", { name: "Ma file" })).toHaveFocus();
+  await user.keyboard("{Control>}k{/Control}");
+  expect(await screen.findByRole("combobox", { name: "Recherche globale" })).toHaveFocus();
+  await waitFor(() => expect(account).toHaveAttribute("aria-expanded", "false"));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+it("rend le focus au lien d’origine quand il est toujours disponible après Ctrl+K", async () => {
+  const user = userEvent.setup();
+  render(withQueryClientAndRouter(<Header />));
+  const link = screen.getByRole("link", { name: "Catalogue" });
+  link.focus();
+  await user.keyboard("{Control>}k{/Control}");
+  expect(await screen.findByRole("combobox", { name: "Recherche globale" })).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(link).toHaveFocus();
+});

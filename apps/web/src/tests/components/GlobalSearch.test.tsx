@@ -31,8 +31,8 @@ async function openModalAndSearch(
   routes: Parameters<typeof renderRoute>[0] = [],
 ) {
   const result = renderRoute([{ path: "/", element: <GlobalSearch /> }, ...routes]);
-  await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-  const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+  await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+  const input = await screen.findByRole("combobox", { name: /recherche globale/i });
   await user.type(input, query);
   // Attend que les résultats soient rendus (la section "Jeux" apparaît).
   await waitFor(() => expect(screen.getByText("Jeux")).toBeInTheDocument(), { timeout: 3000 });
@@ -40,18 +40,25 @@ async function openModalAndSearch(
 }
 
 describe("GlobalSearch — interaction modal", () => {
+  it("laisse les raccourcis avec d’autres modificateurs et la composition au navigateur", () => {
+    renderRoute([{ path: "/", element: <GlobalSearch /> }]);
+    const trigger = screen.getByRole("button", { name: /rechercher un jeu/i });
+    for (const modifier of [{ shiftKey: true }, { altKey: true }, { isComposing: true }]) {
+      expect(fireEvent.keyDown(trigger, { key: "k", ctrlKey: true, ...modifier })).toBe(true);
+    }
+  });
+
   it("annonce les deux raccourcis clavier acceptés", () => {
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    expect(screen.getByRole("button", { name: "Ouvrir la recherche" })).toHaveAttribute(
-      "aria-keyshortcuts",
-      "Control+k Meta+k",
-    );
+    expect(
+      screen.getByRole("button", { name: "Rechercher un jeu, studio, créateur ou franchise" }),
+    ).toHaveAttribute("aria-keyshortcuts", "Control+k Meta+k");
   });
 
   it("clic sur le trigger ouvre le modal centré", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    const trigger = screen.getByRole("button", { name: /rechercher un jeu/i });
     await user.click(trigger);
     // La première ouverture attend aussi l'import dynamique du panneau.
     expect(
@@ -62,15 +69,17 @@ describe("GlobalSearch — interaction modal", () => {
   it("affiche l'empty state au mount (pas de query, pas d'historique)", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
     expect(await screen.findByText(/que cherches-tu/i)).toBeInTheDocument();
   });
 
   it("taper dans l'input déclenche la recherche et affiche des résultats", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).toHaveAccessibleDescription(/2 caractères/i);
     await user.type(input, "hollow");
     await waitFor(
       () => {
@@ -79,6 +88,13 @@ describe("GlobalSearch — interaction modal", () => {
       },
       { timeout: 3000 },
     );
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(input).toHaveAttribute("aria-controls", screen.getByRole("listbox").id);
+    expect(screen.getByRole("group", { name: /jeux/i })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("4 suggestions"));
+    await user.clear(input);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-controls");
   });
 
   it("erreur sur les endpoints de recherche → message d'erreur dans le corps du modal", async () => {
@@ -90,8 +106,8 @@ describe("GlobalSearch — interaction modal", () => {
     mockApiError("get", "/v1/franchises/", 500);
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "hollow");
     await waitFor(() => expect(screen.getByText(/erreur de chargement/i)).toBeInTheDocument(), {
       timeout: 3000,
@@ -110,14 +126,14 @@ describe("GlobalSearch — interaction modal", () => {
     expect(screen.getByText("Jeux")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByText("Studios")).toBeVisible();
-    expect(screen.getByRole("searchbox")).toHaveValue("hollow");
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("combobox")).toHaveValue("hollow");
+    expect(screen.getByRole("combobox")).toHaveFocus();
   });
 
   it("ferme sans clavier et rend le focus au bouton de recherche", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    const trigger = screen.getByRole("button", { name: /rechercher un jeu/i });
     await user.click(trigger);
     await user.click(await screen.findByRole("button", { name: "Fermer la recherche" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -127,7 +143,7 @@ describe("GlobalSearch — interaction modal", () => {
   it("Escape ferme le modal", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
     await screen.findByRole("dialog");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -136,8 +152,8 @@ describe("GlobalSearch — interaction modal", () => {
   it("bouton clear vide la query quand non-vide", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = (await screen.findByRole("searchbox", {
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = (await screen.findByRole("combobox", {
       name: /recherche globale/i,
     })) as HTMLInputElement;
     await user.type(input, "test");
@@ -156,8 +172,8 @@ describe("GlobalSearch — navigation depuis un résultat (P0)", () => {
       { path: "/", element: <GlobalSearch /> },
       { path: "/games/:slug", element: <div>Page jeu</div> },
     ]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "hollow");
 
     // Attendre les résultats. "Hollow Knight" apparaît à la fois dans la
@@ -222,10 +238,10 @@ describe("GlobalSearch — focus management (P1)", () => {
   it("input search reçoit le focus à l'ouverture du modal", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
 
     await waitFor(() => {
-      const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+      const input = screen.getByRole("combobox", { name: /recherche globale/i });
       expect(document.activeElement).toBe(input);
     });
   });
@@ -233,7 +249,7 @@ describe("GlobalSearch — focus management (P1)", () => {
   it("Escape ferme et restaure le focus au trigger", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    const trigger = screen.getByRole("button", { name: /ouvrir la recherche/i });
+    const trigger = screen.getByRole("button", { name: /rechercher un jeu/i });
     trigger.focus();
     expect(document.activeElement).toBe(trigger);
 
@@ -249,7 +265,7 @@ describe("GlobalSearch — focus management (P1)", () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
     expect(document.body.style.overflow).not.toBe("hidden");
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
     await screen.findByRole("dialog", { name: /recherche globale/i });
     expect(document.body.style.overflow).toBe("hidden");
     await user.keyboard("{Escape}");
@@ -265,8 +281,8 @@ describe("GlobalSearch — focus management (P1)", () => {
   it("focus trap garde le focus dans le dialog au Tab", async () => {
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await waitFor(() => expect(document.activeElement).toBe(input));
 
     // Tape qq chars pour faire apparaître le bouton clear (focusable de plus
@@ -288,11 +304,76 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
    * aria-activedescendant + aria-selected sont les signaux accessibles.
    */
 
+  it("réserve les suggestions aux flèches et laisse Tab atteindre les actions", async () => {
+    const user = userEvent.setup();
+    await openModalAndSearch(user, "hollow");
+    const input = screen.getByRole("combobox");
+    await user.keyboard("{ArrowDown}");
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { selected: true }).id,
+    );
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Effacer la recherche" })).toHaveFocus();
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Fermer la recherche" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Voir tous les résultats" })).toHaveFocus();
+    await user.tab();
+    expect(input).toHaveFocus();
+  });
+
+  it("conserve le studio sélectionné quand les jeux arrivent après les autres résultats", async () => {
+    const { http, HttpResponse } = await import("msw");
+    const { server } = await import("../msw/server");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    server.use(
+      http.get("*/v1/games/", async () => {
+        await pending;
+        return HttpResponse.json({
+          results: [
+            { name: "Jeu sans fiche", assets: [] },
+            { name: "Hollow Knight", slug: "hollow-knight", assets: [] },
+          ],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderRoute([
+      { path: "/", element: <GlobalSearch /> },
+      { path: "/studios/:slug", element: <p>Page studio</p> },
+      { path: "/games/:slug", element: <p>Page jeu</p> },
+    ]);
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox");
+    await user.type(input, "hollow");
+    try {
+      await screen.findByRole("option", { name: "Team Cherry" });
+      await user.keyboard("{ArrowDown}");
+      expect(screen.getByRole("option", { selected: true })).toHaveAccessibleName("Team Cherry");
+    } finally {
+      finish();
+    }
+    await screen.findByText("Jeux");
+    expect(screen.queryByRole("option", { name: "Jeu sans fiche" })).toBeNull();
+    const selected = screen.getByRole("option", { selected: true });
+    expect(selected).toHaveAccessibleName("Team Cherry");
+    expect(input).toHaveAttribute("aria-activedescendant", selected.id);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Page studio")).toBeVisible();
+    expect(router.state.location.pathname).toBe("/studios/team-cherry");
+  });
+
   it("ArrowDown déplace le highlight vers le bas (aria-activedescendant + aria-selected)", async () => {
     const user = userEvent.setup();
     await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
     // Avant navigation : pas d'item highlighted.
     expect(input.getAttribute("aria-activedescendant")).toBeNull();
 
@@ -309,7 +390,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const user = userEvent.setup();
     await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
     const options = screen.getAllByRole("option");
     const lastIdx = options.length - 1;
 
@@ -329,7 +410,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const user = userEvent.setup();
     await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
     // Pas de descente préalable : on est à -1.
     await user.keyboard("{ArrowUp}");
 
@@ -342,7 +423,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const user = userEvent.setup();
     await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
 
     // Descend de deux crans.
     await user.keyboard("{ArrowDown}");
@@ -368,7 +449,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     // Descend sur le 1er item (Hollow Knight — kind=game).
     await user.keyboard("{ArrowDown}");
     await waitFor(() => {
-      const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+      const input = screen.getByRole("combobox", { name: /recherche globale/i });
       expect(input.getAttribute("aria-activedescendant")).toMatch(/-option-0$/);
     });
 
@@ -393,8 +474,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
       { path: "/browse", element: <div data-testid="browse-page" /> },
     ]);
 
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "hollow");
 
     // Attend que le footer "Voir tous les résultats" soit visible (signe que
@@ -428,8 +509,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
       { path: "/browse", element: <div /> },
     ]);
 
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "celeste");
 
     await waitFor(() => expect(screen.getByText(/voir tous les résultats/i)).toBeInTheDocument(), {
@@ -454,8 +535,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
       { path: "/browse", element: <div data-testid="browse-page" /> },
     ]);
 
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "hollow");
 
     const voirBtn = await screen.findByRole("button", { name: /voir tous les résultats/i });
@@ -478,7 +559,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     const user = userEvent.setup();
     await openModalAndSearch(user, "hollow", [{ path: "/games/:slug", element: <div /> }]);
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
 
     // Highlight un item.
     await user.keyboard("{ArrowDown}");
@@ -518,8 +599,8 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
 
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
-    const input = await screen.findByRole("searchbox", { name: /recherche globale/i });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
     await user.type(input, "zzznomatch");
 
     await waitFor(() => expect(screen.getByText(/aucun résultat/i)).toBeInTheDocument(), {
@@ -539,7 +620,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
 
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
 
     // Attend l'empty state avec les recherches récentes.
     await screen.findByText("witcher");
@@ -547,7 +628,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     screen.getByRole("button", { name: /^witcher$/i }).focus();
     await user.keyboard("{Enter}");
 
-    const input = screen.getByRole("searchbox", { name: /recherche globale/i });
+    const input = screen.getByRole("combobox", { name: /recherche globale/i });
     expect(input).toHaveValue("witcher");
     expect(input).toHaveFocus();
   });
@@ -561,7 +642,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
 
     const user = userEvent.setup();
     renderRoute([{ path: "/", element: <GlobalSearch /> }]);
-    await user.click(screen.getByRole("button", { name: /ouvrir la recherche/i }));
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
 
     await screen.findByText("witcher");
 
@@ -580,7 +661,7 @@ describe("GlobalSearch — navigation clavier dans les résultats", () => {
     });
     // La recherche n'est plus visible dans l'UI.
     expect(screen.queryByText("witcher")).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("combobox")).toHaveFocus();
   });
 });
 
@@ -592,6 +673,6 @@ it("la touche Entrée sur Effacer ne valide pas la recherche", async () => {
   screen.getByRole("button", { name: "Effacer la recherche" }).focus();
   await user.keyboard("{Enter}");
   expect(router.state.location.pathname).toBe("/");
-  expect(screen.getByRole("searchbox")).toHaveValue("");
-  expect(screen.getByRole("searchbox")).toHaveFocus();
+  expect(screen.getByRole("combobox")).toHaveValue("");
+  expect(screen.getByRole("combobox")).toHaveFocus();
 });
