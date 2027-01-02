@@ -1,28 +1,78 @@
-import type { ReactNode } from "react";
-import { TaxonomyMark } from "./TaxonomyMark";
+import type { Game } from "@gamestackr/api-client";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { GameImage } from "@/components/GameImage";
+import { cn } from "@/lib/cn";
+import { gameScene } from "@/lib/gameScene";
 
-/** Sur téléphone, seules la marque et le titre se partagent la première ligne. */
-export function EntityHeader({
-  name,
-  logo,
-  children,
-}: {
-  name: string;
-  logo?: string | null;
-  children: ReactNode;
-}) {
+/** Fond commun des fiches, masqué aux lecteurs d’écran. */
+export function EntityPanorama({ slug, game }: { slug: string; game?: Game }) {
   return (
-    <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 wrap-anywhere sm:gap-x-6">
-      <TaxonomyMark
-        name={name}
-        logo={logo}
-        hero
-        className="size-14 text-3xl sm:row-span-2 sm:size-28 sm:self-start sm:text-6xl"
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]"
+    >
+      <GameImage
+        slug={slug}
+        assets={game?.assets}
+        preferredType="HERO"
+        fallbackTypes={["BANNER", "KEY_ART"]}
+        illustrationIndex={game?.genres?.length ? gameScene(game) : undefined}
+        name=""
+        aspectRatio="landscape"
+        className="absolute inset-y-0 right-0 h-full w-full rounded-none md:w-3/5"
+        sizes="(min-width: 1680px) 970px, (min-width: 768px) 60vw, 100vw"
       />
-      <h1 className="h-display-xl sm:self-end">{name}</h1>
-      <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:self-start">
-        {children}
-      </div>
-    </header>
+      <div className="absolute inset-0 bg-linear-to-r from-bg-elevated via-bg-elevated/85 to-bg-elevated/60 md:from-40% md:via-70% md:to-transparent md:to-95% lg:via-62% lg:to-85%" />
+      <div className="absolute inset-0 bg-linear-to-t from-bg-elevated via-bg-elevated/70 to-transparent md:hidden" />
+    </div>
+  );
+}
+
+export function EntityDescription({ description }: { description: string }) {
+  const id = useId();
+  // Description : tronquée à 3 lignes par défaut. Si le contenu déborde,
+  // on expose un bouton "Lire plus" → "Réduire". Mesure via `scrollHeight
+  // > clientHeight` quand line-clamp-3 est actif (pattern standard).
+  const descriptionRef = useRef<HTMLParagraphElement>(null);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = descriptionRef.current;
+    if (!el || !description) return;
+    // Mesure uniquement quand le clamp est actif (état non-expanded).
+    // +1 pour rounding subpixel : line-height float / device pixel ratio.
+    if (isExpanded) return;
+    const measure = () => setIsOverflowing(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [description, isExpanded]);
+
+  return (
+    <>
+      <p
+        id={id}
+        ref={descriptionRef}
+        className={cn(
+          "text-pretty text-sm text-text-muted leading-relaxed sm:text-base",
+          !isExpanded && "line-clamp-3",
+        )}
+      >
+        {description}
+      </p>
+      {isOverflowing ? (
+        <button
+          type="button"
+          onClick={() => setIsExpanded((v) => !v)}
+          aria-controls={id}
+          aria-expanded={isExpanded}
+          className="min-h-11 font-medium text-accent text-sm hover:underline"
+        >
+          {isExpanded ? "Réduire" : "Lire plus"}
+        </button>
+      ) : null}
+    </>
   );
 }

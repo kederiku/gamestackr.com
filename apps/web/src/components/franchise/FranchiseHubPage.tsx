@@ -1,18 +1,19 @@
 import type { components } from "@gamestackr/api-types";
 import { pluralize } from "@gamestackr/utils";
-import { PackageX } from "lucide-react";
+import { Gamepad2, History, PackageX } from "lucide-react";
 import { Link } from "react-router";
 import { type BreadcrumbItem, Breadcrumbs } from "@/components/Breadcrumbs";
 import { EmptyState } from "@/components/EmptyState";
+import { GameResultsSkeleton } from "@/components/GameResults";
 import { QueryError } from "@/components/QueryError";
-import { CatalogSkeleton } from "@/components/taxonomy/CatalogSkeleton";
-import { EntityHeader } from "@/components/taxonomy/EntityHeader";
+import { Skeleton } from "@/components/Skeleton";
+import { EntityDescription, EntityPanorama } from "@/components/taxonomy/EntityHeader";
 import { TaxonomyGames, type TaxonomyGamesQuery } from "@/components/taxonomy/TaxonomyGames";
+import { ICON_SIZE } from "@/lib/icons";
 
 type FranchiseDetail = components["schemas"]["FranchiseDetail"];
 
 interface FranchiseHubPageProps {
-  /** Slug courant — sert au canonical URL et au schema JSON-LD. */
   slug: string;
   /** Données franchise (chargées par la route). */
   franchise: FranchiseDetail | undefined;
@@ -24,6 +25,7 @@ interface FranchiseHubPageProps {
 }
 
 export function FranchiseHubPage({
+  slug,
   franchise,
   gamesQuery,
   isLoading,
@@ -39,7 +41,21 @@ export function FranchiseHubPage({
   // le `meta` export de la route franchises.$slug (cf. `taxonomyHubMeta`).
 
   if (isLoading) {
-    return <CatalogSkeleton />;
+    return (
+      <div
+        className="page-shell space-y-6 py-6"
+        role="status"
+        aria-label="Chargement de la franchise"
+        aria-busy="true"
+      >
+        <Skeleton className="h-5 w-56 max-w-full" />
+        <Skeleton className="h-40 rounded-modal sm:h-48" />
+        <Skeleton className="h-11 w-64 max-w-full" />
+        <div aria-hidden>
+          <GameResultsSkeleton count={6} />
+        </div>
+      </div>
+    );
   }
 
   if (!name && isError && onRetry) {
@@ -75,50 +91,49 @@ export function FranchiseHubPage({
     { name },
   ];
 
-  // Calcul "années d'histoire" : last - first si les 2 sont présents. Si
-  // identiques (single-year), on omet (rien à dire). Sinon ça enrichit le
-  // sous-titre avec un signal de longévité.
+  const games = gamesQuery.data?.results ?? [];
+  const mainGames = games.filter((game) => game.category === "MAIN_GAME");
+  const hasArtwork = (game: (typeof games)[number]) =>
+    game.assets?.some((asset) => asset.image && ["HERO", "BANNER", "KEY_ART"].includes(asset.type));
+  const artwork = mainGames.find(hasArtwork) ?? games.find(hasArtwork) ?? mainGames[0] ?? games[0];
   const yearsSpan =
     firstYear != null && lastYear != null && lastYear > firstYear ? lastYear - firstYear : null;
-
   const yearRangeLabel = formatYearRange(firstYear, lastYear);
 
   return (
     <div className="page-shell pb-12">
-      {/* Head + JSON-LD (CollectionPage + BreadcrumbList) émis au build via le
-          `meta` export de la route franchises.$slug. */}
       <Breadcrumbs items={breadcrumbs} />
-
-      <div className="pt-2 pb-5 sm:pt-5 sm:pb-7">
-        <EntityHeader name={name}>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-            {gamesCount > 0 ? (
-              <span className="tabular-nums">
-                {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
-              </span>
-            ) : null}
-            {yearsSpan ? (
-              <>
-                {gamesCount > 0 ? <Dot /> : null}
-                <span className="tabular-nums">
+      <header className="relative isolate mt-2 mb-6 rounded-modal bg-bg-elevated sm:mt-5 sm:mb-8">
+        <div className="flex min-h-40 flex-col justify-center px-5 py-7 wrap-anywhere sm:min-h-48 sm:p-8 md:w-3/4 lg:w-2/3 lg:px-10">
+          <h1 className="h-display-xl text-balance">{name}</h1>
+          {gamesCount > 0 || yearRangeLabel ? (
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text-muted tabular-nums">
+              {yearRangeLabel && (
+                <span className="font-semibold text-accent">{yearRangeLabel}</span>
+              )}
+              {gamesCount > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Gamepad2 aria-hidden size={ICON_SIZE.sm} />
+                  {gamesCount} {pluralize(gamesCount, "jeu", "jeux")}
+                </span>
+              )}
+              {yearsSpan && (
+                <span className="inline-flex items-center gap-1.5">
+                  <History aria-hidden size={ICON_SIZE.sm} />
                   {yearsSpan} {pluralize(yearsSpan, "année")} d'histoire
                 </span>
-              </>
-            ) : null}
-            {yearRangeLabel ? (
-              <>
-                {gamesCount > 0 || yearsSpan ? <Dot /> : null}
-                <span className="tabular-nums text-accent">{yearRangeLabel}</span>
-              </>
-            ) : null}
-          </div>
-
-          {description && description.trim().length > 0 ? (
-            <p className="mt-4 max-w-prose text-text-muted leading-relaxed">{description}</p>
+              )}
+            </div>
           ) : null}
-        </EntityHeader>
-      </div>
-      <section className="border-bg-divider border-t pt-6">
+          {description?.trim() && (
+            <div className="mt-4 max-w-prose">
+              <EntityDescription key={slug} description={description} />
+            </div>
+          )}
+        </div>
+        <EntityPanorama slug={slug} game={artwork} />
+      </header>
+      <section>
         <h2 className="h-display-lg mb-5">
           Jeux de la franchise
           {gamesCount > 0 ? (
@@ -135,16 +150,6 @@ export function FranchiseHubPage({
   );
 }
 
-function Dot() {
-  return (
-    <span aria-hidden="true" className="text-text-faint">
-      ·
-    </span>
-  );
-}
-
-/** Formate "1987 → 2024" / "Depuis 1987" / "Jusqu'à 2024" / null selon les
- *  valeurs présentes. Single-year ne s'affiche pas (le yearsSpan suffit). */
 function formatYearRange(first: number | null, last: number | null): string | null {
   if (first == null && last == null) return null;
   if (first != null && last != null) {

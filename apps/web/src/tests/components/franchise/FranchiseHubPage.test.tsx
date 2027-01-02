@@ -1,6 +1,6 @@
 /**
  * Tests FranchiseHubPage — formatYearRange, yearsSpan, états isLoading/isError,
- * erreur des jeux, jeux sans slug filtrés, gamesCount=0, initiale du badge.
+ * erreur des jeux, jeux sans slug filtrés, gamesCount=0, panorama.
  *
  * Composant à props uniquement (pas de fetch) → rendu direct + MemoryRouter.
  */
@@ -67,9 +67,9 @@ function renderHub(props: Partial<React.ComponentProps<typeof FranchiseHubPage>>
 // ---------------------------------------------------------------------------
 
 describe("FranchiseHubPage — états isLoading / isError", () => {
-  it("isLoading=true → spinner rendu, pas de contenu franchise", () => {
+  it("isLoading=true → squelette de la fiche", () => {
     renderHub({ isLoading: true, franchise: undefined });
-    // LoadingSpinner rend un élément role=status ou un div de spinner
+    expect(screen.getByRole("status", { name: "Chargement de la franchise" })).toBeInTheDocument();
     expect(screen.queryByText("The Legend of Zelda")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /zelda/i })).not.toBeInTheDocument();
   });
@@ -275,19 +275,27 @@ describe("FranchiseHubPage — gamesCount et compteur h2", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Badge initiale
+// Le panorama reste décoratif et ne masque pas le titre en cas d'erreur.
 // ---------------------------------------------------------------------------
 
-describe("FranchiseHubPage — badge initiale", () => {
-  it("initiale = première lettre uppercase du nom", () => {
-    renderHub();
-    // Le badge affiche "T" (The Legend of Zelda)
-    // aria-hidden=true, on cherche par texte dans le container
-    expect(screen.getByText("T")).toBeInTheDocument();
+describe("FranchiseHubPage — panorama", () => {
+  it("privilégie le visuel du jeu principal et non celui d'un DLC apparu en premier", () => {
+    const dlc = buildFakeGame({
+      id: 2,
+      slug: "dlc",
+      category: "DLC",
+      assets: [{ type: "HERO", image: "/dlc.jpg" } as never],
+    });
+    const main = buildFakeGame({ assets: [{ type: "BANNER", image: "/main.jpg" } as never] });
+    const { container } = renderHub({ gamesQuery: gamesPage(dlc, main) });
+    const image = container.querySelector("header img");
+    expect(image).toHaveAttribute("src", "/main.jpg");
+    expect(image).toHaveAttribute("alt", "");
+    expect(screen.queryByText("T")).not.toBeInTheDocument();
   });
 
-  it("nom commençant par une minuscule → initiale uppercase", () => {
-    renderHub({ franchise: { ...baseFranchise, name: "mario" } as never });
-    expect(screen.getByText("M")).toBeInTheDocument();
+  it("réutilise un décor local si aucun jeu n'a de visuel", () => {
+    const { container } = renderHub({ gamesQuery: gamesPage() });
+    expect(container.querySelector("header img")?.getAttribute("src")).toMatch(/^\/art\//);
   });
 });
