@@ -218,6 +218,18 @@ Pendant une soumission, `PrimaryButton` accepte un `loadingLabel` visible et con
 
 Les notifications brèves passent par `notify`. Une action importante comme l’envoi d’un message laisse également une confirmation sur la page. Pour le détail des parcours, voir la [revue des états de l’interface](../../docs/superpowers/reviews/web-states.md).
 
+## Accessibilité et clavier
+
+Sur les cinq fonds opaques, viser au moins 4,5 pour 1 pour le texte courant et 3 pour 1 pour les contours des champs et le focus. Garder les liens en ligne soulignés au repos. Sur une image, protéger toute la largeur du texte avec le voile du panorama ou le fond `overlay-strong` des numéros et durées.
+
+- **Focus visible.** Le contour citron de 2 px est décalé de 3 px. Un liseré encre le détache des images et des boutons clairs. Rentrer le contour de 4 px dans les barres et les cadres susceptibles de le couper. En couleurs forcées, conserver le contour système.
+- **Changement de page.** Le lien « Aller au contenu » et `RouteFocus` ciblent `#contenu`. Laisser les ancres et les champs qui reçoivent déjà le focus gérer leur destination. Pour un changement de filtre, conserver la commande active. Pour une recherche validée, rejoindre les résultats.
+- **Navigation dans la page.** Si toutes les sections restent affichées, utiliser des liens d’ancrage, `aria-current="location"` et une destination nommée avec `tabIndex={-1}`. Réserver les onglets aux panneaux alternés. Conserver un titre principal pendant les états vides et les chargements de l’accueil.
+- **Dialogues.** Seul le dialogue au premier plan retient Tab et Maj + Tab. Laisser le contrôle interne traiter Échap en premier. Au retour, viser la commande d’origine ou fournir à `fallbackFocus` une cible visible si la commande peut disparaître après une rotation.
+- **Rangées.** Dans `CarouselTrack`, Tab rejoint les cartes de la page sélectionnée. Les flèches permettent de passer à la suivante ou à la précédente. Préserver la carte ciblée lors d’un changement de largeur.
+
+Voir le [relevé des vérifications sur mobile et ordinateur](../../docs/superpowers/reviews/web-accessibility.md).
+
 ## Components
 
 - **Navigation.** `Header` reste en haut sur fond opaque. Dès 64 rem, les liens principaux occupent la hauteur de la barre (4 rem) et un trait citron de 3 px souligne la page active. En dessous, le menu regroupe les destinations. `Brand` laisse le choix du lien à son parent.
@@ -231,7 +243,7 @@ Les notifications brèves passent par `notify`. Une action importante comme l’
 - **Filtres.** `Chip` devient un lien avec `to` et un bouton à état pressé sans destination. La sélection reprend les couleurs de l’action principale. Garder la taille compacte pour les métadonnées.
 - **Saisie.** `TextField` associe un libellé visible au champ. La bordure s’éclaircit au survol et devient citron au focus. Une erreur ajoute une bordure rose et un message relié au champ. Un champ désactivé conserve 60 % d’opacité.
 - **Accès au compte.** `PasswordField` ajoute une commande de visibilité de 44 px à `TextField`. Donner à chaque commande un nom propre au champ. Laisser vides les mots de passe et les codes tant que la personne n’a rien saisi. `AuthHeading` indique l’étape en cours dans les parcours à deux étapes.
-- **Recherche.** Le texte du bouton `GlobalSearch` dépend de sa largeur disponible. Dans le dialogue, garder les titres sur deux lignes au maximum et distinguer « Effacer » de « Fermer ». Les flèches parcourent les résultats depuis le champ. Échap rend le focus au déclencheur.
+- **Recherche.** Le texte du bouton `GlobalSearch` dépend de sa largeur disponible. Distinguer « Effacer » de « Fermer ». Le champ `combobox` garde le focus. Relier la suggestion active par `aria-activedescendant` et conserver son identité quand une autre catégorie arrive. Échap rend le focus au déclencheur.
 - **Répertoires.** `CatalogHeading` réunit le titre, le total et l’éventuel filtre. Utiliser `FilterableIndex` pour une grille ou des groupes et `DirectoryIndex` pour une liste alphabétique. `TaxonomyLetterNav` affiche toutes les lettres à partir de 64 rem. Sur petit écran, le bouton A–Z ouvre une grille de touches de 44 px.
 - **Fiches.** `EntityHeader` aligne la marque et le titre des studios et franchises. Les informations passent sous ce duo sur mobile. `StatBanner` aligne trois valeurs de front ou répartit quatre valeurs sur deux rangées. Sur les fiches de catégorie, reprendre le pictogramme du répertoire quand il existe.
 - **Illustrations de secours.** `coverIndices` privilégie les thèmes proches des genres du jeu. La sélection dépend ensuite des visuels déjà employés dans la grille. Conserver l’ordre quand une nouvelle page arrive. Le signe monochrome distingue les illustrations maison sur les grandes jaquettes. Voir [la planche et ses références](../../docs/superpowers/art-web.md).
