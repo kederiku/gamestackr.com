@@ -18,6 +18,7 @@ export type HomeRow =
       kind: "creator";
       slug: string;
       title: string;
+      avatarUrl?: string;
       key: string;
       /** Total annoté côté serveur, indépendant de la taille de l'échantillon affiché. */
       playlistsCount: number | null;
@@ -33,6 +34,7 @@ interface CategorySource {
 interface CreatorSource {
   name: string;
   slug?: string;
+  avatar_url?: string | null;
   playlists_count?: number | null;
 }
 
@@ -102,6 +104,7 @@ export function generateHomeRows({
         kind: "creator",
         slug: creator.slug,
         title: creator.name,
+        avatarUrl: creator.avatar_url || undefined,
         key: `creator:${creator.slug}`,
         playlistsCount: creator.playlists_count ?? null,
       });

@@ -15,7 +15,14 @@ interface HomeRowProps {
 
 export const HomeRow = memo(function HomeRow({ row, featured = false }: HomeRowProps) {
   if (row.kind === "creator") {
-    return <CreatorRow slug={row.slug} title={row.title} playlistsCount={row.playlistsCount} />;
+    return (
+      <CreatorRow
+        slug={row.slug}
+        title={row.title}
+        avatarUrl={row.avatarUrl}
+        playlistsCount={row.playlistsCount}
+      />
+    );
   }
   if (row.kind === "tag") {
     return (
