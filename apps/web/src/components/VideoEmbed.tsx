@@ -6,6 +6,7 @@ import { useYouTubePlayer } from "@/watch/useYouTubePlayer";
 
 interface VideoEmbedProps {
   youtubeId: string;
+  videoTitle?: string;
   className?: string;
   /** Callback de progression filtré (seuil 15 s + delta ≥ 15 s). Si non
    *  fourni, aucun polling — l'iframe reste en mode embed passif. */
@@ -62,6 +63,7 @@ export function VideoEmbed(props: VideoEmbedProps) {
 function YouTubeFrame({
   origin,
   youtubeId,
+  videoTitle,
   className,
   retrying,
   onRetry,
@@ -80,7 +82,7 @@ function YouTubeFrame({
     <>
       <div
         className={cn(
-          "relative aspect-video w-full overflow-hidden rounded-card bg-black",
+          "relative aspect-video w-full overflow-hidden rounded-card bg-black focus-within:outline-2 focus-within:outline-accent focus-within:outline-offset-4",
           className,
         )}
       >
@@ -94,7 +96,7 @@ function YouTubeFrame({
           ref={frame}
           src={src}
           onLoad={() => setLoadedId(youtubeId)}
-          title="Lecteur vidéo YouTube"
+          title={videoTitle ? `Lecteur vidéo YouTube — ${videoTitle}` : "Lecteur vidéo YouTube"}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
           className="size-full border-0"

@@ -32,6 +32,7 @@ it("annonce l'erreur YouTube à côté du lecteur sans supprimer ses commandes",
   fireEvent.click(screen.getByRole("button", { name: "Relancer le lecteur" }));
   const retry = screen.getByTitle("Lecteur vidéo YouTube");
   expect(retry).not.toBe(firstFrame);
+  expect(retry).toHaveFocus();
   expect(retry).toHaveAttribute("src", firstFrame?.getAttribute("src"));
   expect(screen.getByRole("status", { name: "Chargement du lecteur YouTube" })).toBeVisible();
   fireEvent.load(retry);
@@ -43,4 +44,11 @@ it("réserve la place du lecteur au rendu serveur sans démarrer une iframe d'or
   expect(html).toContain("aspect-video");
   expect(html).toContain("Chargement du lecteur YouTube");
   expect(html).not.toContain("<iframe");
+});
+
+it("identifie l’épisode dans le nom du lecteur et suit le changement de vidéo", () => {
+  const { rerender } = render(<VideoEmbed youtubeId="first" videoTitle="Départ" />);
+  const frame = screen.getByTitle("Lecteur vidéo YouTube — Départ");
+  rerender(<VideoEmbed youtubeId="next" videoTitle="Arrivée" />);
+  expect(screen.getByTitle("Lecteur vidéo YouTube — Arrivée")).toBe(frame);
 });

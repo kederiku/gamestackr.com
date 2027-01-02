@@ -141,6 +141,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
           disabled={!previous}
           onClick={() => previous && onSelect(previous)}
           aria-label="Épisode précédent"
+          aria-description={previous?.title}
         >
           <SkipBack size={ICON_SIZE.lg} aria-hidden />
         </button>
@@ -150,14 +151,22 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
           disabled={!next}
           onClick={() => next && onSelect(next)}
           aria-label="Épisode suivant"
+          aria-description={next?.title}
         >
           <SkipForward size={ICON_SIZE.lg} aria-hidden />
         </button>
       </nav>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,30%)]">
-        <div className="min-w-0">
+        <div className="relative min-w-0">
+          <a
+            href="#episode-en-cours"
+            className="action-primary pointer-events-none absolute top-2 left-4 z-10 opacity-0 focus:pointer-events-auto focus:opacity-100"
+          >
+            Aller aux épisodes
+          </a>
           <VideoEmbed
             youtubeId={currentVideo.youtube_id}
+            videoTitle={currentVideo.title}
             beaconVideoId={currentVideo.id}
             {...playerProps}
           />
@@ -198,11 +207,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
                   type="button"
                   onClick={toggleAutoplay}
                   aria-pressed={autoplayNext}
-                  aria-label={
-                    autoplayNext
-                      ? "Lecture auto activée — désactiver l'enchaînement des épisodes"
-                      : "Lecture auto désactivée — activer l'enchaînement des épisodes"
-                  }
+                  aria-description="Lire automatiquement l’épisode suivant à la fin de la vidéo."
                   className={cn(
                     "action-secondary border",
                     actionSpacing,
@@ -214,7 +219,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
                   <AutoplayIcon size={ICON_SIZE["2xl"]} aria-hidden />
                   <span>
                     Lecture auto
-                    <span className="hidden sm:inline">
+                    <span aria-hidden className="hidden sm:inline">
                       {autoplayNext ? " activée" : " désactivée"}
                     </span>
                   </span>
@@ -232,6 +237,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
                   href={youtubeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`Sur YouTube — ${currentVideo.title} (nouvel onglet)`}
                   className={cn("action-secondary", actionSpacing)}
                 >
                   <Youtube size={ICON_SIZE.md} aria-hidden />
@@ -254,11 +260,13 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
             to={`/creators/${playlist.creator.slug ?? ""}`}
             className="group flex items-center gap-3 rounded-button"
           >
-            <CreatorAvatar
-              name={playlist.creator.name}
-              avatarUrl={playlist.creator.avatar_url}
-              size={48}
-            />
+            <span aria-hidden>
+              <CreatorAvatar
+                name={playlist.creator.name}
+                avatarUrl={playlist.creator.avatar_url}
+                size={48}
+              />
+            </span>
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 font-semibold">{playlist.game.name}</p>
               <p className="truncate text-sm text-text-muted group-hover:text-accent">
@@ -280,7 +288,7 @@ export function VideoPlayerScreen({ playlistId, youtubeId, onSelect }: VideoPlay
             <VideoStackedList
               videos={playlist.videos}
               currentVideoId={currentVideo.youtube_id}
-              onSelect={onSelect}
+              playlistId={playlist.id}
               watchedIds={watchedIds}
               progressByYoutubeId={progressByYoutubeId}
             />

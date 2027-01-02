@@ -2,7 +2,7 @@ import { requireSlug } from "@gamestackr/api-client";
 import type { components } from "@gamestackr/api-types";
 import { formatDurationLong, pluralize } from "@gamestackr/utils";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { useWatchedVideos } from "@/watch/useWatchedVideos";
 import { CreatorAvatar } from "./CreatorAvatar";
@@ -11,7 +11,6 @@ import { GameImage } from "./GameImage";
 import { VideoStackedList } from "./VideoStackedList";
 
 type Playlist = components["schemas"]["Playlist"];
-type Video = components["schemas"]["Video"];
 
 interface PlaylistAccordionProps {
   playlist: Playlist;
@@ -22,7 +21,6 @@ interface PlaylistAccordionProps {
 
 /** Le lien de la fiche et le bouton de dépliage ont chacun leur cible et leur focus. */
 export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAccordionProps) {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   const totalSeconds = playlist.videos.reduce((sum, v) => sum + v.duration_seconds, 0);
@@ -36,10 +34,6 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
     (n, v) => n + (watchedIds.has(v.youtube_id) ? 1 : 0),
     0,
   );
-
-  const handleSelectVideo = (video: Video) => {
-    navigate(`/playlists/${playlist.id}/videos/${video.youtube_id}`);
-  };
 
   const isGameVariant = variant === "game";
   const headerTitle = isGameVariant ? playlist.game.name : playlist.creator.name;
@@ -97,28 +91,23 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
       )}
     >
       <div className="relative flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
-        {visualLink ? (
-          <Link
-            to={visualLink}
-            aria-label={headerTitle}
-            tabIndex={-1}
-            className="relative z-10 shrink-0 rounded-lg"
-          >
-            {visual}
-          </Link>
-        ) : (
-          <div className="shrink-0" aria-hidden="true">
-            {visual}
-          </div>
-        )}
+        <div className="shrink-0" aria-hidden="true">
+          {visual}
+        </div>
         <div className="min-w-0 flex-1">
           <h3 className={cn("wrap-anywhere font-semibold text-base", videoCount > 0 && "pr-10")}>
             {visualLink ? (
               <Link
                 to={visualLink}
-                className="relative z-10 inline-block max-w-full wrap-anywhere hover:text-accent hover:underline"
+                // Étendre le même lien à l’image, au-dessus du bouton de dépliage.
+                className={cn(
+                  "inline-block max-w-full wrap-anywhere before:absolute before:top-1/2 before:left-3 before:z-10 before:-translate-y-1/2 before:rounded-lg hover:text-accent hover:underline sm:before:left-4",
+                  isGameVariant
+                    ? "before:aspect-[2/3] before:w-12 sm:before:w-14"
+                    : "before:size-12",
+                )}
               >
-                {headerTitle}
+                <span className="relative z-10">{headerTitle}</span>
               </Link>
             ) : (
               headerTitle
@@ -127,11 +116,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
           {videoCount > 0 ? (
             <DisclosureButton
               {...disclosure}
-              aria-label={
-                open
-                  ? `Réduire la playlist ${playlist.name}`
-                  : `Développer la playlist ${playlist.name} (${videoLabel})`
-              }
+              aria-label={`${open ? "Réduire" : "Développer"} la playlist ${playlist.name} (${metaText})`}
               className="block rounded-button pr-9 after:absolute after:inset-0 after:rounded-card"
               iconClassName="absolute top-1/2 right-2 size-11 -translate-y-1/2 rounded-button group-focus-visible/disclosure:bg-bg-chip group-hover/disclosure:bg-bg-chip group-active/disclosure:bg-bg-chip-active sm:right-4"
             >
@@ -146,7 +131,7 @@ export function PlaylistAccordion({ playlist, variant = "creator" }: PlaylistAcc
         <DisclosurePanel {...disclosure} className="p-2 pt-0 sm:p-3 sm:pt-0">
           <VideoStackedList
             videos={playlist.videos}
-            onSelect={handleSelectVideo}
+            playlistId={playlist.id}
             watchedIds={watchedIds}
             progressByYoutubeId={progressByYoutubeId}
           />

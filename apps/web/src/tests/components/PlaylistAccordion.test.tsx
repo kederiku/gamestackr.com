@@ -87,6 +87,8 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     render(withQueryClientAndRouter(<PlaylistAccordion playlist={fakePlaylist as never} />));
     const toggle = screen.getByRole("button", { name: /développer la playlist/i });
     expect(toggle.querySelector("a")).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Squeezie" })).toHaveLength(1);
+    expect(toggle).toHaveAccessibleName(/2 vidéos · 50 min/);
     expect(document.getElementById("playlist-accordion-42")).not.toBeVisible();
   });
 
@@ -110,12 +112,14 @@ describe("PlaylistAccordion — toggle + ARIA disclosure (P1)", () => {
     expect(toggle).toHaveFocus();
     await user.keyboard(" ");
     await user.tab();
-    expect(screen.getByRole("button", { name: "Premier épisode" })).toHaveFocus();
+    const episode = screen.getByRole("link", { name: "Premier épisode" });
+    expect(episode).toHaveFocus();
+    expect(episode).toHaveAttribute("href", "/playlists/42/videos/vid-001");
     await user.keyboard("{Escape}");
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(document.getElementById("playlist-accordion-42")).toHaveAttribute("inert");
-    expect(screen.queryByRole("button", { name: "Premier épisode" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Premier épisode" })).toBeNull();
   });
 
   it("clic toggle bascule aria-expanded='true' et rend le content", async () => {

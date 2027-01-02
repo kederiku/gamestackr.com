@@ -2,6 +2,7 @@ import type { components } from "@gamestackr/api-types";
 import { formatDuration } from "@gamestackr/utils";
 import { CheckCircle2, ChevronRight, Play } from "lucide-react";
 import { memo } from "react";
+import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { VideoThumbnail } from "./VideoThumbnail";
 
@@ -11,7 +12,8 @@ interface VideoRowProps {
   video: Video;
   episodeNumber?: number;
   highlighted?: boolean;
-  onClick?: () => void;
+  playlistId: number;
+  replace?: boolean;
   /** Vidéo entièrement vue (`progress_seconds >= duration * 0.95`). Affiche
    *  un check vert + opacity réduite sur toute la ligne (pattern YouTube
    *  /Netflix). Source automatique via `useWatchedVideos(playlistId)`. */
@@ -27,19 +29,31 @@ function VideoRowImpl({
   video,
   episodeNumber,
   highlighted = false,
-  onClick,
+  playlistId,
+  replace,
   isWatched = false,
   progressRatio = 0,
 }: VideoRowProps) {
   const clampedRatio = Math.min(Math.max(progressRatio, 0), 1);
   const showProgressBar = clampedRatio > 0 && !isWatched;
+  const progress = Math.round(clampedRatio * 100);
+  const duration = formatDuration(video.duration_seconds);
+  const description = [
+    episodeNumber !== undefined && `Épisode ${episodeNumber}`,
+    video.subtitle,
+    video.duration_seconds > 0 && duration,
+    showProgressBar && `${progress} % visionnés`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const thumbUrl =
     video.thumbnail_url || `https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      id={highlighted ? "episode-en-cours" : undefined}
+      to={`/playlists/${playlistId}/videos/${video.youtube_id}`}
+      replace={replace}
       aria-label={
         isWatched
           ? `Vu : ${video.title}`
@@ -47,8 +61,8 @@ function VideoRowImpl({
             ? `Lecture en cours : ${video.title}`
             : video.title
       }
-      aria-description={episodeNumber !== undefined ? `Épisode ${episodeNumber}` : undefined}
-      aria-current={highlighted ? "true" : undefined}
+      aria-description={description || undefined}
+      aria-current={highlighted ? "page" : undefined}
       className={cn(
         "group/video flex w-full items-center gap-2 p-2 text-left transition-colors focus-visible:-outline-offset-4 sm:gap-3 sm:p-3",
         highlighted ? "bg-accent-muted" : "hover:bg-bg-chip",
@@ -62,17 +76,14 @@ function VideoRowImpl({
       >
         <VideoThumbnail src={thumbUrl} episodeNumber={episodeNumber} />
         <span className="absolute right-1 bottom-1 rounded bg-overlay-strong px-1 py-px font-medium text-text text-xs tabular-nums">
-          {formatDuration(video.duration_seconds)}
+          {duration}
         </span>
         {showProgressBar && (
           <span
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-bg-chip"
           >
-            <span
-              className="block h-full bg-accent"
-              style={{ width: `${Math.round(clampedRatio * 100)}%` }}
-            />
+            <span className="block h-full bg-accent" style={{ width: `${progress}%` }} />
           </span>
         )}
       </span>
@@ -116,7 +127,7 @@ function VideoRowImpl({
           strokeWidth={2}
         />
       )}
-    </button>
+    </Link>
   );
 }
 

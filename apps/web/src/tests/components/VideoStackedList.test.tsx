@@ -1,12 +1,12 @@
 /**
- * Tests VideoStackedList — onSelect au click + highlight de la vidéo courante.
+ * Tests VideoStackedList — navigation vers les épisodes et indication de la vidéo courante.
  */
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { VideoStackedList } from "@/components/VideoStackedList";
-import { withQueryClientAndRouter } from "../utils";
+import { renderRoute, withQueryClientAndRouter } from "../utils";
 
 describe("VideoStackedList", () => {
   const videos = [
@@ -26,9 +26,11 @@ describe("VideoStackedList", () => {
   ];
 
   it("numérote les épisodes dans l’ordre de lecture si YouTube renvoie sa vignette grise ou une erreur", () => {
-    render(<VideoStackedList videos={videos.toReversed()} onSelect={vi.fn()} />);
-    const first = screen.getByRole("button", { name: "Episode 2" });
-    const second = screen.getByRole("button", { name: "Episode 1" });
+    render(
+      withQueryClientAndRouter(<VideoStackedList videos={videos.toReversed()} playlistId={42} />),
+    );
+    const first = screen.getByRole("link", { name: "Episode 2" });
+    const second = screen.getByRole("link", { name: "Episode 1" });
     const placeholder = within(first).getByAltText("");
     Object.defineProperties(placeholder, {
       naturalWidth: { value: 120 },
@@ -44,30 +46,43 @@ describe("VideoStackedList", () => {
 
   it("distingue deux titres identiques par leur position dans la liste pour le lecteur d'écran", () => {
     const episodes = videos.map((video) => ({ ...video, title: "Suite" }));
-    render(<VideoStackedList videos={episodes} onSelect={vi.fn()} />);
-    const rows = screen.getAllByRole("button", { name: "Suite" });
-    expect(rows[0]).toHaveAccessibleDescription("Épisode 1");
-    expect(rows[1]).toHaveAccessibleDescription("Épisode 2");
+    render(withQueryClientAndRouter(<VideoStackedList videos={episodes} playlistId={42} />));
+    const rows = screen.getAllByRole("link", { name: "Suite" });
+    expect(rows[0]).toHaveAccessibleDescription(/^Épisode 1 · 10m/);
+    expect(rows[1]).toHaveAccessibleDescription(/^Épisode 2 · Suite · 13m 20s/);
   });
 
-  it("click sur un row déclenche onSelect avec le video", async () => {
+  it.each([
+    undefined,
+    "v2",
+  ])("respecte l’historique à l’ouverture au clavier depuis %s", async (currentVideoId) => {
     const user = userEvent.setup();
-    const onSelect = vi.fn();
-    render(withQueryClientAndRouter(<VideoStackedList videos={videos} onSelect={onSelect} />));
-    await user.click(screen.getByText("Episode 1"));
-    expect(onSelect).toHaveBeenCalledWith(videos[0]);
+    const { router } = renderRoute([
+      {
+        path: "/",
+        element: (
+          <VideoStackedList videos={videos} currentVideoId={currentVideoId} playlistId={42} />
+        ),
+      },
+      { path: "/playlists/:id/videos/:youtubeId", element: <h1>Lecteur</h1> },
+    ]);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Lecteur" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/playlists/42/videos/v1");
+    expect(router.state.historyAction).toBe(currentVideoId ? "REPLACE" : "PUSH");
   });
 
   it("highlight la vidéo courante quand currentVideoId match", () => {
     render(
       withQueryClientAndRouter(
-        <VideoStackedList videos={videos} currentVideoId="v2" onSelect={vi.fn()} />,
+        <VideoStackedList videos={videos} currentVideoId="v2" playlistId={42} />,
       ),
     );
-    expect(screen.getByRole("button", { name: "Episode 1" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("button", { name: "Lecture en cours : Episode 2" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Episode 1" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Lecture en cours : Episode 2" })).toHaveAttribute(
       "aria-current",
-      "true",
+      "page",
     );
   });
 });

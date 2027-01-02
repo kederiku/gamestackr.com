@@ -9,6 +9,7 @@
 
 import { queryKeys } from "@gamestackr/api-client";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import VideoPlayerRoute, {
@@ -30,17 +31,24 @@ vi.mock("react-router", async (importOriginal) => {
 // l'iframe YouTube réelle.
 vi.mock("@/components/VideoEmbed", () => ({
   VideoEmbed: ({
+    videoTitle,
     onProgress,
     beaconUrl,
     startSeconds,
     onEnded,
   }: {
+    videoTitle?: string;
     onProgress?: (seconds: number, duration: number) => void;
     beaconUrl?: string;
     startSeconds?: number;
     onEnded?: () => void;
   }) => (
-    <div data-testid="video-embed" data-beacon={beaconUrl ?? ""} data-start={startSeconds ?? 0}>
+    <div
+      data-testid="video-embed"
+      title={videoTitle}
+      data-beacon={beaconUrl ?? ""}
+      data-start={startSeconds ?? 0}
+    >
       <button type="button" onClick={() => onProgress?.(20, 600)}>
         trigger-progress
       </button>
@@ -196,14 +204,32 @@ describe("VideoPlayerRoute — branches", () => {
     expect(screen.getByRole("button", { name: /signaler un problème/i })).toBeInTheDocument();
   });
 
-  it("switch de vidéo via la sidebar → navigate(replace) vers l'autre vidéo", async () => {
+  it("permet de sauter le lecteur vers l’épisode courant et de changer de vidéo au clavier", async () => {
     mockPlaylist();
-    navigateSpy.mockClear();
+    const user = userEvent.setup();
+    const { router } = renderAt("vid-one");
+    const player = await screen.findByTestId("video-embed");
+    expect(player).toHaveAttribute("title", "Épisode 1");
+    const skip = screen.getByRole("link", { name: "Aller aux épisodes" });
+    const current = screen.getByRole("link", { current: "page" });
+    expect(skip).toHaveAttribute("href", `#${current.id}`);
+    const next = screen.getByRole("link", { name: "Épisode 2" });
+    next.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Épisode 2" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/playlists/1/videos/vid-two");
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("conserve le nom de la lecture auto et annonce son état après activation au clavier", async () => {
+    mockPlaylist();
+    const user = userEvent.setup();
     renderAt("vid-one");
-    await screen.findByRole("heading", { name: "Épisode 1" });
-    // VideoRow est un <button aria-label={title}> ; le clic déclenche handleSwitch.
-    fireEvent.click(screen.getByRole("button", { name: "Épisode 2" }));
-    expect(navigateSpy).toHaveBeenCalledWith("/playlists/1/videos/vid-two", { replace: true });
+    const toggle = await screen.findByRole("button", { name: "Lecture auto", pressed: true });
+    toggle.focus();
+    await user.keyboard(" ");
+    expect(screen.getByRole("button", { name: "Lecture auto", pressed: false })).toHaveFocus();
+    expect(toggle).toHaveAccessibleDescription(/épisode suivant/i);
   });
 
   it("beacon activé pour un user connecté (défaut MSW)", async () => {
@@ -313,7 +339,7 @@ describe("VideoPlayerRoute — branches", () => {
     renderAt("vid-one");
     const embed = await screen.findByTestId("video-embed");
     // Attendre la réponse distante pour distinguer la reprise du zéro initial.
-    await screen.findByRole("button", { name: "Vu : Épisode 1" });
+    await screen.findByRole("link", { name: "Vu : Épisode 1" });
     // startSeconds forcé à 0 pour une vidéo terminée (re-visionnage), pas 580.
     await waitFor(() => expect(embed.getAttribute("data-start")).toBe("0"));
   });

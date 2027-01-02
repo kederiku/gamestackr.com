@@ -6,7 +6,7 @@ type Video = components["schemas"]["Video"];
 interface VideoStackedListProps {
   videos: Video[];
   currentVideoId?: string;
-  onSelect: (video: Video) => void;
+  playlistId: number;
   /** Sets de `youtube_id` à marquer comme vus. Fourni par le caller via
    *  `useWatchedVideos(playlistId).completed` — laissé undefined pour les
    *  contextes où on n'expose pas l'état (ex: prévisualisation publique). */
@@ -35,7 +35,7 @@ interface VideoStackedListProps {
 export function VideoStackedList({
   videos,
   currentVideoId,
-  onSelect,
+  playlistId,
   watchedIds,
   progressByYoutubeId,
 }: VideoStackedListProps) {
@@ -51,7 +51,8 @@ export function VideoStackedList({
               video={video}
               episodeNumber={index + 1}
               highlighted={video.youtube_id === currentVideoId}
-              onClick={() => onSelect(video)}
+              playlistId={playlistId}
+              replace={currentVideoId !== undefined}
               isWatched={watchedIds?.has(video.youtube_id) ?? false}
               progressRatio={progressRatio}
             />
