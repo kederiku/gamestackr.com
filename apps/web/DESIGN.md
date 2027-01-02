@@ -203,6 +203,13 @@ Utiliser `--ease-out` pour ralentir à l’arrivée. Pour Framer Motion, importe
 - Le panorama conserve le temps restant au survol, au focus clavier, en pause manuelle, hors écran et quand l’onglet est masqué. Un changement de jeu relance un cycle de 7 secondes.
 - Avec la réduction des animations, afficher directement l’état final et laisser le choix du jeu à la personne. Lire cette préférence avec `useReducedMotion` et utiliser `motion-safe:` en CSS. Conserver les changements de couleur, les textes d’état et le focus visible.
 
+## Images et stabilité visuelle
+
+- Utiliser `GameImage` pour le panorama et les jaquettes. Indiquer la largeur du cadre dans `sizes`, en pixels CSS. Le navigateur tient compte de la densité de l’écran. Réserver `priority` au panorama du premier écran.
+- Dans un carrousel, conserver les liens, le titre et le cadre 2:3 de chaque jeu. `Carousel` rend les huit premières images et prépare les suivantes à proximité. Le marque-page du panorama change de cible sans se démonter à chaque rotation.
+- Reprendre `GameResultsSkeleton` avec le même mode de vue et le nombre connu de résultats. Quand une section facultative peut être vide, éviter de déplacer le contenu pour afficher un bloc provisoire.
+- Vérifier le chargement direct, le retour arrière, le passage grille/liste et les sauts au clavier jusqu’à la dernière carte. Comparer les résultats au [relevé de performance](../../docs/superpowers/reviews/web-performance.md).
+
 ## Chargements, écrans vides et retours
 
 | Situation | Composant | Comportement attendu |

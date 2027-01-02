@@ -11,6 +11,32 @@ Les cinq panoramas au format 2,4:1 concentrent l’action dans le tiers droit. P
 | 0 à 11 | 9, 305, 594, 889 | 8, 451, 895 |
 | 12 à 23 | 6, 301, 597, 893 | 8, 451, 895 |
 
+## Variantes pour le navigateur
+
+Les JPEG restent les sources des 83 variantes WebP. Pour les régénérer, placer Sharp 0.34.5 dans un environnement de travail temporaire, puis exécuter ce script avec le chemin absolu de `apps/web/public/art` en argument. L’application n’a pas besoin de Sharp à l’exécution.
+
+```js
+// generate-art.mjs
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import sharp from "sharp";
+
+const dir = process.argv[2];
+for (const name of await readdir(dir)) {
+  if (!name.endsWith(".jpg")) continue;
+  const widths = name.startsWith("cover-") ? [96, 168, 284] : [720, 1280];
+  if (name === "vista.jpg") widths.push(320);
+  for (const width of widths) {
+    await sharp(join(dir, name))
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 80, effort: 5 })
+      .toFile(join(dir, name.replace(".jpg", `-${width}.webp`)));
+  }
+}
+```
+
+Les 24 couvertures de 96 px pèsent ensemble 117 570 octets. La recherche et les petites listes peuvent les utiliser à la place du lot de 168 px de 305 208 octets. Le fond de secours du lecteur utilise `vista-320.webp`. Après tout remplacement, vérifier les cadres, les attributs de taille et les fichiers référencés avec [les tests des illustrations](../../apps/web/src/tests/components/PlaceholderImage.test.tsx).
+
 ## `vista.jpg`
 
 ```text
