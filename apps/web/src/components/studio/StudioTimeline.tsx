@@ -32,14 +32,18 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
   const isLong = events.length > TIMELINE_SCROLL_THRESHOLD;
 
   return (
-    <section aria-labelledby="studio-timeline-heading">
+    <section aria-labelledby="histoire">
       <header className="mb-6">
-        <h2 id="studio-timeline-heading" className="h-display-lg">
+        <h2 id="histoire" tabIndex={-1} className="h-display-lg">
           Histoire <span className="text-meta ml-1.5 font-sans font-normal">({events.length})</span>
         </h2>
       </header>
 
-      <div className={isLong ? "relative max-h-[600px] overflow-y-auto pr-2" : undefined}>
+      <section
+        tabIndex={isLong ? 0 : undefined}
+        aria-label={isLong ? "Événements du studio" : undefined}
+        className={isLong ? "relative max-h-[600px] overflow-y-auto pr-2" : undefined}
+      >
         <ol className="relative max-w-3xl space-y-6 pl-8 before:absolute before:top-2 before:bottom-2 before:left-2 before:w-px before:bg-bg-divider">
           {events.map((event) => (
             <li key={event.id} className="relative">
@@ -93,7 +97,7 @@ export function StudioTimeline({ events }: StudioTimelineProps) {
             </li>
           ))}
         </ol>
-      </div>
+      </section>
     </section>
   );
 }

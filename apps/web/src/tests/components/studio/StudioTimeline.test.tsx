@@ -74,9 +74,9 @@ describe("StudioTimeline — branches events", () => {
     const { container } = render(
       withQueryClientAndRouter(<StudioTimeline events={events as never} />),
     );
-    // Un div avec max-h-[600px] est rendu autour de l'ol.
-    const scrollable = container.querySelector('[class*="max-h"]');
-    expect(scrollable).toBeTruthy();
+    const scrollable = screen.getByRole("region", { name: "Événements du studio" });
+    expect(scrollable).toHaveAttribute("tabindex", "0");
+    expect(container.querySelector("#histoire")).toHaveAttribute("tabindex", "-1");
   });
 });
 

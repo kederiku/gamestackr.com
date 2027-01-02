@@ -17,7 +17,6 @@ import { StudioFamily } from "@/components/studio/StudioFamily";
 import { StudioGamesSection } from "@/components/studio/StudioGamesSection";
 import { StudioHero } from "@/components/studio/StudioHero";
 import { StudioLogoEvolution } from "@/components/studio/StudioLogoEvolution";
-import { StudioStatBanner } from "@/components/studio/StudioStatBanner";
 import { StudioTimeline } from "@/components/studio/StudioTimeline";
 import { prefetchDetail } from "@/lib/routeData";
 import { pageMeta } from "@/lib/routeMeta";
@@ -96,6 +95,7 @@ function StudioContent() {
     );
   }
 
+  const officialLink = company.external_links.find((link) => link.kind === "OFFICIAL");
   const breadcrumbs: BreadcrumbItem[] = [
     { name: "Accueil", path: "/" },
     // Niveau intermédiaire "Studios" — cohérent avec Game (Explorer >
@@ -112,9 +112,8 @@ function StudioContent() {
         <RetryNotice message="Impossible d’actualiser la fiche du studio." onRetry={refetch} />
       )}
 
-      <div className="space-y-5 wrap-anywhere pt-2 sm:space-y-8 sm:pt-5">
+      <div className="space-y-6 wrap-anywhere sm:space-y-8">
         <StudioHero company={company} />
-        <StudioStatBanner company={company} />
         {/* Jeux développés — groupage par décennie + toolbar (sort,
          *  recherche, view-mode, chips). Le composant fetch lui-même
          *  ses jeux via slug+role (lazy par décennie ouverte). */}
@@ -157,7 +156,9 @@ function StudioContent() {
         <StudioTimeline events={company.events} />
         {/* biome-ignore lint/correctness/noChildrenProp: liste des filiales du studio */}
         <StudioFamily parent={company.parent} children={company.children} />
-        <StudioExternalLinks links={company.external_links} />
+        <StudioExternalLinks
+          links={company.external_links.filter((link) => link !== officialLink)}
+        />
       </div>
     </div>
   );
@@ -180,15 +181,7 @@ function StudioSkeleton() {
       aria-label="Chargement de la fiche du studio"
     >
       <Skeleton className="h-6 w-44" />
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-6 sm:gap-6">
-        <Skeleton className="size-14 rounded-card sm:row-span-2 sm:size-28 sm:self-start" />
-        <Skeleton className="h-10 w-72 max-w-full" />
-        <div className="col-span-2 min-w-0 space-y-3 sm:col-span-1">
-          <Skeleton className="h-4 w-80 max-w-full" />
-          <Skeleton className="h-10 w-44 rounded-button" />
-        </div>
-      </div>
-      <Skeleton className="h-24 w-full" />
+      <Skeleton className="my-6 h-56 w-full rounded-modal sm:h-64" />
       {/* Games grid skeleton. */}
       <div className="mt-10">
         <Skeleton className="mb-3 h-7 w-48" />
