@@ -46,7 +46,7 @@ describe("Browse — deep link URL filters (P0)", () => {
     const user = userEvent.setup();
     const readParams = renderBrowseAt("/browse?search=hollow+knight");
 
-    await user.click(screen.getByRole("button", { name: "Récents" }));
+    await user.click(screen.getByRole("button", { name: "Trier par Récents" }));
     await user.click(screen.getByRole("option", { name: "A → Z" }));
 
     const params = readParams();

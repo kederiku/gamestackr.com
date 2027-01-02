@@ -4,8 +4,21 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileBottomBar } from "@/components/browse/MobileBottomBar";
+import { CookieBanner } from "@/components/CookieBanner";
+import { useCookieNoticeStore } from "@/consent/store";
+
+beforeEach(() => {
+  useCookieNoticeStore.setState({ dismissed: true });
+  Object.defineProperty(window, "scrollY", { value: 0, writable: true });
+});
+
+afterEach(() => {
+  useCookieNoticeStore.setState({ dismissed: false });
+  Object.defineProperty(window, "scrollY", { value: 0, writable: true });
+});
 
 describe("MobileBottomBar — pluralisation + branches", () => {
   it("singular '1 jeu' (pas '1 jeux')", async () => {
@@ -31,6 +44,23 @@ describe("MobileBottomBar — pluralisation + branches", () => {
 // ---------------------------------------------------------------------------
 
 describe("MobileBottomBar — visibility + count", () => {
+  it("n’ajoute le raccourci Filtres à la tabulation qu’après fermeture du bandeau cookies", async () => {
+    const user = userEvent.setup();
+    useCookieNoticeStore.setState({ dismissed: false });
+    Object.defineProperty(window, "scrollY", { value: 500, writable: true });
+    render(
+      <MemoryRouter>
+        <MobileBottomBar count={10} onOpenFilters={vi.fn()} />
+        <CookieBanner />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("button", { name: "Filtres" })).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("link", { name: /en savoir plus/i })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Compris" }));
+    expect(await screen.findByRole("button", { name: "Filtres" })).toBeVisible();
+  });
+
   it("ne rend rien tant que scrollY < threshold", () => {
     Object.defineProperty(window, "scrollY", { value: 0, writable: true });
     render(<MobileBottomBar count={10} onOpenFilters={vi.fn()} />);

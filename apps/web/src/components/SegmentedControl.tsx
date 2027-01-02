@@ -51,6 +51,14 @@ export function SegmentedControl<T extends string>({
           aria-label={iconOnly ? name : undefined}
           onClick={() => onChange(item)}
           onKeyDown={(event) => {
+            if (
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing
+            )
+              return;
             const count = options.length;
             const keys: Record<string, number> = {
               ArrowLeft: (i + count - 1) % count,

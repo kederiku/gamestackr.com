@@ -2,7 +2,7 @@
  * Tests SortMenu — dropdown trigger / open / select option / Escape (P1).
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SortMenu } from "@/components/browse/SortMenu";
@@ -87,6 +87,43 @@ describe("SortMenu — navigation clavier listbox (M5)", () => {
     if (!id) return null;
     return document.getElementById(id)?.textContent ?? null;
   }
+
+  it.each([
+    "ArrowDown",
+    "ArrowUp",
+  ])("ouvre le tri avec %s et annonce le critère choisi", async (key) => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: "Trier par A → Z" });
+    trigger.focus();
+    await user.keyboard(`{${key}}`);
+    const listbox = screen.getByRole("listbox");
+    expect(listbox).toHaveFocus();
+    expect(activeOptionLabel(listbox)).toBe("A → Z");
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("ne traite pas une touche de composition comme une commande de sélection", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<SortMenu ordering="name" onChange={onChange} />);
+    await user.click(screen.getByRole("button", { name: /A → Z/ }));
+    const listbox = screen.getByRole("listbox");
+    fireEvent.keyDown(listbox, { key: "Enter", isComposing: true });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(listbox).toHaveFocus();
+  });
+
+  it("garde l’option active en vue dans un menu de hauteur limitée", async () => {
+    const user = userEvent.setup();
+    render(<SortMenu ordering="name" onChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: /A → Z/ }));
+    const last = screen.getByRole("option", { name: "Année (ancien)" });
+    last.scrollIntoView = vi.fn();
+    await user.keyboard("{End}");
+    expect(last.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
 
   it("ouvre avec l'option active surlignée (aria-activedescendant)", async () => {
     const user = userEvent.setup();

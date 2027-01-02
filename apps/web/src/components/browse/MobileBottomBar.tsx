@@ -2,6 +2,7 @@ import { pluralize } from "@gamestackr/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useCookieNoticeStore } from "@/consent/store";
 import { easeOut, motionDuration } from "@/lib/motion";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 
@@ -23,17 +24,21 @@ const SHOW_AFTER_SCROLL_PX = 240;
 
 export function MobileBottomBar({ count, hasMore, onOpenFilters }: MobileBottomBarProps) {
   const reduceMotion = useReducedMotion();
+  const noticeDismissed = useCookieNoticeStore((state) => state.dismissed);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!noticeDismissed) return;
     const handler = () => {
       setVisible(window.scrollY > SHOW_AFTER_SCROLL_PX);
     };
     handler(); // initial check au mount
     window.addEventListener("scroll", handler, { passive: true });
     return () => window.removeEventListener("scroll", handler);
-  }, []);
+  }, [noticeDismissed]);
+
+  // Le bouton du haut reste accessible pendant la lecture du bandeau.
+  if (!noticeDismissed) return null;
 
   return (
     <AnimatePresence>

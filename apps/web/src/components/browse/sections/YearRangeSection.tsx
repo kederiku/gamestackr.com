@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { api } from "@/api/queries";
+import { cn } from "@/lib/cn";
 import { FilterSection } from "../FilterSection";
 
 interface YearRangeSectionProps {
@@ -19,7 +20,7 @@ interface YearRangeSectionProps {
  * STRUCTURE :
  *   - `<FilterSection>` titre + subtitle "[2015 — 2024]" ou "Toutes les années"
  *   - `YearRangeSlider` (composant interne) : 2 inputs natifs + track custom
- *   - Buffer local (committedRef) : commit `onChange` uniquement au pointerup
+ *   - Validation au relâchement du pointeur, de la touche ou à la perte de focus
  *     pour éviter de re-fetch à chaque mouvement de poignée
  * DEPS : `api.useGameYearRange()` (bornes dynamiques), `FilterSection`.
  */
@@ -66,9 +67,13 @@ interface YearRangeSliderProps {
   onChange: (min: number, max: number) => void;
 }
 
-/** Composant pur double-poignée. Buffer local (committedRef) pour éviter de
- *  re-fetch à chaque mouvement de poignée — on commit `onChange` uniquement
- *  au pointerup. */
+const sliderClass = cn(
+  "pointer-events-none absolute top-0 h-10 appearance-none focus-visible:z-10 bg-transparent",
+  "[&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-accent [&::-webkit-slider-thumb]:bg-bg [&::-webkit-slider-thumb]:shadow-card",
+  "[&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-accent [&::-moz-range-thumb]:bg-bg",
+  "[&:focus-visible::-webkit-slider-thumb]:bg-accent [&:focus-visible::-moz-range-thumb]:bg-accent",
+);
+
 function YearRangeSlider({ min, max, valueMin, valueMax, onChange }: YearRangeSliderProps) {
   const [localMin, setLocalMin] = useState(valueMin);
   const [localMax, setLocalMax] = useState(valueMax);
@@ -95,41 +100,48 @@ function YearRangeSlider({ min, max, valueMin, valueMax, onChange }: YearRangeSl
       {/* Track + range coloré. Le `[&::-webkit-slider-thumb]` cible le thumb
        *  natif en CSS (cross-browser : Chrome/Safari/Firefox via les
        *  pseudo-éléments standards). */}
-      <div className="relative h-10">
-        <div className="absolute top-1/2 right-0 left-0 h-1 -translate-y-1/2 rounded-pill bg-bg-chip" />
-        <div
-          className="absolute top-1/2 h-1 -translate-y-1/2 rounded-pill bg-accent"
-          style={{ left: `${startPct}%`, right: `${100 - endPct}%` }}
-        />
+      <div
+        className="relative mx-3 h-10"
+        style={
+          {
+            "--range-left": `${startPct}%`,
+            "--range-right": `${100 - endPct}%`,
+          } as CSSProperties
+        }
+      >
+        <div className="absolute top-1/2 right-0 left-0 h-1 -translate-y-1/2 rounded-pill bg-text-faint" />
+        <div className="absolute top-1/2 right-(--range-right) left-(--range-left) h-1 -translate-y-1/2 rounded-pill bg-accent" />
+        {/* Chaque input couvre seulement les années autorisées, plus la
+            largeur de la poignée (1,5 rem) pour aligner les deux échelles. */}
         <input
           type="range"
           aria-label="Année minimum"
           min={min}
-          max={max}
+          max={localMax}
           value={localMin}
-          onChange={(e) => {
-            const next = Math.min(Number(e.target.value), localMax);
-            setLocalMin(next);
-          }}
+          onChange={(e) => setLocalMin(e.currentTarget.valueAsNumber)}
           onMouseUp={commit}
           onTouchEnd={commit}
           onKeyUp={commit}
-          className="pointer-events-none absolute inset-0 h-10 w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-accent [&::-webkit-slider-thumb]:bg-bg [&::-webkit-slider-thumb]:shadow-card [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-accent [&::-moz-range-thumb]:bg-bg"
+          onBlur={commit}
+          className={cn(
+            sliderClass,
+            "-left-3 w-[calc(100%-var(--range-right)+1.5rem)]",
+            localMin === max && "z-10",
+          )}
         />
         <input
           type="range"
           aria-label="Année maximum"
-          min={min}
+          min={localMin}
           max={max}
           value={localMax}
-          onChange={(e) => {
-            const next = Math.max(Number(e.target.value), localMin);
-            setLocalMax(next);
-          }}
+          onChange={(e) => setLocalMax(e.currentTarget.valueAsNumber)}
           onMouseUp={commit}
           onTouchEnd={commit}
           onKeyUp={commit}
-          className="pointer-events-none absolute inset-0 h-10 w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-accent [&::-webkit-slider-thumb]:bg-bg [&::-webkit-slider-thumb]:shadow-card [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-accent [&::-moz-range-thumb]:bg-bg"
+          onBlur={commit}
+          className={cn(sliderClass, "-right-3 w-[calc(100%-var(--range-left)+1.5rem)]")}
         />
       </div>
       <div className="mt-2 flex justify-between text-text-dim text-xs tabular-nums">

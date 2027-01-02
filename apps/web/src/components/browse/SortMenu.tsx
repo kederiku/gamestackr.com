@@ -56,6 +56,12 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
     listboxRef.current?.focus();
   }, [open, ordering]);
 
+  // aria-activedescendant ne déclenche pas le défilement natif au clavier.
+  useEffect(() => {
+    if (highlightedIdx < 0) return;
+    listboxRef.current?.children.item(highlightedIdx)?.scrollIntoView?.({ block: "nearest" });
+  }, [highlightedIdx]);
+
   // Clic en dehors + Escape (filet quand le focus n'est pas dans le listbox —
   // Escape DANS le listbox est déjà géré par onListboxKeyDown, idempotent).
   useDismissable(containerRef, open, () => setOpen(false), { closeOnFocusOutside: true });
@@ -71,6 +77,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
   // clavier reste sur le conteneur listbox (les options sont tabIndex=-1) et
   // l'option active est exposée via aria-activedescendant.
   const onListboxKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === "Escape" || (e.key === "Tab" && e.shiftKey)) {
       triggerRef.current?.focus();
       e.preventDefault();
@@ -109,9 +116,17 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey)
+            return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
         ref={triggerRef}
         aria-controls={open ? listboxId : undefined}
-        aria-label={current.label}
+        aria-label={`Trier par ${current.label}`}
         title="Trier par"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -135,7 +150,7 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
             highlightedIdx >= 0 ? `${listboxId}-option-${highlightedIdx}` : undefined
           }
           onKeyDown={onListboxKeyDown}
-          className="popover-in absolute right-0 z-10 mt-2 min-w-52 overflow-hidden rounded-card border border-bg-divider bg-bg-elevated shadow-popover"
+          className="popover-in absolute right-0 z-10 mt-2 max-h-[45dvh] min-w-52 overflow-y-auto overscroll-contain rounded-card border border-bg-divider bg-bg-elevated shadow-popover"
         >
           {OPTIONS.map((opt, i) => {
             const OptIcon = opt.icon;
@@ -150,10 +165,10 @@ export function SortMenu({ ordering, onChange }: SortMenuProps) {
                 aria-selected={selected}
                 tabIndex={-1}
                 onClick={() => select(opt.value)}
-                onMouseEnter={() => setHighlightedIdx(i)}
+                onMouseMove={() => setHighlightedIdx(i)}
                 className={cn(
                   "flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
-                  highlighted && "bg-bg-chip",
+                  highlighted && "bg-bg-chip outline-2 outline-accent -outline-offset-2",
                   selected ? "text-accent" : "text-text-muted",
                 )}
               >

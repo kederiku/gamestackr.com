@@ -31,6 +31,19 @@ describe("YearRangeSection", () => {
     expect(screen.getAllByText("2000 — 2010").length).toBeGreaterThan(0);
   });
 
+  it("expose les limites effectives et valide une modification sans événement clavier ni pointeur", async () => {
+    const onChange = vi.fn();
+    render(withQueryClient(<YearRangeSection yearMin={2000} yearMax={2010} onChange={onChange} />));
+    const lower = await screen.findByRole("slider", { name: "Année minimum" });
+    const upper = screen.getByRole("slider", { name: "Année maximum" });
+    expect(lower).toHaveAttribute("max", "2010");
+    expect(upper).toHaveAttribute("min", "2000");
+    fireEvent.change(lower, { target: { value: "2008" } });
+    expect(upper).toHaveAttribute("min", "2008");
+    fireEvent.blur(lower);
+    expect(onChange).toHaveBeenCalledWith({ min: 2008, max: 2010 });
+  });
+
   it("commit le min au mouseUp et émet undefined pour la borne non touchée", async () => {
     const onChange = vi.fn();
     render(

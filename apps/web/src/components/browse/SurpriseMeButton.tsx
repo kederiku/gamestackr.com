@@ -30,7 +30,7 @@ export function SurpriseMeButton({ games, className }: SurpriseMeButtonProps) {
       type="button"
       onClick={handleClick}
       disabled={disabled}
-      aria-label="Découvrir un jeu au hasard parmi les résultats"
+      aria-label="Surprends-moi avec un jeu au hasard parmi les résultats"
       title="Surprends-moi"
       className={cn("action-primary size-11 p-0 lg:w-auto lg:px-4", className)}
     >

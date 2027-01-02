@@ -9,6 +9,16 @@ function Toggle() {
   return <ViewModeToggle mode={mode} onChange={setMode} />;
 }
 
+it("laisse les raccourcis du navigateur intacts", async () => {
+  const user = userEvent.setup();
+  render(<Toggle />);
+  const grid = screen.getByRole("button", { name: "Affichage en grille" });
+  grid.focus();
+  await user.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+  expect(grid).toHaveFocus();
+  expect(grid).toHaveAttribute("aria-pressed", "true");
+});
+
 it("les flèches changent le mode et le focus, sans déplacer celui-ci en dehors du groupe", async () => {
   const user = userEvent.setup();
   render(<Toggle />);
