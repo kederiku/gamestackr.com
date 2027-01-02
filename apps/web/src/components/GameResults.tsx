@@ -10,14 +10,22 @@ import { Skeleton, SkeletonCard } from "./Skeleton";
 interface GameResultsProps {
   games: (Game & { slug: string })[];
   viewMode?: BrowseViewMode;
+  /** Ordre de référence avant tri ou filtrage local des illustrations. */
+  coverSource?: readonly Game[];
 }
 
 /** Les deux présentations gardent le même ordre et les mêmes couvertures. */
 export const GameResults = memo(function GameResults({
   games,
+  coverSource,
   viewMode = "grid",
 }: GameResultsProps) {
-  const covers = useMemo(() => coverIndices(games), [games]);
+  const covers = useMemo(() => {
+    if (!coverSource) return coverIndices(games);
+    const indices = coverIndices(coverSource);
+    const byId = new Map(coverSource.map((game, i) => [game.id, indices[i]]));
+    return games.map((game) => byId.get(game.id));
+  }, [games, coverSource]);
   if (viewMode === "list") {
     return (
       <div className="flex flex-col gap-2">

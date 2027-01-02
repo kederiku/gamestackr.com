@@ -5,7 +5,15 @@ import { cn } from "@/lib/cn";
 import { gameScene } from "@/lib/gameScene";
 
 /** Fond commun des fiches, masqué aux lecteurs d’écran. */
-export function EntityPanorama({ slug, game }: { slug: string; game?: Game }) {
+export function EntityPanorama({
+  slug,
+  game,
+  alignBottom,
+}: {
+  slug: string;
+  game?: Game;
+  alignBottom?: boolean;
+}) {
   return (
     <div
       aria-hidden
@@ -22,8 +30,15 @@ export function EntityPanorama({ slug, game }: { slug: string; game?: Game }) {
         className="absolute inset-y-0 right-0 h-full w-full rounded-none md:w-3/5"
         sizes="(min-width: 1680px) 970px, (min-width: 768px) 60vw, 100vw"
       />
-      <div className="absolute inset-0 bg-linear-to-r from-bg-elevated via-bg-elevated/85 to-bg-elevated/60 md:from-40% md:via-70% md:to-transparent md:to-95% lg:via-62% lg:to-85%" />
-      <div className="absolute inset-0 bg-linear-to-t from-bg-elevated via-bg-elevated/70 to-transparent md:hidden" />
+      <div
+        className={cn(
+          "absolute inset-0 bg-linear-to-r from-bg-elevated via-bg-elevated/85 to-bg-elevated/60 md:from-40% md:via-70% md:to-transparent md:to-95% lg:via-62% lg:to-85%",
+          alignBottom && "max-md:hidden",
+        )}
+      />
+      {!alignBottom && (
+        <div className="absolute inset-0 bg-linear-to-t from-bg-elevated via-bg-elevated/70 to-transparent md:hidden" />
+      )}
     </div>
   );
 }

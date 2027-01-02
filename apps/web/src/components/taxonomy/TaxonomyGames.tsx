@@ -27,6 +27,7 @@ interface TaxonomyGamesProps {
   emptyDescription: string;
   viewMode?: BrowseViewMode;
   onClearFilters?: () => void;
+  visibleGames?: (Game & { slug: string })[];
 }
 
 export function TaxonomyGames({
@@ -35,6 +36,7 @@ export function TaxonomyGames({
   emptyDescription,
   viewMode,
   onClearFilters,
+  visibleGames,
 }: TaxonomyGamesProps) {
   if (query.isLoading)
     return <GameResultsSkeleton viewMode={viewMode} count={total || undefined} />;
@@ -59,7 +61,7 @@ export function TaxonomyGames({
       />
     );
 
-  const gamesWithSlug = games.filter(hasSlug);
+  const gamesWithSlug = visibleGames ?? games.filter(hasSlug);
   if (!gamesWithSlug.length)
     return (
       <EmptyState
@@ -82,7 +84,13 @@ export function TaxonomyGames({
       />
     );
 
-  return <GameResults viewMode={viewMode} games={gamesWithSlug} />;
+  return (
+    <GameResults
+      viewMode={viewMode}
+      coverSource={visibleGames ? games : undefined}
+      games={gamesWithSlug}
+    />
+  );
 }
 
 function PaginatedGamesGrid({

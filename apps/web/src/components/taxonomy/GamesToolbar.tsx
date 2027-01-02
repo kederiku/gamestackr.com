@@ -115,7 +115,7 @@ export function GamesToolbar<T extends number | string>({
 
       {!single && (
         <>
-          <div className="flex gap-2 sm:hidden">
+          <div className="flex gap-2 max-[380px]:[&>label+label]:flex-[1.4] sm:hidden">
             <CompactSelect
               label="Trier les jeux"
               value={sort}

@@ -347,10 +347,28 @@ describe("FranchiseHubPage — exploration", () => {
     expect(gameLinks()).toHaveLength(4);
   });
 
+  it("conserve l’illustration d’un jeu quand le tri inverse deux jaquettes de substitution", async () => {
+    const user = userEvent.setup();
+    const { container } = renderHub({
+      gamesQuery: gamesPage(
+        buildFakeGame({ id: 1, slug: "a", name: "A", first_release_year: 1992 }),
+        buildFakeGame({ id: 2, slug: "y", name: "Y", first_release_year: 2002 }),
+      ),
+    });
+    const cover = () => container.querySelector('a[href="/games/y"] img')?.getAttribute("src");
+    const initial = cover();
+    expect(initial).toMatch(/^\/art\/cover-/);
+    await user.click(screen.getByRole("button", { name: "Récents" }));
+    expect(cover()).toBe(initial);
+  });
+
   it("allège la fiche si elle ne contient qu'un jeu", () => {
     renderHub({ franchise: { ...baseFranchise, games_count: 1 } });
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Trier les jeux" })).not.toBeInTheDocument();
     expect(gameLinks()).toEqual(["/games/breath-of-the-wild"]);
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Breath of the Wild" }),
+    ).toBeInTheDocument();
   });
 });

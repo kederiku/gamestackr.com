@@ -31,7 +31,7 @@ interface Selection {
   category?: Category;
 }
 
-function selectGames(games: Game[], { sort, category, search }: Selection) {
+function selectGames(games: (Game & { slug: string })[], { sort, category, search }: Selection) {
   const term = normalizeSearch(search);
   return games
     .filter(
@@ -89,7 +89,7 @@ export function FranchiseGamesSection({ id, total, query }: SectionProps) {
   const single = !paginated && (query.data ? games.length : total) <= 1;
   const { params, sort, search, input, setInput, update } = useGamesFilters(single, "oldest");
   const inputRef = useRef<HTMLInputElement>(null);
-  const viewMode = params.get("view") === "list" ? "list" : "grid";
+  const viewMode = total === 1 || params.get("view") === "list" ? "list" : "grid";
   const options = categories
     .map((item) => ({
       ...item,
@@ -110,17 +110,25 @@ export function FranchiseGamesSection({ id, total, query }: SectionProps) {
     inputRef.current?.focus();
   };
   const heading = (
-    <h2 className="h-display-lg">
-      {total === 1 ? "Jeu de la franchise" : "Jeux de la franchise"}
-      {total > 0 && (
-        <span className="ml-2 font-sans text-meta font-normal tabular-nums">
-          {filtered && !paginated ? (
-            <span role="status">
-              {results.length} {pluralize(results.length, "résultat")}
-            </span>
-          ) : !filtered ? (
-            `(${total})`
-          ) : null}
+    <h2 className={total === 1 ? "sr-only" : "h-display-lg"}>
+      {total === 1 ? (
+        "Jeu de la franchise"
+      ) : (
+        <>
+          Jeux<span className="max-[380px]:sr-only"> de la franchise</span>
+        </>
+      )}
+      {total > 1 && (
+        <span className="ml-2 whitespace-nowrap font-sans text-meta font-normal tabular-nums normal-case">
+          {" "}
+          {filtered
+            ? !paginated &&
+              results.length > 0 && (
+                <span role="status">
+                  {results.length} {pluralize(results.length, "résultat")}
+                </span>
+              )
+            : `(${total})`}
         </span>
       )}
     </h2>
@@ -161,7 +169,8 @@ export function FranchiseGamesSection({ id, total, query }: SectionProps) {
         />
       ) : (
         <TaxonomyGames
-          query={query.data && !paginated ? { ...query, data: { ...query.data, results } } : query}
+          query={query}
+          visibleGames={paginated || single ? undefined : results}
           total={total}
           viewMode={viewMode}
           emptyDescription={emptyDescription}

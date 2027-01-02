@@ -105,10 +105,10 @@ export function FranchiseHubPage({
     <div className="page-shell pb-12">
       <Breadcrumbs items={breadcrumbs} />
       <header className="relative isolate mt-2 mb-6 rounded-modal bg-bg-elevated sm:mt-5 sm:mb-8">
-        <div className="flex min-h-40 flex-col justify-center px-5 py-7 wrap-anywhere sm:min-h-48 sm:p-8 md:w-3/4 lg:w-2/3 lg:px-10">
+        <div className="flex min-h-40 flex-col justify-end rounded-[inherit] px-5 pt-16 pb-5 wrap-anywhere max-md:bg-linear-to-t max-md:from-bg-elevated max-md:via-bg-elevated/85 max-md:via-[calc(100%-4rem)] max-md:to-transparent sm:min-h-48 sm:px-8 sm:pb-7 md:w-3/4 md:justify-center md:py-8 lg:w-2/3 lg:px-10">
           <h1 className="h-display-xl text-balance">{name}</h1>
           {gamesCount > 0 || yearRangeLabel ? (
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text-muted tabular-nums">
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-text-muted tabular-nums sm:mt-4">
               {yearRangeLabel && (
                 <span className="font-semibold text-accent">{yearRangeLabel}</span>
               )}
@@ -119,7 +119,7 @@ export function FranchiseHubPage({
                 </span>
               )}
               {yearsSpan && (
-                <span className="inline-flex items-center gap-1.5">
+                <span className="hidden items-center gap-1.5 sm:inline-flex">
                   <History aria-hidden size={ICON_SIZE.sm} />
                   {yearsSpan} {pluralize(yearsSpan, "année")} d'histoire
                 </span>
@@ -132,7 +132,7 @@ export function FranchiseHubPage({
             </div>
           )}
         </div>
-        <EntityPanorama slug={slug} game={artwork} />
+        <EntityPanorama alignBottom slug={slug} game={artwork} />
       </header>
       <FranchiseGamesSection key={slug} id={franchise.id} total={gamesCount} query={gamesQuery} />
     </div>
