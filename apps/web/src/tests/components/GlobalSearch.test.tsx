@@ -15,6 +15,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import BrowseRoute from "@/routes/browse";
 import { mockApiError, renderRoute } from "../utils";
 
 // jsdom ne fournit pas scrollIntoView — le useEffect d'auto-scroll du modal
@@ -299,6 +300,28 @@ describe("GlobalSearch — focus management (P1)", () => {
 });
 
 describe("GlobalSearch — navigation clavier dans les résultats", () => {
+  it("rejoint les résultats à la validation même quand le catalogue est déjà ouvert", async () => {
+    const user = userEvent.setup();
+    renderRoute(
+      [
+        {
+          path: "/browse",
+          element: (
+            <>
+              <GlobalSearch />
+              <BrowseRoute />
+            </>
+          ),
+        },
+      ],
+      { initialEntries: ["/browse"] },
+    );
+    const results = await screen.findByRole("region", { name: "Résultats du catalogue" });
+    await user.click(screen.getByRole("button", { name: /rechercher un jeu/i }));
+    const input = await screen.findByRole("combobox", { name: /recherche globale/i });
+    await user.type(input, "hollow{Enter}");
+    await waitFor(() => expect(results).toHaveFocus());
+  });
   /**
    * Depuis le champ, les flèches déplacent la sélection et Entrée ouvre le résultat.
    * aria-activedescendant + aria-selected sont les signaux accessibles.

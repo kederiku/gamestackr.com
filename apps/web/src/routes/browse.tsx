@@ -2,7 +2,8 @@ import { hasSlug } from "@gamestackr/api-client";
 import { canonicalUrl } from "@gamestackr/constants";
 
 import { SearchX, SlidersHorizontal } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigationType } from "react-router";
 import { api } from "@/api/queries";
 import { ActiveFiltersBar } from "@/components/browse/ActiveFiltersBar";
 import { FilterSheet } from "@/components/browse/FilterSheet";
@@ -39,6 +40,16 @@ export default function BrowseRoute() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const resultsRef = useRef<HTMLElement>(null);
   const focusResultsOnClose = useRef(false);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+
+  // Une recherche validée depuis cette même page peut supprimer la carte de départ.
+  // Laisser le bouton Précédent et les changements de filtres gérer leur position.
+  useEffect(() => {
+    if (navigationType !== "PUSH" || !location.state?.focusResults) return;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView?.({ block: "start" });
+  }, [location, navigationType]);
 
   // Attendre que le dialogue ait libéré le focus. Échap et la croix, eux,
   // conservent le retour au bouton qui a ouvert les filtres.
@@ -197,7 +208,7 @@ export default function BrowseRoute() {
             ref={resultsRef}
             tabIndex={-1}
             aria-label="Résultats du catalogue"
-            className="scroll-mt-12 rounded-card focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
+            className="rounded-card focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-4"
           >
             {renderResults()}
           </section>
@@ -208,6 +219,7 @@ export default function BrowseRoute() {
       <FilterSheet
         filters={filters}
         open={sheetOpen}
+        fallbackFocus={titleRef}
         onClose={() => setSheetOpen(false)}
         resultCount={resultCount}
         onViewResults={() => {

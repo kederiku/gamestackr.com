@@ -7,6 +7,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
+import { useCookieNoticeStore } from "@/consent/store";
 import BrowseRoute from "@/routes/browse";
 import { server } from "../msw/server";
 import { mockApiError, renderRoute } from "../utils";
@@ -96,6 +97,39 @@ describe("BrowseRoute — pagination", () => {
 });
 
 describe("BrowseRoute — filtres au clavier", () => {
+  it.each([
+    "haut",
+    "bas",
+  ])("rend le focus au titre si le bouton du %s est masqué pendant l’ouverture du panneau", async (position) => {
+    const user = userEvent.setup();
+    const { dismissed } = useCookieNoticeStore.getState();
+    useCookieNoticeStore.setState({ dismissed: true });
+    vi.stubGlobal("scrollY", 500);
+    const { unmount } = renderRoute([{ path: "/browse", Component: BrowseRoute }], {
+      initialEntries: ["/browse"],
+    });
+    try {
+      const [top, bottom] = screen.getAllByRole("button", { name: "Filtres" });
+      if (!top || !bottom?.parentElement) throw new Error("Boutons de filtre absents");
+      await user.click(position === "haut" ? top : bottom);
+      const close = screen.getByRole("button", { name: "Fermer les filtres" });
+      expect(close).toHaveFocus();
+      // JSDOM n’applique pas les règles responsives lg:hidden et md:hidden.
+      if (position === "haut") {
+        top.style.display = "none";
+        await user.click(close);
+      } else {
+        bottom.parentElement.style.display = "none";
+        await user.keyboard("{Escape}");
+      }
+      expect(screen.getByRole("heading", { name: "Catalogue" })).toHaveFocus();
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+      useCookieNoticeStore.setState({ dismissed });
+    }
+  });
+
   it("permet de passer les filtres pour atteindre les résultats du catalogue", async () => {
     renderRoute([{ path: "/browse", Component: BrowseRoute }], {
       initialEntries: ["/browse?genre=1"],

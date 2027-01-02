@@ -8,6 +8,7 @@ interface DialogSurfaceProps {
   titleId: string;
   descriptionId?: string;
   initialFocus?: RefObject<HTMLElement | null>;
+  fallbackFocus?: RefObject<HTMLElement | null>;
   onDismiss: () => void;
   children: ReactNode;
   destructive?: boolean;
@@ -20,13 +21,18 @@ export function DialogSurface({
   titleId,
   descriptionId,
   initialFocus,
+  fallbackFocus,
   onDismiss,
   children,
   destructive = false,
   variant = "center",
 }: DialogSurfaceProps) {
   useScrollLock();
-  const dialogRef = useFocusTrap<HTMLDivElement>({ onEscape: onDismiss, initialFocus });
+  const dialogRef = useFocusTrap<HTMLDivElement>({
+    onEscape: onDismiss,
+    initialFocus,
+    fallbackFocus,
+  });
   if (typeof document === "undefined") return null;
   const sheet = variant === "sheet";
   return createPortal(

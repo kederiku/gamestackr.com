@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useRef } from "react";
+import { type RefObject, useId, useRef } from "react";
 import { DialogSurface } from "@/components/DialogSurface";
 import type { useBrowseFilters } from "@/lib/useBrowseFilters";
 import { FilterSidebar } from "./FilterSidebar";
@@ -10,6 +10,7 @@ interface FilterSheetProps {
   filters: FiltersHook;
   open: boolean;
   onClose: () => void;
+  fallbackFocus?: RefObject<HTMLElement | null>;
   onViewResults?: () => void;
   resultCount?: string;
 }
@@ -18,6 +19,7 @@ export function FilterSheet({
   filters,
   open,
   onClose,
+  fallbackFocus,
   onViewResults,
   resultCount,
 }: FilterSheetProps) {
@@ -25,7 +27,12 @@ export function FilterSheet({
   const resultsButton = useRef<HTMLButtonElement>(null);
   if (!open) return null;
   return (
-    <DialogSurface titleId={titleId} onDismiss={onClose} variant="sheet">
+    <DialogSurface
+      titleId={titleId}
+      onDismiss={onClose}
+      fallbackFocus={fallbackFocus}
+      variant="sheet"
+    >
       <div className="flex shrink-0 items-center gap-3 border-bg-divider border-b px-4 py-3">
         <h2 id={titleId} className="h-display-lg">
           Filtres

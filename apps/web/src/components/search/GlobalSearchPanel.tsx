@@ -128,7 +128,7 @@ function GlobalSearchModal({ onClose, triggerRef }: GlobalSearchModalProps) {
     const trimmed = query.trim();
     if (!trimmed) return;
     addRecent(trimmed);
-    navigate(`/browse?search=${encodeURIComponent(trimmed)}`);
+    navigate(`/browse?search=${encodeURIComponent(trimmed)}`, { state: { focusResults: true } });
     onClose();
   }, [navigate, query, onClose, addRecent]);
 
