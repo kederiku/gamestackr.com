@@ -10,7 +10,7 @@ const MIN_TRENDING = 3;
 
 export function TrendingRow() {
   return (
-    <LazyHomeRow>
+    <LazyHomeRow reserveSpace={false}>
       <TrendingRowContent />
     </LazyHomeRow>
   );
@@ -18,13 +18,13 @@ export function TrendingRow() {
 
 /** Contenu de la row, exporté pour les tests (skip le lazy mount). */
 export function TrendingRowContent() {
-  const { data, isLoading } = api.useTrendingPlaylists("week");
+  const { data } = api.useTrendingPlaylists("week");
   const playlists = (data ?? []).filter((p) => p.first_video_youtube_id && p.game.slug);
 
   // Collapse si vide / trop maigre. Contrairement aux rows taxonomiques, une
   // row Tendances vide est NORMALE (pas de watch-history récente) — on ne rend
   // simplement rien plutôt qu'un placeholder.
-  if (!isLoading && playlists.length < MIN_TRENDING) return null;
+  if (playlists.length < MIN_TRENDING) return null;
 
   return (
     <section className="mb-9">

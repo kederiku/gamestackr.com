@@ -2,11 +2,13 @@
  * Tests ContinueWatching — empty, rendu, bouton remove.
  */
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContinueWatching } from "@/components/home/ContinueWatching";
 import type { ContinueWatchingEntry } from "@/watch/useContinueWatching";
+import { server } from "../../msw/server";
 import { mockApiError, withQueryClientAndRouter } from "../../utils";
 
 const STORAGE_KEY = "gamestackr.continue-watching";
@@ -50,6 +52,38 @@ afterEach(() => {
 });
 
 describe("ContinueWatching", () => {
+  it("annonce le chargement du compte sans intercaler une rangée si sa liste est vide", async () => {
+    let finish: (() => void) | undefined;
+    const loading = new Promise<void>((done) => {
+      finish = done;
+    });
+    server.use(
+      http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })),
+      http.get("*/v1/me/watch-sessions/continue/", async () => {
+        await loading;
+        return HttpResponse.json([]);
+      }),
+    );
+    const { container } = render(withQueryClientAndRouter(<ContinueWatching />));
+    const status = await screen.findByRole("status", { name: "Chargement des vidéos en cours" });
+    finish?.();
+    expect(status).toHaveClass("sr-only");
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it("permet toujours de réessayer si l’historique du compte est inaccessible", async () => {
+    server.use(
+      http.get("*/v1/me/", () => HttpResponse.json({ id: 1 })),
+      http.get("*/v1/me/watch-sessions/continue/", () => new HttpResponse(null, { status: 503 }), {
+        once: true,
+      }),
+    );
+    const { container } = render(withQueryClientAndRouter(<ContinueWatching />));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger tes vidéos");
+    await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
   it("ne rend rien quand l'historique est vide", () => {
     const { container } = render(withQueryClientAndRouter(<ContinueWatching />));
     expect(container.firstChild).toBeNull();

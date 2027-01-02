@@ -6,7 +6,6 @@ import { Link, useNavigate } from "react-router";
 import { CarouselTrack } from "@/components/CarouselTrack";
 import { CreatorChip } from "@/components/CreatorChip";
 import { RetryNotice } from "@/components/LoadMore";
-import { Skeleton } from "@/components/Skeleton";
 import { WatchActionsMenu } from "@/components/watch/WatchActionsMenu";
 import { type ContinueWatchingEntry, useContinueWatchingRow } from "@/watch/useContinueWatching";
 import { VideoThumbnail } from "../VideoThumbnail";
@@ -59,10 +58,20 @@ export function ContinueWatching() {
     }
   }, [items]);
 
-  // Skeleton uniquement au tout premier fetch (cache vide) — évite le saut
-  // visuel « section absente → section pleine » au login pour les users
-  // connectés. Path local : `isLoading` toujours false (localStorage synchrone).
-  if (isLoading && items.length === 0) return <ContinueWatchingSkeleton />;
+  // La session peut être connue avant l’historique. Une liste vide ne doit
+  // pas faire descendre puis remonter les autres rangées pendant cette requête.
+  if (isLoading && items.length === 0) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Chargement des vidéos en cours"
+        className="sr-only"
+      >
+        Chargement des vidéos en cours
+      </div>
+    );
+  }
   const notice = failed ? (
     <div className="page-shell">
       <RetryNotice message="Impossible de charger tes vidéos en cours." onRetry={retry} />
@@ -178,37 +187,5 @@ function ContinueCard({ entry, busy, onRemove, onResetAndPlay }: ContinueCardPro
         removeLabel="Retirer de la liste"
       />
     </li>
-  );
-}
-
-/** Placeholder pendant le 1er fetch de `/v1/me/watch-sessions/continue/`
- *  (user connecté, cache vide). Reproduit la silhouette de 4 cards 320px
- *  pour éviter le saut visuel à la résolution. Côté visiteur anonyme,
- *  pas de fetch async → ce composant ne s'affiche jamais. */
-function ContinueWatchingSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label="Chargement des vidéos en cours"
-      className="mb-9"
-    >
-      <div className="mb-4 px-4 sm:px-6 lg:px-8">
-        <Skeleton className="mb-1.5 h-3 w-44" />
-        <Skeleton className="h-6 w-56" />
-      </div>
-      <div className="no-scrollbar flex gap-4 overflow-hidden px-4 py-1 sm:px-6 lg:px-8">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="w-[min(320px,100%)] shrink-0">
-            <Skeleton className="aspect-video w-full rounded-card" />
-            <div className="pt-3">
-              <Skeleton className="mb-1.5 h-3 w-24" />
-              <Skeleton className="mb-1.5 h-3.5 w-40" />
-              <Skeleton className="h-3 w-32" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
